@@ -51,7 +51,7 @@ func _build_table() -> void:
 	var cushion := Color(0.025, 0.28, 0.19)
 	var wood := Color(0.45, 0.24, 0.11)
 	var wood_dark := Color(0.3, 0.15, 0.07)
-	var rail_w: float = 0.06
+	var rail_w: float = RAIL_W
 	var rail_h: float = C.BALL_RADIUS * 1.4
 	var frame_w: float = 0.13
 	var frame_h: float = rail_h + 0.025
@@ -123,10 +123,10 @@ func _disc(pos: Vector3, radius: float, height: float, color: Color) -> void:
 
 
 const CUE_LENGTH: float = 1.45
-
-var _hands: Node3D
-var _bridge_hand: Node3D
-var _grip_hand: Node3D
+## Comprimento atual do taco (maior quando precisa do prolongador).
+var cue_length: float = CUE_LENGTH
+const RAIL_W: float = 0.06
+const FRAME_H: float = C.BALL_RADIUS * 1.4 + 0.025
 
 
 func _cyl_mesh(top_r: float, bottom_r: float, height: float, color: Color, roughness: float = 0.5) -> MeshInstance3D:
@@ -162,69 +162,8 @@ func _build_cue() -> void:
 	cue_stick.add_child(ring)
 	cue_stick.visible = false
 
-	# Mãos (aparecem só na câmera da sua tacada)
-	_hands = Node3D.new()
-	add_child(_hands)
-	_bridge_hand = Node3D.new()
-	_hands.add_child(_bridge_hand)
-	_grip_hand = Node3D.new()
-	cue_stick.add_child(_grip_hand)
-	_grip_hand.position.y = -CUE_LENGTH * 0.5 + 0.95
-	_grip_hand.visible = false # fica atrás da câmera da tacada
-	set_hands_look(Color(0.96, 0.78, 0.64), Color(0.1, 0.1, 0.12))
-	_hands.visible = false
-
-
-## Monta as mãos com a cor da pele e da manga do personagem.
-func set_hands_look(skin: Color, sleeve: Color) -> void:
-	for n: Node in _bridge_hand.get_children() + _grip_hand.get_children():
-		n.queue_free()
-	# Mão de apoio: espalmada na mesa, com o taco passando por cima
-	var palm := _hand_sphere(skin, 0.042, Vector3(1.2, 0.55, 1.0))
-	palm.position = Vector3(0.03, 0.02, 0)
-	_bridge_hand.add_child(palm)
-	for i: int in 4:
-		var f := _hand_sphere(skin, 0.014, Vector3(1.0, 0.8, 2.2))
-		f.position = Vector3((i - 1.5) * 0.02, 0.012, 0.045)
-		_bridge_hand.add_child(f)
-	# Braço vem de trás e da esquerda (sem tampar o taco)
-	var arm_dir := Vector3(0.5, 0.2, -0.84).normalized()
-	var sleeve_b := _cyl_mesh(0.03, 0.036, 0.22, sleeve, 0.9)
-	var y_axis: Vector3 = arm_dir
-	var x_axis: Vector3 = y_axis.cross(Vector3.FORWARD).normalized()
-	sleeve_b.basis = Basis(x_axis, y_axis, x_axis.cross(y_axis))
-	sleeve_b.position = Vector3(0.04, 0.025, 0) + arm_dir * 0.14
-	_bridge_hand.add_child(sleeve_b)
-	var wrist := _hand_sphere(skin, 0.03, Vector3.ONE)
-	wrist.position = arm_dir * 0.03 + Vector3(0.04, 0.02, 0)
-	_bridge_hand.add_child(wrist)
-	# Mão do taco: fechada em volta do cabo
-	var fist := _hand_sphere(skin, 0.035, Vector3(1.1, 1.3, 1.1))
-	_grip_hand.add_child(fist)
-	var sleeve_g := _cyl_mesh(0.042, 0.047, 0.34, sleeve, 0.9)
-	sleeve_g.position = Vector3(0.0, 0.05, -0.17)
-	sleeve_g.rotation.x = 1.3
-	_grip_hand.add_child(sleeve_g)
-
-
-func _hand_sphere(color: Color, radius: float, scale_v: Vector3) -> MeshInstance3D:
-	var mi := MeshInstance3D.new()
-	var s := SphereMesh.new()
-	s.radius = radius
-	s.height = radius * 2.0
-	s.radial_segments = 12
-	s.rings = 6
-	var mat := StandardMaterial3D.new()
-	mat.albedo_color = color
-	mat.diffuse_mode = BaseMaterial3D.DIFFUSE_TOON
-	s.material = mat
-	mi.mesh = s
-	mi.scale = scale_v
-	return mi
-
 
 ## Posiciona o taco atrás da branca, puxado para trás conforme a força.
-## `hands` mostra as mãos do jogador (câmera da tacada).
 ## Onde o taco bate na branca (-1..1): x = lado, y = altura. Só visual.
 var cue_spin: Vector2 = Vector2.ZERO
 var _dropping: Dictionary = {} # id -> Tween da bola caindo na caçapa
@@ -232,23 +171,21 @@ var _dropping: Dictionary = {} # id -> Tween da bola caindo na caçapa
 
 ## Posiciona o taco. `power` 0..1 puxa para trás; negativo empurra para frente
 ## (acompanhamento depois da batida).
-func update_cue(cue_pos: Vector2, angle: float, power: float, show: bool, hands: bool = false) -> void:
+func update_cue(cue_pos: Vector2, angle: float, power: float, show: bool, reach: float = 0.0) -> void:
 	cue_stick.visible = show
-	_hands.visible = show and hands
 	if not show:
 		return
+	# Bola longe da borda: o taco ganha um prolongador para alcançar as mãos de quem joga
+	cue_length = maxf(CUE_LENGTH, reach)
 	var dir := Vector3(cos(angle), 0.0, sin(angle))
-	var back: Vector3 = (-dir + Vector3(0, 0.08, 0)).normalized()
+	var back: Vector3 = (-dir + Vector3(0, _cue_slope(cue_pos, angle), 0)).normalized()
 	var x_axis: Vector3 = Vector3.UP.cross(back).normalized()
 	var z_axis: Vector3 = x_axis.cross(back).normalized()
 	var pull: float = 0.012 + power * 0.25
 	# A ponta mira o ponto do efeito na branca (até metade do raio do centro)
 	var right: Vector3 = Vector3(-dir.z, 0.0, dir.x)
 	var hit: Vector3 = (right * cue_spin.x + Vector3.UP * cue_spin.y) * C.BALL_RADIUS * 0.5
-	cue_stick.transform = Transform3D(Basis(x_axis, back, z_axis), to_world(cue_pos) + hit + back * (C.BALL_RADIUS + pull + CUE_LENGTH * 0.5))
-	# Mão de apoio fica parada na mesa, um pouco atrás da bola
-	_bridge_hand.position = to_world(cue_pos, 0.0) - dir * 0.2 + right * hit.dot(right)
-	_bridge_hand.basis = Basis.looking_at(-dir, Vector3.UP)
+	cue_stick.transform = Transform3D(Basis(x_axis, back * (cue_length / CUE_LENGTH), z_axis), to_world(cue_pos) + hit + back * (C.BALL_RADIUS + pull + cue_length * 0.5))
 
 
 ## Desenha as bolas. Com `dt` > 0 (durante a jogada) o giro vem do `spin` da
@@ -326,3 +263,20 @@ func reset_balls() -> void:
 		tw.kill()
 	_dropping.clear()
 	_last_pos.clear()
+
+
+## Inclinação do taco: o normal é quase deitado, mas perto da tabela ele sobe
+## o suficiente para passar por cima da borda (nunca atravessa a madeira).
+func _cue_slope(cue_pos: Vector2, angle: float) -> float:
+	var back := Vector2.from_angle(angle + PI)
+	var s_frame: float = INF
+	if not is_zero_approx(back.x):
+		s_frame = minf(s_frame, ((C.HALF_L + RAIL_W) * signf(back.x) - cue_pos.x) / back.x)
+	if not is_zero_approx(back.y):
+		s_frame = minf(s_frame, ((C.HALF_W + RAIL_W) * signf(back.y) - cue_pos.y) / back.y)
+	var tip_y: float = C.BALL_RADIUS * (1.0 + cue_spin.y * 0.5)
+	var clear_y: float = FRAME_H + 0.018 # raio do taco + folga
+	var need: float = (clear_y - tip_y) / maxf(s_frame, 0.02)
+	# A tabela de borracha (mais baixa) começa RAIL_W antes da madeira
+	need = maxf(need, (C.BALL_RADIUS * 1.4 + 0.016 - tip_y) / maxf(s_frame - RAIL_W, 0.02))
+	return clampf(need, 0.08, 0.6)

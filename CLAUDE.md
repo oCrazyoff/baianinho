@@ -141,4 +141,6 @@ O bot escolhe a melhor combinação de bola e caçapa, calcula o ângulo e a for
 - Referência oficial: `docs/concept/art_direction.png` (o dono do projeto adorou e quer seguir ao máximo). É a **visão da versão 1.0**: veja a skill `.claude/skills/visao-1-0` antes de mexer em visual, UI ou roadmap.
 - Personagens chibi (cabeça grande), salão aconchegante com luz roxa/rosa de neon e luminária quente, mesa de madeira com pano verde.
 - UI: painéis roxo-escuros arredondados, títulos amarelos, botão principal laranja, ícones redondos.
-- Personagens atuais são feitos com primitivas em `game/chibi_character.gd`. Trocar por modelos `.glb` quando houver arte 3D.
+- Personagens (`game/chibi_character.gd`): esqueleto e animações da Universal Animation Library 1 e 2 (Quaternius, CC0), com os ossos encurtados para chibi, e corpo feito de formas simples presas aos ossos (toon + contorno), para a personalização trocar cores, cabelo e acessórios. Créditos em `assets/characters/CREDITS.md`; para trocar ou adicionar animações, veja `tools/bake_character_rig.gd`.
+- Pose de tacada: o personagem fica fora da mesa com o taco do lado direito do corpo (abaixo da bochecha, nunca na boca), inclina o tronco e as duas mãos seguram o taco por IK (`TwoBoneIK3D`). Bola longe da borda: o taco ganha um prolongador em vez do personagem entrar na mesa.
+- Só assets 100% gratuitos (CC0 ou uso comercial livre), sempre com crédito e licença registrados.

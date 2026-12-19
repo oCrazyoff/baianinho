@@ -13,3 +13,7 @@ dist/
 *.keystore
 .env
 export_credentials.cfg
+
+# Pacotes de animação originais (só para tools/bake_character_rig.gd)
+assets/characters/*.glb
+assets/characters/*.glb.import

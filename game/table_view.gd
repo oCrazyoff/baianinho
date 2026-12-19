@@ -47,12 +47,14 @@ func _box(size: Vector3, pos: Vector3, color: Color, roughness: float = 0.8) -> 
 
 
 func _build_table() -> void:
-	var felt := Color(0.07, 0.45, 0.28)
-	var cushion := Color(0.05, 0.36, 0.22)
-	var wood := Color(0.36, 0.2, 0.1)
-	var rail_w: float = 0.07
+	var felt := Color(0.03, 0.34, 0.24)
+	var cushion := Color(0.025, 0.28, 0.19)
+	var wood := Color(0.45, 0.24, 0.11)
+	var wood_dark := Color(0.3, 0.15, 0.07)
+	var rail_w: float = 0.06
 	var rail_h: float = C.BALL_RADIUS * 1.4
-	var frame_w: float = 0.14
+	var frame_w: float = 0.13
+	var frame_h: float = rail_h + 0.025
 	# Pano
 	_box(Vector3(C.TABLE_LENGTH + 0.2, 0.04, C.TABLE_WIDTH + 0.2), Vector3(0, -0.02, 0), felt, 1.0)
 	# Tabelas compridas (4 pedaços, com abertura no meio)
@@ -65,42 +67,57 @@ func _build_table() -> void:
 	var short_len: float = C.TABLE_WIDTH - C.CORNER_MOUTH * 2.0
 	for sx: float in [-1.0, 1.0]:
 		_box(Vector3(rail_w, rail_h, short_len), Vector3(sx * (C.HALF_L + rail_w * 0.5), rail_h * 0.5, 0), cushion)
-	# Moldura de madeira
+	# Moldura de madeira, com um friso mais escuro por fora
 	var outer_l: float = C.TABLE_LENGTH + (rail_w + frame_w) * 2.0
 	var outer_w: float = C.TABLE_WIDTH + (rail_w + frame_w) * 2.0
 	for sy: float in [-1.0, 1.0]:
-		_box(Vector3(outer_l, rail_h + 0.02, frame_w), Vector3(0, (rail_h + 0.02) * 0.5, sy * (C.HALF_W + rail_w + frame_w * 0.5)), wood, 0.6)
+		_box(Vector3(outer_l, frame_h, frame_w), Vector3(0, frame_h * 0.5, sy * (C.HALF_W + rail_w + frame_w * 0.5)), wood, 0.45)
+		_box(Vector3(outer_l + 0.02, 0.09, 0.03), Vector3(0, -0.03, sy * (outer_w * 0.5 - 0.005)), wood_dark, 0.5)
 	for sx: float in [-1.0, 1.0]:
-		_box(Vector3(frame_w, rail_h + 0.02, outer_w), Vector3(sx * (C.HALF_L + rail_w + frame_w * 0.5), (rail_h + 0.02) * 0.5, 0), wood, 0.6)
-	# Base / pés
-	_box(Vector3(outer_l - 0.1, 0.5, outer_w - 0.1), Vector3(0, -0.3, 0), wood.darkened(0.3), 0.7)
-	# Caçapas
+		_box(Vector3(frame_w, frame_h, outer_w), Vector3(sx * (C.HALF_L + rail_w + frame_w * 0.5), frame_h * 0.5, 0), wood, 0.45)
+		_box(Vector3(0.03, 0.09, outer_w + 0.02), Vector3(sx * (outer_l * 0.5 - 0.005), -0.03, 0), wood_dark, 0.5)
+	# Marcadores (diamantes) na moldura
+	var pearl := Color(0.95, 0.92, 0.8)
+	for i: int in range(1, 8):
+		if i == 4:
+			continue
+		var x: float = -C.HALF_L + C.TABLE_LENGTH * i / 8.0
+		for sy: float in [-1.0, 1.0]:
+			_box(Vector3(0.018, 0.004, 0.018), Vector3(x, frame_h + 0.002, sy * (C.HALF_W + rail_w + frame_w * 0.5)), pearl, 0.3)
+	for i: int in [1, 2, 3]:
+		var y: float = -C.HALF_W + C.TABLE_WIDTH * i / 4.0
+		for sx: float in [-1.0, 1.0]:
+			_box(Vector3(0.018, 0.004, 0.018), Vector3(sx * (C.HALF_L + rail_w + frame_w * 0.5), frame_h + 0.002, y), pearl, 0.3)
+	# Caixa da mesa e pés até o chão (chão em y = -0.8)
+	_box(Vector3(outer_l - 0.12, 0.22, outer_w - 0.12), Vector3(0, -0.16, 0), wood_dark, 0.6)
+	for sx: float in [-1.0, 1.0]:
+		for sy: float in [-1.0, 1.0]:
+			_box(Vector3(0.16, 0.55, 0.16), Vector3(sx * (outer_l * 0.5 - 0.22), -0.52, sy * (outer_w * 0.5 - 0.2)), wood, 0.5)
+			_box(Vector3(0.22, 0.06, 0.22), Vector3(sx * (outer_l * 0.5 - 0.22), -0.77, sy * (outer_w * 0.5 - 0.2)), wood_dark, 0.5)
+	# Caçapas: buraco preto com borda de couro
 	var pockets: Array[Vector2] = SimTable.pockets()
 	for i: int in pockets.size():
-		var mi := MeshInstance3D.new()
-		var cyl := CylinderMesh.new()
-		var radius: float = SimTable.pocket_capture(i) + 0.012
-		cyl.top_radius = radius
-		cyl.bottom_radius = radius
-		cyl.height = 0.004
-		var mat := StandardMaterial3D.new()
-		mat.albedo_color = Color(0.02, 0.02, 0.02)
-		cyl.material = mat
-		mi.mesh = cyl
-		mi.position = Vector3(pockets[i].x, rail_h + 0.022, pockets[i].y)
-		add_child(mi)
-	# Marcação do head spot
-	var dot := MeshInstance3D.new()
-	var dm := CylinderMesh.new()
-	dm.top_radius = 0.008
-	dm.bottom_radius = 0.008
-	dm.height = 0.002
-	var dmat := StandardMaterial3D.new()
-	dmat.albedo_color = felt.lightened(0.3)
-	dm.material = dmat
-	dot.mesh = dm
-	dot.position = to_world(SimTable.foot_spot(), 0.001)
-	add_child(dot)
+		var radius: float = SimTable.pocket_capture(i) * 0.8
+		_disc(Vector3(pockets[i].x, frame_h + 0.003, pockets[i].y), radius + 0.012, 0.004, Color(0.16, 0.09, 0.05))
+		_disc(Vector3(pockets[i].x, frame_h + 0.006, pockets[i].y), radius, 0.004, Color(0.02, 0.02, 0.02))
+	# Marca do foot spot
+	_disc(to_world(SimTable.foot_spot(), 0.001), 0.008, 0.002, felt.lightened(0.3))
+
+
+func _disc(pos: Vector3, radius: float, height: float, color: Color) -> void:
+	var mi := MeshInstance3D.new()
+	var cyl := CylinderMesh.new()
+	cyl.top_radius = radius
+	cyl.bottom_radius = radius
+	cyl.height = height
+	cyl.radial_segments = 24
+	var mat := StandardMaterial3D.new()
+	mat.albedo_color = color
+	mat.roughness = 0.9
+	cyl.material = mat
+	mi.mesh = cyl
+	mi.position = pos
+	add_child(mi)
 
 
 func _build_cue() -> void:
@@ -113,7 +130,7 @@ func _build_cue() -> void:
 	cyl.top_radius = 0.014 # cabo
 	cyl.radial_segments = 12
 	var mat := StandardMaterial3D.new()
-	mat.albedo_color = Color(0.85, 0.7, 0.45)
+	mat.albedo_color = Color(0.8, 0.6, 0.35)
 	cyl.material = mat
 	mi.mesh = cyl
 	mi.name = "Mesh"

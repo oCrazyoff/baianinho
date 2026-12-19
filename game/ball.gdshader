@@ -6,7 +6,7 @@ uniform vec4 base_color : source_color = vec4(1.0);
 uniform bool striped = false;
 uniform bool show_dot = true;
 uniform int number = 0;
-uniform sampler2D numbers_atlas : source_color, filter_linear_mipmap;
+uniform sampler2D numbers_atlas : filter_linear;
 
 varying vec3 local_dir;
 

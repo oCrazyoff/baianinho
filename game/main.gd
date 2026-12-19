@@ -33,6 +33,7 @@ var _player_looks: Array[Dictionary] = []
 
 var _room: RoomView
 var _table: TableView
+var _fx: TableFX
 var _aim: AimController
 var _hud: Hud
 var _audio: GameAudio
@@ -62,6 +63,8 @@ func _ready() -> void:
 	add_child(_room)
 	_table = TableView.new()
 	add_child(_table)
+	_fx = TableFX.new()
+	add_child(_fx)
 	_audio = GameAudio.new()
 	add_child(_audio)
 	_audio.set_volume("Music", profile.music_volume)
@@ -95,17 +98,42 @@ func _build_world() -> void:
 	env.background_color = Color(0.08, 0.05, 0.12)
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 	env.ambient_light_color = Color(0.7, 0.55, 0.9)
-	env.ambient_light_energy = 0.55
+	env.ambient_light_energy = 0.45
+	# Pós-processamento leve (funciona no Compatibility): tonemap filmico, brilho do neon e névoa roxa
+	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
+	env.tonemap_exposure = 1.05
+	env.tonemap_white = 6.0
 	env.glow_enabled = true
-	env.glow_intensity = 0.6
-	env.glow_bloom = 0.05
+	env.glow_intensity = 0.8
+	env.glow_strength = 1.0
+	env.glow_bloom = 0.04
+	env.glow_hdr_threshold = 0.9
+	env.glow_blend_mode = Environment.GLOW_BLEND_MODE_SCREEN
+	env.fog_enabled = true
+	env.fog_light_color = Color(0.32, 0.18, 0.42)
+	env.fog_density = 0.035
+	env.fog_sky_affect = 0.0
+	env.adjustment_enabled = true
+	env.adjustment_saturation = 1.12
+	env.adjustment_contrast = 1.05
 	var we := WorldEnvironment.new()
 	we.environment = env
 	add_child(we)
+	# Vinheta: escurece as bordas da tela e leva o olhar para a mesa
+	var vignette_layer := CanvasLayer.new()
+	vignette_layer.layer = -1
+	var vignette := ColorRect.new()
+	vignette.set_anchors_preset(Control.PRESET_FULL_RECT)
+	vignette.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var vm := ShaderMaterial.new()
+	vm.shader = preload("res://game/shaders/vignette.gdshader")
+	vignette.material = vm
+	vignette_layer.add_child(vignette)
+	add_child(vignette_layer)
 
 	var light := DirectionalLight3D.new()
 	light.rotation_degrees = Vector3(-65, 30, 0)
-	light.light_energy = 0.45
+	light.light_energy = 0.3
 	light.light_color = Color(0.9, 0.85, 1.0)
 	add_child(light)
 
@@ -654,6 +682,7 @@ func _shoot(angle: float, power: float) -> void:
 	_events.clear()
 	_sounded_events = 0
 	PhysicsStep.strike(state.balls, angle, power, _spin)
+	_fx.chalk_puff(TableView.to_world(cue_pos), power)
 	_audio.play("cue", 0.35 + power * 0.65)
 	_shake = maxf(_shake, 0.001 + power * power * 0.006)
 	phase = Phase.ROLLING
@@ -694,6 +723,7 @@ func _physics_process(_delta: float) -> void:
 		return
 	var moving: bool = PhysicsStep.tick(state.balls, _events)
 	_table.sync_balls(state.balls, C.TICK_DT)
+	_fx.update_trails(state.balls, TableView.BALL_COLORS)
 	_play_event_sounds()
 	if not moving:
 		_finish_shot()
@@ -705,6 +735,7 @@ func _play_event_sounds() -> void:
 	while _sounded_events < _events.size():
 		var e: Dictionary = _events[_sounded_events]
 		_sounded_events += 1
+		_play_event_fx(e)
 		if played >= 3:
 			continue
 		match String(e["type"]):
@@ -724,6 +755,26 @@ func _play_event_sounds() -> void:
 				_audio.play("pocket", 0.9)
 				_shake = maxf(_shake, 0.0025)
 				played += 1
+
+
+## Efeitos visuais de cada evento da física (faísca, confete).
+func _play_event_fx(e: Dictionary) -> void:
+	match String(e["type"]):
+		"collision":
+			var s: float = float(e.get("speed", 0.0))
+			if s > 0.5:
+				var a: Vector2 = state.ball(int(e["a"])).pos
+				var b: Vector2 = state.ball(int(e["b"])).pos
+				_fx.spark(TableView.to_world((a + b) * 0.5), s)
+		"cushion":
+			var s2: float = float(e.get("speed", 0.0))
+			if s2 > 1.6:
+				_fx.spark(TableView.to_world(state.ball(int(e["ball"])).pos), s2 * 0.5)
+		"pocket":
+			var id: int = int(e["ball"])
+			var p: Vector2 = SimTable.pockets()[int(e["pocket"])]
+			var color: Color = TableView.BALL_COLORS[id if id <= 8 else id - 8]
+			_fx.pocket_burst(TableView.to_world(p, TableView.FRAME_H), color)
 
 
 func _finish_shot() -> void:

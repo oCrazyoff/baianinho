@@ -8,6 +8,24 @@ O projeto segue [versionamento semântico](https://semver.org/lang/pt-BR/) e fic
 
 ## [Não lançado]
 
+## [0.4.0] - 2026-12-19
+
+Câmera nova, sons e música.
+
+### Adicionado
+- Efeitos sonoros gerados no próprio jogo: tacada, bolas batendo (volume pela força da batida), tabela, bola caindo na caçapa, falta, vitória, aviso da sua vez e clique nos botões.
+- Música de fundo lo-fi em loop, também gerada no jogo.
+- Tela de Configurações com volume da música e dos efeitos (fica salvo).
+- Câmera livre para assistir a vez dos outros: arrastar para andar em volta da mesa e roda do mouse (ou pinça) para aproximar.
+- Mãos do jogador e taco novo (ponteira azul, madeira clara e cabo escuro).
+
+### Mudado
+- **Sua vez:** a câmera fica atrás do taco, centralizada na branca, mostrando só a mão de apoio e o taco. Não tem mais troca de câmera na sua vez.
+- **Mira:** arrastar para os lados gira o taco; arrastar para baixo puxa o taco e soltar dá a tacada. A barra da direita continua funcionando.
+- **Vez dos outros e bolas rolando:** dá para escolher entre ver de cima ou andar em volta da mesa (botão de câmera ou tecla V).
+- Personagens mais fofos: pernas mais curtas e corpo mais cheio.
+- Quem está jogando fica mais longe da borda e inclina menos, sem entrar na mesa.
+
 ## [0.3.0] - 2026-12-19
 
 Personagens melhores, ainda feitos no código (sem modelos 3D externos).

@@ -18,6 +18,9 @@ const PANEL_LIGHT := Color(0.2, 0.18, 0.36, 0.95)
 const TEXT := Color(0.97, 0.95, 0.92)
 
 var profile: PlayerProfile
+var audio: GameAudio
+var _settings: Control
+var _view_button: IconButton
 
 var _root: Control
 var _lobby: Control
@@ -69,6 +72,8 @@ func _ready() -> void:
 	_root.add_child(_custom)
 	_game_over = _build_game_over()
 	_root.add_child(_game_over)
+	_settings = _build_settings()
+	_root.add_child(_settings)
 	_toast = _label("", 22)
 	_toast.set_anchors_preset(Control.PRESET_CENTER_TOP)
 	_toast.grow_horizontal = Control.GROW_DIRECTION_BOTH
@@ -76,6 +81,60 @@ func _ready() -> void:
 	_toast.offset_top = 90
 	_toast.modulate.a = 0.0
 	_root.add_child(_toast)
+	_hook_clicks(_root)
+
+
+## Todo botão faz um "clique" ao ser apertado.
+func _hook_clicks(node: Node) -> void:
+	for c: Node in node.get_children():
+		if c is BaseButton:
+			(c as BaseButton).pressed.connect(func() -> void:
+				if audio:
+					audio.play("click", 0.6))
+		_hook_clicks(c)
+
+
+func _build_settings() -> Control:
+	var dim := _overlay()
+	var center := CenterContainer.new()
+	center.set_anchors_preset(Control.PRESET_FULL_RECT)
+	dim.add_child(center)
+	var panel := _panel()
+	center.add_child(panel)
+	var box := VBoxContainer.new()
+	box.add_theme_constant_override("separation", 14)
+	box.custom_minimum_size = Vector2(460, 0)
+	panel.add_child(box)
+	box.add_child(_title_chip("Configurações"))
+	for item: Array in [["Música", "Music", "music_volume"], ["Efeitos sonoros", "SFX", "sfx_volume"]]:
+		box.add_child(_label(item[0], 22, YELLOW))
+		var slider := HSlider.new()
+		slider.min_value = 0.0
+		slider.max_value = 1.0
+		slider.step = 0.05
+		slider.custom_minimum_size = Vector2(420, 36)
+		slider.value = float(profile.get(item[2])) if profile else 0.8
+		var bus: String = item[1]
+		var key: String = item[2]
+		slider.value_changed.connect(func(v: float) -> void:
+			if audio:
+				audio.set_volume(bus, v)
+				if bus == "SFX":
+					audio.play("ball", 0.7)
+			if profile:
+				profile.set(key, v)
+				profile.save())
+		box.add_child(slider)
+	var done := _primary(_button("Pronto", func() -> void: dim.visible = false, Vector2(180, 54)))
+	done.add_theme_font_size_override("font_size", 24)
+	done.size_flags_horizontal = Control.SIZE_SHRINK_END
+	box.add_child(done)
+	return dim
+
+
+func set_view_button_visible(v: bool) -> void:
+	if _view_button:
+		_view_button.visible = v
 
 
 # --- tema e helpers -----------------------------------------------------------
@@ -243,7 +302,7 @@ func _build_lobby() -> Control:
 	left.add_child(play)
 	left.add_child(_button("Personalizar", _open_customize))
 	left.add_child(_button("Loja", _soon))
-	left.add_child(_button("Configurações", _soon))
+	left.add_child(_button("Configurações", func() -> void: _settings.visible = true))
 	if OS.get_name() != "Web":
 		left.add_child(_button("Sair", func() -> void: get_tree().quit()))
 
@@ -614,6 +673,7 @@ func _build_game() -> Control:
 	cards.pressed.connect(func() -> void: toast("Cartas chegam na próxima versão!"))
 	buttons.add_child(cards)
 	var view := IconButton.new("crosshair", 68)
+	_view_button = view
 	view.tooltip_text = "Trocar câmera (V)"
 	view.pressed.connect(func() -> void: view_toggle_requested.emit())
 	buttons.add_child(view)

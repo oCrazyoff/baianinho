@@ -1,7 +1,11 @@
 extends Node3D
-## Cena principal: liga simulação, regras, bot, salão 3D, personagens, input e HUD.
+## Cena principal: liga simulação, regras, bot, salão 3D, personagens, input, som e HUD.
 ## A partida roda localmente (sem rede ainda). O fluxo é o mesmo que o servidor
 ## vai usar: intenção de tacada -> simulação -> regras -> próximo turno.
+##
+## Câmeras:
+##  - Sua vez: câmera da tacada, atrás do taco e centralizada (só mãos, taco e branca).
+##  - Vez dos outros / bolas rolando: "de cima" ou "andar em volta" (botão de câmera ou V).
 
 const C = preload("res://simulation/constants.gd")
 
@@ -9,13 +13,15 @@ enum Phase { MENU, AIMING, BOT_THINKING, ROLLING, GAME_OVER }
 
 const TABLE_EDGE_X: float = C.HALF_L + 0.19
 const TABLE_EDGE_Z: float = C.HALF_W + 0.19
-const STAND_GAP: float = 0.22 # distância do personagem até a borda da mesa
+const STAND_GAP: float = 0.42 # distância do personagem até a borda da mesa
 
 var phase: int = Phase.MENU
 var state: MatchState
 var profile: PlayerProfile
-var view_mode: String = "aim"
+## Como você assiste quando não é sua vez: "top" (de cima) ou "free" (andar em volta).
+var watch_mode: String = "top"
 var _events: Array[Dictionary] = []
+var _sounded_events: int = 0
 var _rng := RandomNumberGenerator.new()
 var _mode: String = ""
 var _match_time: float = 0.0
@@ -25,10 +31,18 @@ var _room: RoomView
 var _table: TableView
 var _aim: AimController
 var _hud: Hud
+var _audio: GameAudio
 var _camera: Camera3D
 var _cam_target: Transform3D
+var _cam_speed: float = 5.0
 var _characters: Array[ChibiCharacter] = []
 var _lobby_characters: Array[ChibiCharacter] = []
+
+# Câmera livre (andar em volta da mesa)
+var _orbit_yaw: float = 0.6
+var _orbit_pitch: float = 0.45
+var _orbit_dist: float = 2.8
+var _orbit_dragging: bool = false
 
 
 func _ready() -> void:
@@ -38,14 +52,18 @@ func _ready() -> void:
 	add_child(_room)
 	_table = TableView.new()
 	add_child(_table)
+	_audio = GameAudio.new()
+	add_child(_audio)
+	_audio.set_volume("Music", profile.music_volume)
+	_audio.set_volume("SFX", profile.sfx_volume)
 	_aim = AimController.new()
-	_aim.camera = _camera
 	add_child(_aim)
 	_aim.aim_changed.connect(_on_aim_changed)
 	_aim.power_changed.connect(_on_power_changed)
 	_aim.shot_requested.connect(_on_shot_requested)
 	_hud = Hud.new()
 	_hud.profile = profile
+	_hud.audio = _audio
 	add_child(_hud)
 	_hud.start_requested.connect(_start_match)
 	_hud.menu_requested.connect(_back_to_menu)
@@ -81,12 +99,15 @@ func _build_world() -> void:
 
 	_camera = Camera3D.new()
 	_camera.fov = 55
+	_camera.near = 0.02
 	add_child(_camera)
 
 
 func _process(delta: float) -> void:
-	# Câmera suave
-	var t: float = 1.0 - exp(-delta * 5.0)
+	if _is_watching() and watch_mode == "free":
+		_update_orbit_keys(delta)
+		_set_camera_free()
+	var t: float = 1.0 - exp(-delta * _cam_speed)
 	_camera.transform = _camera.transform.interpolate_with(_cam_target, t)
 	if phase in [Phase.AIMING, Phase.BOT_THINKING, Phase.ROLLING]:
 		_match_time += delta
@@ -96,9 +117,51 @@ func _process(delta: float) -> void:
 func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventKey and event.pressed and not event.echo and (event as InputEventKey).keycode == KEY_V:
 		_toggle_view()
+	if not (_is_watching() and watch_mode == "free"):
+		_orbit_dragging = false
+		return
+	# Câmera livre: arrastar gira em volta da mesa, roda do mouse aproxima
+	if event is InputEventMouseButton:
+		var mb := event as InputEventMouseButton
+		if mb.button_index == MOUSE_BUTTON_LEFT:
+			_orbit_dragging = mb.pressed
+		elif mb.button_index == MOUSE_BUTTON_WHEEL_UP and mb.pressed:
+			_orbit_dist = clampf(_orbit_dist - 0.15, 1.4, 4.0)
+		elif mb.button_index == MOUSE_BUTTON_WHEEL_DOWN and mb.pressed:
+			_orbit_dist = clampf(_orbit_dist + 0.15, 1.4, 4.0)
+	elif event is InputEventMouseMotion and _orbit_dragging:
+		var rel: Vector2 = (event as InputEventMouseMotion).relative
+		_orbit_yaw -= rel.x * 0.006
+		_orbit_pitch = clampf(_orbit_pitch + rel.y * 0.004, 0.12, 1.2)
+	elif event is InputEventMagnifyGesture:
+		_orbit_dist = clampf(_orbit_dist / (event as InputEventMagnifyGesture).factor, 1.4, 4.0)
+
+
+func _update_orbit_keys(delta: float) -> void:
+	var yaw: float = Input.get_axis("ui_left", "ui_right")
+	if Input.is_key_pressed(KEY_A):
+		yaw -= 1.0
+	if Input.is_key_pressed(KEY_D):
+		yaw += 1.0
+	_orbit_yaw -= yaw * 1.4 * delta
+	var zoom: float = Input.get_axis("ui_up", "ui_down")
+	if Input.is_key_pressed(KEY_W):
+		zoom -= 1.0
+	if Input.is_key_pressed(KEY_S):
+		zoom += 1.0
+	_orbit_dist = clampf(_orbit_dist + zoom * 1.5 * delta, 1.4, 4.0)
 
 
 # --- câmera ---------------------------------------------------------------------
+
+func _is_my_turn() -> bool:
+	return phase == Phase.AIMING
+
+
+## Você está assistindo (não é sua tacada)?
+func _is_watching() -> bool:
+	return phase in [Phase.BOT_THINKING, Phase.ROLLING, Phase.GAME_OVER]
+
 
 func _look_transform(pos: Vector3, target: Vector3) -> Transform3D:
 	return Transform3D(Basis.IDENTITY, pos).looking_at(target, Vector3.UP)
@@ -109,38 +172,53 @@ func _set_camera_top() -> void:
 	_room.set_lamps_visible(false)
 
 
+func _set_camera_free() -> void:
+	var horiz: float = cos(_orbit_pitch) * _orbit_dist
+	var pos := Vector3(sin(_orbit_yaw) * horiz, sin(_orbit_pitch) * _orbit_dist, cos(_orbit_yaw) * horiz)
+	pos.y = maxf(pos.y, 0.15)
+	_cam_target = _look_transform(pos, Vector3(0, -0.05, 0))
+	_room.set_lamps_visible(true)
+
+
 func _set_camera_lobby() -> void:
 	_cam_target = _look_transform(Vector3(-0.75, 0.3, 4.0), Vector3(0.35, -0.3, 1.3))
 	_room.set_lamps_visible(true)
 
 
-## Câmera por cima do ombro do personagem, olhando na direção da tacada.
-func _set_camera_aim(cue_pos: Vector2, angle: float) -> void:
+## Câmera da sua tacada: atrás do taco, alinhada com ele, olhando a branca.
+## O taco fica no meio da tela, então dá para ver para onde a bola vai.
+func _set_camera_shot(cue_pos: Vector2, angle: float) -> void:
 	var dir := Vector3(cos(angle), 0.0, sin(angle))
-	var right := Vector3(-dir.z, 0.0, dir.x)
-	var stand: Vector3 = _stand_position(cue_pos, angle)
-	var pos: Vector3 = stand - dir * 0.55 + right * 0.75 + Vector3(0, 1.4, 0)
-	pos.y = maxf(pos.y, 0.5)
-	var target: Vector3 = TableView.to_world(cue_pos, 0.0) + dir * 0.55
-	_cam_target = _look_transform(pos, target)
+	var ball: Vector3 = TableView.to_world(cue_pos)
+	var pos: Vector3 = ball - dir * 0.78 + Vector3(0, 0.3, 0)
+	_cam_target = _look_transform(pos, ball + dir * 0.75 + Vector3(0, -0.08, 0))
 	_room.set_lamps_visible(true)
 
 
+func _apply_watch_camera() -> void:
+	if watch_mode == "free":
+		_set_camera_free()
+	else:
+		_set_camera_top()
+
+
 func _toggle_view() -> void:
-	if phase == Phase.MENU:
+	if not _is_watching():
 		return
-	view_mode = "top" if view_mode == "aim" else "aim"
-	_aim.view_mode = view_mode
+	watch_mode = "free" if watch_mode == "top" else "top"
+	_audio.play("click", 0.6)
+	_apply_watch_camera()
 	_update_help()
-	if phase == Phase.AIMING or phase == Phase.BOT_THINKING:
-		_update_shooter(_aim.angle)
 
 
 func _update_help() -> void:
-	if view_mode == "aim":
-		_hud.set_help("Arraste para os lados para mirar • Puxe a barra da direita para baixo e solte para tacar • V troca a câmera")
+	if phase == Phase.AIMING:
+		_hud.set_help("Arraste para os lados para mirar (Shift = fino) • Arraste para baixo ou puxe a barra e solte para tacar")
+	elif watch_mode == "free":
+		_hud.set_help("Arraste para andar em volta da mesa • Roda do mouse aproxima • V ou o botão de câmera vê de cima")
 	else:
-		_hud.set_help("Aponte com o mouse/dedo • Clique e arraste para trás para dar força • Solte para tacar • V troca a câmera")
+		_hud.set_help("Vendo de cima • V ou o botão de câmera para andar em volta da mesa")
+	_hud.set_view_button_visible(_is_watching())
 
 
 # --- personagens -----------------------------------------------------------------
@@ -186,38 +264,28 @@ func _build_match_characters() -> void:
 		var ch := ChibiCharacter.new(_player_looks[i])
 		add_child(ch)
 		_characters.append(ch)
-	_place_waiting_characters()
+	_place_characters()
 
 
-## Quem não está jogando fica em pé ao lado da mesa.
-func _place_waiting_characters() -> void:
+## Todo mundo em pé fora da mesa. Quem está na vez fica atrás da branca
+## (só aparece se for bot ou outra pessoa; na sua vez aparecem só as mãos).
+func _place_characters(angle: float = 0.0) -> void:
 	var spots: Array[Vector3] = [
-		Vector3(-0.6, RoomView.FLOOR_Y, -1.25), Vector3(0.6, RoomView.FLOOR_Y, -1.25),
-		Vector3(-1.9, RoomView.FLOOR_Y, -0.9), Vector3(1.9, RoomView.FLOOR_Y, -0.9),
+		Vector3(-0.6, RoomView.FLOOR_Y, -1.35), Vector3(0.6, RoomView.FLOOR_Y, -1.35),
+		Vector3(-2.0, RoomView.FLOOR_Y, -1.0), Vector3(2.0, RoomView.FLOOR_Y, -1.0),
 	]
 	for i: int in _characters.size():
 		var ch := _characters[i]
-		if i == state.turn_index and phase != Phase.ROLLING:
+		ch.visible = true
+		if i == state.turn_index and phase in [Phase.AIMING, Phase.BOT_THINKING]:
+			ch.position = _stand_position(state.ball(0).pos, angle)
+			ch.face(Vector3(cos(angle), 0, sin(angle)))
+			ch.pose = "aim"
+			ch.visible = phase != Phase.AIMING
 			continue
 		ch.pose = "idle"
-		ch.visible = true
 		ch.position = spots[i % spots.size()]
 		ch.face(-ch.position)
-
-
-func _update_shooter(angle: float) -> void:
-	if _characters.is_empty():
-		return
-	var cue_pos: Vector2 = state.ball(0).pos
-	var ch := _characters[state.turn_index]
-	ch.position = _stand_position(cue_pos, angle)
-	ch.face(Vector3(cos(angle), 0, sin(angle)))
-	ch.pose = "aim"
-	ch.visible = view_mode == "aim"
-	if view_mode == "aim":
-		_set_camera_aim(cue_pos, angle)
-	else:
-		_set_camera_top()
 
 
 # --- fluxo da partida ------------------------------------------------------------
@@ -264,7 +332,6 @@ func _start_match(mode: String, difficulty: int) -> void:
 	_hud.show_game()
 	_hud.set_sides([_player_looks[0], _player_looks[1]], [_side_label(0), _side_label(1)])
 	_hud.set_scores(0, 0)
-	_update_help()
 	_begin_turn()
 
 
@@ -276,6 +343,7 @@ func _back_to_menu() -> void:
 	_table.update_cue(Vector2.ZERO, 0.0, 0.0, false)
 	_hud.show_menu()
 	_build_lobby_characters()
+	_cam_speed = 5.0
 	_set_camera_lobby()
 
 
@@ -314,7 +382,6 @@ func _begin_turn() -> void:
 	_refresh_hud()
 	var p: Dictionary = state.current_player()
 	var cue_pos: Vector2 = state.ball(0).pos
-	_aim.cue_pos = cue_pos
 	# Mira inicial: na saída, reto no triângulo; depois, na bola legal mais próxima
 	var targets := state.legal_targets()
 	var angle: float = 0.0
@@ -325,19 +392,28 @@ func _begin_turn() -> void:
 				best = id
 		angle = (state.ball(best).pos - cue_pos).angle()
 	_aim.angle = angle
-	_place_waiting_characters()
-	_update_shooter(angle)
-	_table.update_cue(cue_pos, angle, 0.0, true)
 	if bool(p["is_bot"]):
 		phase = Phase.BOT_THINKING
 		_aim.enabled = false
 		_hud.set_power_interactive(false)
+		_place_characters(angle)
+		_table.update_cue(cue_pos, angle, 0.0, true, false)
+		_cam_speed = 4.0
+		_apply_watch_camera()
+		_update_help()
 		_run_bot_turn()
 	else:
 		phase = Phase.AIMING
-		_aim.view_mode = view_mode
+		_place_characters(angle)
+		var look: Dictionary = _player_looks[state.turn_index]
+		_table.set_hands_look(look.get("skin", Color(0.96, 0.78, 0.64)), look.get("top", Color(0.1, 0.1, 0.12)))
+		_table.update_cue(cue_pos, angle, 0.0, true, true)
+		_cam_speed = 7.0
+		_set_camera_shot(cue_pos, angle)
 		_aim.enabled = true
 		_hud.set_power_interactive(true)
+		_update_help()
+		_audio.play("turn", 0.5, 0.0)
 
 
 func _run_bot_turn() -> void:
@@ -354,8 +430,8 @@ func _run_bot_turn() -> void:
 	while t < 1.0:
 		t += get_process_delta_time() / 0.9
 		var a: float = lerp_angle(from_angle, to_angle, ease(minf(t, 1.0), -2.0))
-		_table.update_cue(cue_pos, a, 0.0, true)
-		_update_shooter(a)
+		_table.update_cue(cue_pos, a, 0.0, true, false)
+		_place_characters(a)
 		await get_tree().process_frame
 		if phase != Phase.BOT_THINKING:
 			return
@@ -363,7 +439,7 @@ func _run_bot_turn() -> void:
 	while t < 1.0:
 		t += get_process_delta_time() / 0.6
 		var pw: float = float(shot["power"]) * minf(t, 1.0)
-		_table.update_cue(cue_pos, to_angle, pw, true)
+		_table.update_cue(cue_pos, to_angle, pw, true, false)
 		_hud.set_power(pw)
 		await get_tree().process_frame
 		if phase != Phase.BOT_THINKING:
@@ -374,14 +450,15 @@ func _run_bot_turn() -> void:
 
 func _on_aim_changed(angle: float) -> void:
 	if phase == Phase.AIMING:
-		_table.update_cue(state.ball(0).pos, angle, _aim.power, true)
-		_update_shooter(angle)
+		var cue_pos: Vector2 = state.ball(0).pos
+		_table.update_cue(cue_pos, angle, _aim.power, true, true)
+		_set_camera_shot(cue_pos, angle)
 
 
 func _on_power_changed(power: float) -> void:
 	_hud.set_power(power)
 	if phase == Phase.AIMING:
-		_table.update_cue(state.ball(0).pos, _aim.angle, power, true)
+		_table.update_cue(state.ball(0).pos, _aim.angle, power, true, true)
 
 
 func _on_shot_requested(angle: float, power: float) -> void:
@@ -390,19 +467,29 @@ func _on_shot_requested(angle: float, power: float) -> void:
 
 
 func _shoot(angle: float, power: float) -> void:
+	var was_human: bool = phase == Phase.AIMING
 	_aim.enabled = false
 	_hud.set_power_interactive(false)
 	_hud.set_power(0.0)
 	_hud.set_message("")
 	_events.clear()
+	_sounded_events = 0
 	PhysicsStep.strike(state.balls, angle, power)
+	_audio.play("cue", 0.35 + power * 0.65)
 	phase = Phase.ROLLING
-	# Mostra o taco avançando rapidinho e depois some; a câmera sobe para ver a mesa
-	_table.update_cue(state.ball(0).pos, angle, 0.0, true)
-	get_tree().create_timer(0.25).timeout.connect(func() -> void:
+	_update_help()
+	# O taco encosta na bola e some; depois a câmera vai para o modo de assistir
+	_table.update_cue(state.ball(0).pos, angle, 0.0, true, was_human)
+	get_tree().create_timer(0.2).timeout.connect(func() -> void:
 		if phase == Phase.ROLLING:
 			_table.update_cue(Vector2.ZERO, 0.0, 0.0, false)
-			_set_camera_top())
+			_place_characters()
+	)
+	get_tree().create_timer(0.55 if was_human else 0.0).timeout.connect(func() -> void:
+		if phase == Phase.ROLLING:
+			_cam_speed = 3.5
+			_apply_watch_camera()
+	)
 
 
 func _physics_process(_delta: float) -> void:
@@ -410,8 +497,33 @@ func _physics_process(_delta: float) -> void:
 		return
 	var moving: bool = PhysicsStep.tick(state.balls, _events)
 	_table.sync_balls(state.balls)
+	_play_event_sounds()
 	if not moving:
 		_finish_shot()
+
+
+## Toca os sons das colisões novas deste tick (no máximo alguns por vez).
+func _play_event_sounds() -> void:
+	var played: int = 0
+	while _sounded_events < _events.size():
+		var e: Dictionary = _events[_sounded_events]
+		_sounded_events += 1
+		if played >= 3:
+			continue
+		match String(e["type"]):
+			"collision":
+				var s: float = float(e.get("speed", 1.0))
+				if s > 0.05:
+					_audio.play("ball", s / 2.5)
+					played += 1
+			"cushion":
+				var s: float = float(e.get("speed", 1.0))
+				if s > 0.08:
+					_audio.play("cushion", s / 3.0)
+					played += 1
+			"pocket":
+				_audio.play("pocket", 0.9)
+				played += 1
 
 
 func _finish_shot() -> void:
@@ -423,10 +535,15 @@ func _finish_shot() -> void:
 		_table.update_cue(Vector2.ZERO, 0.0, 0.0, false)
 		var winner_side: int = int(result["winner_side"])
 		var winner: String = _side_label(winner_side)
-		var reward: String = _give_rewards(winner_side == 0 and _mode != "local_2p")
+		var won: bool = winner_side == 0 and _mode != "local_2p"
+		_audio.play("win" if (won or _mode == "local_2p") else "foul", 1.0, 0.0)
+		var reward: String = _give_rewards(won)
 		_hud.set_message(result["message"])
 		_hud.show_game_over("%s\n%s venceu!\n%s" % [result["message"], winner, reward])
+		_update_help()
 		return
+	if result["foul"]:
+		_audio.play("foul", 0.7, 0.0)
 	_hud.set_message(result["message"])
 	_begin_turn()
 

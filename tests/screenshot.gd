@@ -18,27 +18,25 @@ func _process(_delta: float) -> bool:
 	match _frame:
 		40:
 			_save("lobby")
-			hud.call("_open_modes")
+			hud.get("_settings").visible = true
 		60:
-			_save("modes")
-			hud.get("_modes").visible = false
+			_save("settings")
+			hud.get("_settings").visible = false
 			hud.call("_open_customize")
 		90:
 			_save("customize")
 			hud.get("_custom").visible = false
 			_main.call("_start_match", "vs_bot", 1)
 		170:
-			var aim: Node = _main.get("_aim")
-			aim.call("set_external_power", 0.6)
-		180:
-			_save("aim_view")
-			_main.call("_toggle_view")
-		250:
-			_save("top_view")
-			_main.call("_toggle_view")
-			_main.call("_shoot", 0.0, 1.0)
+			_main.get("_aim").call("set_external_power", 0.6)
+		200:
+			_save("shot_view")
+			_main.get("_aim").call("release_power")
 		330:
-			_save("break")
+			_save("rolling_top")
+			_main.call("_toggle_view")
+		420:
+			_save("watch_free")
 		1300:
 			_save("later")
 			return true

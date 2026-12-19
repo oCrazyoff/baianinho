@@ -91,7 +91,7 @@ static func _substep(balls: Array[SimBall], events: Array[Dictionary]) -> void:
 				var impulse: float = approach * (1.0 + C.BALL_RESTITUTION) * 0.5
 				a.vel -= normal * impulse
 				b.vel += normal * impulse
-				events.append({"type": "collision", "a": a.id, "b": b.id})
+				events.append({"type": "collision", "a": a.id, "b": b.id, "speed": approach})
 
 	# 3) Tabelas, pontas das caçapas e caçapas
 	for b: SimBall in balls:
@@ -105,29 +105,34 @@ static func _substep(balls: Array[SimBall], events: Array[Dictionary]) -> void:
 static func _collide_cushions(b: SimBall, events: Array[Dictionary]) -> void:
 	var r: float = C.BALL_RADIUS
 	var hit := false
+	var impact: float = 0.0
 	# Tabelas compridas (y = ±HALF_W), com abertura no meio e nos cantos
 	var ax: float = absf(b.pos.x)
 	if ax > C.SIDE_MOUTH and ax < C.HALF_L - C.CORNER_MOUTH:
 		if b.pos.y > C.HALF_W - r and b.vel.y > 0.0:
 			b.pos.y = C.HALF_W - r
+			impact = maxf(impact, absf(b.vel.y))
 			b.vel.y = -b.vel.y * C.CUSHION_RESTITUTION
 			hit = true
 		elif b.pos.y < -C.HALF_W + r and b.vel.y < 0.0:
 			b.pos.y = -C.HALF_W + r
+			impact = maxf(impact, absf(b.vel.y))
 			b.vel.y = -b.vel.y * C.CUSHION_RESTITUTION
 			hit = true
 	# Tabelas curtas (x = ±HALF_L)
 	if absf(b.pos.y) < C.HALF_W - C.CORNER_MOUTH:
 		if b.pos.x > C.HALF_L - r and b.vel.x > 0.0:
 			b.pos.x = C.HALF_L - r
+			impact = maxf(impact, absf(b.vel.x))
 			b.vel.x = -b.vel.x * C.CUSHION_RESTITUTION
 			hit = true
 		elif b.pos.x < -C.HALF_L + r and b.vel.x < 0.0:
 			b.pos.x = -C.HALF_L + r
+			impact = maxf(impact, absf(b.vel.x))
 			b.vel.x = -b.vel.x * C.CUSHION_RESTITUTION
 			hit = true
 	if hit:
-		events.append({"type": "cushion", "ball": b.id})
+		events.append({"type": "cushion", "ball": b.id, "speed": impact})
 
 
 static func _collide_jaws(b: SimBall) -> void:

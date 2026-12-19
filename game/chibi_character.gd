@@ -14,6 +14,7 @@ var pose: String = "idle":
 
 const OUTLINE_COLOR := Color(0.07, 0.04, 0.09)
 const OUTLINE_SIZE: float = 0.0065
+const UPPER_Y: float = 0.25
 
 static var _outline_mat: StandardMaterial3D
 static var _mat_cache: Dictionary = {}
@@ -49,10 +50,10 @@ func _process(delta: float) -> void:
 		return
 	var breath: float = sin(_time * 2.2 + _phase)
 	if pose == "idle":
-		_upper.position.y = 0.30 + breath * 0.006
+		_upper.position.y = UPPER_Y + breath * 0.006
 		_head.rotation.y = sin(_time * 0.6 + _phase) * 0.15
 	else:
-		_upper.position.y = 0.30
+		_upper.position.y = UPPER_Y
 		_head.rotation.y = 0.0
 
 
@@ -166,18 +167,18 @@ func _build() -> void:
 		_sphere(self, 0.065, Vector3(sx * 0.08, 0.06, 0.03), shoe_upper, Vector3(0.85, 0.6, 1.35), 14)
 		_box(self, Vector3(0.05, 0.012, 0.06), Vector3(sx * 0.08, 0.095, 0.06), shoes, false) # cadarço
 		# Calça de moletom com punho
-		_capsule(self, 0.066, 0.3, Vector3(sx * 0.075, 0.24, 0.0), pants)
-		_cyl(self, 0.058, 0.05, Vector3(sx * 0.077, 0.11, 0.0), pants.darkened(0.25))
+		_capsule(self, 0.072, 0.24, Vector3(sx * 0.078, 0.2, 0.0), pants)
+		_cyl(self, 0.062, 0.045, Vector3(sx * 0.078, 0.105, 0.0), pants.darkened(0.25))
 
 	# Parte de cima (inclina na pose de mira)
 	_upper = Node3D.new()
-	_upper.position = Vector3(0, 0.30, 0)
+	_upper.position = Vector3(0, UPPER_Y, 0)
 	add_child(_upper)
 
-	var torso := _capsule(_upper, 0.16, 0.44, Vector3(0, 0.2, 0), top)
-	torso.scale = Vector3(1.0, 1.0, 0.85)
+	var torso := _capsule(_upper, 0.175, 0.44, Vector3(0, 0.2, 0), top)
+	torso.scale = Vector3(1.0, 1.0, 0.88)
 	_cyl(_upper, 0.15, 0.045, Vector3(0, 0.02, 0), top.darkened(0.2)) # barra do moletom
-	_box(_upper, Vector3(0.19, 0.075, 0.03), Vector3(0, 0.1, 0.128), top.darkened(0.12)) # bolso canguru
+	_box(_upper, Vector3(0.19, 0.075, 0.03), Vector3(0, 0.1, 0.145), top.darkened(0.12)) # bolso canguru
 	# Gola de capuz em volta do pescoço + capuz nas costas
 	var collar := MeshInstance3D.new()
 	var torus := TorusMesh.new()
@@ -194,11 +195,11 @@ func _build() -> void:
 	# Cordões do capuz
 	var string_col := Color(0.92, 0.9, 0.88) if top.v < 0.5 else Color(0.2, 0.2, 0.22)
 	for sx: float in [-1.0, 1.0]:
-		_capsule(_upper, 0.008, 0.1, Vector3(sx * 0.035, 0.33, 0.135), string_col, false)
+		_capsule(_upper, 0.008, 0.1, Vector3(sx * 0.035, 0.33, 0.152), string_col, false)
 	# Logo no peito (coroa)
 	if look.get("logo", true):
 		var logo := Node3D.new()
-		logo.position = Vector3(0, 0.26, 0.137)
+		logo.position = Vector3(0, 0.26, 0.158)
 		_upper.add_child(logo)
 		_box(logo, Vector3(0.085, 0.022, 0.01), Vector3(0, 0, 0), accent, false)
 		for i: int in 3:
@@ -331,7 +332,7 @@ func _apply_pose() -> void:
 	if _upper == null:
 		return
 	if pose == "aim":
-		_upper.rotation.x = 0.75
+		_upper.rotation.x = 0.5
 		_arm_l.rotation = Vector3(-1.35, 0.0, 0.25)
 		_arm_r.rotation = Vector3(-0.6, 0.0, -0.1)
 		_head.rotation.x = -0.55

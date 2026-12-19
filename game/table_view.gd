@@ -120,37 +120,126 @@ func _disc(pos: Vector3, radius: float, height: float, color: Color) -> void:
 	add_child(mi)
 
 
+const CUE_LENGTH: float = 1.45
+
+var _hands: Node3D
+var _bridge_hand: Node3D
+var _grip_hand: Node3D
+
+
+func _cyl_mesh(top_r: float, bottom_r: float, height: float, color: Color, roughness: float = 0.5) -> MeshInstance3D:
+	var mi := MeshInstance3D.new()
+	var cyl := CylinderMesh.new()
+	cyl.height = height
+	cyl.bottom_radius = bottom_r
+	cyl.top_radius = top_r
+	cyl.radial_segments = 14
+	var mat := StandardMaterial3D.new()
+	mat.albedo_color = color
+	mat.roughness = roughness
+	cyl.material = mat
+	mi.mesh = cyl
+	return mi
+
+
 func _build_cue() -> void:
 	cue_stick = Node3D.new()
 	add_child(cue_stick)
-	var mi := MeshInstance3D.new()
-	var cyl := CylinderMesh.new()
-	cyl.height = 1.45
-	cyl.bottom_radius = 0.0065 # ponta (perto da bola)
-	cyl.top_radius = 0.014 # cabo
-	cyl.radial_segments = 12
-	var mat := StandardMaterial3D.new()
-	mat.albedo_color = Color(0.8, 0.6, 0.35)
-	cyl.material = mat
-	mi.mesh = cyl
-	mi.name = "Mesh"
-	cue_stick.add_child(mi)
+	# Taco em 3 partes: ponteira azul, madeira clara e cabo escuro
+	var shaft := _cyl_mesh(0.0115, 0.0062, CUE_LENGTH * 0.62, Color(0.86, 0.68, 0.42))
+	shaft.position.y = -CUE_LENGTH * 0.5 + CUE_LENGTH * 0.31
+	cue_stick.add_child(shaft)
+	var butt := _cyl_mesh(0.0145, 0.0115, CUE_LENGTH * 0.38, Color(0.18, 0.08, 0.05), 0.35)
+	butt.position.y = CUE_LENGTH * 0.5 - CUE_LENGTH * 0.19
+	cue_stick.add_child(butt)
+	var tip := _cyl_mesh(0.0062, 0.0062, 0.012, Color(0.2, 0.45, 0.85))
+	tip.position.y = -CUE_LENGTH * 0.5 + 0.006
+	cue_stick.add_child(tip)
+	var ring := _cyl_mesh(0.0118, 0.0118, 0.02, Color(0.95, 0.75, 0.3), 0.3)
+	ring.position.y = CUE_LENGTH * 0.5 - CUE_LENGTH * 0.38
+	cue_stick.add_child(ring)
 	cue_stick.visible = false
+
+	# Mãos (aparecem só na câmera da sua tacada)
+	_hands = Node3D.new()
+	add_child(_hands)
+	_bridge_hand = Node3D.new()
+	_hands.add_child(_bridge_hand)
+	_grip_hand = Node3D.new()
+	cue_stick.add_child(_grip_hand)
+	_grip_hand.position.y = -CUE_LENGTH * 0.5 + 0.95
+	_grip_hand.visible = false # fica atrás da câmera da tacada
+	set_hands_look(Color(0.96, 0.78, 0.64), Color(0.1, 0.1, 0.12))
+	_hands.visible = false
+
+
+## Monta as mãos com a cor da pele e da manga do personagem.
+func set_hands_look(skin: Color, sleeve: Color) -> void:
+	for n: Node in _bridge_hand.get_children() + _grip_hand.get_children():
+		n.queue_free()
+	# Mão de apoio: espalmada na mesa, com o taco passando por cima
+	var palm := _hand_sphere(skin, 0.042, Vector3(1.2, 0.55, 1.0))
+	palm.position = Vector3(0.03, 0.02, 0)
+	_bridge_hand.add_child(palm)
+	for i: int in 4:
+		var f := _hand_sphere(skin, 0.014, Vector3(1.0, 0.8, 2.2))
+		f.position = Vector3((i - 1.5) * 0.02, 0.012, 0.045)
+		_bridge_hand.add_child(f)
+	# Braço vem de trás e da esquerda (sem tampar o taco)
+	var arm_dir := Vector3(0.5, 0.2, -0.84).normalized()
+	var sleeve_b := _cyl_mesh(0.03, 0.036, 0.22, sleeve, 0.9)
+	var y_axis: Vector3 = arm_dir
+	var x_axis: Vector3 = y_axis.cross(Vector3.FORWARD).normalized()
+	sleeve_b.basis = Basis(x_axis, y_axis, x_axis.cross(y_axis))
+	sleeve_b.position = Vector3(0.04, 0.025, 0) + arm_dir * 0.14
+	_bridge_hand.add_child(sleeve_b)
+	var wrist := _hand_sphere(skin, 0.03, Vector3.ONE)
+	wrist.position = arm_dir * 0.03 + Vector3(0.04, 0.02, 0)
+	_bridge_hand.add_child(wrist)
+	# Mão do taco: fechada em volta do cabo
+	var fist := _hand_sphere(skin, 0.035, Vector3(1.1, 1.3, 1.1))
+	_grip_hand.add_child(fist)
+	var sleeve_g := _cyl_mesh(0.042, 0.047, 0.34, sleeve, 0.9)
+	sleeve_g.position = Vector3(0.0, 0.05, -0.17)
+	sleeve_g.rotation.x = 1.3
+	_grip_hand.add_child(sleeve_g)
+
+
+func _hand_sphere(color: Color, radius: float, scale_v: Vector3) -> MeshInstance3D:
+	var mi := MeshInstance3D.new()
+	var s := SphereMesh.new()
+	s.radius = radius
+	s.height = radius * 2.0
+	s.radial_segments = 12
+	s.rings = 6
+	var mat := StandardMaterial3D.new()
+	mat.albedo_color = color
+	mat.diffuse_mode = BaseMaterial3D.DIFFUSE_TOON
+	s.material = mat
+	mi.mesh = s
+	mi.scale = scale_v
+	return mi
 
 
 ## Posiciona o taco atrás da branca, puxado para trás conforme a força.
-func update_cue(cue_pos: Vector2, angle: float, power: float, show: bool) -> void:
+## `hands` mostra as mãos do jogador (câmera da tacada).
+func update_cue(cue_pos: Vector2, angle: float, power: float, show: bool, hands: bool = false) -> void:
 	cue_stick.visible = show
+	_hands.visible = show and hands
 	if not show:
 		return
 	var dir := Vector3(cos(angle), 0.0, sin(angle))
 	var back: Vector3 = (-dir + Vector3(0, 0.08, 0)).normalized()
 	var x_axis: Vector3 = Vector3.UP.cross(back).normalized()
 	var z_axis: Vector3 = x_axis.cross(back).normalized()
-	var mesh: MeshInstance3D = cue_stick.get_node("Mesh")
-	var length: float = (mesh.mesh as CylinderMesh).height
 	var pull: float = 0.015 + power * 0.25
-	cue_stick.transform = Transform3D(Basis(x_axis, back, z_axis), to_world(cue_pos) + back * (C.BALL_RADIUS + pull + length * 0.5))
+	cue_stick.transform = Transform3D(Basis(x_axis, back, z_axis), to_world(cue_pos) + back * (C.BALL_RADIUS + pull + CUE_LENGTH * 0.5))
+	# Mão de apoio fica parada na mesa, um pouco atrás da bola
+	var flat_back := -dir
+	_bridge_hand.position = to_world(cue_pos, 0.0) + flat_back * 0.2 + Vector3(0, 0.0, 0)
+	_bridge_hand.basis = Basis.looking_at(-dir, Vector3.UP)
+	# A mão do taco gira junto com ele; a manga aponta para trás
+	_grip_hand.basis = Basis(Vector3.RIGHT, 0.0)
 
 
 func sync_balls(balls: Array[SimBall]) -> void:

@@ -1,85 +1,75 @@
 class_name AimController
 extends Node
-## Camada de input: transforma mouse/touch/teclado em intenção de tacada.
+## Camada de input da tacada: transforma mouse/touch/teclado em intenção de tacada.
 ## Nenhuma lógica de jogo lê input direto, só os sinais daqui.
 ##
-## Padrão SEM linha guia. Duas câmeras:
-##  - "aim" (atrás do personagem): arrastar para os lados gira o taco.
-##  - "top" (de cima): o ponteiro aponta o taco; clicar e arrastar PARA TRÁS dá força.
-## Nas duas, a barra de força da direita também funciona: arraste para baixo e solte.
-## Setas giram a mira fino (Shift = mais fino). Botão direito/Esc cancela.
+## Padrão SEM linha guia. Na sua vez a câmera fica atrás do taco:
+##  - Arrastar para os LADOS gira o taco (Shift = mais fino).
+##  - Arrastar para BAIXO puxa o taco (força); soltar dá a tacada.
+##    A direção é decidida nos primeiros pixels do arraste.
+##  - A barra da direita também dá força: puxe para baixo e solte.
+##  - Setas giram a mira fino. Botão direito/Esc cancela a força.
 
 signal aim_changed(angle: float)
 signal power_changed(power: float)
 signal shot_requested(angle: float, power: float)
 
 const C = preload("res://simulation/constants.gd")
-## Distância (em metros na mesa) de arraste para chegar a 100% de força na visão de cima.
-const FULL_POWER_DRAG: float = 0.45
-## Radianos por pixel ao arrastar para os lados na visão do taco.
-const ROTATE_SENSITIVITY: float = 0.0035
+## Radianos por pixel ao arrastar para os lados.
+const ROTATE_SENSITIVITY: float = 0.0025
+## Pixels arrastando para baixo para chegar a 100% de força.
+const FULL_POWER_PIXELS: float = 320.0
+const DECIDE_PIXELS: float = 10.0
 
 var enabled: bool = false:
 	set(v):
 		enabled = v
 		if not v:
 			_cancel()
-var camera: Camera3D
-var view_mode: String = "aim"
-var cue_pos: Vector2 = Vector2.ZERO
 var angle: float = 0.0
 var power: float = 0.0
 
-var _dragging: bool = false
-var _rotating: bool = false
-var _drag_start: Vector2 = Vector2.ZERO
+enum Drag { NONE, UNDECIDED, ROTATE, POWER }
+var _drag: int = Drag.NONE
+var _drag_total: Vector2 = Vector2.ZERO
 
 
 func _unhandled_input(event: InputEvent) -> void:
-	if not enabled or camera == null:
+	if not enabled:
 		return
-	if event is InputEventMouseMotion:
-		var mm := event as InputEventMouseMotion
-		if view_mode == "aim":
-			if _rotating:
-				var k: float = 0.25 if Input.is_key_pressed(KEY_SHIFT) else 1.0
-				_set_angle(angle + mm.relative.x * ROTATE_SENSITIVITY * k)
-			return
-		var p: Variant = _to_table(mm.position)
-		if p == null:
-			return
-		if _dragging:
-			_update_power(p)
-		else:
-			_aim_at(p)
-	elif event is InputEventMouseButton:
+	if event is InputEventMouseButton:
 		var mb := event as InputEventMouseButton
 		if mb.button_index == MOUSE_BUTTON_LEFT:
-			if view_mode == "aim":
-				_rotating = mb.pressed
-				return
-			var p: Variant = _to_table(mb.position)
-			if mb.pressed and p != null:
-				_aim_at(p)
-				_dragging = true
-				_drag_start = p
-				_set_power(0.0)
-			elif not mb.pressed and _dragging:
-				_dragging = false
-				release_power()
+			if mb.pressed:
+				_drag = Drag.UNDECIDED
+				_drag_total = Vector2.ZERO
+			else:
+				if _drag == Drag.POWER:
+					release_power()
+				_drag = Drag.NONE
 		elif mb.button_index == MOUSE_BUTTON_RIGHT and mb.pressed:
 			_cancel()
+	elif event is InputEventMouseMotion and _drag != Drag.NONE:
+		var rel: Vector2 = (event as InputEventMouseMotion).relative
+		_drag_total += rel
+		if _drag == Drag.UNDECIDED and _drag_total.length() >= DECIDE_PIXELS:
+			_drag = Drag.POWER if _drag_total.y > absf(_drag_total.x) else Drag.ROTATE
+		if _drag == Drag.ROTATE:
+			var k: float = 0.25 if Input.is_key_pressed(KEY_SHIFT) else 1.0
+			_set_angle(angle + rel.x * ROTATE_SENSITIVITY * k)
+		elif _drag == Drag.POWER:
+			_set_power(clampf(_drag_total.y / FULL_POWER_PIXELS, 0.0, 1.0))
 	elif event is InputEventKey and event.pressed:
 		if (event as InputEventKey).keycode == KEY_ESCAPE:
 			_cancel()
 
 
 func _process(delta: float) -> void:
-	if not enabled or _dragging:
+	if not enabled or _drag == Drag.POWER:
 		return
 	var turn: float = Input.get_axis("ui_left", "ui_right")
 	if turn != 0.0:
-		var speed: float = 0.15 if Input.is_key_pressed(KEY_SHIFT) else 0.8
+		var speed: float = 0.08 if Input.is_key_pressed(KEY_SHIFT) else 0.5
 		_set_angle(angle + turn * speed * delta)
 
 
@@ -89,7 +79,7 @@ func set_external_power(p: float) -> void:
 		_set_power(p)
 
 
-## Solta a tacada com a força atual (barra lateral ou arraste).
+## Solta a tacada com a força atual.
 func release_power() -> void:
 	if not enabled:
 		return
@@ -106,34 +96,11 @@ func _set_angle(a: float) -> void:
 	aim_changed.emit(angle)
 
 
-func _aim_at(p: Vector2) -> void:
-	if p.distance_to(cue_pos) < 0.001:
-		return
-	_set_angle((p - cue_pos).angle())
-
-
-func _update_power(p: Vector2) -> void:
-	var pull: float = -(p - _drag_start).dot(Vector2.from_angle(angle))
-	_set_power(clampf(pull / FULL_POWER_DRAG, 0.0, 1.0))
-
-
 func _set_power(v: float) -> void:
 	power = v
 	power_changed.emit(power)
 
 
 func _cancel() -> void:
-	_dragging = false
-	_rotating = false
+	_drag = Drag.NONE
 	_set_power(0.0)
-
-
-## Projeta um ponto da tela no plano da mesa (altura do centro das bolas).
-func _to_table(screen_pos: Vector2) -> Variant:
-	var origin: Vector3 = camera.project_ray_origin(screen_pos)
-	var normal: Vector3 = camera.project_ray_normal(screen_pos)
-	var hit: Variant = Plane(Vector3.UP, C.BALL_RADIUS).intersects_ray(origin, normal)
-	if hit == null:
-		return null
-	var h: Vector3 = hit
-	return Vector2(h.x, h.z)

@@ -8,6 +8,11 @@ O projeto segue [versionamento semântico](https://semver.org/lang/pt-BR/) e fic
 
 ## [Não lançado]
 
+## [0.2.1] - 2026-12-19
+
+### Corrigido
+- Build da Web falhava no GitHub Actions por exigir compressão de textura ETC2/ASTC. Agora as Releases saem com Web, Windows e Linux.
+
 ## [0.2.0] - 2026-12-19
 
 Visual novo seguindo a arte de referência (`docs/concept/art_direction.png`).

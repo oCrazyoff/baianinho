@@ -24,6 +24,12 @@ func _initialize() -> void:
 	_run("bot difícil encaçapa tacada simples", _test_bot_easy_shot)
 	_run("2v2 alterna os lados A1 B1 A2 B2", _test_2v2_turn_order)
 	_run("partida bot x bot chega ao fim", _test_bot_match_ends)
+	_run("bola deslizando passa a rolar a 5/7 da velocidade", _test_slide_to_roll)
+	_run("tacada no meio de frente: branca para (stop)", _test_stop_shot)
+	_run("efeito embaixo: branca volta (puxe)", _test_draw_shot)
+	_run("efeito em cima: branca segue", _test_follow_shot)
+	_run("efeito lateral muda a saída da tabela", _test_side_spin_cushion)
+	_run("curva de força tem inversa", _test_power_curve)
 
 	var summary := "%d passaram, %d falharam" % [_passed, _failed]
 	_log.append(summary)
@@ -254,3 +260,74 @@ func _test_bot_match_ends() -> String:
 			print("  partida terminou em %d tacadas (%d ms), lado %d venceu" % [s.shot_count, Time.get_ticks_msec() - start, s.winner_side])
 			return ""
 	return "não terminou em 150 tacadas"
+
+
+## Branca a 0.4 m da bola 1, tacada reta com o efeito dado.
+## Retorna a branca depois de `ticks` (antes da bola 1 voltar da tabela).
+func _straight_shot(spin_y: float, power: float = 0.35, ticks: int = C.MAX_SIM_TICKS) -> SimBall:
+	var balls: Array[SimBall] = [SimBall.new(0, Vector2(-0.4, 0.0)), SimBall.new(1, Vector2(0.0, 0.0))]
+	PhysicsStep.strike(balls, 0.0, power, Vector2(0.0, spin_y))
+	var events: Array[Dictionary] = []
+	for i: int in ticks:
+		if not PhysicsStep.tick(balls, events):
+			break
+	return balls[0]
+
+
+func _test_slide_to_roll() -> String:
+	var balls: Array[SimBall] = [SimBall.new(0, Vector2(-0.8, 0.0))]
+	PhysicsStep.strike(balls, 0.0, 0.4)
+	var v0: float = balls[0].vel.length()
+	var events: Array[Dictionary] = []
+	for i: int in 60:
+		PhysicsStep.tick(balls, events)
+		if balls[0].spin.is_equal_approx(balls[0].vel):
+			var ratio: float = balls[0].vel.length() / v0
+			if absf(ratio - 5.0 / 7.0) > 0.03:
+				return "rolou a %.2f da velocidade (esperado ~0.71)" % ratio
+			return ""
+	return "não começou a rolar em 0.5 s"
+
+
+func _test_stop_shot() -> String:
+	var cue := _straight_shot(0.0, 0.6, 60)
+	# Bate em x = -2R; deve parar perto daí
+	if absf(cue.pos.x - (-C.BALL_RADIUS * 2.0)) > C.BALL_RADIUS * 3.0:
+		return "branca parou em x=%.3f, longe do ponto da batida" % cue.pos.x
+	return ""
+
+
+func _test_draw_shot() -> String:
+	var cue := _straight_shot(-1.0, 0.6, 60)
+	if cue.pos.x > -0.1:
+		return "branca não voltou (x=%.3f)" % cue.pos.x
+	return ""
+
+
+func _test_follow_shot() -> String:
+	var cue := _straight_shot(1.0, 0.6, 60)
+	if cue.pos.x < 0.05:
+		return "branca não seguiu (x=%.3f)" % cue.pos.x
+	return ""
+
+
+func _test_side_spin_cushion() -> String:
+	# Tacada reta na tabela da direita, com efeito à direita e à esquerda
+	var ends: Array[float] = []
+	for side: float in [1.0, -1.0]:
+		var balls: Array[SimBall] = [SimBall.new(0, Vector2(0.6, 0.0))]
+		PhysicsStep.strike(balls, 0.0, 0.4, Vector2(side, 0.0))
+		PhysicsStep.simulate_to_rest(balls)
+		ends.append(balls[0].pos.y)
+	# Indo para +x, a direita do jogador é +y; volta para a direita dele
+	if not (ends[0] > 0.03 and ends[1] < -0.03):
+		return "saídas y=%.3f (direita) e y=%.3f (esquerda)" % [ends[0], ends[1]]
+	return ""
+
+
+func _test_power_curve() -> String:
+	for p: float in [0.1, 0.33, 0.5, 0.9]:
+		var back: float = PhysicsStep.power_for_speed(PhysicsStep.speed_for_power(p))
+		if absf(back - p) > 0.001:
+			return "p=%.2f voltou %.4f" % [p, back]
+	return ""

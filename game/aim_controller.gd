@@ -85,7 +85,7 @@ func release_power() -> void:
 		return
 	if power >= C.MIN_POWER:
 		var final_power := power
-		_set_power(0.0)
+		power = 0.0
 		shot_requested.emit(angle, final_power)
 	else:
 		_set_power(0.0)

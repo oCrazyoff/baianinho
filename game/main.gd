@@ -9,11 +9,11 @@ extends Node3D
 
 const C = preload("res://simulation/constants.gd")
 
-enum Phase { MENU, AIMING, BOT_THINKING, ROLLING, GAME_OVER }
+enum Phase { MENU, AIMING, BOT_THINKING, STRIKING, ROLLING, GAME_OVER }
 
 const TABLE_EDGE_X: float = C.HALF_L + 0.19
 const TABLE_EDGE_Z: float = C.HALF_W + 0.19
-const STAND_GAP: float = 0.42 # distância do personagem até a borda da mesa
+const STAND_GAP: float = 0.3 # distância do personagem até a borda da mesa
 
 var phase: int = Phase.MENU
 var state: MatchState
@@ -35,6 +35,10 @@ var _audio: GameAudio
 var _camera: Camera3D
 var _cam_target: Transform3D
 var _cam_speed: float = 5.0
+var _cam_smoothed: Transform3D
+var _shake: float = 0.0
+var _spin: Vector2 = Vector2.ZERO
+var _human_striking: bool = false
 var _characters: Array[ChibiCharacter] = []
 var _lobby_characters: Array[ChibiCharacter] = []
 
@@ -71,9 +75,11 @@ func _ready() -> void:
 	_hud.power_drag.connect(func(p: float) -> void: _aim.set_external_power(p))
 	_hud.power_release.connect(func(_p: float) -> void: _aim.release_power())
 	_hud.profile_changed.connect(_build_lobby_characters)
+	_hud.spin_changed.connect(_on_spin_changed)
 	state = MatchState.create([{"name": "", "side": 0, "is_bot": false, "difficulty": 0}])
 	_table.sync_balls(state.balls)
 	_back_to_menu()
+	_cam_smoothed = _cam_target
 	_camera.transform = _cam_target
 
 
@@ -108,8 +114,14 @@ func _process(delta: float) -> void:
 		_update_orbit_keys(delta)
 		_set_camera_free()
 	var t: float = 1.0 - exp(-delta * _cam_speed)
-	_camera.transform = _camera.transform.interpolate_with(_cam_target, t)
-	if phase in [Phase.AIMING, Phase.BOT_THINKING, Phase.ROLLING]:
+	_cam_smoothed = _cam_smoothed.interpolate_with(_cam_target, t)
+	var tr: Transform3D = _cam_smoothed
+	# Tremidinha da câmera nas batidas fortes (só visual)
+	if _shake > 0.0003:
+		tr.origin += Vector3(randf_range(-1, 1), randf_range(-1, 1), randf_range(-1, 1)) * _shake
+		_shake *= exp(-delta * 14.0)
+	_camera.transform = tr
+	if phase in [Phase.AIMING, Phase.BOT_THINKING, Phase.STRIKING, Phase.ROLLING]:
 		_match_time += delta
 		_hud.set_timer(_match_time)
 
@@ -160,7 +172,7 @@ func _is_my_turn() -> bool:
 
 ## Você está assistindo (não é sua tacada)?
 func _is_watching() -> bool:
-	return phase in [Phase.BOT_THINKING, Phase.ROLLING, Phase.GAME_OVER]
+	return phase in [Phase.BOT_THINKING, Phase.ROLLING, Phase.GAME_OVER] or (phase == Phase.STRIKING and not _human_striking)
 
 
 func _look_transform(pos: Vector3, target: Vector3) -> Transform3D:
@@ -181,7 +193,7 @@ func _set_camera_free() -> void:
 
 
 func _set_camera_lobby() -> void:
-	_cam_target = _look_transform(Vector3(-0.75, 0.3, 4.0), Vector3(0.35, -0.3, 1.3))
+	_cam_target = _look_transform(Vector3(-0.75, 0.55, 4.0), Vector3(0.35, -0.05, 1.3))
 	_room.set_lamps_visible(true)
 
 
@@ -339,6 +351,7 @@ func _back_to_menu() -> void:
 	phase = Phase.MENU
 	_aim.enabled = false
 	_hud.set_power_interactive(false)
+	_hud.set_spin_visible(false)
 	_clear_characters(_characters)
 	_table.update_cue(Vector2.ZERO, 0.0, 0.0, false)
 	_hud.show_menu()
@@ -392,10 +405,13 @@ func _begin_turn() -> void:
 				best = id
 		angle = (state.ball(best).pos - cue_pos).angle()
 	_aim.angle = angle
+	_spin = Vector2.ZERO
+	_table.cue_spin = Vector2.ZERO
 	if bool(p["is_bot"]):
 		phase = Phase.BOT_THINKING
 		_aim.enabled = false
 		_hud.set_power_interactive(false)
+		_hud.set_spin_visible(false, true)
 		_place_characters(angle)
 		_table.update_cue(cue_pos, angle, 0.0, true, false)
 		_cam_speed = 4.0
@@ -408,17 +424,18 @@ func _begin_turn() -> void:
 		var look: Dictionary = _player_looks[state.turn_index]
 		_table.set_hands_look(look.get("skin", Color(0.96, 0.78, 0.64)), look.get("top", Color(0.1, 0.1, 0.12)))
 		_table.update_cue(cue_pos, angle, 0.0, true, true)
-		_cam_speed = 7.0
+		_cam_speed = 6.0
 		_set_camera_shot(cue_pos, angle)
 		_aim.enabled = true
 		_hud.set_power_interactive(true)
+		_hud.set_spin_visible(true, true)
 		_update_help()
 		_audio.play("turn", 0.5, 0.0)
 
 
 func _run_bot_turn() -> void:
 	var cue_pos: Vector2 = state.ball(0).pos
-	await get_tree().create_timer(0.7).timeout
+	await get_tree().create_timer(0.45).timeout
 	if phase != Phase.BOT_THINKING:
 		return
 	var difficulty: int = int(state.current_player()["difficulty"])
@@ -428,7 +445,7 @@ func _run_bot_turn() -> void:
 	var to_angle: float = float(shot["angle"])
 	var t: float = 0.0
 	while t < 1.0:
-		t += get_process_delta_time() / 0.9
+		t += get_process_delta_time() / 0.7
 		var a: float = lerp_angle(from_angle, to_angle, ease(minf(t, 1.0), -2.0))
 		_table.update_cue(cue_pos, a, 0.0, true, false)
 		_place_characters(a)
@@ -437,8 +454,8 @@ func _run_bot_turn() -> void:
 			return
 	t = 0.0
 	while t < 1.0:
-		t += get_process_delta_time() / 0.6
-		var pw: float = float(shot["power"]) * minf(t, 1.0)
+		t += get_process_delta_time() / 0.5
+		var pw: float = float(shot["power"]) * ease(minf(t, 1.0), 0.6)
 		_table.update_cue(cue_pos, to_angle, pw, true, false)
 		_hud.set_power(pw)
 		await get_tree().process_frame
@@ -452,6 +469,7 @@ func _on_aim_changed(angle: float) -> void:
 	if phase == Phase.AIMING:
 		var cue_pos: Vector2 = state.ball(0).pos
 		_table.update_cue(cue_pos, angle, _aim.power, true, true)
+		_cam_speed = 18.0 # mirando: a câmera acompanha o taco sem atraso
 		_set_camera_shot(cue_pos, angle)
 
 
@@ -461,42 +479,81 @@ func _on_power_changed(power: float) -> void:
 		_table.update_cue(state.ball(0).pos, _aim.angle, power, true, true)
 
 
+func _on_spin_changed(spin: Vector2) -> void:
+	if phase != Phase.AIMING:
+		return
+	_spin = spin
+	_table.cue_spin = spin
+	_table.update_cue(state.ball(0).pos, _aim.angle, _aim.power, true, true)
+
+
 func _on_shot_requested(angle: float, power: float) -> void:
 	if phase == Phase.AIMING:
 		_shoot(angle, power)
 
 
+## Tacada: o taco vai para frente acelerando, bate na branca (aí a física
+## começa) e acompanha um pouquinho antes de sumir.
 func _shoot(angle: float, power: float) -> void:
-	var was_human: bool = phase == Phase.AIMING
+	_human_striking = phase == Phase.AIMING
+	var hands: bool = _human_striking
+	phase = Phase.STRIKING
 	_aim.enabled = false
 	_hud.set_power_interactive(false)
-	_hud.set_power(0.0)
+	_hud.set_spin_visible(false)
 	_hud.set_message("")
+	var cue_pos: Vector2 = state.ball(0).pos
+	var duration: float = lerpf(0.22, 0.1, power)
+	var t: float = 0.0
+	while t < 1.0:
+		t = minf(t + get_process_delta_time() / duration, 1.0)
+		var pw: float = power * (1.0 - t * t)
+		_table.update_cue(cue_pos, angle, pw, true, hands)
+		_hud.set_power(pw)
+		await get_tree().process_frame
+		if phase != Phase.STRIKING:
+			return
 	_events.clear()
 	_sounded_events = 0
-	PhysicsStep.strike(state.balls, angle, power)
+	PhysicsStep.strike(state.balls, angle, power, _spin)
 	_audio.play("cue", 0.35 + power * 0.65)
+	_shake = maxf(_shake, 0.001 + power * power * 0.006)
 	phase = Phase.ROLLING
 	_update_help()
-	# O taco encosta na bola e some; depois a câmera vai para o modo de assistir
-	_table.update_cue(state.ball(0).pos, angle, 0.0, true, was_human)
-	get_tree().create_timer(0.2).timeout.connect(func() -> void:
-		if phase == Phase.ROLLING:
-			_table.update_cue(Vector2.ZERO, 0.0, 0.0, false)
-			_place_characters()
-	)
-	get_tree().create_timer(0.55 if was_human else 0.0).timeout.connect(func() -> void:
-		if phase == Phase.ROLLING:
-			_cam_speed = 3.5
-			_apply_watch_camera()
-	)
+	_follow_through(cue_pos, angle, power, hands)
+	if _human_striking:
+		# Fica um instante atrás do taco vendo a branca sair, depois sobe
+		get_tree().create_timer(0.5).timeout.connect(func() -> void:
+			if phase == Phase.ROLLING:
+				_cam_speed = 2.6
+				_apply_watch_camera()
+				_update_help())
+
+
+## O taco continua um pouco depois da batida (sem atravessar a branca).
+func _follow_through(cue_pos: Vector2, angle: float, power: float, hands: bool) -> void:
+	var dir: Vector2 = Vector2.from_angle(angle)
+	var reach: float = -(0.03 + power * 0.12) / 0.25
+	var t: float = 0.0
+	while t < 1.0:
+		t = minf(t + get_process_delta_time() / 0.14, 1.0)
+		var ball_ahead: float = (state.ball(0).pos - cue_pos).dot(dir)
+		var limit: float = (-ball_ahead + 0.004 - 0.012) / 0.25
+		_table.update_cue(cue_pos, angle, maxf(reach * ease(t, 0.5), limit), true, hands)
+		await get_tree().process_frame
+		if phase != Phase.ROLLING:
+			return
+	await get_tree().create_timer(0.3).timeout
+	if phase == Phase.ROLLING:
+		_table.update_cue(Vector2.ZERO, 0.0, 0.0, false)
+		_place_characters()
 
 
 func _physics_process(_delta: float) -> void:
 	if phase != Phase.ROLLING:
 		return
 	var moving: bool = PhysicsStep.tick(state.balls, _events)
-	_table.sync_balls(state.balls)
+	_table.sync_balls(state.balls, C.TICK_DT)
 	_play_event_sounds()
 	if not moving:
 		_finish_shot()
@@ -516,6 +573,8 @@ func _play_event_sounds() -> void:
 				if s > 0.05:
 					_audio.play("ball", s / 2.5)
 					played += 1
+					if s > 1.5:
+						_shake = maxf(_shake, minf(s * 0.0008, 0.003))
 			"cushion":
 				var s: float = float(e.get("speed", 1.0))
 				if s > 0.08:
@@ -523,6 +582,7 @@ func _play_event_sounds() -> void:
 					played += 1
 			"pocket":
 				_audio.play("pocket", 0.9)
+				_shake = maxf(_shake, 0.0025)
 				played += 1
 
 

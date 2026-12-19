@@ -27,6 +27,9 @@ func _process(_delta: float) -> bool:
 			_save("customize")
 			hud.get("_custom").visible = false
 			_main.call("_start_match", "vs_bot", 1)
+		165:
+			_main.call("_on_spin_changed", Vector2(0.35, -0.6))
+			_main.get("_hud").get("_spin_picker").set("spin", Vector2(0.35, -0.6))
 		170:
 			_main.get("_aim").call("set_external_power", 0.6)
 		200:

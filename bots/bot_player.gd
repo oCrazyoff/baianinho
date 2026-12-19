@@ -121,12 +121,38 @@ static func _safety_shot(state: MatchState) -> Dictionary:
 
 
 ## Força necessária para levar a bola alvo até a caçapa, com folga.
+## Usa o mesmo modelo da física: a bola desliza, depois rola.
 static func _power_for(d1: float, d2: float, cut: float) -> float:
-	var decel: float = C.ROLLING_DECEL + C.LINEAR_DAMPING * 1.5
-	var v_obj: float = sqrt(2.0 * decel * (d2 + 0.15))
+	var v_obj: float = _speed_to_cover(d2 + 0.05, 0.3)
 	var v_cue_at_contact: float = v_obj / maxf(cos(cut), 0.25) / ((1.0 + C.BALL_RESTITUTION) * 0.5)
-	var v_cue: float = sqrt(v_cue_at_contact * v_cue_at_contact + 2.0 * decel * d1)
-	return clampf(v_cue * 1.15 / C.MAX_SHOT_SPEED, 0.12, 1.0)
+	var v_cue: float = _speed_to_cover(d1, v_cue_at_contact)
+	return clampf(PhysicsStep.power_for_speed(v_cue * 1.08), 0.08, 1.0)
+
+
+## Distância que uma bola recém-batida (deslizando) anda até cair para a velocidade `w`.
+static func _distance_until(v0: float, w: float) -> float:
+	var d: float = C.SLIDE_DECEL
+	var v_roll: float = v0 * 5.0 / 7.0
+	if w >= v_roll:
+		return maxf(v0 * v0 - w * w, 0.0) / (2.0 * d)
+	var slide: float = v0 * v0 / d * (1.0 / 3.5 - 0.5 / 12.25)
+	var a: float = C.ROLLING_DECEL
+	var b: float = C.LINEAR_DAMPING
+	var roll: float = (v_roll - w) / b - a / (b * b) * log((a + b * v_roll) / (a + b * w))
+	return slide + roll
+
+
+## Velocidade inicial para andar `dist` e ainda chegar com velocidade `w`.
+static func _speed_to_cover(dist: float, w: float) -> float:
+	var lo: float = w
+	var hi: float = C.MAX_SHOT_SPEED * 1.5
+	for _i: int in 30:
+		var mid: float = (lo + hi) * 0.5
+		if _distance_until(mid, w) < dist:
+			lo = mid
+		else:
+			hi = mid
+	return hi
 
 
 static func _path_clear(state: MatchState, from: Vector2, to: Vector2, ignore: Array) -> bool:

@@ -88,12 +88,14 @@ func _build_table() -> void:
 		var y: float = -C.HALF_W + C.TABLE_WIDTH * i / 4.0
 		for sx: float in [-1.0, 1.0]:
 			_box(Vector3(0.018, 0.004, 0.018), Vector3(sx * (C.HALF_L + rail_w + frame_w * 0.5), frame_h + 0.002, y), pearl, 0.3)
-	# Caixa da mesa e pés até o chão (chão em y = -0.8)
+	# Caixa da mesa e pés até o chão
+	var foot_y: float = RoomView.FLOOR_Y + 0.06
+	var leg_h: float = -0.27 - foot_y
 	_box(Vector3(outer_l - 0.12, 0.22, outer_w - 0.12), Vector3(0, -0.16, 0), wood_dark, 0.6)
 	for sx: float in [-1.0, 1.0]:
 		for sy: float in [-1.0, 1.0]:
-			_box(Vector3(0.16, 0.55, 0.16), Vector3(sx * (outer_l * 0.5 - 0.22), -0.52, sy * (outer_w * 0.5 - 0.2)), wood, 0.5)
-			_box(Vector3(0.22, 0.06, 0.22), Vector3(sx * (outer_l * 0.5 - 0.22), -0.77, sy * (outer_w * 0.5 - 0.2)), wood_dark, 0.5)
+			_box(Vector3(0.16, leg_h, 0.16), Vector3(sx * (outer_l * 0.5 - 0.22), foot_y + leg_h * 0.5, sy * (outer_w * 0.5 - 0.2)), wood, 0.5)
+			_box(Vector3(0.22, 0.06, 0.22), Vector3(sx * (outer_l * 0.5 - 0.22), RoomView.FLOOR_Y + 0.03, sy * (outer_w * 0.5 - 0.2)), wood_dark, 0.5)
 	# Caçapas: buraco preto com borda de couro
 	var pockets: Array[Vector2] = SimTable.pockets()
 	for i: int in pockets.size():
@@ -223,6 +225,13 @@ func _hand_sphere(color: Color, radius: float, scale_v: Vector3) -> MeshInstance
 
 ## Posiciona o taco atrás da branca, puxado para trás conforme a força.
 ## `hands` mostra as mãos do jogador (câmera da tacada).
+## Onde o taco bate na branca (-1..1): x = lado, y = altura. Só visual.
+var cue_spin: Vector2 = Vector2.ZERO
+var _dropping: Dictionary = {} # id -> Tween da bola caindo na caçapa
+
+
+## Posiciona o taco. `power` 0..1 puxa para trás; negativo empurra para frente
+## (acompanhamento depois da batida).
 func update_cue(cue_pos: Vector2, angle: float, power: float, show: bool, hands: bool = false) -> void:
 	cue_stick.visible = show
 	_hands.visible = show and hands
@@ -232,33 +241,62 @@ func update_cue(cue_pos: Vector2, angle: float, power: float, show: bool, hands:
 	var back: Vector3 = (-dir + Vector3(0, 0.08, 0)).normalized()
 	var x_axis: Vector3 = Vector3.UP.cross(back).normalized()
 	var z_axis: Vector3 = x_axis.cross(back).normalized()
-	var pull: float = 0.015 + power * 0.25
-	cue_stick.transform = Transform3D(Basis(x_axis, back, z_axis), to_world(cue_pos) + back * (C.BALL_RADIUS + pull + CUE_LENGTH * 0.5))
+	var pull: float = 0.012 + power * 0.25
+	# A ponta mira o ponto do efeito na branca (até metade do raio do centro)
+	var right: Vector3 = Vector3(-dir.z, 0.0, dir.x)
+	var hit: Vector3 = (right * cue_spin.x + Vector3.UP * cue_spin.y) * C.BALL_RADIUS * 0.5
+	cue_stick.transform = Transform3D(Basis(x_axis, back, z_axis), to_world(cue_pos) + hit + back * (C.BALL_RADIUS + pull + CUE_LENGTH * 0.5))
 	# Mão de apoio fica parada na mesa, um pouco atrás da bola
-	var flat_back := -dir
-	_bridge_hand.position = to_world(cue_pos, 0.0) + flat_back * 0.2 + Vector3(0, 0.0, 0)
+	_bridge_hand.position = to_world(cue_pos, 0.0) - dir * 0.2 + right * hit.dot(right)
 	_bridge_hand.basis = Basis.looking_at(-dir, Vector3.UP)
-	# A mão do taco gira junto com ele; a manga aponta para trás
-	_grip_hand.basis = Basis(Vector3.RIGHT, 0.0)
 
 
-func sync_balls(balls: Array[SimBall]) -> void:
+## Desenha as bolas. Com `dt` > 0 (durante a jogada) o giro vem do `spin` da
+## simulação, então dá para ver a bola deslizando, rolando e com efeito.
+func sync_balls(balls: Array[SimBall], dt: float = 0.0) -> void:
 	for b: SimBall in balls:
 		var mi: MeshInstance3D = _balls.get(b.id)
 		if mi == null:
 			mi = _create_ball(b.id)
-		mi.visible = not b.pocketed
 		if b.pocketed:
+			if mi.visible and dt > 0.0 and not _dropping.has(b.id):
+				_drop_into_pocket(b.id, mi, b.pos)
+			elif not _dropping.has(b.id):
+				mi.visible = false
 			_last_pos[b.id] = b.pos
 			continue
-		var prev: Vector2 = _last_pos.get(b.id, b.pos)
-		var delta: Vector2 = b.pos - prev
-		var dist: float = delta.length()
-		if dist > 0.00001 and dist < 0.5:
-			var axis: Vector3 = Vector3.UP.cross(Vector3(delta.x, 0, delta.y)).normalized()
-			mi.basis = (Basis(axis, dist / C.BALL_RADIUS) * mi.basis).orthonormalized()
+		if _dropping.has(b.id):
+			(_dropping[b.id] as Tween).kill()
+			_dropping.erase(b.id)
+		mi.visible = true
+		if dt > 0.0:
+			var turn: float = b.spin.length() * dt / C.BALL_RADIUS
+			if turn > 0.000001:
+				var axis: Vector3 = Vector3.UP.cross(Vector3(b.spin.x, 0, b.spin.y)).normalized()
+				mi.basis = Basis(axis, turn) * mi.basis
+			if b.side != 0.0:
+				mi.basis = Basis(Vector3.UP, -b.side * dt / C.BALL_RADIUS) * mi.basis
+			mi.basis = mi.basis.orthonormalized()
+		else:
+			var delta: Vector2 = b.pos - _last_pos.get(b.id, b.pos)
+			var dist: float = delta.length()
+			if dist > 0.00001 and dist < 0.5:
+				var axis2: Vector3 = Vector3.UP.cross(Vector3(delta.x, 0, delta.y)).normalized()
+				mi.basis = (Basis(axis2, dist / C.BALL_RADIUS) * mi.basis).orthonormalized()
 		mi.position = to_world(b.pos)
 		_last_pos[b.id] = b.pos
+
+
+## Bola escorrega para o centro da caçapa e afunda.
+func _drop_into_pocket(id: int, mi: MeshInstance3D, pocket: Vector2) -> void:
+	var tw := create_tween()
+	var center: Vector3 = to_world(pocket)
+	tw.tween_property(mi, "position", Vector3(center.x, C.BALL_RADIUS * 0.6, center.z), 0.09)
+	tw.tween_property(mi, "position", Vector3(center.x, -C.BALL_RADIUS * 2.5, center.z), 0.16).set_ease(Tween.EASE_IN).set_trans(Tween.TRANS_QUAD)
+	tw.tween_callback(func() -> void:
+		mi.visible = false
+		_dropping.erase(id))
+	_dropping[id] = tw
 
 
 func _create_ball(id: int) -> MeshInstance3D:
@@ -284,4 +322,7 @@ func _create_ball(id: int) -> MeshInstance3D:
 
 
 func reset_balls() -> void:
+	for tw: Tween in _dropping.values():
+		tw.kill()
+	_dropping.clear()
 	_last_pos.clear()

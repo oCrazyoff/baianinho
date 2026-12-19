@@ -123,6 +123,7 @@ O bot escolhe a melhor combinação de bola e caçapa, calcula o ângulo e a for
 
 ## Jogabilidade definida pelo dono do projeto
 
+- **Física da bola:** a bola desliza depois da tacada e depois rola; a batida bola-bola troca só a velocidade e o giro fica com cada bola (stop, puxe e siga). Efeito da tacada (`spin`) vai de -1 a 1 em x (lado) e y (altura).
 - **Sem linha guia por padrão.** Mira com o taco em volta da branca; força escolhida arrastando o mouse/dedo para trás; soltar dá a tacada. A linha guia só aparece com carta.
 - Cartas podem **ajudar** (você e aliados) ou **atrapalhar** (inimigos). Exemplos pedidos: ver o tracejado da bola, **taco invertido** no inimigo (força sai errada), **"fechou um olho"** (inimigo perde metade da tela).
 - Roguelike: ganha cartas jogando, sobe de **nível**, **personaliza o personagem**, desbloqueia **mapas**.

@@ -3,7 +3,7 @@ extends Node3D
 ## Salão de sinuca: chão de madeira, paredes roxas, neon, luminária e decoração.
 ## Tudo com formas simples para rodar bem no celular e na Web.
 
-const FLOOR_Y: float = -0.8
+const FLOOR_Y: float = -0.5 # mesa baixa: na altura da barriga dos personagens chibi
 const ROOM_HALF: float = 4.5
 const WALL_H: float = 3.2
 
@@ -130,7 +130,8 @@ func _build_lights() -> void:
 	var shade := _mat(Color(0.12, 0.1, 0.14), 0.5)
 	var bulb := _mat(Color(1.0, 0.85, 0.55), 0.3, 4.0)
 	for x: float in [-0.75, 0.75]:
-		_lamps.append(_cyl(0.0, 0.006, 1.3, Vector3(x, 1.55, 0), shade, 6))
+		var cord: float = FLOOR_Y + WALL_H - 0.95
+		_lamps.append(_cyl(0.0, 0.006, cord, Vector3(x, 0.95 + cord * 0.5, 0), shade, 6))
 		_lamps.append(_cyl(0.07, 0.28, 0.2, Vector3(x, 0.85, 0), shade, 20))
 		_lamps.append(_cyl(0.25, 0.25, 0.01, Vector3(x, 0.745, 0), bulb, 20))
 	var lamp := OmniLight3D.new()

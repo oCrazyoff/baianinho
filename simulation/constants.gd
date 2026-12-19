@@ -20,18 +20,29 @@ const TICK_DT: float = 1.0 / TICK_HZ
 const SUB_DT: float = TICK_DT / SUBSTEPS
 const MAX_SIM_TICKS: int = TICK_HZ * 25
 
-# Atrito: desaceleração constante + amortecimento proporcional à velocidade
-const ROLLING_DECEL: float = 0.35
-const LINEAR_DAMPING: float = 0.25
-const STOP_SPEED: float = 0.012
+# Atrito. A bola primeiro DESLIZA (atrito forte do pano) até começar a rolar;
+# rolando, perde pouca velocidade. Isso cria o "stop", o "puxe" e o "siga".
+const GRAVITY: float = 9.81
+const SLIDE_FRICTION: float = 0.2 # coeficiente de atrito deslizando (pano)
+const SLIDE_DECEL: float = SLIDE_FRICTION * GRAVITY
+const ROLLING_DECEL: float = 0.13 # resistência ao rolamento (m/s²)
+const LINEAR_DAMPING: float = 0.1 # perda proporcional à velocidade (1/s)
+const SIDE_SPIN_DECAY: float = 1.2 # quanto o efeito lateral perde por segundo (m/s²)
+const STOP_SPEED: float = 0.01
 
 # Colisões
 const BALL_RESTITUTION: float = 0.95
-const CUSHION_RESTITUTION: float = 0.78
+const CUSHION_RESTITUTION: float = 0.8
+## Quanto do giro "pra frente" sobra (invertido) depois de bater na tabela.
+const CUSHION_SPIN_KEEP: float = 0.5
+## Quanto o efeito lateral muda o ângulo de saída da tabela.
+const CUSHION_SIDE_GRIP: float = 0.25
 
 # Tacada
-const MAX_SHOT_SPEED: float = 5.5
+const MAX_SHOT_SPEED: float = 7.0
 const MIN_POWER: float = 0.03 # abaixo disso a tacada é cancelada
+## Efeito máximo: bater a 50% do raio fora do centro dá giro de 1.25x a velocidade.
+const MAX_SPIN_FACTOR: float = 1.25
 
 # Caçapas
 const CORNER_MOUTH: float = 0.075 # distância do canto até onde a tabela começa

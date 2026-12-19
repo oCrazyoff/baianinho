@@ -10,6 +10,7 @@ signal view_toggle_requested
 signal power_drag(power: float)
 signal power_release(power: float)
 signal profile_changed
+signal spin_changed(spin: Vector2)
 
 const ORANGE := Color(0.98, 0.56, 0.12)
 const YELLOW := Color(1.0, 0.74, 0.25)
@@ -53,6 +54,8 @@ var _groups_label: Label
 var _message_label: Label
 var _help_label: Label
 var _power_bar: PowerBar
+var _spin_picker: SpinPicker
+var _spin_box: Control
 var _game_over_label: Label
 
 
@@ -648,6 +651,23 @@ func _build_game() -> Control:
 	_power_bar.power_release.connect(func(p: float) -> void: power_release.emit(p))
 	root.add_child(_power_bar)
 
+	# Efeito na branca, embaixo à esquerda (acima da ajuda)
+	var spin_box := VBoxContainer.new()
+	spin_box.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
+	spin_box.offset_left = 24
+	spin_box.offset_top = -210
+	spin_box.offset_bottom = -54
+	spin_box.offset_right = 150
+	spin_box.alignment = BoxContainer.ALIGNMENT_END
+	var spin_title := _label("Efeito", 18, YELLOW)
+	spin_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	spin_box.add_child(spin_title)
+	_spin_picker = SpinPicker.new()
+	_spin_picker.spin_changed.connect(func(s: Vector2) -> void: spin_changed.emit(s))
+	spin_box.add_child(_spin_picker)
+	_spin_box = spin_box
+	root.add_child(spin_box)
+
 	# Botão de pausa/menu no canto superior direito
 	var pause := IconButton.new("pause", 60)
 	pause.set_anchors_preset(Control.PRESET_TOP_RIGHT)
@@ -775,6 +795,13 @@ func set_power_interactive(v: bool) -> void:
 	_power_bar.interactive = v
 	if not v:
 		_power_bar.cancel()
+
+
+## Mostra o seletor de efeito (só na sua vez) e volta o efeito para o meio.
+func set_spin_visible(v: bool, reset: bool = false) -> void:
+	_spin_box.visible = v
+	if reset:
+		_spin_picker.spin = Vector2.ZERO
 
 
 # --- ícones desenhados ------------------------------------------------------------

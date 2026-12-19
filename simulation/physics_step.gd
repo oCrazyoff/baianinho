@@ -3,20 +3,48 @@ extends RefCounted
 ## Física 2D própria e determinística (timestep fixo, sem aleatoriedade).
 ## Não usa nós de cena: recebe bolas, avança o tempo e registra eventos.
 ##
+## Modelo de bola (simplificado, mas com o que dá graça à sinuca):
+##  - Logo após a tacada a bola desliza. O atrito do pano freia o deslize e
+##    transforma em rolamento (rolando, ela perde pouca velocidade).
+##  - Batida bola-bola troca só a velocidade; o giro fica com cada bola.
+##    Por isso a branca "para" (tacada no meio), "volta" (efeito embaixo)
+##    ou "segue" (efeito em cima) depois de bater de frente.
+##  - Efeito lateral muda o ângulo de saída da tabela.
+##
 ## Eventos gerados (Dictionary):
-##   {"type": "collision", "a": id, "b": id}
-##   {"type": "cushion", "ball": id}
+##   {"type": "collision", "a": id, "b": id, "speed": velocidade de aproximação}
+##   {"type": "cushion", "ball": id, "speed": velocidade contra a tabela}
 ##   {"type": "pocket", "ball": id, "pocket": índice}
 
 const C = preload("res://simulation/constants.gd")
 
 
+## Velocidade da branca (m/s) para uma força de 0 a 1. A curva dá mais controle
+## nas tacadas fracas e ainda deixa a força máxima bem forte.
+static func speed_for_power(power: float) -> float:
+	var p: float = clampf(power, 0.0, 1.0)
+	return C.MAX_SHOT_SPEED * (0.15 * p + 0.85 * p * p)
+
+
+## Inverso de speed_for_power.
+static func power_for_speed(speed: float) -> float:
+	var k: float = clampf(speed / C.MAX_SHOT_SPEED, 0.0, 1.0)
+	return clampf((-0.15 + sqrt(0.0225 + 3.4 * k)) / 1.7, 0.0, 1.0)
+
+
 ## Aplica a tacada na branca. `angle` em radianos, `power` de 0 a 1.
-static func strike(balls: Array[SimBall], angle: float, power: float) -> void:
+## `spin`: onde o taco bate na branca, de -1 a 1. x = lado (+ direita),
+## y = altura (+ em cima = "siga", - embaixo = "puxe").
+static func strike(balls: Array[SimBall], angle: float, power: float, spin: Vector2 = Vector2.ZERO) -> void:
 	var cue := find_ball(balls, 0)
 	if cue == null or cue.pocketed:
 		return
-	cue.vel = Vector2.from_angle(angle) * clampf(power, 0.0, 1.0) * C.MAX_SHOT_SPEED
+	var s: Vector2 = spin.limit_length(1.0)
+	var dir: Vector2 = Vector2.from_angle(angle)
+	var speed: float = speed_for_power(power)
+	cue.vel = dir * speed
+	cue.spin = dir * speed * C.MAX_SPIN_FACTOR * s.y
+	cue.side = speed * C.MAX_SPIN_FACTOR * s.x
 
 
 static func find_ball(balls: Array[SimBall], id: int) -> SimBall:
@@ -56,12 +84,7 @@ static func _substep(balls: Array[SimBall], events: Array[Dictionary]) -> void:
 		if not b.is_moving():
 			continue
 		b.pos += b.vel * dt
-		var speed: float = b.vel.length()
-		var new_speed: float = speed - (C.ROLLING_DECEL + C.LINEAR_DAMPING * speed) * dt
-		if new_speed < C.STOP_SPEED:
-			b.vel = Vector2.ZERO
-		else:
-			b.vel *= new_speed / speed
+		_apply_friction(b, dt)
 
 	# 2) Colisões bola-bola
 	var n: int = balls.size()
@@ -102,37 +125,79 @@ static func _substep(balls: Array[SimBall], events: Array[Dictionary]) -> void:
 		_check_pockets(b, events)
 
 
+## Atrito do pano: deslizando, freia forte e "pega" giro até rolar;
+## rolando, perde pouca velocidade.
+static func _apply_friction(b: SimBall, dt: float) -> void:
+	var slip: Vector2 = b.vel - b.spin
+	var slip_len: float = slip.length()
+	var dv: float = C.SLIDE_DECEL * dt
+	if slip_len > 0.0005:
+		# A força de atrito freia a bola (dv) e aumenta o giro (2.5 * dv):
+		# o deslize cai 3.5 * dv por passo, até virar rolamento puro.
+		if slip_len <= 3.5 * dv:
+			b.vel -= slip / 3.5
+			b.spin = b.vel
+		else:
+			var sdir: Vector2 = slip / slip_len
+			b.vel -= sdir * dv
+			b.spin += sdir * dv * 2.5
+	else:
+		b.spin = b.vel
+		var speed: float = b.vel.length()
+		var new_speed: float = speed - (C.ROLLING_DECEL + C.LINEAR_DAMPING * speed) * dt
+		if new_speed < C.STOP_SPEED:
+			b.stop()
+			return
+		b.vel *= new_speed / speed
+		b.spin = b.vel
+	# Efeito lateral vai acabando aos poucos
+	b.side = move_toward(b.side, 0.0, C.SIDE_SPIN_DECAY * dt)
+	if b.vel.length() < C.STOP_SPEED and b.spin.length() < C.STOP_SPEED:
+		b.stop()
+
+
 static func _collide_cushions(b: SimBall, events: Array[Dictionary]) -> void:
 	var r: float = C.BALL_RADIUS
-	var hit := false
 	var impact: float = 0.0
 	# Tabelas compridas (y = ±HALF_W), com abertura no meio e nos cantos
 	var ax: float = absf(b.pos.x)
 	if ax > C.SIDE_MOUTH and ax < C.HALF_L - C.CORNER_MOUTH:
 		if b.pos.y > C.HALF_W - r and b.vel.y > 0.0:
 			b.pos.y = C.HALF_W - r
-			impact = maxf(impact, absf(b.vel.y))
-			b.vel.y = -b.vel.y * C.CUSHION_RESTITUTION
-			hit = true
+			impact = maxf(impact, _bounce(b, Vector2(0, 1)))
 		elif b.pos.y < -C.HALF_W + r and b.vel.y < 0.0:
 			b.pos.y = -C.HALF_W + r
-			impact = maxf(impact, absf(b.vel.y))
-			b.vel.y = -b.vel.y * C.CUSHION_RESTITUTION
-			hit = true
+			impact = maxf(impact, _bounce(b, Vector2(0, -1)))
 	# Tabelas curtas (x = ±HALF_L)
 	if absf(b.pos.y) < C.HALF_W - C.CORNER_MOUTH:
 		if b.pos.x > C.HALF_L - r and b.vel.x > 0.0:
 			b.pos.x = C.HALF_L - r
-			impact = maxf(impact, absf(b.vel.x))
-			b.vel.x = -b.vel.x * C.CUSHION_RESTITUTION
-			hit = true
+			impact = maxf(impact, _bounce(b, Vector2(1, 0)))
 		elif b.pos.x < -C.HALF_L + r and b.vel.x < 0.0:
 			b.pos.x = -C.HALF_L + r
-			impact = maxf(impact, absf(b.vel.x))
-			b.vel.x = -b.vel.x * C.CUSHION_RESTITUTION
-			hit = true
-	if hit:
+			impact = maxf(impact, _bounce(b, Vector2(-1, 0)))
+	if impact > 0.0:
 		events.append({"type": "cushion", "ball": b.id, "speed": impact})
+
+
+## Rebate a bola numa tabela. `n` aponta da bola para a tabela.
+## Retorna a velocidade do impacto.
+static func _bounce(b: SimBall, n: Vector2) -> float:
+	var vn: float = b.vel.dot(n)
+	if vn <= 0.0:
+		return 0.0
+	b.vel -= n * vn * (1.0 + C.CUSHION_RESTITUTION)
+	# O giro "pra frente" contra a tabela se inverte em parte
+	var sn: float = b.spin.dot(n)
+	b.spin -= n * sn * (1.0 + C.CUSHION_SPIN_KEEP)
+	# Efeito lateral: a borda da bola "agarra" na tabela e muda o ângulo de saída
+	if b.side != 0.0:
+		var grip: float = clampf(b.side * C.CUSHION_SIDE_GRIP, -vn * 0.6, vn * 0.6)
+		var kick: Vector2 = n.rotated(PI * 0.5) * grip
+		b.vel += kick
+		b.spin += kick
+		b.side *= 0.5
+	return vn
 
 
 static func _collide_jaws(b: SimBall) -> void:
@@ -145,9 +210,7 @@ static func _collide_jaws(b: SimBall) -> void:
 		var dist: float = sqrt(dist_sq)
 		var normal: Vector2 = delta / dist
 		b.pos = p + normal * r
-		var vn: float = b.vel.dot(normal)
-		if vn < 0.0:
-			b.vel -= normal * vn * (1.0 + C.CUSHION_RESTITUTION)
+		_bounce(b, -normal)
 
 
 static func _check_pockets(b: SimBall, events: Array[Dictionary]) -> void:
@@ -163,6 +226,6 @@ static func _check_pockets(b: SimBall, events: Array[Dictionary]) -> void:
 				best = i
 	if best >= 0:
 		b.pocketed = true
-		b.vel = Vector2.ZERO
+		b.stop()
 		b.pos = pockets[best]
 		events.append({"type": "pocket", "ball": b.id, "pocket": best})

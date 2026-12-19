@@ -8,6 +8,25 @@ O projeto segue [versionamento semântico](https://semver.org/lang/pt-BR/) e fic
 
 ## [Não lançado]
 
+## [0.5.0] - 2026-12-19
+
+Sinuca mais gostosa de jogar: física nova, efeito na branca e tacada animada.
+
+### Adicionado
+- **Efeito na branca:** seletor "Efeito" embaixo à esquerda na sua vez. Bater em cima faz a branca seguir, embaixo faz ela voltar, nos lados muda a saída da tabela. Clique duplo ou botão direito volta para o meio. A ponta do taco mostra onde vai bater.
+- **Tacada animada:** o taco vai para frente acelerando, bate na branca e acompanha um pouco antes de sumir.
+- Bola caindo na caçapa: ela escorrega para o buraco e afunda, em vez de sumir.
+- Tremidinha na câmera nas tacadas fortes, nas batidas fortes e quando a bola cai.
+- 6 testes novos da física (deslizar e rolar, stop, puxe, siga, efeito lateral e curva de força).
+
+### Mudado
+- **Física:** a bola agora desliza logo depois da tacada e só depois começa a rolar, como na sinuca de verdade. Rolando, ela perde pouca velocidade, então corre mais solta pela mesa. Na batida, a branca pode parar, voltar ou seguir dependendo do efeito.
+- As bolas giram de verdade na tela: dá para ver a branca deslizando sem girar, girando para trás e o efeito lateral.
+- **Força:** curva nova, com mais controle nas tacadas fracas e a força máxima mais forte.
+- **Mesa mais baixa**, na altura da barriga dos personagens; eles não ficam mais com a cara na borda.
+- Mirar ficou mais firme: a câmera acompanha o taco sem atraso.
+- Bots jogam mais rápido e calculam a força com a física nova.
+
 ## [0.4.0] - 2026-12-19
 
 Câmera nova, sons e música.

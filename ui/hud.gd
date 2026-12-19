@@ -460,17 +460,17 @@ func _build_customize() -> Control:
 	var right := VBoxContainer.new()
 	right.add_theme_constant_override("separation", 10)
 	row.add_child(right)
-	right.add_child(_label("Rosto e cabelo", 20, YELLOW))
+	right.add_child(_label("Personagem", 20, YELLOW))
 	var grid := GridContainer.new()
-	grid.columns = 4
+	grid.columns = 5
 	grid.add_theme_constant_override("h_separation", 8)
 	grid.add_theme_constant_override("v_separation", 8)
 	right.add_child(grid)
 	for i: int in CharacterPresets.PRESETS.size():
 		var b := Button.new()
 		b.toggle_mode = true
-		b.custom_minimum_size = Vector2(100, 100)
-		var p := Portrait.new(92)
+		b.custom_minimum_size = Vector2(84, 84)
+		var p := Portrait.new(76)
 		p.position = Vector2(4, 4)
 		b.add_child(p)
 		p.set_look(CharacterPresets.get_look(i))
@@ -480,31 +480,6 @@ func _build_customize() -> Control:
 			_profile_updated())
 		grid.add_child(b)
 		_char_buttons.append(b)
-
-	right.add_child(_label("Cor da roupa", 20, YELLOW))
-	var colors := HBoxContainer.new()
-	colors.add_theme_constant_override("separation", 8)
-	right.add_child(colors)
-	for i: int in range(-1, CharacterPresets.TOP_COLORS.size()):
-		var b := Button.new()
-		b.toggle_mode = true
-		b.custom_minimum_size = Vector2(46, 46)
-		var sb := _flat(CharacterPresets.TOP_COLORS[i] if i >= 0 else Color(0.3, 0.28, 0.4), 23)
-		b.add_theme_stylebox_override("normal", sb)
-		b.add_theme_stylebox_override("hover", sb)
-		var sel := sb.duplicate() as StyleBoxFlat
-		sel.border_color = ORANGE
-		sel.set_border_width_all(4)
-		b.add_theme_stylebox_override("pressed", sel)
-		b.add_theme_stylebox_override("hover_pressed", sel)
-		if i < 0:
-			b.text = "A"
-			b.tooltip_text = "Cor original"
-		b.pressed.connect(func() -> void:
-			profile.top_color = i
-			_profile_updated())
-		colors.add_child(b)
-		_color_buttons.append(b)
 
 	right.add_child(_label("Nome", 20, YELLOW))
 	var name_edit := LineEdit.new()
@@ -533,8 +508,6 @@ func _refresh_customize() -> void:
 		return
 	for i: int in _char_buttons.size():
 		_char_buttons[i].button_pressed = i == profile.character
-	for i: int in _color_buttons.size():
-		_color_buttons[i].button_pressed = (i - 1) == profile.top_color
 	_custom_portrait.set_look(profile.look())
 	var edit: LineEdit = _custom.find_child("NameEdit", true, false)
 	if edit and edit.text != profile.name:

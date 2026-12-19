@@ -25,9 +25,9 @@ func _ready() -> void:
 	add_child(_viewport)
 	var cam := Camera3D.new()
 	cam.fov = 30
-	cam.position = Vector3(0, 0.58, 2.9) if _full_body else Vector3(0, 0.9, 1.05)
+	cam.position = Vector3(0, 0.6, 3.1) if _full_body else Vector3(0, 0.9, 1.7)
 	_viewport.add_child(cam)
-	cam.look_at(Vector3(0, 0.54, 0) if _full_body else Vector3(0, 0.84, 0))
+	cam.look_at(Vector3(0, 0.55, 0) if _full_body else Vector3(0, 0.82, 0))
 	var light := DirectionalLight3D.new()
 	light.rotation_degrees = Vector3(-30, 25, 0)
 	_viewport.add_child(light)

@@ -8,6 +8,17 @@ O projeto segue [versionamento semântico](https://semver.org/lang/pt-BR/) e fic
 
 ## [Não lançado]
 
+## [0.7.0] - 2026-12-19
+
+### Mudou
+- Personagens prontos da Kenney (Mini Characters, CC0) no lugar dos bonecos feitos no código, com rosto, roupa e animações de verdade. A personalização escolhe entre 13 personagens.
+- Pose de tacada: corpo de lado, mão da frente apoiando o taco e a de trás no cabo. Câmera da tacada por cima do ombro.
+- Cada personagem carrega o próprio taco; o taco não teleporta mais no fim da jogada.
+- Sons de tacada, batida entre bolas, caçapa e vitória trocados por gravações reais (Pixabay). A música continua.
+
+### Corrigido
+- Sombra da bolinha de efeito.
+
 ## [0.6.0] - 2026-12-19
 
 Visual e som novos: personagens animados de verdade, salão aconchegante e sons gravados. Tudo com assets 100% gratuitos (CC0).

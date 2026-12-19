@@ -9,11 +9,15 @@ extends Node3D
 
 const C = preload("res://simulation/constants.gd")
 
-enum Phase { MENU, AIMING, BOT_THINKING, STRIKING, ROLLING, GAME_OVER }
+enum Phase { MENU, AIMING, BOT_THINKING, STRIKING, ROLLING, REACTING, GAME_OVER }
 
 const TABLE_EDGE_X: float = C.HALF_L + 0.19
 const TABLE_EDGE_Z: float = C.HALF_W + 0.19
-const STAND_GAP: float = 0.3 # distância do personagem até a borda da mesa
+const STAND_GAP: float = 0.3 # distância do corpo do personagem até a borda da mesa
+const SHOT_SIDE: float = 0.23 # o taco passa do lado direito do corpo, abaixo da bochecha (nunca na boca)
+const SHOT_GAP: float = 0.2 # na tacada o corpo chega mais perto da borda (a mão de apoio fica na madeira)
+const SHOT_CAM_BACK: float = 0.8 # câmera da tacada: atrás do corpo
+const SHOT_CAM_UP: float = 0.9 # câmera da tacada: altura acima da mesa
 
 var phase: int = Phase.MENU
 var state: MatchState
@@ -41,6 +45,8 @@ var _spin: Vector2 = Vector2.ZERO
 var _human_striking: bool = false
 var _characters: Array[ChibiCharacter] = []
 var _lobby_characters: Array[ChibiCharacter] = []
+var _lobby_timer: float = 2.5
+var _bot_shot: Dictionary = {}
 
 # Câmera livre (andar em volta da mesa)
 var _orbit_yaw: float = 0.6
@@ -121,7 +127,9 @@ func _process(delta: float) -> void:
 		tr.origin += Vector3(randf_range(-1, 1), randf_range(-1, 1), randf_range(-1, 1)) * _shake
 		_shake *= exp(-delta * 14.0)
 	_camera.transform = tr
-	if phase in [Phase.AIMING, Phase.BOT_THINKING, Phase.STRIKING, Phase.ROLLING]:
+	if phase == Phase.MENU:
+		_update_lobby_life(delta)
+	if phase in [Phase.AIMING, Phase.BOT_THINKING, Phase.STRIKING, Phase.ROLLING, Phase.REACTING]:
 		_match_time += delta
 		_hud.set_timer(_match_time)
 
@@ -172,7 +180,7 @@ func _is_my_turn() -> bool:
 
 ## Você está assistindo (não é sua tacada)?
 func _is_watching() -> bool:
-	return phase in [Phase.BOT_THINKING, Phase.ROLLING, Phase.GAME_OVER] or (phase == Phase.STRIKING and not _human_striking)
+	return phase in [Phase.BOT_THINKING, Phase.ROLLING, Phase.REACTING, Phase.GAME_OVER] or (phase == Phase.STRIKING and not _human_striking)
 
 
 func _look_transform(pos: Vector3, target: Vector3) -> Transform3D:
@@ -197,12 +205,16 @@ func _set_camera_lobby() -> void:
 	_room.set_lamps_visible(true)
 
 
-## Câmera da sua tacada: atrás do taco, alinhada com ele, olhando a branca.
-## O taco fica no meio da tela, então dá para ver para onde a bola vai.
+## Câmera da sua tacada: por cima do ombro do seu personagem, alinhada com o
+## taco e olhando a branca (como na arte de referência). A cabeça dele aparece
+## embaixo à esquerda e o taco fica no meio da tela.
 func _set_camera_shot(cue_pos: Vector2, angle: float) -> void:
 	var dir := Vector3(cos(angle), 0.0, sin(angle))
 	var ball: Vector3 = TableView.to_world(cue_pos)
-	var pos: Vector3 = ball - dir * 0.78 + Vector3(0, 0.3, 0)
+	# Bola longe da borda: a câmera fica mais perto da bola (o personagem fica atrás dela)
+	var dist: float = minf(_shot_stand(cue_pos, angle)["dist"], 1.0)
+	var right := Vector3(-dir.z, 0.0, dir.x)
+	var pos: Vector3 = ball - dir * (dist + SHOT_CAM_BACK) + Vector3(0, SHOT_CAM_UP, 0) + right * 0.26
 	_cam_target = _look_transform(pos, ball + dir * 0.75 + Vector3(0, -0.08, 0))
 	_room.set_lamps_visible(true)
 
@@ -235,13 +247,62 @@ func _update_help() -> void:
 
 # --- personagens -----------------------------------------------------------------
 
-## Ponto no chão, fora da mesa, atrás da branca na linha da tacada.
-func _stand_position(cue_pos: Vector2, angle: float) -> Vector3:
-	var back := Vector2.from_angle(angle + PI)
-	var tx: float = INF if is_zero_approx(back.x) else ((TABLE_EDGE_X + STAND_GAP) * signf(back.x) - cue_pos.x) / back.x
-	var tz: float = INF if is_zero_approx(back.y) else ((TABLE_EDGE_Z + STAND_GAP) * signf(back.y) - cue_pos.y) / back.y
-	var p: Vector2 = cue_pos + back * minf(tx, tz)
-	return Vector3(p.x, RoomView.FLOOR_Y, p.y)
+## Onde o jogador fica para a tacada: atrás da branca, com o taco passando do
+## lado direito do corpo (como na sinuca de verdade) e o corpo todo fora da mesa.
+## Devolve {pos: Vector3 no chão, dist: distância da branca até o corpo na linha}.
+func _shot_stand(cue_pos: Vector2, angle: float) -> Dictionary:
+	var dir := Vector2.from_angle(angle)
+	var left := Vector2(dir.y, -dir.x) # esquerda do personagem olhando para `dir`
+	var d: float = 0.25
+	while d < 2.5:
+		var p: Vector2 = cue_pos - dir * d + left * SHOT_SIDE
+		if absf(p.x) > TABLE_EDGE_X + SHOT_GAP or absf(p.y) > TABLE_EDGE_Z + SHOT_GAP:
+			return {"pos": Vector3(p.x, RoomView.FLOOR_Y, p.y), "dist": d}
+		d += 0.02
+	var p2: Vector2 = cue_pos - dir * d + left * SHOT_SIDE
+	return {"pos": Vector3(p2.x, RoomView.FLOOR_Y, p2.y), "dist": d}
+
+
+## Caminho andando em volta da mesa (sem atravessar), de `from` até `to`.
+func _walk_path(from: Vector3, to: Vector3) -> PackedVector3Array:
+	var path := PackedVector3Array()
+	var rx: float = TABLE_EDGE_X + STAND_GAP
+	var rz: float = TABLE_EDGE_Z + STAND_GAP
+	var blocked := false
+	for i: int in range(1, 20):
+		var p: Vector3 = from.lerp(to, i / 20.0)
+		if absf(p.x) < TABLE_EDGE_X + 0.12 and absf(p.z) < TABLE_EDGE_Z + 0.12:
+			blocked = true
+			break
+	if blocked:
+		# Vai pela volta da mesa, pelo lado mais curto
+		var corners: Array[Vector3] = [Vector3(rx, from.y, rz), Vector3(-rx, from.y, rz), Vector3(-rx, from.y, -rz), Vector3(rx, from.y, -rz)]
+		var a0: float = atan2(from.z, from.x)
+		var rel_to: float = wrapf(atan2(to.z, to.x) - a0, 0.0, TAU)
+		var ccw: Array[Vector3] = []
+		var cw: Array[Vector3] = []
+		for c: Vector3 in corners:
+			if wrapf(atan2(c.z, c.x) - a0, 0.0, TAU) < rel_to:
+				ccw.append(c)
+			else:
+				cw.append(c)
+		var rel := func(c: Vector3) -> float: return wrapf(atan2(c.z, c.x) - a0, 0.0, TAU)
+		ccw.sort_custom(func(p: Vector3, q: Vector3) -> bool: return rel.call(p) < rel.call(q))
+		cw.sort_custom(func(p: Vector3, q: Vector3) -> bool: return rel.call(p) > rel.call(q))
+		var list: Array[Vector3] = ccw if _path_len(from, ccw, to) <= _path_len(from, cw, to) else cw
+		for c: Vector3 in list:
+			path.append(c)
+	path.append(to)
+	return path
+
+
+func _path_len(from: Vector3, pts: Array[Vector3], to: Vector3) -> float:
+	var total: float = 0.0
+	var prev: Vector3 = from
+	for p: Vector3 in pts:
+		total += prev.distance_to(p)
+		prev = p
+	return total + prev.distance_to(to)
 
 
 func _clear_characters(list: Array[ChibiCharacter]) -> void:
@@ -262,42 +323,111 @@ func _build_lobby_characters() -> void:
 	var looks: Array[Dictionary] = [profile.look()]
 	for i: int in others:
 		looks.append(CharacterPresets.get_look(i))
+	var idles: Array[String] = ["Idle", "Idle_Talking", "Idle_TalkingPhone", "Idle_FoldArms"]
 	for i: int in looks.size():
 		var ch := ChibiCharacter.new(looks[i])
+		ch.idle_anim = idles[i % idles.size()]
 		add_child(ch)
 		ch.position = spots[i]
 		ch.face(Vector3(-0.75, 0, 4.0) - spots[i])
 		_lobby_characters.append(ch)
+	_lobby_timer = 2.5
+
+
+## No lobby, de vez em quando alguém comemora ou dança (só para dar vida).
+func _update_lobby_life(delta: float) -> void:
+	if _lobby_characters.size() < 2:
+		return
+	_lobby_timer -= delta
+	if _lobby_timer > 0.0:
+		return
+	_lobby_timer = randf_range(3.5, 7.0)
+	var ch: ChibiCharacter = _lobby_characters[randi_range(1, _lobby_characters.size() - 1)]
+	ch.react(["Yes", "Dance", "Jump"].pick_random())
 
 
 func _build_match_characters() -> void:
 	_clear_characters(_characters)
+	var idles: Array[String] = ["Idle_FoldArms", "Idle", "Idle_Talking", "Idle_FoldArms"]
 	for i: int in state.players.size():
 		var ch := ChibiCharacter.new(_player_looks[i])
+		ch.idle_anim = idles[i % idles.size()]
 		add_child(ch)
+		ch.arrived.connect(_on_character_arrived.bind(ch))
 		_characters.append(ch)
 	_place_characters()
 
 
-## Todo mundo em pé fora da mesa. Quem está na vez fica atrás da branca
-## (só aparece se for bot ou outra pessoa; na sua vez aparecem só as mãos).
-func _place_characters(angle: float = 0.0) -> void:
+func _spectator_spot(i: int) -> Vector3:
 	var spots: Array[Vector3] = [
-		Vector3(-0.6, RoomView.FLOOR_Y, -1.35), Vector3(0.6, RoomView.FLOOR_Y, -1.35),
-		Vector3(-2.0, RoomView.FLOOR_Y, -1.0), Vector3(2.0, RoomView.FLOOR_Y, -1.0),
+		Vector3(-0.6, RoomView.FLOOR_Y, -1.4), Vector3(0.6, RoomView.FLOOR_Y, -1.4),
+		Vector3(-2.0, RoomView.FLOOR_Y, -1.05), Vector3(2.0, RoomView.FLOOR_Y, -1.05),
 	]
+	return spots[i % spots.size()]
+
+
+func _is_shooter(i: int) -> bool:
+	return i == state.turn_index and phase in [Phase.AIMING, Phase.BOT_THINKING, Phase.STRIKING, Phase.ROLLING]
+
+
+func _shooter() -> ChibiCharacter:
+	if state == null or state.turn_index >= _characters.size():
+		return null
+	return _characters[state.turn_index]
+
+
+## Todo mundo em pé fora da mesa. Quem está na vez vai até atrás da branca e
+## segura o taco; os outros vão para o seu lugar e assistem.
+## Com `walk` eles andam em volta da mesa até lá; sem, aparecem direto.
+func _place_characters(angle: float = 0.0, walk: bool = false) -> void:
 	for i: int in _characters.size():
 		var ch := _characters[i]
-		ch.visible = true
-		if i == state.turn_index and phase in [Phase.AIMING, Phase.BOT_THINKING]:
-			ch.position = _stand_position(state.ball(0).pos, angle)
-			ch.face(Vector3(cos(angle), 0, sin(angle)))
-			ch.pose = "aim"
-			ch.visible = phase != Phase.AIMING
-			continue
+		var target: Vector3 = _spectator_spot(i)
+		if _is_shooter(i):
+			target = _shot_stand(state.ball(0).pos, angle)["pos"]
+		if walk and ch.position.distance_to(target) > 0.08:
+			ch.pose = "idle"
+			ch.walk_to(_walk_path(ch.position, target))
+		else:
+			ch.position = target
+			_on_character_arrived(ch)
+
+
+## Chegou no lugar: quem está na vez pega o taco, os outros olham para a mesa.
+func _on_character_arrived(ch: ChibiCharacter) -> void:
+	var i: int = _characters.find(ch)
+	if i < 0:
+		return
+	if _is_shooter(i):
+		var angle: float = _aim.angle
+		ch.face(Vector3(cos(angle), 0, sin(angle)))
+		ch.pose = "aim"
+		_update_cue(state.ball(0).pos, angle, _aim.power if phase == Phase.AIMING else 0.0, true)
+	else:
 		ch.pose = "idle"
-		ch.position = spots[i % spots.size()]
 		ch.face(-ch.position)
+
+
+## Mostra o taco e, se tem alguém na vez, põe o personagem no lugar com as
+## duas mãos no taco (a mão de apoio fica parada e a do taco anda com ele).
+func _update_cue(cue_pos: Vector2, angle: float, power: float, show: bool, _hands: bool = false) -> void:
+	if not show:
+		_table.update_cue(cue_pos, angle, power, false)
+		return
+	var st: Dictionary = _shot_stand(cue_pos, angle)
+	var dist: float = st["dist"]
+	_table.update_cue(cue_pos, angle, power, true, dist + 0.14)
+	var ch: ChibiCharacter = _shooter()
+	if ch == null or not _is_shooter(state.turn_index):
+		return
+	if ch.is_walking():
+		ch.set_destination(st["pos"])
+		return
+	ch.position = st["pos"]
+	ch.face(Vector3(cos(angle), 0, sin(angle)))
+	ch.pose = "aim"
+	ch.hold_cue(TableView.to_world(cue_pos), _table.cue_stick, _table.cue_length, C.BALL_RADIUS,
+		maxf(dist - 0.22, 0.15), maxf(dist - 0.02, 0.3))
 
 
 # --- fluxo da partida ------------------------------------------------------------
@@ -353,7 +483,7 @@ func _back_to_menu() -> void:
 	_hud.set_power_interactive(false)
 	_hud.set_spin_visible(false)
 	_clear_characters(_characters)
-	_table.update_cue(Vector2.ZERO, 0.0, 0.0, false)
+	_update_cue(Vector2.ZERO, 0.0, 0.0, false)
 	_hud.show_menu()
 	_build_lobby_characters()
 	_cam_speed = 5.0
@@ -408,22 +538,24 @@ func _begin_turn() -> void:
 	_spin = Vector2.ZERO
 	_table.cue_spin = Vector2.ZERO
 	if bool(p["is_bot"]):
+		# O bot decide a jogada antes e já vai andando para o lugar certo dela
+		_bot_shot = BotPlayer.choose_shot(state.clone(), int(p["difficulty"]), _rng)
+		angle = float(_bot_shot["angle"]) + _rng.randf_range(-0.12, 0.12)
+		_aim.angle = angle
 		phase = Phase.BOT_THINKING
 		_aim.enabled = false
 		_hud.set_power_interactive(false)
 		_hud.set_spin_visible(false, true)
-		_place_characters(angle)
-		_table.update_cue(cue_pos, angle, 0.0, true, false)
+		_place_characters(angle, true)
+		_update_cue(cue_pos, angle, 0.0, true, false)
 		_cam_speed = 4.0
 		_apply_watch_camera()
 		_update_help()
 		_run_bot_turn()
 	else:
 		phase = Phase.AIMING
-		_place_characters(angle)
-		var look: Dictionary = _player_looks[state.turn_index]
-		_table.set_hands_look(look.get("skin", Color(0.96, 0.78, 0.64)), look.get("top", Color(0.1, 0.1, 0.12)))
-		_table.update_cue(cue_pos, angle, 0.0, true, true)
+		_place_characters(angle, true)
+		_update_cue(cue_pos, angle, 0.0, true, true)
 		_cam_speed = 6.0
 		_set_camera_shot(cue_pos, angle)
 		_aim.enabled = true
@@ -435,20 +567,26 @@ func _begin_turn() -> void:
 
 func _run_bot_turn() -> void:
 	var cue_pos: Vector2 = state.ball(0).pos
-	await get_tree().create_timer(0.45).timeout
+	await get_tree().create_timer(0.2).timeout
 	if phase != Phase.BOT_THINKING:
 		return
-	var difficulty: int = int(state.current_player()["difficulty"])
-	var shot: Dictionary = BotPlayer.choose_shot(state.clone(), difficulty, _rng)
-	# Anima o taco girando até o ângulo e puxando para trás
+	# Espera o bot chegar andando no lugar da tacada
+	while _shooter() != null and _shooter().is_walking():
+		await get_tree().process_frame
+		if phase != Phase.BOT_THINKING:
+			return
+	await get_tree().create_timer(0.3).timeout
+	if phase != Phase.BOT_THINKING:
+		return
+	var shot: Dictionary = _bot_shot
+	# Ajuste fino da mira (gira um pouquinho) e depois puxa o taco para trás
 	var from_angle: float = _aim.angle
 	var to_angle: float = float(shot["angle"])
 	var t: float = 0.0
 	while t < 1.0:
-		t += get_process_delta_time() / 0.7
+		t += get_process_delta_time() / 0.55
 		var a: float = lerp_angle(from_angle, to_angle, ease(minf(t, 1.0), -2.0))
-		_table.update_cue(cue_pos, a, 0.0, true, false)
-		_place_characters(a)
+		_update_cue(cue_pos, a, 0.0, true, false)
 		await get_tree().process_frame
 		if phase != Phase.BOT_THINKING:
 			return
@@ -456,7 +594,7 @@ func _run_bot_turn() -> void:
 	while t < 1.0:
 		t += get_process_delta_time() / 0.5
 		var pw: float = float(shot["power"]) * ease(minf(t, 1.0), 0.6)
-		_table.update_cue(cue_pos, to_angle, pw, true, false)
+		_update_cue(cue_pos, to_angle, pw, true, false)
 		_hud.set_power(pw)
 		await get_tree().process_frame
 		if phase != Phase.BOT_THINKING:
@@ -468,7 +606,7 @@ func _run_bot_turn() -> void:
 func _on_aim_changed(angle: float) -> void:
 	if phase == Phase.AIMING:
 		var cue_pos: Vector2 = state.ball(0).pos
-		_table.update_cue(cue_pos, angle, _aim.power, true, true)
+		_update_cue(cue_pos, angle, _aim.power, true, true)
 		_cam_speed = 18.0 # mirando: a câmera acompanha o taco sem atraso
 		_set_camera_shot(cue_pos, angle)
 
@@ -476,7 +614,7 @@ func _on_aim_changed(angle: float) -> void:
 func _on_power_changed(power: float) -> void:
 	_hud.set_power(power)
 	if phase == Phase.AIMING:
-		_table.update_cue(state.ball(0).pos, _aim.angle, power, true, true)
+		_update_cue(state.ball(0).pos, _aim.angle, power, true, true)
 
 
 func _on_spin_changed(spin: Vector2) -> void:
@@ -484,7 +622,7 @@ func _on_spin_changed(spin: Vector2) -> void:
 		return
 	_spin = spin
 	_table.cue_spin = spin
-	_table.update_cue(state.ball(0).pos, _aim.angle, _aim.power, true, true)
+	_update_cue(state.ball(0).pos, _aim.angle, _aim.power, true, true)
 
 
 func _on_shot_requested(angle: float, power: float) -> void:
@@ -508,7 +646,7 @@ func _shoot(angle: float, power: float) -> void:
 	while t < 1.0:
 		t = minf(t + get_process_delta_time() / duration, 1.0)
 		var pw: float = power * (1.0 - t * t)
-		_table.update_cue(cue_pos, angle, pw, true, hands)
+		_update_cue(cue_pos, angle, pw, true, hands)
 		_hud.set_power(pw)
 		await get_tree().process_frame
 		if phase != Phase.STRIKING:
@@ -539,14 +677,16 @@ func _follow_through(cue_pos: Vector2, angle: float, power: float, hands: bool) 
 		t = minf(t + get_process_delta_time() / 0.14, 1.0)
 		var ball_ahead: float = (state.ball(0).pos - cue_pos).dot(dir)
 		var limit: float = (-ball_ahead + 0.004 - 0.012) / 0.25
-		_table.update_cue(cue_pos, angle, maxf(reach * ease(t, 0.5), limit), true, hands)
+		_update_cue(cue_pos, angle, maxf(reach * ease(t, 0.5), limit), true, hands)
 		await get_tree().process_frame
 		if phase != Phase.ROLLING:
 			return
 	await get_tree().create_timer(0.3).timeout
 	if phase == Phase.ROLLING:
-		_table.update_cue(Vector2.ZERO, 0.0, 0.0, false)
-		_place_characters()
+		_update_cue(Vector2.ZERO, 0.0, 0.0, false)
+		var ch: ChibiCharacter = _shooter()
+		if ch != null:
+			ch.pose = "idle"
 
 
 func _physics_process(_delta: float) -> void:
@@ -587,12 +727,15 @@ func _play_event_sounds() -> void:
 
 
 func _finish_shot() -> void:
+	var shooter: int = state.turn_index
+	var shooter_side: int = state.current_side()
 	var result: Dictionary = Rules.resolve_shot(state, _events)
+	var reacted: bool = _react_to_shot(shooter, shooter_side, result)
 	_table.sync_balls(state.balls)
 	_hud.set_scores(_score(0), _score(1))
 	if result["game_over"]:
 		phase = Phase.GAME_OVER
-		_table.update_cue(Vector2.ZERO, 0.0, 0.0, false)
+		_update_cue(Vector2.ZERO, 0.0, 0.0, false)
 		var winner_side: int = int(result["winner_side"])
 		var winner: String = _side_label(winner_side)
 		var won: bool = winner_side == 0 and _mode != "local_2p"
@@ -605,7 +748,46 @@ func _finish_shot() -> void:
 	if result["foul"]:
 		_audio.play("foul", 0.7, 0.0)
 	_hud.set_message(result["message"])
-	_begin_turn()
+	if not reacted:
+		_begin_turn()
+		return
+	# Dá um tempinho para ver a reação antes da próxima vez
+	phase = Phase.REACTING
+	await get_tree().create_timer(1.1).timeout
+	if phase == Phase.REACTING:
+		_begin_turn()
+
+
+## Personagens reagem ao resultado da tacada. Devolve true se alguém reagiu.
+func _react_to_shot(shooter: int, shooter_side: int, result: Dictionary) -> bool:
+	if shooter >= _characters.size():
+		return false
+	if result["game_over"]:
+		var winner_side: int = int(result["winner_side"])
+		for i: int in _characters.size():
+			var won: bool = int(state.players[i]["side"]) == winner_side
+			_characters[i].pose = "idle"
+			if won:
+				_characters[i].idle_anim = "Dance"
+				_characters[i].react("Jump")
+			else:
+				_characters[i].idle_anim = "Idle_FoldArms"
+				_characters[i].react(["Idle_No", "Hit_Knockback"].pick_random())
+		return true
+	var me: ChibiCharacter = _characters[shooter]
+	if result["foul"]:
+		me.react(["Idle_No", "Hit_Chest"].pick_random())
+		for i: int in _characters.size():
+			if int(state.players[i]["side"]) != shooter_side and randf() < 0.7:
+				_characters[i].react("Yes")
+		return true
+	if not (result["pocketed"] as Array).is_empty() and result["continue_turn"]:
+		me.react(["Yes", "Jump"].pick_random())
+		for i: int in _characters.size():
+			if i != shooter and int(state.players[i]["side"]) == shooter_side:
+				_characters[i].react("Yes")
+		return true
+	return false
 
 
 ## Recompensa simples de progressão (moedas e XP) no fim da partida.

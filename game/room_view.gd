@@ -3,7 +3,7 @@ extends Node3D
 ## Salão de sinuca: chão de madeira, paredes roxas, neon, luminária e decoração.
 ## Tudo com formas simples para rodar bem no celular e na Web.
 
-const FLOOR_Y: float = -0.5 # mesa baixa: na altura da barriga dos personagens chibi
+const FLOOR_Y: float = -0.42 # mesa baixa: na altura do quadril/barriga dos personagens chibi (o taco passa abaixo do queixo)
 const ROOM_HALF: float = 4.5
 const WALL_H: float = 3.2
 

@@ -8,6 +8,19 @@ O projeto segue [versionamento semântico](https://semver.org/lang/pt-BR/) e fic
 
 ## [Não lançado]
 
+## [0.3.0] - 2026-12-19
+
+Personagens melhores, ainda feitos no código (sem modelos 3D externos).
+
+### Mudado
+- Sombreado de desenho animado (toon) e contorno preto em todos os personagens.
+- Rosto novo: olhos grandes de anime com íris e dois brilhos, pálpebra, sobrancelhas grossas com expressão, nariz, boca e bochecha rosada.
+- Cabelo cacheado com cachos maiores em tons diferentes, franja caindo na testa. Cabelo longo e curto com mais volume.
+- Moletom com gola de capuz, capuz nas costas, cordões, bolso canguru, barra e punhos. Calça com punho no tornozelo.
+- Tênis com sola branca grossa e parte de cima colorida.
+- Boné do DJ branco com aba preta e arco do fone por cima da cabeça.
+- Personagens do lobby reposicionados para todos aparecerem.
+
 ### Corrigido
 - Botão "Jogar" mostrava um quadrado no lugar da seta na versão Web (a fonte da Web não tem esse símbolo).
 

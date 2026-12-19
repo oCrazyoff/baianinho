@@ -58,9 +58,17 @@ func _radius() -> float:
 func _draw() -> void:
 	var c: Vector2 = size * 0.5
 	var r: float = _radius()
-	draw_circle(c, r + 4.0, Color(0.08, 0.06, 0.14, 0.85))
-	draw_circle(c, r, Color(0.97, 0.96, 0.9))
-	draw_circle(c + Vector2(r * 0.25, r * 0.25), r * 0.75, Color(0.85, 0.83, 0.8, 0.5))
+	draw_circle(c, r + 4.0, Color(0.08, 0.06, 0.14, 0.85), true, -1.0, true)
+	# Bola branca com sombreado de esfera: borda mais escura e luz vindo de cima à esquerda
+	draw_circle(c, r, Color(0.72, 0.71, 0.7), true, -1.0, true)
+	var light: Vector2 = Vector2(-0.3, -0.35) * r
+	var steps: int = 10
+	for i: int in steps:
+		var t: float = float(i + 1) / steps
+		var rr: float = r * (1.0 - t * 0.85)
+		var shade: float = lerpf(0.78, 0.99, t)
+		draw_circle(c + light * t, rr, Color(shade, shade * 0.995, shade * 0.98), true, -1.0, true)
+	draw_circle(c + light * 1.15, r * 0.12, Color(1, 1, 1, 0.9), true, -1.0, true)
 	var line := Color(0.3, 0.3, 0.4, 0.35)
 	draw_line(c - Vector2(r * 0.8, 0), c + Vector2(r * 0.8, 0), line, 2.0)
 	draw_line(c - Vector2(0, r * 0.8), c + Vector2(0, r * 0.8), line, 2.0)

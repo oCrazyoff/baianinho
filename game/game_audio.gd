@@ -1,6 +1,6 @@
 class_name GameAudio
 extends Node
-## Sons gravados (CC0) e música de fundo. Volumes nos barramentos "Music" e "SFX".
+## Sons gravados (CC0 e Pixabay) e música de fundo. Volumes nos barramentos "Music" e "SFX".
 ## Créditos e licenças em assets/audio/CREDITS.md.
 
 const POOL_SIZE: int = 12
@@ -10,10 +10,10 @@ const AMBIENCE_DB: float = -20.0
 
 ## nome -> quantas variações existem (arquivo nome_1.ogg, nome_2.ogg...); 0 = arquivo único.
 const SFX_FILES: Dictionary = {
-	"ball": 6,
+	"ball": 4,
 	"cushion": 3,
-	"cue": 4,
-	"pocket": 0,
+	"cue": 3,
+	"pocket": 2,
 	"click": 0,
 	"turn": 0,
 	"foul": 0,

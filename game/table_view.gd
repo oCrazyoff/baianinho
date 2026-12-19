@@ -193,12 +193,12 @@ func _build_table() -> void:
 			var lx: float = sx * (outer_l * 0.5 - 0.16)
 			var lz: float = sy * (outer_w * 0.5 - 0.15)
 			_box(Vector3(0.2, 0.22, 0.2), Vector3(lx, -0.14, lz), wood_dark)
-			# Perfil torneado: gola, bojo, cintura e base
-			_cyl(0.075, 0.09, 0.03, Vector3(lx, -0.265, lz), wood, 16)
-			_cyl(0.09, 0.06, 0.05, Vector3(lx, floor_y + 0.065 + 0.04, lz), wood, 16)
-			_cyl(0.06, 0.06, maxf(-0.28 - (floor_y + 0.13), 0.005), Vector3(lx, (-0.28 + floor_y + 0.13) * 0.5, lz), wood, 16)
-			_cyl(0.1, 0.11, 0.04, Vector3(lx, floor_y + 0.06, lz), wood_dark, 16)
-			_cyl(0.09, 0.09, 0.04, Vector3(lx, floor_y + 0.02, lz), _std(Color(0.12, 0.08, 0.06), 0.5), 16)
+			# Pé torneado do fundo da caixa até o chão: bojo, cintura e sapata
+			var top_y: float = -0.25
+			var h: float = maxf(top_y - floor_y, 0.04)
+			_cyl(0.075, 0.1, h * 0.45, Vector3(lx, top_y - h * 0.225, lz), wood, 16)
+			_cyl(0.1, 0.07, h * 0.35, Vector3(lx, floor_y + h * 0.2 + h * 0.175, lz), wood, 16)
+			_cyl(0.1, 0.1, h * 0.2, Vector3(lx, floor_y + h * 0.1, lz), _std(Color(0.12, 0.08, 0.06), 0.5), 16)
 	# Caçapas: copo de couro com a boca preta funda
 	var leather := _std(Color(0.2, 0.11, 0.06), 0.45)
 	var hole := _std(Color(0.01, 0.01, 0.012), 1.0)

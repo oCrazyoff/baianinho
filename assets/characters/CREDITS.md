@@ -1,16 +1,12 @@
 # Créditos dos personagens
 
-## Esqueleto e animações
+## Modelos e animações
 
-- **Universal Animation Library** e **Universal Animation Library 2** (versões Standard, grátis), por **Quaternius**.
-  - https://quaternius.itch.io/universal-animation-library
-  - https://quaternius.itch.io/universal-animation-library-2
-  - Licença: **CC0 1.0** (domínio público, uso comercial liberado, sem precisar de crédito).
+- **Mini Characters** (versão 2.0), por **Kenney** (www.kenney.nl).
+  - https://opengameart.org/content/mini-character-1 (espelho oficial do pacote do kenney.nl)
+  - Licença: **CC0 1.0** (domínio público, uso comercial liberado, sem precisar de crédito). Cópia em `mini/License_Kenney.txt`.
+  - Usamos os 13 personagens humanos (`character-female-a..f`, `character-male-a..g`), com o esqueleto e as animações que já vêm no `.glb` (idle, sprint, emote-yes, emote-no, jump...).
 
-`ual_rig.tscn` (esqueleto) e `ual_animations.res` (18 animações, sem as trilhas dos dedos) foram extraídos dos `.glb` originais com `tools/bake_character_rig.gd`. Os `.glb` não ficam no repositório. No jogo os ossos são encurtados para a proporção chibi (`game/chibi_character.gd`).
+## Feito no jogo
 
-Animações usadas: Idle, Idle_Talking, Idle_TalkingPhone, Idle_FoldArms, Idle_No, Idle_Rail, Idle_Rail_Call, Yes, Dance, Jump, Walk, Jog_Fwd, Hit_Chest, Hit_Knockback, Interact, Death01, Push, Consume.
-
-## Corpo, rosto, cabelo e roupas
-
-Feitos no próprio jogo com formas simples (`game/chibi_character.gd`), seguindo a arte de referência `docs/concept/art_direction.png`.
+- Pose de tacada (tronco inclinado e braços apontando para o taco), taco carregado na mão e contorno escuro: `game/chibi_character.gd`.

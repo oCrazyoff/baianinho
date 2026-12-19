@@ -16,8 +16,8 @@ const TABLE_EDGE_Z: float = C.HALF_W + 0.19
 const STAND_GAP: float = 0.3 # distância do corpo do personagem até a borda da mesa
 const SHOT_SIDE: float = 0.23 # o taco passa do lado direito do corpo, abaixo da bochecha (nunca na boca)
 const SHOT_GAP: float = 0.2 # na tacada o corpo chega mais perto da borda (a mão de apoio fica na madeira)
-const SHOT_CAM_BACK: float = 0.8 # câmera da tacada: atrás do corpo
-const SHOT_CAM_UP: float = 0.9 # câmera da tacada: altura acima da mesa
+const SHOT_CAM_BACK: float = 0.85 # câmera da tacada: atrás do corpo
+const SHOT_CAM_UP: float = 1.15 # câmera da tacada: altura acima da mesa
 
 var phase: int = Phase.MENU
 var state: MatchState
@@ -242,7 +242,7 @@ func _set_camera_shot(cue_pos: Vector2, angle: float) -> void:
 	# Bola longe da borda: a câmera fica mais perto da bola (o personagem fica atrás dela)
 	var dist: float = minf(_shot_stand(cue_pos, angle)["dist"], 1.0)
 	var right := Vector3(-dir.z, 0.0, dir.x)
-	var pos: Vector3 = ball - dir * (dist + SHOT_CAM_BACK) + Vector3(0, SHOT_CAM_UP, 0) + right * 0.26
+	var pos: Vector3 = ball - dir * (dist + SHOT_CAM_BACK) + Vector3(0, SHOT_CAM_UP, 0) + right * 0.55
 	_cam_target = _look_transform(pos, ball + dir * 0.75 + Vector3(0, -0.08, 0))
 	_room.set_lamps_visible(true)
 
@@ -279,16 +279,17 @@ func _update_help() -> void:
 ## lado direito do corpo (como na sinuca de verdade) e o corpo todo fora da mesa.
 ## Devolve {pos: Vector3 no chão, dist: distância da branca até o corpo na linha}.
 func _shot_stand(cue_pos: Vector2, angle: float) -> Dictionary:
-	var dir := Vector2.from_angle(angle)
-	var left := Vector2(dir.y, -dir.x) # esquerda do personagem olhando para `dir`
-	var d: float = 0.25
+	var ball: Vector3 = TableView.to_world(cue_pos)
+	var d: float = 0.12
+	var st: Dictionary = {}
 	while d < 2.5:
-		var p: Vector2 = cue_pos - dir * d + left * SHOT_SIDE
-		if absf(p.x) > TABLE_EDGE_X + SHOT_GAP or absf(p.y) > TABLE_EDGE_Z + SHOT_GAP:
-			return {"pos": Vector3(p.x, RoomView.FLOOR_Y, p.y), "dist": d}
+		st = ChibiCharacter.shot_stance(ball, angle, d)
+		var p: Vector3 = st["pos"]
+		if absf(p.x) > TABLE_EDGE_X + SHOT_GAP or absf(p.z) > TABLE_EDGE_Z + SHOT_GAP:
+			break
 		d += 0.02
-	var p2: Vector2 = cue_pos - dir * d + left * SHOT_SIDE
-	return {"pos": Vector3(p2.x, RoomView.FLOOR_Y, p2.y), "dist": d}
+	var pos: Vector3 = st["pos"]
+	return {"pos": Vector3(pos.x, RoomView.FLOOR_Y, pos.z), "dist": d, "yaw": st["yaw"]}
 
 
 ## Caminho andando em volta da mesa (sem atravessar), de `from` até `to`.
@@ -352,9 +353,10 @@ func _build_lobby_characters() -> void:
 	for i: int in others:
 		looks.append(CharacterPresets.get_look(i))
 	var idles: Array[String] = ["Idle", "Idle_Talking", "Idle_TalkingPhone", "Idle_FoldArms"]
-	for i: int in looks.size():
+	for i: int in mini(looks.size(), spots.size()):
 		var ch := ChibiCharacter.new(looks[i])
 		ch.idle_anim = idles[i % idles.size()]
+		ch.carry_cue = i % 2 == 1
 		add_child(ch)
 		ch.position = spots[i]
 		ch.face(Vector3(-0.75, 0, 4.0) - spots[i])
@@ -380,6 +382,7 @@ func _build_match_characters() -> void:
 	for i: int in state.players.size():
 		var ch := ChibiCharacter.new(_player_looks[i])
 		ch.idle_anim = idles[i % idles.size()]
+		ch.carry_cue = true
 		add_child(ch)
 		ch.arrived.connect(_on_character_arrived.bind(ch))
 		_characters.append(ch)
@@ -428,7 +431,7 @@ func _on_character_arrived(ch: ChibiCharacter) -> void:
 		return
 	if _is_shooter(i):
 		var angle: float = _aim.angle
-		ch.face(Vector3(cos(angle), 0, sin(angle)))
+		ch.rotation.y = float(_shot_stand(state.ball(0).pos, angle)["yaw"])
 		ch.pose = "aim"
 		_update_cue(state.ball(0).pos, angle, _aim.power if phase == Phase.AIMING else 0.0, true)
 	else:
@@ -444,15 +447,18 @@ func _update_cue(cue_pos: Vector2, angle: float, power: float, show: bool, _hand
 		return
 	var st: Dictionary = _shot_stand(cue_pos, angle)
 	var dist: float = st["dist"]
-	_table.update_cue(cue_pos, angle, power, true, dist + 0.14)
 	var ch: ChibiCharacter = _shooter()
-	if ch == null or not _is_shooter(state.turn_index):
-		return
-	if ch.is_walking():
+	if ch != null and _is_shooter(state.turn_index) and ch.is_walking():
+		# Ainda chegando: o taco continua na mão dele (nada de taco voando na mesa)
+		_table.update_cue(cue_pos, angle, power, false)
 		ch.set_destination(st["pos"])
 		return
+	# O taco vai até a mão de trás (que fica ~0,4 m atrás do ombro)
+	_table.update_cue(cue_pos, angle, power, true, dist + 0.5)
+	if ch == null or not _is_shooter(state.turn_index):
+		return
 	ch.position = st["pos"]
-	ch.face(Vector3(cos(angle), 0, sin(angle)))
+	ch.rotation.y = float(st["yaw"])
 	ch.pose = "aim"
 	ch.hold_cue(TableView.to_world(cue_pos), _table.cue_stick, _table.cue_length, C.BALL_RADIUS,
 		maxf(dist - 0.22, 0.15), maxf(dist - 0.02, 0.3))

@@ -4,7 +4,7 @@ extends Node3D
 ## parede roxo, janelas de pôr do sol, neon rosa/roxo, luminária quente sobre a
 ## mesa e móveis low-poly da KayKit (CC0). Leve para rodar no celular e na Web.
 
-const FLOOR_Y: float = -0.42 # mesa baixa: na altura do quadril/barriga dos personagens chibi (o taco passa abaixo do queixo)
+const FLOOR_Y: float = -0.34 # mesa na altura da cintura dos personagens (o taco passa ao lado do ombro direito)
 const ROOM_HALF: float = 4.5
 const WALL_H: float = 3.2
 

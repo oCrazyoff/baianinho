@@ -461,6 +461,7 @@ func _update_cue(cue_pos: Vector2, angle: float, power: float, show: bool, _hand
 # --- fluxo da partida ------------------------------------------------------------
 
 func _start_match(mode: String, difficulty: int) -> void:
+	_audio.set_music("match")
 	_mode = mode
 	_rng.seed = Time.get_ticks_usec()
 	var me: String = profile.name
@@ -506,6 +507,7 @@ func _start_match(mode: String, difficulty: int) -> void:
 
 
 func _back_to_menu() -> void:
+	_audio.set_music("lobby")
 	phase = Phase.MENU
 	_aim.enabled = false
 	_hud.set_power_interactive(false)

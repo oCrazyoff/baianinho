@@ -137,7 +137,7 @@ O bot escolhe a melhor combinação de bola e caçapa, calcula o ângulo e a for
 
 ## Direção de arte
 
-- Referência oficial: `docs/concept/art_direction.png` (o dono do projeto adorou e quer seguir ao máximo).
+- Referência oficial: `docs/concept/art_direction.png` (o dono do projeto adorou e quer seguir ao máximo). É a **visão da versão 1.0**: veja a skill `.claude/skills/visao-1-0` antes de mexer em visual, UI ou roadmap.
 - Personagens chibi (cabeça grande), salão aconchegante com luz roxa/rosa de neon e luminária quente, mesa de madeira com pano verde.
 - UI: painéis roxo-escuros arredondados, títulos amarelos, botão principal laranja, ícones redondos.
 - Personagens atuais são feitos com primitivas em `game/chibi_character.gd`. Trocar por modelos `.glb` quando houver arte 3D.

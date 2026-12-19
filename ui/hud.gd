@@ -239,7 +239,7 @@ func _build_lobby() -> Control:
 	lv_row.add_child(_xp_bar)
 
 	left.add_child(Control.new()) # espaço
-	var play := _primary(_button("▶  Jogar", _open_modes, Vector2(280, 66)))
+	var play := _primary(_button("Jogar", _open_modes, Vector2(280, 66)))
 	left.add_child(play)
 	left.add_child(_button("Personalizar", _open_customize))
 	left.add_child(_button("Loja", _soon))

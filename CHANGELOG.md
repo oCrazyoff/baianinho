@@ -8,6 +8,9 @@ O projeto segue [versionamento semântico](https://semver.org/lang/pt-BR/) e fic
 
 ## [Não lançado]
 
+### Corrigido
+- Botão "Jogar" mostrava um quadrado no lugar da seta na versão Web (a fonte da Web não tem esse símbolo).
+
 ## [0.2.1] - 2026-12-19
 
 ### Corrigido

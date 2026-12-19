@@ -8,6 +8,24 @@ O projeto segue [versionamento semântico](https://semver.org/lang/pt-BR/) e fic
 
 ## [Não lançado]
 
+## [0.6.0] - 2026-12-19
+
+Visual e som novos: personagens animados de verdade, salão aconchegante e sons gravados. Tudo com assets 100% gratuitos (CC0).
+
+### Adicionado
+- **Personagens animados com esqueleto** (Universal Animation Library, Quaternius, CC0): andam em volta da mesa até o lugar da tacada, ficam parados de jeitos diferentes, comemoram, reclamam da falta e dançam na vitória.
+- **Pose de tacada nova:** o personagem fica fora da mesa, inclina o tronco e segura o taco com as duas mãos, do lado direito do corpo. Com a bola longe da borda, o taco ganha um prolongador.
+- **Salão novo:** sofás, poltrona, estantes, quadros, luminárias e cactos (KayKit Furniture Bits, CC0), janelas com pôr do sol, letreiros neon "SINUCA" e "BAR", balcão com banquetas e garrafas e tapete roxo.
+- **Bolas numeradas** de 1 a 15, com verniz brilhante e sombra no pano.
+- **Efeitos:** rastro nas bolas rápidas, faíscas na batida, confete quando a bola cai e pó de giz na tacada.
+- **Sons gravados** de tacada, batida entre bolas, tabela e caçapa, com várias versões de cada um. Jazz de fundo e burburinho do salão durante a partida.
+
+### Mudado
+- Mesa caprichada: feltro com textura, madeira envernizada com borda arredondada, diamantes de madrepérola, pés torneados e caçapas de couro. As medidas continuam as mesmas.
+- Taco detalhado, com ponta de giz, haste clara, junta de latão e cabo com couro.
+- Luz quente com sombra sobre a mesa e neon roxo e rosa no salão. A imagem ganhou tonemap, brilho, névoa leve e vinheta.
+- O taco não sai mais da boca do personagem e não atravessa a mesa.
+
 ## [0.5.0] - 2026-12-19
 
 Sinuca mais gostosa de jogar: física nova, efeito na branca e tacada animada.

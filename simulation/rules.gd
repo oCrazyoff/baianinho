@@ -1,0 +1,127 @@
+class_name Rules
+extends RefCounted
+## Regras da bola 8 (versão simplificada do protótipo).
+## Recebe o estado DEPOIS da física e os eventos da tacada; aplica faltas,
+## grupos, troca de turno e vitória. Devolve um resumo para a interface.
+##
+## Simplificações atuais:
+##  - Não precisa cantar caçapa.
+##  - Falta = branca encaçapada, não acertar nada ou acertar primeiro uma bola errada.
+##  - Na falta, a vez passa e, se a branca caiu, ela volta para o head spot.
+##  - 8 encaçapada na saída volta para o foot spot.
+
+const G := MatchState.Group
+
+
+static func resolve_shot(state: MatchState, events: Array[Dictionary]) -> Dictionary:
+	var side: int = state.current_side()
+	var group_before: int = state.side_groups[side]
+	var was_break: bool = state.is_break
+
+	var first_hit: int = -1
+	var pocketed: Array[int] = []
+	for e: Dictionary in events:
+		var t: String = e["type"]
+		if t == "collision" and first_hit < 0:
+			if int(e["a"]) == 0:
+				first_hit = int(e["b"])
+			elif int(e["b"]) == 0:
+				first_hit = int(e["a"])
+		elif t == "pocket":
+			pocketed.append(int(e["ball"]))
+
+	# Quantas bolas do grupo havia na mesa antes da tacada
+	var group_cleared_before := false
+	if group_before != G.NONE:
+		var before: int = state.remaining_in_group(group_before)
+		for id: int in pocketed:
+			if MatchState.group_of(id) == group_before:
+				before += 1
+		group_cleared_before = before == 0
+
+	var foul := false
+	var reason := ""
+	if 0 in pocketed:
+		foul = true
+		reason = "Branca encaçapada"
+	elif first_hit < 0:
+		foul = true
+		reason = "Não acertou nenhuma bola"
+	elif not was_break:
+		if group_before == G.NONE and first_hit == 8:
+			foul = true
+			reason = "Acertou a 8 primeiro"
+		elif group_before != G.NONE and not group_cleared_before and MatchState.group_of(first_hit) != group_before:
+			foul = true
+			reason = "Acertou primeiro uma bola do adversário"
+		elif group_before != G.NONE and group_cleared_before and first_hit != 8:
+			foul = true
+			reason = "Tinha que acertar a 8 primeiro"
+
+	var result := {
+		"foul": foul,
+		"reason": reason,
+		"pocketed": pocketed,
+		"first_hit": first_hit,
+		"continue_turn": false,
+		"game_over": false,
+		"winner_side": -1,
+		"message": "",
+	}
+
+	# Bola 8
+	if 8 in pocketed:
+		if was_break:
+			var eight := state.ball(8)
+			eight.pocketed = false
+			eight.pos = SimTable.free_spot(state.balls, SimTable.foot_spot(), 8)
+			pocketed.erase(8)
+		else:
+			var wins: bool = not foul and group_before != G.NONE and group_cleared_before
+			state.winner_side = side if wins else 1 - side
+			result["game_over"] = true
+			result["winner_side"] = state.winner_side
+			result["message"] = "Encaçapou a 8!" if wins else "A 8 caiu antes da hora!"
+			state.is_break = false
+			state.shot_count += 1
+			return result
+
+	# Escolha de grupo: primeira bola encaçapada legalmente com a mesa aberta
+	if group_before == G.NONE and not was_break and not foul:
+		for id: int in pocketed:
+			var g: int = MatchState.group_of(id)
+			if g != G.NONE:
+				state.side_groups[side] = g
+				state.side_groups[1 - side] = G.STRIPES if g == G.SOLIDS else G.SOLIDS
+				break
+
+	# Continua jogando?
+	if not foul:
+		var my_group: int = state.side_groups[side]
+		for id: int in pocketed:
+			if id == 0:
+				continue
+			if my_group == G.NONE or MatchState.group_of(id) == my_group:
+				result["continue_turn"] = true
+				break
+
+	# Branca volta para a mesa
+	var cue := state.ball(0)
+	if cue.pocketed:
+		cue.pocketed = false
+		cue.vel = Vector2.ZERO
+		cue.pos = SimTable.free_spot(state.balls, SimTable.head_spot(), 0)
+
+	if foul:
+		result["message"] = "Falta: %s" % reason
+	elif result["continue_turn"]:
+		result["message"] = "Boa! Joga de novo."
+	else:
+		result["message"] = ""
+
+	if not result["continue_turn"]:
+		state.turn_index = (state.turn_index + 1) % state.players.size()
+
+	state.is_break = false
+	state.shot_count += 1
+	return result

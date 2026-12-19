@@ -1,0 +1,29 @@
+# Changelog
+
+Todas as mudanças do jogo ficam registradas aqui.
+O projeto segue [versionamento semântico](https://semver.org/lang/pt-BR/) e fica em **0.x** até o dono do projeto decidir lançar a 1.0.
+
+- **0.MINOR.0**: funcionalidade nova (uma fase do roadmap, um sistema novo).
+- **0.x.PATCH**: correção ou ajuste pequeno.
+
+## [Não lançado]
+
+## [0.1.0] - 2026-12-19
+
+Primeiro protótipo jogável (Fase 1 + Fase 2 + começo da Fase 4).
+
+### Adicionado
+- Mesa 3D simples (low-poly) com 6 caçapas, tabelas e taco.
+- Física 2D própria e determinística a 120 Hz (4 subpassos): atrito, colisão bola-bola, tabelas, pontas das caçapas e caçapas. Não usa a física 3D da Godot.
+- Mira **sem linha guia**: o mouse/dedo gira o taco em volta da branca; clicar e **arrastar para trás** define a força; soltar dá a tacada. Botão direito/Esc cancela. Setas ajustam a mira fino (Shift = mais fino).
+- Regras da bola 8 simplificadas: saída, mesa aberta, grupos (lisas/listradas), faltas (branca encaçapada, não acertar nada, acertar a bola errada primeiro), vitória e derrota com a 8.
+- Bot com 3 dificuldades (Fácil, Médio, Difícil): escolhe bola e caçapa, testa tacadas na própria simulação e erra de acordo com a dificuldade.
+- Modos: 1v1 contra bot, 2v2 (você + bot aliado contra 2 bots, ordem A1 → B1 → A2 → B2) e 2 jogadores no mesmo aparelho.
+- HUD: vez de quem, grupos e bolas restantes, barra de força, mensagens de falta.
+- 13 testes automáticos da simulação, regras e bot (`tests/run_tests.gd`).
+- Presets de exportação (Web, Windows, Linux) e GitHub Actions que roda os testes e, em cada tag `v*`, gera os builds, cria a Release e publica a versão Web.
+
+### Simplificações conhecidas
+- Na falta, a vez passa; se a branca caiu, ela volta para o head spot (ainda não tem "bola na mão" livre).
+- Não precisa cantar a caçapa.
+- Sem efeito (spin) na bola por enquanto.

@@ -1,0 +1,97 @@
+name: Testes e builds
+
+# Roda os testes em todo push/PR. Ao criar uma tag vX.Y.Z, exporta
+# Web, Windows e Linux, cria a Release no GitHub e publica a versão Web.
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  pull_request:
+  workflow_dispatch:
+
+env:
+  GODOT_VERSION: "4.8"
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          lfs: true
+
+      - name: Baixar Godot ${{ env.GODOT_VERSION }}
+        run: |
+          base=https://github.com/godotengine/godot-builds/releases/download/${GODOT_VERSION}-stable
+          wget -q "$base/Godot_v${GODOT_VERSION}-stable_linux.x86_64.zip"
+          unzip -q "Godot_v${GODOT_VERSION}-stable_linux.x86_64.zip"
+          mv "Godot_v${GODOT_VERSION}-stable_linux.x86_64" godot
+          chmod +x godot
+
+      - name: Importar projeto
+        run: ./godot --headless --import || true
+
+      - name: Testes
+        run: ./godot --headless --script res://tests/run_tests.gd
+
+      - name: Baixar templates de exportação
+        if: startsWith(github.ref, 'refs/tags/v') || github.event_name == 'workflow_dispatch'
+        run: |
+          base=https://github.com/godotengine/godot-builds/releases/download/${GODOT_VERSION}-stable
+          wget -q "$base/Godot_v${GODOT_VERSION}-stable_export_templates.tpz"
+          dest=~/.local/share/godot/export_templates/${GODOT_VERSION}.stable
+          mkdir -p "$dest"
+          unzip -q "Godot_v${GODOT_VERSION}-stable_export_templates.tpz" -d tpl
+          mv tpl/templates/* "$dest/"
+
+      - name: Exportar
+        if: startsWith(github.ref, 'refs/tags/v') || github.event_name == 'workflow_dispatch'
+        run: |
+          mkdir -p build/web build/windows build/linux dist
+          ./godot --headless --export-release "Web" build/web/index.html
+          ./godot --headless --export-release "Windows" build/windows/Baianinho.exe
+          ./godot --headless --export-release "Linux" build/linux/Baianinho.x86_64
+          name=Baianinho-${GITHUB_REF_NAME//\//-}
+          (cd build/web && zip -qr "../../dist/${name}-web.zip" .)
+          (cd build/windows && zip -qr "../../dist/${name}-windows.zip" .)
+          (cd build/linux && zip -qr "../../dist/${name}-linux.zip" .)
+
+      - name: Guardar builds
+        if: startsWith(github.ref, 'refs/tags/v') || github.event_name == 'workflow_dispatch'
+        uses: actions/upload-artifact@v4
+        with:
+          name: builds
+          path: dist/*.zip
+
+      - name: Guardar versão Web para o Pages
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: build/web
+
+      - name: Criar Release
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: dist/*.zip
+          prerelease: ${{ startsWith(github.ref_name, 'v0.') }}
+          body_path: CHANGELOG.md
+
+  pages:
+    # Publica a versão Web. Precisa ativar Settings > Pages > Source: GitHub Actions.
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: build
+    runs-on: ubuntu-latest
+    continue-on-error: true
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - id: deploy
+        uses: actions/deploy-pages@v4
+
+permissions:
+  contents: write

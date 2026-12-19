@@ -1,0 +1,134 @@
+# CLAUDE.md — Sinuca de Cartas (nome provisório)
+
+Responda e comente sempre em **português**. Nomes de código (variáveis, funções, arquivos) em **inglês**.
+
+## Visão geral
+
+Jogo de **sinuca 3D multiplayer** com **cartas e habilidades** que mudam as regras e a física da partida.
+
+- Modos: **x1**, **2v2** e **solo contra bots**. O foco é jogar online contra outras pessoas.
+- O jogador cria uma **sala**, que gera um **código** e um **link de convite**, e chama os amigos.
+- Plataformas: **PC (Windows/Linux)**, **Android**, **Web** e, no futuro, iOS. Todas jogam juntas na mesma sala.
+- Público: o dono do projeto, os amigos dele e os viewers das lives.
+
+## Stack
+
+- **Godot 4.x** (versão estável mais recente) com **GDScript** tipado. Nada de C#.
+- Renderizador **Compatibility** em todas as plataformas (mesmo visual no PC, celular e Web). Visual low-poly/cartoon e leve.
+- Rede: **WebSocket** (`WebSocketMultiplayerPeer` ou mensagens JSON próprias). **Não usar ENet**, porque ele não funciona na exportação Web.
+- Servidor: o **mesmo projeto Godot** exportado em modo **headless**, rodando em **Docker** num servidor próprio. Na Web publicada em HTTPS, a conexão precisa ser `wss://`, então o TLS fica num proxy reverso na frente do servidor.
+- Versionamento: Git + GitHub, com **Git LFS** para os assets binários.
+
+## Princípios de arquitetura (NÃO quebrar)
+
+1. **A física é 2D e própria.** A mesa é um plano, então as bolas são círculos 2D simulados por código nosso, com timestep fixo (ex.: 120 Hz), atrito, colisão bola-bola, bola-tabela e caçapas. **Não usar a física 3D da Godot (RigidBody3D) na jogabilidade**, porque ela não é reproduzível entre máquinas. O 3D serve só para *desenhar* o estado 2D.
+2. **A simulação é pura e separada da renderização.** O código em `simulation/` não depende de nós de cena, não usa `_process` e não usa aleatoriedade sem seed. Ele recebe um estado e uma jogada e devolve um novo estado e a lista de eventos (encaçapou, falta, colisão etc.).
+3. **O servidor é autoritativo.** O cliente envia só a *intenção* da jogada (ângulo, força, efeito e carta usada). O servidor valida, simula, aplica as regras e envia o resultado. O cliente pode simular localmente para animar sem atraso, mas **ao final sempre corrige para o estado enviado pelo servidor**.
+4. **O jogo é por turnos.** Não há sincronização contínua de posição. Isso mantém o tráfego baixo e tolera internet ruim de celular.
+5. **As cartas são orientadas a dados.** Cada carta é um `Resource` (`.tres`) com id, nome, descrição, custo, raridade e efeito. Os efeitos são implementados como modificadores que se conectam a pontos da simulação e das regras (antes da tacada, ao colidir, ao encaçapar, no fim do turno). Para criar uma carta nova, basta adicionar um arquivo e, se for preciso, um novo tipo de efeito, **sem mexer no núcleo**.
+6. **O input é abstraído.** A mira funciona igual com mouse e com touch (arrastar para mirar e puxar para dar força). Nenhuma lógica de jogo lê input direto.
+
+## Estrutura de pastas
+
+```
+res://
+  simulation/      # física 2D e regras, código puro sem nós de cena
+    table.gd
+    ball.gd
+    physics_step.gd
+    rules.gd
+    match_state.gd
+  cards/
+    effects/       # um script por tipo de efeito
+    data/          # um .tres por carta
+  net/
+    protocol.gd    # tipos de mensagem e (de)serialização
+    client.gd
+    server.gd
+    rooms.gd       # salas, códigos e convites
+  bots/
+    bot_player.gd
+  game/            # cenas 3D, câmera, mira, animação da partida
+  ui/              # menus, lobby, HUD, mão de cartas
+  assets/          # modelos .glb, texturas e sons (via Git LFS)
+  tests/           # testes da simulação e das regras
+```
+
+## Protocolo de rede (resumo)
+
+Mensagens em JSON com um campo `type`. Os principais tipos são:
+
+- `create_room`, `join_room {code}`, `room_state`, `leave_room`
+- `start_match`, `match_state`
+- `shot {angle, power, spin, card_id?}`, enviado só por quem está na vez
+- `shot_result {final_state, events, next_turn}`
+- `play_card {card_id, target?}`, `error {reason}`
+
+Toda mensagem que chega do cliente é **validada no servidor**: se é a vez daquele jogador, se ele tem a carta, se os valores estão dentro dos limites.
+
+## Salas e convites
+
+- Código de sala com 4 a 5 caracteres, sem os ambíguos (0/O, 1/I).
+- Link de convite no formato `https://<domínio>/?sala=CODIGO`. Na Web, abrir o link entra direto na sala. Nos apps, a pessoa digita o código.
+- Ordem de turnos no 2v2: A1 → B1 → A2 → B2.
+- Um bot pode ocupar uma vaga vazia.
+
+## Bots
+
+O bot escolhe a melhor combinação de bola e caçapa, calcula o ângulo e a força e aplica um **erro proporcional à dificuldade** (fácil, médio, difícil). Ele usa a mesma simulação para testar algumas tacadas candidatas antes de jogar.
+
+## Convenções de código
+
+- GDScript com tipagem estática (`var x: int`, `func f() -> void`).
+- Arquivos e pastas em `snake_case`, classes em `PascalCase` (`class_name`).
+- Sinais para comunicação entre sistemas. Nada de `get_node` com caminhos longos entre partes distantes.
+- Constantes de gameplay (atrito, raio da bola, tamanho da mesa) num único lugar: `simulation/constants.gd`.
+- Toda mudança na simulação ou nas regras vem com teste em `tests/`.
+
+## Git
+
+- Uma branch por funcionalidade (`feat/fisica-2d`, `feat/salas`, `fix/falta-bola-branca`).
+- Commits pequenos e descritivos, em português. Faça um commit sempre que algo funcionar.
+- Nunca commitar `.godot/`, builds, exports ou segredos.
+- Assets binários (`.glb`, `.png`, `.wav`, `.ogg`) passam pelo Git LFS.
+
+## Roadmap
+
+- [x] **Fase 1 — Tacada local** (v0.1.0): mesa 3D simples, física 2D, mira por mouse/touch, bolas encaçapando.
+- [x] **Fase 2 — Regras** (v0.1.0, simplificadas): turnos, faltas, bola branca, vitória (sinuca de bola 8 como base).
+- [ ] **Fase 3 — Online x1:** servidor headless, salas com código, partida entre PC e celular.
+- [ ] **Fase 4 — Bots:** modo solo e bot ocupando vaga na sala.
+- [ ] **Fase 5 — Cartas:** sistema de efeitos, mão de cartas na HUD, 5 cartas iniciais.
+- [ ] **Fase 6 — 2v2, visual e progressão.**
+- [ ] **Fase 7 — Builds automáticos:** GitHub Actions exportando Windows, Linux, Android e Web.
+
+**Não começar uma fase antes da anterior estar funcionando e testada.**
+
+## Ideias de cartas iniciais
+
+- **Mira longa:** mostra a trajetória completa da tacada.
+- **Bola explosiva:** ao colidir, empurra as bolas próximas.
+- **Caçapa bloqueada:** fecha uma caçapa do adversário por um turno.
+- **Mesa de gelo:** o atrito cai drasticamente por uma rodada.
+- **Tacada dupla:** o jogador joga de novo após esta tacada.
+
+## Como trabalhar neste projeto
+
+- Antes de uma mudança grande, explique o plano em poucas linhas.
+- Prefira passos pequenos que dê para testar rodando o jogo.
+- Quando adicionar algo que precisa de configuração no editor da Godot (ex.: preset de exportação, Input Map), diga exatamente o que fazer.
+- Mantenha este arquivo atualizado quando a arquitetura ou o roadmap mudarem.
+
+## Jogabilidade definida pelo dono do projeto
+
+- **Sem linha guia por padrão.** Mira com o taco em volta da branca; força escolhida arrastando o mouse/dedo para trás; soltar dá a tacada. A linha guia só aparece com carta.
+- Cartas podem **ajudar** (você e aliados) ou **atrapalhar** (inimigos). Exemplos pedidos: ver o tracejado da bola, **taco invertido** no inimigo (força sai errada), **"fechou um olho"** (inimigo perde metade da tela).
+- Roguelike: ganha cartas jogando, sobe de **nível**, **personaliza o personagem**, desbloqueia **mapas**.
+- Bots completam vagas: 1v1 sem ninguém → bot; 2v2 com 3 pessoas → um bot entra.
+- Acessível: botões grandes, alto contraste, funciona com mouse, touch e teclado.
+
+## Versões
+
+- Semver, sempre **0.x** até o dono mandar lançar a 1.0. Toda mudança entra no `CHANGELOG.md`.
+- Versão do jogo em `project.godot` → `application/config/version`. Tag `v0.X.Y` dispara os builds e a Release no GitHub Actions.
+- Testes: `Godot --headless --path . --script res://tests/run_tests.gd`.

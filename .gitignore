@@ -1,0 +1,15 @@
+# Godot 4+
+.godot/
+/android/
+
+# Builds e exportações
+build/
+dist/
+*.pck
+*.apk
+*.aab
+
+# Segredos
+*.keystore
+.env
+export_credentials.cfg

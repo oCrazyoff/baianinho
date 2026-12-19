@@ -8,6 +8,25 @@ O projeto segue [versionamento semântico](https://semver.org/lang/pt-BR/) e fic
 
 ## [Não lançado]
 
+## [0.2.0] - 2026-12-19
+
+Visual novo seguindo a arte de referência (`docs/concept/art_direction.png`).
+
+### Adicionado
+- Salão de sinuca 3D: chão de tábuas, paredes roxas com lambri, faixas de neon, janelas, luminária em cima da mesa, sofás, balcão, plantas e suporte de tacos.
+- Mesa nova: madeira com friso, marcadores (diamantes), pés até o chão e caçapas com borda de couro.
+- 4 personagens chibi feitos com formas simples (Cacheado, Rubi, DJ e Sombra). São provisórios até termos modelos 3D.
+- Lobby no estilo da arte: card do jogador com nível e XP, moedas, menu lateral (Jogar, Personalizar, Loja, Configurações, Sair) e o banner "Desafie seus amigos!".
+- Tela "Modos de Jogo" com cards: Clássico (1v1 contra bot), 2x2, Tempo e Desafio (esses dois em breve), dificuldade dos bots e 2 jogadores no mesmo aparelho.
+- Tela "Personagens": escolher o personagem, a cor da roupa e o nome. Fica salvo no aparelho.
+- HUD da partida: placar com retrato 3D de cada lado, pontos, "vs", tempo de jogo, botão de pausa e botões redondos (cartas, câmera e chat; cartas e chat em breve).
+- Câmera por cima do ombro do personagem, que aparece mirando atrás da branca. A tecla V ou o botão de mira troca para a visão de cima.
+- Barra de força vertical na direita: arraste para baixo e solte para tacar (funciona no toque).
+- Moedas e XP no fim da partida, com subida de nível.
+
+### Mudado
+- Na visão do ombro, arrastar para os lados gira o taco. Na visão de cima continua o jeito antigo (apontar e arrastar para trás).
+
 ## [0.1.0] - 2026-12-19
 
 Primeiro protótipo jogável (Fase 1 + Fase 2 + começo da Fase 4).

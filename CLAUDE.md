@@ -51,6 +51,8 @@ res://
   game/            # cenas 3D, câmera, mira, animação da partida
   ui/              # menus, lobby, HUD, mão de cartas
   assets/          # modelos .glb, texturas e sons (via Git LFS)
+  profile/         # perfil local do jogador (nome, nível, moedas, personagem)
+  docs/concept/    # arte de referência (direção visual do jogo)
   tests/           # testes da simulação e das regras
 ```
 
@@ -132,3 +134,10 @@ O bot escolhe a melhor combinação de bola e caçapa, calcula o ângulo e a for
 - Semver, sempre **0.x** até o dono mandar lançar a 1.0. Toda mudança entra no `CHANGELOG.md`.
 - Versão do jogo em `project.godot` → `application/config/version`. Tag `v0.X.Y` dispara os builds e a Release no GitHub Actions.
 - Testes: `Godot --headless --path . --script res://tests/run_tests.gd`.
+
+## Direção de arte
+
+- Referência oficial: `docs/concept/art_direction.png` (o dono do projeto adorou e quer seguir ao máximo).
+- Personagens chibi (cabeça grande), salão aconchegante com luz roxa/rosa de neon e luminária quente, mesa de madeira com pano verde.
+- UI: painéis roxo-escuros arredondados, títulos amarelos, botão principal laranja, ícones redondos.
+- Personagens atuais são feitos com primitivas em `game/chibi_character.gd`. Trocar por modelos `.glb` quando houver arte 3D.

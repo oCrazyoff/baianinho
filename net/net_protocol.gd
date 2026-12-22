@@ -1,0 +1,158 @@
+class_name NetProtocol
+extends RefCounted
+## Mensagens do online: JSON com um campo `type`. Aqui ficam a versão, a conversão do
+## estado da partida e a limpeza do que chega de fora. Código puro.
+##
+## Do jogador para quem roda a partida:
+##   hello {v, name, level, character}   sync   leave
+##   aim {a, p, e, sx, sy}   shot {a, p, e, sx, sy}   play_card {index, id, pocket}   rematch
+## De quem roda a partida para os jogadores:
+##   refused {reason}   room {...}   start {...}   turn {state, played}   aim {...}
+##   card {player, id, target, state}   shot {player, a, p, real}   result {result, shooter, state}
+##   note {text}
+
+## Suba quando mudar mensagem, regra ou física: versões diferentes não jogam juntas.
+const VERSION: int = 1
+
+const C = preload("res://simulation/constants.gd")
+
+
+static func encode(d: Dictionary) -> String:
+	return JSON.stringify(d, "", false, true) # precisão total: a física sai igual nos dois lados
+
+
+## Texto -> Dictionary ({} se não for uma mensagem).
+static func decode(text: String) -> Dictionary:
+	var json := JSON.new()
+	if json.parse(text) != OK or not json.data is Dictionary:
+		return {}
+	return json.data
+
+
+# --- leitura segura -----------------------------------------------------------------
+
+static func num(d: Dictionary, key: String, fallback: float = 0.0) -> float:
+	var v: Variant = d.get(key)
+	if not (v is float or v is int) or not is_finite(float(v)):
+		return fallback
+	return float(v)
+
+
+static func integer(d: Dictionary, key: String, fallback: int = 0) -> int:
+	return int(clampf(num(d, key, fallback), -1000000.0, 1000000.0))
+
+
+static func text(d: Dictionary, key: String, max_length: int = 64) -> String:
+	var v: Variant = d.get(key)
+	return (v as String).strip_edges().strip_escapes().left(max_length) if v is String else ""
+
+
+static func dict(d: Dictionary, key: String) -> Dictionary:
+	var v: Variant = d.get(key)
+	return v if v is Dictionary else {}
+
+
+static func list(d: Dictionary, key: String) -> Array:
+	var v: Variant = d.get(key)
+	return v if v is Array else []
+
+
+static func strings(values: Array) -> Array[String]:
+	var out: Array[String] = []
+	for v: Variant in values:
+		out.append(str(v))
+	return out
+
+
+static func ints(values: Array) -> Array[int]:
+	var out: Array[int] = []
+	for v: Variant in values:
+		out.append(int(v))
+	return out
+
+
+# --- mira e tacada ------------------------------------------------------------------
+
+static func pack_shot(angle: float, power: float, spin: Vector2, elevation: float) -> Dictionary:
+	return {"a": angle, "p": power, "sx": spin.x, "sy": spin.y, "e": elevation}
+
+
+## Sempre dentro dos limites do jogo, venha o que vier.
+static func read_shot(d: Dictionary) -> Dictionary:
+	return {
+		"angle": wrapf(num(d, "a"), -PI, PI),
+		"power": clampf(num(d, "p"), 0.0, 1.0),
+		"spin": Vector2(num(d, "sx"), num(d, "sy")).limit_length(1.0),
+		"elevation": clampf(num(d, "e"), 0.0, C.MAX_ELEVATION),
+	}
+
+
+# --- estado da partida ----------------------------------------------------------------
+
+## O que o jogador `viewer` pode saber: da mão dos outros, só a quantidade de cartas.
+static func pack_state(state: MatchState, viewer: int) -> Dictionary:
+	var balls: Array = []
+	for b: SimBall in state.balls:
+		balls.append([b.id, b.pos.x, b.pos.y, 1 if b.pocketed else 0])
+	var slots: Array = []
+	for i: int in state.card_slots.size():
+		var slot: Dictionary = state.card_slots[i]
+		var hand: Array[String] = slot["hand"]
+		slots.append({"hand": hand.duplicate() if i == viewer else [], "count": hand.size(), "chalk": slot["chalk"]})
+	return {
+		"balls": balls,
+		"turn": state.turn_index,
+		"groups": state.side_groups.duplicate(),
+		"break": state.is_break,
+		"winner": state.winner_side,
+		"shots": state.shot_count,
+		"slots": slots,
+		"mods": state.modifiers.duplicate(true),
+		"running": state.shot_running,
+	}
+
+
+## Põe o estado recebido em `state`. Com `with_balls` falso (bolas rolando na tela),
+## só mudam as cartas e os efeitos.
+static func apply_state(state: MatchState, d: Dictionary, with_balls: bool = true) -> void:
+	state.card_slots.clear()
+	for s: Dictionary in list(d, "slots"):
+		var hand: Array[String] = strings(list(s, "hand"))
+		while hand.size() < integer(s, "count"):
+			hand.append("") # carta virada: não dá para saber qual é
+		state.card_slots.append({"deck": [] as Array[String], "hand": hand, "discard": [] as Array[String],
+			"chalk": integer(s, "chalk"), "perks": {}})
+	state.modifiers.clear()
+	for m: Dictionary in list(d, "mods"):
+		var data: Dictionary = dict(m, "data").duplicate()
+		for k: String in data:
+			if data[k] is float:
+				data[k] = int(data[k])
+		state.modifiers.append({"card": text(m, "card"), "player": integer(m, "player"), "shots": integer(m, "shots"), "data": data})
+	if not with_balls:
+		return
+	state.balls.clear()
+	for v: Array in list(d, "balls"):
+		var b := SimBall.new(int(v[0]), Vector2(float(v[1]), float(v[2])))
+		b.pocketed = int(v[3]) == 1
+		state.balls.append(b)
+	state.turn_index = integer(d, "turn")
+	state.side_groups = ints(list(d, "groups"))
+	state.is_break = bool(d["break"])
+	state.winner_side = integer(d, "winner", -1)
+	state.shot_count = integer(d, "shots")
+	state.shot_running = bool(d["running"])
+
+
+## Resultado das regras com os tipos que a tela espera (no JSON todo número vira float).
+static func read_result(d: Dictionary) -> Dictionary:
+	return {
+		"foul": bool(d.get("foul", false)),
+		"pocketed": ints(list(d, "pocketed")),
+		"continue_turn": bool(d.get("continue_turn", false)),
+		"game_over": bool(d.get("game_over", false)),
+		"winner_side": integer(d, "winner_side", -1),
+		"message": text(d, "message", 200),
+		"own_pocketed": integer(d, "own_pocketed"),
+		"cards_drawn": integer(d, "cards_drawn"),
+	}

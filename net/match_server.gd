@@ -1,0 +1,478 @@
+class_name MatchServer
+extends RefCounted
+## Quem manda na partida online: valida o que cada um pede, roda a física e as regras e
+## avisa todo mundo. Código puro (sem rede e sem nós): recebe mensagens em `handle`,
+## anda com `tick` e fala por `out`. Hoje roda no aparelho de quem criou a sala; o mesmo
+## código serve para um servidor Godot sem tela.
+##
+## Cada pessoa tem um assento (1 = quem criou). `slots` diz quem joga em cada posição,
+## na ordem dos turnos (A1, B1, A2, B2); 0 = bot. Quem cai é jogado por um bot até voltar.
+
+enum Step { LOBBY, HUMAN, BOT, ROLLING, PAUSE, OVER }
+
+const C = preload("res://simulation/constants.gd")
+const TURN_TIME: float = 75.0 # depois disso um bot taca no lugar
+const TURN_WARNING: float = 15.0
+const OFFLINE_WAIT: float = 12.0 # quem caiu na própria vez tem esse tempo para voltar
+const OFFLINE_LIMIT: float = 85.0 # no 1v1, sumir por tanto tempo é desistir
+const BOT_WALK: float = 2.0 # para o personagem chegar até a bola na tela
+const BOT_REACT: float = 2.8 # a mais, se alguém tiver carta contra o bot
+const BOT_PULL: float = 0.7
+const SETTLE: float = 0.35 # a tela dos outros está um tiquinho atrás
+const RESULT_PAUSE: float = 1.3
+const RESULT_PAUSE_LONG: float = 2.2
+
+## func(seat: int, message: Dictionary) -> void
+var out: Callable
+var seats: Dictionary = {} # assento -> {"name", "level", "character", "online", "away"}
+var slots: Array[int] = [1, 0]
+var map: String = "neon"
+var difficulty: int = 1
+var cards_on: bool = true
+var step: int = Step.LOBBY
+var state: MatchState
+
+var _rng := RandomNumberGenerator.new()
+var _time: float = 0.0 # tempo na etapa atual
+var _wait: float = 0.0
+var _warned: bool = false
+var _events: Array[Dictionary] = []
+var _params: ShotParams
+var _ticks: int = 0
+var _still: float = 0.0
+var _bot_shot: Dictionary = {}
+var _bot_pulled: bool = false
+var _votes: Array[int] = []
+var _games: int = 0
+
+
+func _init(p_out: Callable, seed_value: int) -> void:
+	out = p_out
+	_rng.seed = seed_value
+
+
+# --- sala ---------------------------------------------------------------------------
+
+func in_match() -> bool:
+	return step != Step.LOBBY
+
+
+func humans() -> int:
+	return seats.size()
+
+
+## Chama com a lista de assentos conectados quando alguém entra, sai ou cai.
+func set_online(seat: int, online: bool) -> void:
+	if not seats.has(seat):
+		return
+	var s: Dictionary = seats[seat]
+	if bool(s["online"]) == online:
+		return
+	s["online"] = online
+	s["away"] = 0.0
+	if in_match() and step != Step.OVER:
+		_all({"type": "note", "text": "%s voltou!" % s["name"] if online else "%s perdeu a conexão" % s["name"]})
+	if online:
+		_sync(seat)
+	elif step == Step.LOBBY:
+		_send_room()
+
+
+## Saiu de vez.
+func remove(seat: int) -> void:
+	if not seats.has(seat):
+		return
+	var left_name: String = seats[seat]["name"]
+	seats.erase(seat)
+	_votes.erase(seat)
+	var slot: int = slots.find(seat)
+	if slot >= 0:
+		slots[slot] = 0
+	if step == Step.LOBBY:
+		_send_room()
+		return
+	_all({"type": "note", "text": "%s saiu" % left_name})
+	if step == Step.OVER:
+		to_lobby()
+		return
+	if slot < 0:
+		return
+	if slots.size() == 2:
+		_forfeit(1 - slot, "%s saiu da partida" % left_name)
+	else:
+		state.players[slot]["is_bot"] = true
+		if step == Step.HUMAN and state.turn_index == slot:
+			_start_bot(false)
+
+
+func to_lobby() -> void:
+	step = Step.LOBBY
+	state = null
+	_send_room()
+
+
+## Quantos jogam: 2 ou 4. Não dá para tirar gente da sala trocando para 1v1.
+func set_size(n: int) -> bool:
+	if step != Step.LOBBY or n not in [2, 4] or n < humans():
+		return false
+	var people: Array[int] = []
+	for s: int in slots:
+		if s > 0:
+			people.append(s)
+	if n == 2 and slots.size() == 4:
+		slots = [0, 0]
+		for i: int in people.size():
+			slots[i] = people[i]
+	elif n == 4 and slots.size() == 2:
+		slots.append_array([0, 0] as Array[int])
+	_send_room()
+	return true
+
+
+## Troca dois lugares da sala (para montar as duplas).
+func swap_slots(a: int, b: int) -> void:
+	if step != Step.LOBBY or a < 0 or b < 0 or a >= slots.size() or b >= slots.size():
+		return
+	var t: int = slots[a]
+	slots[a] = slots[b]
+	slots[b] = t
+	_send_room()
+
+
+func set_options(p_map: String, p_cards_on: bool, p_difficulty: int) -> void:
+	map = p_map
+	cards_on = p_cards_on
+	difficulty = clampi(p_difficulty, 0, 2)
+	if step == Step.LOBBY:
+		_send_room()
+
+
+func start() -> bool:
+	if step not in [Step.LOBBY, Step.OVER] or humans() == 0:
+		return false
+	_votes.clear()
+	var looks: Array[Dictionary] = _roster()
+	var players: Array[Dictionary] = []
+	for i: int in slots.size():
+		players.append({"name": looks[i]["name"], "side": i % 2, "is_bot": slots[i] == 0, "difficulty": difficulty})
+	state = MatchState.create(players)
+	state.turn_index = _games % slots.size() # na revanche a saída é do outro lado
+	_games += 1
+	if cards_on:
+		# Todos com o mesmo baralho: o de quem tem o maior nível na mesa
+		var level: int = 1
+		for s: Dictionary in seats.values():
+			level = maxi(level, int(s["level"]))
+		var decks: Array = []
+		for i: int in players.size():
+			decks.append(CardLibrary.unlocked_ids(level))
+		CardSystem.setup(state, decks, [], int(_rng.randi()))
+	for seat: int in seats:
+		_send_start(seat)
+	_begin_turn()
+	return true
+
+
+## Quem está em cada posição, com um personagem diferente para cada bot.
+func _roster() -> Array[Dictionary]:
+	var used: Array[int] = []
+	for s: Dictionary in seats.values():
+		used.append(int(s["character"]))
+	var list: Array[Dictionary] = []
+	for i: int in slots.size():
+		if slots[i] > 0:
+			var s: Dictionary = seats[slots[i]]
+			list.append({"seat": slots[i], "name": s["name"], "level": s["level"], "character": s["character"], "online": s["online"]})
+			continue
+		var c: int = 0
+		while c in used:
+			c += 1
+		used.append(c)
+		list.append({"seat": 0, "name": "%s (Bot)" % CharacterPresets.get_look(c)["name"], "level": 0, "character": c, "online": true})
+	return list
+
+
+func _send_room() -> void:
+	for seat: int in seats:
+		out.call(seat, {"type": "room", "you": slots.find(seat), "host": seat == 1, "players": _roster(),
+			"map": map, "cards": cards_on, "difficulty": difficulty})
+
+
+func _send_start(seat: int) -> void:
+	var me: int = slots.find(seat)
+	out.call(seat, {"type": "start", "you": me, "players": _roster(), "map": map, "state": NetProtocol.pack_state(state, me)})
+
+
+## Alguém voltou (ou perdeu mensagens): manda tudo de novo.
+func _sync(seat: int) -> void:
+	if step == Step.LOBBY:
+		_send_room()
+		return
+	_send_start(seat)
+	if step == Step.OVER:
+		out.call(seat, _result_message(seat, {"game_over": true, "winner_side": state.winner_side, "message": "Fim de jogo"}, state.turn_index))
+	elif step in [Step.HUMAN, Step.BOT]:
+		_send_turn(seat, [])
+	# Bolas rolando: o resultado e a próxima vez já chegam completos
+
+
+func sync_all() -> void:
+	for seat: int in seats:
+		_sync(seat)
+
+
+func _all(message: Dictionary, except: int = 0) -> void:
+	for seat: int in seats:
+		if seat != except:
+			out.call(seat, message)
+
+
+# --- mensagens dos jogadores ------------------------------------------------------------
+
+func handle(seat: int, d: Dictionary) -> void:
+	var type: String = NetProtocol.text(d, "type")
+	if type == "hello":
+		_hello(seat, d)
+		return
+	if not seats.has(seat):
+		return
+	var me: int = slots.find(seat)
+	match type:
+		"sync":
+			_sync(seat)
+		"leave":
+			remove(seat)
+		"aim":
+			if step == Step.HUMAN and me == state.turn_index:
+				var a: Dictionary = NetProtocol.read_shot(d)
+				var msg: Dictionary = NetProtocol.pack_shot(a["angle"], a["power"], a["spin"], a["elevation"])
+				msg["type"] = "aim"
+				_all(msg, seat)
+		"shot":
+			var shot: Dictionary = NetProtocol.read_shot(d)
+			if step == Step.HUMAN and me == state.turn_index and float(shot["power"]) >= C.MIN_POWER:
+				_shoot(shot)
+			else:
+				_sync(seat) # a tela dele estava atrasada
+		"play_card":
+			_play_card(me, d)
+		"rematch":
+			_vote(seat)
+
+
+func _hello(seat: int, d: Dictionary) -> void:
+	if NetProtocol.integer(d, "v") != NetProtocol.VERSION:
+		out.call(seat, {"type": "refused", "reason": "version"})
+		return
+	if seats.has(seat):
+		seats[seat]["online"] = true
+		seats[seat]["away"] = 0.0
+		_sync(seat)
+		return
+	if in_match():
+		out.call(seat, {"type": "refused", "reason": "in_match"})
+		return
+	if not 0 in slots:
+		if slots.size() == 4:
+			out.call(seat, {"type": "refused", "reason": "room_full"})
+			return
+		slots.append_array([0, 0] as Array[int]) # chegou o terceiro: vira 2v2
+	seats[seat] = {
+		"name": _free_name(NetProtocol.text(d, "name", 16)),
+		"level": clampi(NetProtocol.integer(d, "level", 1), 1, 999),
+		"character": clampi(NetProtocol.integer(d, "character"), 0, CharacterPresets.PRESETS.size() - 1),
+		"online": true,
+		"away": 0.0,
+	}
+	if not seat in slots:
+		slots[slots.find(0)] = seat
+	_send_room()
+
+
+## Dois com o mesmo nome confundem o placar: o segundo ganha um número.
+func _free_name(wanted: String) -> String:
+	var base: String = wanted if wanted != "" else "Jogador"
+	var taken: Array[String] = []
+	for s: Dictionary in seats.values():
+		taken.append(s["name"])
+	var result: String = base
+	var n: int = 2
+	while result in taken:
+		result = "%s %d" % [base, n]
+		n += 1
+	return result
+
+
+func _play_card(me: int, d: Dictionary) -> void:
+	if me < 0 or step not in [Step.HUMAN, Step.BOT, Step.ROLLING, Step.PAUSE]:
+		return
+	var index: int = NetProtocol.integer(d, "index", -1)
+	var hand: Array[String] = CardSystem.hand(state, me)
+	if index < 0 or index >= hand.size() or hand[index] != NetProtocol.text(d, "id"):
+		_send_cards(me)
+		return
+	# Entre uma vez e outra só valem as cartas que valeriam na vez do inimigo
+	if step == Step.PAUSE and not CardLibrary.get_card(hand[index]).effect.can_react():
+		return
+	var target: int = CardSystem.target_player(state, me, CardLibrary.get_card(hand[index]))
+	var id: String = CardSystem.play(state, me, index, NetProtocol.integer(d, "pocket", -1))
+	if id == "":
+		_send_cards(me)
+		return
+	for seat: int in seats:
+		out.call(seat, {"type": "card", "player": me, "id": id, "target": target, "state": NetProtocol.pack_state(state, slots.find(seat))})
+	if step == Step.BOT:
+		_start_bot(false) # mudou a mesa dele: ele repensa a tacada
+
+
+## A carta não valeu: devolve a mão certa.
+func _send_cards(me: int) -> void:
+	out.call(slots[me], {"type": "card", "player": me, "id": "", "target": -1, "state": NetProtocol.pack_state(state, me)})
+
+
+func _vote(seat: int) -> void:
+	if step != Step.OVER or seat in _votes:
+		return
+	_votes.append(seat)
+	var waiting: int = 0
+	for s: int in seats:
+		if bool(seats[s]["online"]) and not s in _votes:
+			waiting += 1
+	if waiting == 0:
+		start()
+	else:
+		_all({"type": "note", "text": "%s quer revanche!" % seats[seat]["name"]}, seat)
+
+
+# --- partida ------------------------------------------------------------------------------
+
+## Avança o tempo. Chamado a cada passo da física (1/120 s).
+func tick(dt: float = C.TICK_DT) -> void:
+	if step in [Step.LOBBY, Step.OVER]:
+		return
+	_time += dt
+	if _check_away(dt):
+		return
+	match step:
+		Step.HUMAN:
+			var s: Dictionary = seats[slots[state.turn_index]]
+			if float(s["away"]) > OFFLINE_WAIT or _time > TURN_TIME:
+				_start_bot(false)
+			elif not _warned and _time > TURN_TIME - TURN_WARNING:
+				_warned = true
+				_all({"type": "note", "text": "%s tem %d segundos para tacar" % [s["name"], int(TURN_WARNING)]})
+		Step.BOT:
+			if not _bot_pulled and _time > _wait - BOT_PULL:
+				_bot_pulled = true
+				_send_bot_aim(float(_bot_shot["angle"]), float(_bot_shot["power"]))
+			elif _time > _wait:
+				_shoot({"angle": _bot_shot["angle"], "power": _bot_shot["power"], "spin": Vector2.ZERO, "elevation": 0.0})
+		Step.ROLLING:
+			_ticks += 1
+			if _still > 0.0 or not PhysicsStep.tick(state.balls, _events, _params) or _ticks > C.MAX_SIM_TICKS:
+				_still += dt
+				if _still > SETTLE:
+					_finish()
+		Step.PAUSE:
+			if _time > _wait:
+				_begin_turn()
+
+
+## Conta quanto tempo cada um está fora. true = a partida acabou por isso.
+func _check_away(dt: float) -> bool:
+	for seat: int in seats:
+		var s: Dictionary = seats[seat]
+		if bool(s["online"]):
+			continue
+		s["away"] = float(s["away"]) + dt
+		if slots.size() == 2 and float(s["away"]) > OFFLINE_LIMIT and seat in slots:
+			_forfeit(1 - slots.find(seat), "%s não voltou" % s["name"])
+			return true
+	return false
+
+
+func _is_away(player: int) -> bool:
+	return slots[player] == 0 or not bool(seats[slots[player]]["online"])
+
+
+func _begin_turn() -> void:
+	CardSystem.begin_turn(state)
+	var me: int = state.turn_index
+	var played: Array[String] = []
+	var bot: bool = slots[me] == 0
+	if bot:
+		played = CardSystem.bot_play(state, difficulty, _rng)
+	step = Step.BOT if bot else Step.HUMAN
+	_time = 0.0
+	_warned = false
+	for seat: int in seats:
+		_send_turn(seat, played)
+	if bot:
+		_start_bot(true)
+
+
+func _send_turn(seat: int, played: Array[String]) -> void:
+	out.call(seat, {"type": "turn", "played": played, "state": NetProtocol.pack_state(state, slots.find(seat))})
+
+
+## Um bot vai tacar (o da vaga ou no lugar de quem caiu ou demorou).
+func _start_bot(walk: bool) -> void:
+	step = Step.BOT
+	_time = 0.0
+	_bot_pulled = false
+	_bot_shot = BotPlayer.choose_shot(state.clone(), difficulty, _rng)
+	_wait = BOT_WALK if walk else BOT_WALK * 0.5 + BOT_PULL
+	for i: int in slots.size():
+		if not _is_away(i) and CardSystem.can_react(state, i):
+			_wait += BOT_REACT
+			break
+	_send_bot_aim(float(_bot_shot["angle"]) + _rng.randf_range(-0.12, 0.12), 0.0)
+
+
+func _send_bot_aim(angle: float, power: float) -> void:
+	var msg: Dictionary = NetProtocol.pack_shot(angle, power, Vector2.ZERO, 0.0)
+	msg["type"] = "aim"
+	msg["bot"] = true
+	_all(msg)
+
+
+func _shoot(shot: Dictionary) -> void:
+	_params = CardSystem.shot_params(state)
+	var real: Dictionary = CardSystem.resolve_intent(state, shot["angle"], shot["power"], shot["spin"], shot["elevation"])
+	PhysicsStep.strike(state.balls, real["angle"], real["power"], real["spin"], float(real["elevation"]))
+	state.shot_running = true
+	_events.clear()
+	_ticks = 0
+	_still = 0.0
+	_time = 0.0
+	step = Step.ROLLING
+	_all({"type": "shot", "player": state.turn_index, "a": shot["angle"], "p": shot["power"], "e": shot["elevation"],
+		"real": NetProtocol.pack_shot(real["angle"], real["power"], real["spin"], real["elevation"])})
+
+
+func _finish() -> void:
+	for b: SimBall in state.balls:
+		b.stop() # só faz diferença se bateu no limite de tempo
+	var shooter: int = state.turn_index
+	var result: Dictionary = Rules.resolve_shot(state, _events)
+	step = Step.OVER if result["game_over"] else Step.PAUSE
+	_time = 0.0
+	_wait = RESULT_PAUSE_LONG if result["foul"] or result["continue_turn"] else RESULT_PAUSE
+	for seat: int in seats:
+		out.call(seat, _result_message(seat, result, shooter))
+
+
+func _result_message(seat: int, result: Dictionary, shooter: int) -> Dictionary:
+	return {"type": "result", "shooter": shooter, "result": result, "state": NetProtocol.pack_state(state, slots.find(seat))}
+
+
+func _forfeit(winner: int, reason: String) -> void:
+	state.winner_side = winner
+	step = Step.OVER
+	for seat: int in seats:
+		out.call(seat, _result_message(seat, {"game_over": true, "winner_side": winner, "message": reason, "forfeit": true}, state.turn_index))
+	# Quem sumiu perde o lugar
+	for seat: int in seats.keys():
+		if not bool(seats[seat]["online"]):
+			seats.erase(seat)
+			slots[slots.find(seat)] = 0

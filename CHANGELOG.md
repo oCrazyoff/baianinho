@@ -8,6 +8,13 @@ O projeto segue [versionamento semântico](https://semver.org/lang/pt-BR/) e fic
 
 ## [Não lançado]
 
+### Adicionado
+- **Nome e personagem na sala online:** o botão "Trocar", ao lado do seu nome, muda os dois sem sair da sala. Quem ainda se chama "Jogador" já entra com essa tela aberta. No navegador do celular, "Digitar nome" abre o teclado.
+- **Cartas do parceiro no 2 contra 2:** um quadro na esquerda mostra as cartas e o giz dele. Passe o mouse ou toque numa carta para ver o que ela faz.
+
+### Mudou
+- **Mais fácil ver quem está jogando:** cada personagem tem o nome em cima da cabeça, e o de quem está na vez fica laranja, maior e com uma seta. No 2 contra 2, o placar mostra os quatro nomes, acende o de quem joga e troca o rosto para o dele, e a pastilha da vez diz se é a sua dupla ou o adversário.
+
 ### Corrigido
 - **Primeira visita ao site:** o jogo abre em menos da metade do tempo, com barra de progresso, em vez de deixar a página travada. A falta de som que isso causava também foi resolvida. Vale para Chrome, Edge e outros navegadores com a mesma base.
 

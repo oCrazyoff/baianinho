@@ -15,6 +15,9 @@ var vel: Vector2 = Vector2.ZERO
 var spin: Vector2 = Vector2.ZERO
 var side: float = 0.0
 var pocketed: bool = false
+## Pulo (tacada com o taco inclinado): altura do fundo da bola acima do pano e velocidade vertical.
+var z: float = 0.0
+var vz: float = 0.0
 
 
 func _init(p_id: int = 0, p_pos: Vector2 = Vector2.ZERO) -> void:
@@ -28,17 +31,26 @@ func copy() -> SimBall:
 	b.spin = spin
 	b.side = side
 	b.pocketed = pocketed
+	b.z = z
+	b.vz = vz
 	return b
 
 
+## No ar: não bate em bola parada no pano nem cai na caçapa.
+func is_airborne() -> bool:
+	return z > 0.0
+
+
 func is_moving() -> bool:
-	return not pocketed and (vel != Vector2.ZERO or spin != Vector2.ZERO)
+	return not pocketed and (vel != Vector2.ZERO or spin != Vector2.ZERO or vz != 0.0 or z > 0.0)
 
 
 func stop() -> void:
 	vel = Vector2.ZERO
 	spin = Vector2.ZERO
 	side = 0.0
+	z = 0.0
+	vz = 0.0
 
 
 func to_dict() -> Dictionary:

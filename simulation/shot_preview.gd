@@ -13,6 +13,8 @@ const TICKS_AFTER_HIT: int = 100
 
 ## Caminho da branca, caminho da bola atingida e onde a branca bate (ou null).
 var cue_path := PackedVector2Array()
+## Altura da branca em cada ponto do caminho (pulo).
+var cue_heights := PackedFloat32Array()
 var target_path := PackedVector2Array()
 var hit: Variant = null
 
@@ -29,16 +31,17 @@ var _last_tick: int = MAX_TICKS
 
 
 ## `level`: 1 = só o comecinho do caminho da branca, 2 = tacada completa.
-func _init(state: MatchState, angle: float, power: float, spin: Vector2, level: int) -> void:
+func _init(state: MatchState, angle: float, power: float, spin: Vector2, level: int, elevation: float = 0.0) -> void:
 	_level = level
-	var shot: Dictionary = CardSystem.resolve_intent(state, angle, power, spin)
+	var shot: Dictionary = CardSystem.resolve_intent(state, angle, power, spin, elevation)
 	_params = CardSystem.shot_params(state)
 	for b: SimBall in state.balls:
 		if not b.pocketed:
 			_balls.append(b.copy())
-	PhysicsStep.strike(_balls, shot["angle"], shot["power"], shot["spin"])
+	PhysicsStep.strike(_balls, shot["angle"], shot["power"], shot["spin"], float(shot.get("elevation", 0.0)))
 	_cue = PhysicsStep.find_ball(_balls, 0)
 	cue_path.append(_cue.pos)
+	cue_heights.append(0.0)
 
 
 ## Continua a conta por até `budget_usec` (0 = sem limite). Devolve true quando acabou.
@@ -60,6 +63,7 @@ func _step() -> bool:
 	if not _cue.pocketed:
 		_length += cue_path[-1].distance_to(_cue.pos)
 		cue_path.append(_cue.pos)
+		cue_heights.append(_cue.z)
 	if _target != null and not _target.pocketed:
 		_target_length += target_path[-1].distance_to(_target.pos)
 		target_path.append(_target.pos)
@@ -80,11 +84,11 @@ func _step() -> bool:
 ## O que desenhar: {"cue", "target", "hit"}.
 func result() -> Dictionary:
 	if _level < 2:
-		return {"cue": cue_path, "target": PackedVector2Array(), "hit": null}
-	return {"cue": cue_path, "target": target_path, "hit": hit}
+		return {"cue": cue_path, "cue_z": cue_heights, "target": PackedVector2Array(), "hit": null}
+	return {"cue": cue_path, "cue_z": cue_heights, "target": target_path, "hit": hit}
 
 
-static func trace(state: MatchState, angle: float, power: float, spin: Vector2, level: int) -> Dictionary:
-	var preview := ShotPreview.new(state, angle, power, spin, level)
+static func trace(state: MatchState, angle: float, power: float, spin: Vector2, level: int, elevation: float = 0.0) -> Dictionary:
+	var preview := ShotPreview.new(state, angle, power, spin, level, elevation)
 	preview.advance()
 	return preview.result()

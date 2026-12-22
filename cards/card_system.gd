@@ -188,8 +188,8 @@ static func begin_turn(state: MatchState) -> void:
 
 
 ## Intenção -> tacada de verdade, com os efeitos aplicados.
-static func resolve_intent(state: MatchState, angle: float, power: float, spin: Vector2) -> Dictionary:
-	var shot := {"angle": angle, "power": power, "spin": spin}
+static func resolve_intent(state: MatchState, angle: float, power: float, spin: Vector2, elevation: float = 0.0) -> Dictionary:
+	var shot := {"angle": angle, "power": power, "spin": spin, "elevation": elevation}
 	for m: Dictionary in active_for(state, state.turn_index):
 		_effect(m).modify_shot(shot, state, m)
 	return shot

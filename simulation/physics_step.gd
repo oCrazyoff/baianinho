@@ -38,13 +38,21 @@ static func power_for_speed(speed: float) -> float:
 ## Aplica a tacada na branca. `angle` em radianos, `power` de 0 a 1.
 ## `spin`: onde o taco bate na branca, de -1 a 1. x = lado (+ direita),
 ## y = altura (+ em cima = "siga", - embaixo = "puxe").
-static func strike(balls: Array[SimBall], angle: float, power: float, spin: Vector2 = Vector2.ZERO) -> void:
+## `elevation`: inclinação do taco em radianos (0 = deitado). Inclinado e com força,
+## o taco bate a branca contra o pano e ela pula (dá para pular outras bolas).
+static func strike(balls: Array[SimBall], angle: float, power: float, spin: Vector2 = Vector2.ZERO, elevation: float = 0.0) -> void:
 	var cue := find_ball(balls, 0)
 	if cue == null or cue.pocketed:
 		return
 	var s: Vector2 = spin.limit_length(1.0)
 	var dir: Vector2 = Vector2.from_angle(angle)
 	var speed: float = speed_for_power(power)
+	var e: float = clampf(elevation, 0.0, C.MAX_ELEVATION)
+	var vz: float = speed * sin(e) * C.JUMP_FACTOR
+	if vz >= C.JUMP_MIN_VZ:
+		# Parte da força vai para o pano e volta como pulo
+		speed *= cos(e) * cos(e)
+		cue.vz = vz
 	cue.vel = dir * speed
 	cue.spin = dir * speed * C.MAX_SPIN_FACTOR * s.y
 	cue.side = speed * C.MAX_SPIN_FACTOR * s.x
@@ -89,6 +97,10 @@ static func _substep(balls: Array[SimBall], events: Array[Dictionary], params: S
 		if not b.is_moving():
 			continue
 		b.pos += b.vel * dt
+		if b.vz != 0.0 or b.z > 0.0:
+			_fly(b, dt, events)
+			if b.z > 0.0:
+				continue # no ar não há atrito do pano
 		_apply_friction(b, dt, params.friction_scale)
 
 	# 2) Colisões bola-bola. Bola parada só precisa olhar as que se movem
@@ -131,6 +143,21 @@ static func _active_balls(balls: Array[SimBall]) -> Array[int]:
 	return out
 
 
+## Bola no ar: sobe, cai com a gravidade e quica no pano até assentar.
+static func _fly(b: SimBall, dt: float, events: Array[Dictionary]) -> void:
+	b.vz -= C.GRAVITY * dt
+	b.z += b.vz * dt
+	if b.z > 0.0:
+		return
+	b.z = 0.0
+	var impact: float = -b.vz
+	b.vz = impact * C.LANDING_BOUNCE
+	if b.vz < C.JUMP_MIN_VZ * 0.5:
+		b.vz = 0.0
+	if impact > 0.3:
+		events.append({"type": "land", "ball": b.id, "speed": impact})
+
+
 ## Separa duas bolas encostadas e troca o impulso. Devolve true se bateram.
 static func _collide_balls(balls: Array[SimBall], a: SimBall, b: SimBall, events: Array[Dictionary], params: ShotParams) -> bool:
 	var min_d: float = C.BALL_RADIUS * 2.0
@@ -139,6 +166,10 @@ static func _collide_balls(balls: Array[SimBall], a: SimBall, b: SimBall, events
 	if dist_sq >= min_d * min_d or dist_sq == 0.0:
 		return false
 	if a.vel == Vector2.ZERO and b.vel == Vector2.ZERO:
+		return false
+	# Uma passando por cima da outra (pulo): só bate se os centros se encostam no 3D
+	var dz: float = a.z - b.z
+	if dist_sq + dz * dz >= min_d * min_d:
 		return false
 	var dist: float = sqrt(dist_sq)
 	var normal: Vector2 = delta / dist
@@ -262,6 +293,8 @@ static func _collide_jaws(b: SimBall) -> void:
 
 
 static func _check_pockets(b: SimBall, events: Array[Dictionary], params: ShotParams) -> void:
+	if b.z > C.BALL_RADIUS * 0.5:
+		return # passando por cima da caçapa
 	# Todas as caçapas ficam além das tabelas compridas: no meio da mesa não há o que testar
 	if absf(b.pos.y) < C.HALF_W + C.CORNER_POCKET_OFFSET - C.CORNER_CAPTURE * params.capture_scale - 0.001 and absf(b.pos.x) < C.HALF_L:
 		return

@@ -38,6 +38,9 @@ func _initialize() -> void:
 	_run("caçapa fechada vira tabela", _test_card_blocked_pocket)
 	_run("cartas de física: gelo e explosão", _test_card_physics)
 	_run("cartas de regra: tacada dupla e juiz", _test_card_results)
+	_run("taco inclinado: branca pula por cima de uma bola", _test_jump_over)
+	_run("taco inclinado e fraco: branca não pula", _test_no_jump_when_soft)
+	_run("tracejado mostra a altura do pulo", _test_jump_preview)
 	_run("roubar, comprar e ganhar cartas", _test_card_draws)
 	_run("clonar a partida não mistura as cartas", _test_clone_isolated)
 	_run("mesas menores têm os grupos certos", _test_small_racks)
@@ -627,4 +630,56 @@ func _test_shot_preview() -> String:
 			PhysicsStep.tick(balls, events)
 			if not s.ball(0).pocketed and path[t] != s.ball(0).pos:
 				return "caminho da branca diferente no tick %d" % t
+	return ""
+
+
+func _test_jump_over() -> String:
+	var balls: Array[SimBall] = [SimBall.new(0, Vector2(-0.6, 0.0)), SimBall.new(1, Vector2(-0.3, 0.0))]
+	PhysicsStep.strike(balls, 0.0, 0.85, Vector2.ZERO, C.MAX_ELEVATION)
+	if balls[0].vz <= 0.0:
+		return "a branca não saiu do pano"
+	# Só o voo e a queda (depois ela ainda volta da tabela e pode bater nela)
+	var events: Array[Dictionary] = PhysicsStep.simulate_to_rest(balls, 90)
+	for e: Dictionary in events:
+		if e["type"] == "collision":
+			return "bateu na bola do meio (%s)" % str(e)
+	if balls[1].pos != Vector2(-0.3, 0.0):
+		return "a bola do meio se mexeu"
+	if balls[0].z != 0.0 or balls[0].vz != 0.0:
+		return "a branca não assentou"
+	if balls[0].pos.x < -0.25:
+		return "a branca não passou da bola"
+	var landed: bool = false
+	for e: Dictionary in events:
+		if e["type"] == "land":
+			landed = true
+	return "" if landed else "não registrou a queda no pano"
+
+
+func _test_no_jump_when_soft() -> String:
+	var balls: Array[SimBall] = [SimBall.new(0, Vector2(-0.6, 0.0)), SimBall.new(1, Vector2(-0.3, 0.0))]
+	PhysicsStep.strike(balls, 0.0, 0.3, Vector2.ZERO, C.MAX_ELEVATION)
+	if balls[0].vz != 0.0:
+		return "pulou com tacada fraca"
+	var events: Array[Dictionary] = PhysicsStep.simulate_to_rest(balls)
+	for e: Dictionary in events:
+		if e["type"] == "collision":
+			return ""
+	return "deveria bater na bola da frente"
+
+
+func _test_jump_preview() -> String:
+	var s := MatchState.new()
+	s.balls = [SimBall.new(0, Vector2(-0.6, 0.0)), SimBall.new(1, Vector2(-0.3, 0.0))]
+	var flat: Dictionary = ShotPreview.trace(s, 0.0, 0.85, Vector2.ZERO, 2)
+	var jump: Dictionary = ShotPreview.trace(s, 0.0, 0.85, Vector2.ZERO, 2, C.MAX_ELEVATION)
+	var top: float = 0.0
+	for z: float in jump["cue_z"]:
+		top = maxf(top, z)
+	if top < C.BALL_RADIUS * 2.0:
+		return "pulo baixo demais no tracejado (%.3f)" % top
+	if flat["hit"] == null:
+		return "sem pulo deveria bater na bola"
+	if jump["hit"] != null and (jump["hit"] as Vector2).x < -0.3:
+		return "com pulo não deveria bater na bola do meio"
 	return ""

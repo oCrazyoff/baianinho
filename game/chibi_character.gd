@@ -18,10 +18,10 @@ const SHOULDER := Vector3(0.0999, 0.28775, -0.01725)
 ## Distância do ombro até o meio da mão (sem escala).
 const HAND: float = 0.235
 ## Na tacada o corpo gira para a direita (ombro esquerdo vai para a frente).
-const SHOT_TWIST: float = 1.0
+const SHOT_TWIST: float = 0.5
 ## Quanto a linha do taco passa à direita do ombro direito (m).
 const SHOT_SIDE: float = 0.2
-const SHOT_LEAN: float = 0.32
+const SHOT_LEAN: float = 0.14
 const OUTLINE_COLOR := Color(0.07, 0.04, 0.09)
 
 ## Animações pedidas pelo jogo -> [animação do modelo, velocidade].
@@ -58,6 +58,10 @@ var idle_anim: String = "Idle":
 			_play(idle_anim)
 ## Carrega o próprio taco em pé quando não está tacando.
 var carry_cue: bool = false
+## Área da mesa vista de cima (x, z) e a altura mínima das mãos em cima dela: a mão de
+## apoio fica em cima da madeira, nunca enfiada na tabela.
+var table_rect: Rect2 = Rect2()
+var table_hand_y: float = -INF
 
 static var _outline_mat: ShaderMaterial
 static var _outlined: Dictionary = {} # material original -> cópia com contorno
@@ -219,7 +223,7 @@ func react(anim_name: String, speed: float = 1.0) -> void:
 	var a: Animation = _anim.get_animation(real)
 	if a.loop_mode != Animation.LOOP_NONE:
 		# Loop (dança): repete por um tempo e para
-		get_tree().create_timer(2.6).timeout.connect(_end_action.bind(real))
+		get_tree().create_timer(2.6, false).timeout.connect(_end_action.bind(real))
 
 
 func _on_animation_finished(anim_name: StringName) -> void:
@@ -294,11 +298,20 @@ func hold_cue(ball: Vector3, stick: Node3D, cue_length: float, ball_radius: floa
 	# Mão de apoio nunca passa da bola
 	if (bridge - tip_rest).dot(back) < 0.06:
 		bridge = tip_rest + back * 0.06
+	bridge = _above_table(bridge)
+	grip = _above_table(grip)
 	_aim_mod.target_l = to_model * bridge
 	_aim_mod.target_r = to_model * grip
 	# A cabeça olha para a bola (gira de volta parte do que o corpo girou)
 	_aim_mod.head_yaw = SHOT_TWIST * 0.8
 	_aim_mod.lean = SHOT_LEAN
+
+
+## Mão em cima da mesa: sobe até a altura mínima (o punho fica acima da madeira).
+func _above_table(p: Vector3) -> Vector3:
+	if table_rect.has_point(Vector2(p.x, p.z)) and p.y < table_hand_y:
+		p.y = table_hand_y
+	return p
 
 
 ## Ponto da linha do taco a `a` metros do ombro (a mão alcança exatamente ali).

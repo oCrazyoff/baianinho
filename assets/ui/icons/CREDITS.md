@@ -1,11 +1,17 @@
 # Créditos dos ícones
 
-| Arquivo | Origem | Autor | Licença |
-|---|---|---|---|
-| `crown.svg`, `stopwatch.svg`, `eyeball.svg` | [game-icons.net](https://game-icons.net) | Lorc | [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/) |
-| `two-coins.svg`, `chat-bubble.svg`, `video-camera.svg`, `trophy-cup.svg` | [game-icons.net](https://game-icons.net) | Delapouite | CC BY 3.0 |
-| `card-pick.svg` | [game-icons.net](https://game-icons.net) | Faithtoken | CC BY 3.0 |
-| `pause.png`, `multiplayer.png`, `target.png` | [Game Icons](https://opengameart.org/content/game-icons) | Kenney (kenney.nl) | CC0 — `License_Kenney.txt` |
+Ícones da interface: **Material Symbols** (estilo Rounded, preenchido), do Google — o mesmo
+padrão de ícones usado em muitos apps e jogos de celular, para ficarem fáceis de reconhecer.
 
-Os SVGs do game-icons.net vieram do repositório oficial (github.com/game-icons/icons), só sem o
-quadrado preto de fundo. CC BY 3.0 permite uso comercial, desde que o crédito acima fique no jogo.
+- Origem: https://github.com/google/material-design-icons (pasta `symbols/web/<nome>/materialsymbolsrounded`)
+- Licença: **Apache 2.0** (uso comercial livre) — cópia em `LICENSE_material_symbols.txt`.
+- Mudança feita aqui: só a cor de preenchimento (branco), para o jogo tingir cada ícone.
+
+| Arquivo | Onde aparece |
+|---|---|
+| `pause.svg` | botão de pausa |
+| `style.svg` | botão das cartas |
+| `visibility.svg` | botão de trocar a visão (de cima / andar em volta) |
+| `chat.svg` | chat |
+| `crown.svg`, `monetization_on.svg` | nível e moedas no lobby |
+| `emoji_events.svg`, `group.svg`, `timer.svg`, `my_location.svg`, `sports_esports.svg` | modos de jogo |

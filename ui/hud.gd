@@ -1091,6 +1091,7 @@ func show_run(run: RunState, summary: String = "") -> void:
 	_game.visible = false
 	_game_over.visible = false
 	run_screen.summary = summary
+	run_screen.player_character = profile.character
 	run_screen.open(run)
 
 

@@ -14,6 +14,8 @@ var run: RunState
 var audio: GameAudio
 ## Linha extra na tela final (moedas, XP).
 var summary: String = ""
+## Personagem do jogador, para nenhum adversário aparecer com a mesma cara.
+var player_character: int = 0
 
 var _body: VBoxContainer
 var _grid: CardGrid
@@ -146,7 +148,7 @@ func _opponent_card(index: int) -> Control:
 	var portrait := Portrait.new(150)
 	portrait.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	box.add_child(portrait)
-	portrait.set_look(CharacterPresets.get_look(int(o["look"])))
+	portrait.set_look(CharacterPresets.rival_look(int(o["look"]), player_character))
 	var n := UiKit.label(o["name"], 28)
 	n.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	box.add_child(n)

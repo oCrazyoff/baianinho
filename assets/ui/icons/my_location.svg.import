@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://dgvkcnih4geoq"
-path="res://.godot/imported/chat-bubble.svg-56102a19a438bb28b03eb11c1424f5e7.ctex"
+uid="uid://c3s6o5kug5nlo"
+path="res://.godot/imported/my_location.svg-0d6cb0b2378ad5dab597446c04923a0d.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/ui/icons/chat-bubble.svg"
-dest_files=["res://.godot/imported/chat-bubble.svg-56102a19a438bb28b03eb11c1424f5e7.ctex"]
+source_file="res://assets/ui/icons/my_location.svg"
+dest_files=["res://.godot/imported/my_location.svg-0d6cb0b2378ad5dab597446c04923a0d.ctex"]
 
 [params]
 
@@ -41,6 +41,6 @@ process/hdr_as_srgb=false
 process/hdr_clamp_exposure=false
 process/size_limit=0
 detect_3d/compress_to=1
-svg/scale=0.5
+svg/scale=4.0
 editor/scale_with_editor_scale=false
 editor/convert_colors_with_editor_theme=false

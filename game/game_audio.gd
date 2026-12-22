@@ -10,7 +10,7 @@ const AMBIENCE_DB: float = -20.0
 
 ## nome -> quantas variações existem (arquivo nome_1.ogg, nome_2.ogg...); 0 = arquivo único.
 const SFX_FILES: Dictionary = {
-	"ball": 4,
+	"ball": 6,
 	"cushion": 3,
 	"cue": 3,
 	"pocket": 2,

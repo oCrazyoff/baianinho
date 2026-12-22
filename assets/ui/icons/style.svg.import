@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://bu5w1nj8te7yq"
-path="res://.godot/imported/two-coins.svg-47e53a8658c0ea618ea9511e3f640039.ctex"
+uid="uid://bvcnccahy8ebg"
+path="res://.godot/imported/style.svg-bdc6c0eb62e357d102b030fde0fd9cc4.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/ui/icons/two-coins.svg"
-dest_files=["res://.godot/imported/two-coins.svg-47e53a8658c0ea618ea9511e3f640039.ctex"]
+source_file="res://assets/ui/icons/style.svg"
+dest_files=["res://.godot/imported/style.svg-bdc6c0eb62e357d102b030fde0fd9cc4.ctex"]
 
 [params]
 
@@ -41,6 +41,6 @@ process/hdr_as_srgb=false
 process/hdr_clamp_exposure=false
 process/size_limit=0
 detect_3d/compress_to=1
-svg/scale=0.5
+svg/scale=4.0
 editor/scale_with_editor_scale=false
 editor/convert_colors_with_editor_theme=false

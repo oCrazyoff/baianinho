@@ -31,3 +31,8 @@ static func others(mine: int) -> Array[int]:
 		if i != mine:
 			out.append(i)
 	return out
+
+
+## Aparência de um adversário que não pode ser igual à do jogador.
+static func rival_look(index: int, mine: int) -> Dictionary:
+	return get_look(index if index != mine else (index + 6) % PRESETS.size())

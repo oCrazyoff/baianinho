@@ -1,22 +1,21 @@
 class_name GameIcon
 extends Control
-## Ícone de um pacote pronto (game-icons.net e Kenney, ver assets/ui/icons/CREDITS.md),
+## Ícone pronto (Material Symbols, ver assets/ui/icons/CREDITS.md),
 ## pintado numa cor só e com uma sombra leve para destacar no fundo roxo.
 
 const DIR: String = "res://assets/ui/icons/"
 const FILES: Dictionary = {
 	"crown": "crown.svg",
-	"coins": "two-coins.svg",
-	"chat": "chat-bubble.svg",
-	"cards": "card-pick.svg",
-	"camera": "video-camera.svg",
-	"trophy": "trophy-cup.svg",
-	"clock": "stopwatch.svg",
-	"eye": "eyeball.svg",
-	"pause": "pause.png",
-	"duo": "multiplayer.png",
-	"pass": "multiplayer.png",
-	"target": "target.png",
+	"coins": "monetization_on.svg",
+	"chat": "chat.svg",
+	"cards": "style.svg",
+	"camera": "visibility.svg",
+	"trophy": "emoji_events.svg",
+	"clock": "timer.svg",
+	"duo": "group.svg",
+	"pass": "sports_esports.svg",
+	"target": "my_location.svg",
+	"pause": "pause.svg",
 }
 const GOLD := Color(1.0, 0.76, 0.22)
 const WHITE := Color(0.97, 0.95, 0.92)

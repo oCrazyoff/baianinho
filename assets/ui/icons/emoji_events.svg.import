@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://b1oc684sutrs0"
-path="res://.godot/imported/card-pick.svg-9531894a7636b4ecfa9d6982beccdc81.ctex"
+uid="uid://bew8hkv6gcpac"
+path="res://.godot/imported/emoji_events.svg-78252f8c4bce2d9e82cbbcf3449f7ca9.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/ui/icons/card-pick.svg"
-dest_files=["res://.godot/imported/card-pick.svg-9531894a7636b4ecfa9d6982beccdc81.ctex"]
+source_file="res://assets/ui/icons/emoji_events.svg"
+dest_files=["res://.godot/imported/emoji_events.svg-78252f8c4bce2d9e82cbbcf3449f7ca9.ctex"]
 
 [params]
 
@@ -41,6 +41,6 @@ process/hdr_as_srgb=false
 process/hdr_clamp_exposure=false
 process/size_limit=0
 detect_3d/compress_to=1
-svg/scale=0.5
+svg/scale=4.0
 editor/scale_with_editor_scale=false
 editor/convert_colors_with_editor_theme=false

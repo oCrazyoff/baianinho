@@ -134,29 +134,39 @@ func _build_table() -> void:
 	var frame_h: float = FRAME_H
 	var frame_w: float = FRAME_W
 	var r: float = EDGE_R
-	# Pano
-	_box(Vector3(C.TABLE_LENGTH + 0.2, 0.04, C.TABLE_WIDTH + 0.2), Vector3(0, -0.02, 0), felt)
-	# Tabelas de borracha (forradas de pano): 4 compridas e 2 curtas, chanfradas nas caçapas
-	var seg_len: float = C.HALF_L - C.CORNER_MOUTH - C.SIDE_MOUTH
+	# Pano, com os buracos das caçapas recortados
+	var fx: float = C.HALF_L + rail_w + 0.01
+	var fz: float = C.HALF_W + rail_w + 0.01
+	_prism(_cut_pockets(_rect_poly(-fx, -fz, fx, fz)), 0.0, -0.04, felt)
+	# Tabelas de borracha forradas de pano: as pontas abrem em funil para dentro da caçapa
+	var jaw_c: float = rail_w * 1.0 # quanto a ponta de fora avança para o canto
+	var jaw_s: float = rail_w * 0.3 # e para a caçapa do meio
+	var cushions: Array[PackedVector2Array] = []
 	for sx: float in [-1.0, 1.0]:
 		for sy: float in [-1.0, 1.0]:
-			var cx: float = sx * (C.SIDE_MOUTH + seg_len * 0.5)
-			_cushion(Vector3(seg_len, rail_h, rail_w), Vector3(cx, rail_h * 0.5, sy * (C.HALF_W + rail_w * 0.5)), cushion, Vector3(0, 0, sy))
-	var short_len: float = C.TABLE_WIDTH - C.CORNER_MOUTH * 2.0
-	for sx: float in [-1.0, 1.0]:
-		_cushion(Vector3(rail_w, rail_h, short_len), Vector3(sx * (C.HALF_L + rail_w * 0.5), rail_h * 0.5, 0), cushion, Vector3(sx, 0, 0))
+			var zi: float = sy * C.HALF_W
+			var zo: float = sy * (C.HALF_W + rail_w)
+			cushions.append(PackedVector2Array([
+				Vector2(sx * C.SIDE_MOUTH, zi), Vector2(sx * (C.HALF_L - C.CORNER_MOUTH), zi),
+				Vector2(sx * (C.HALF_L - C.CORNER_MOUTH + jaw_c), zo), Vector2(sx * (C.SIDE_MOUTH - jaw_s), zo)]))
+		var xi: float = sx * C.HALF_L
+		var xo: float = sx * (C.HALF_L + rail_w)
+		var h: float = C.HALF_W - C.CORNER_MOUTH
+		cushions.append(PackedVector2Array([Vector2(xi, -h), Vector2(xi, h), Vector2(xo, h + jaw_c), Vector2(xo, -h - jaw_c)]))
+	var cushion_parts: Array[PackedVector2Array] = []
+	for cp: PackedVector2Array in cushions:
+		cushion_parts.append_array(_cut_pockets(cp))
+	_prism(cushion_parts, rail_h, 0.0, cushion).name = "cushion"
 	# Moldura de madeira envernizada com a borda de fora arredondada
 	var outer_l: float = C.TABLE_LENGTH + (rail_w + frame_w) * 2.0
 	var outer_w: float = C.TABLE_WIDTH + (rail_w + frame_w) * 2.0
 	for sy: float in [-1.0, 1.0]:
 		var z: float = sy * (C.HALF_W + rail_w + (frame_w - r) * 0.5)
-		_box(Vector3(outer_l - r * 2.0, frame_h, frame_w - r), Vector3(0, frame_h * 0.5, z), wood)
 		_box(Vector3(outer_l - r * 2.0, frame_h - r, r), Vector3(0, (frame_h - r) * 0.5, sy * (outer_w * 0.5 - r * 0.5)), wood)
 		var edge := _cyl(r, r, outer_l - r * 2.0, Vector3(0, frame_h - r, sy * (outer_w * 0.5 - r)), wood)
 		edge.rotation.z = PI * 0.5
 	for sx: float in [-1.0, 1.0]:
 		var x: float = sx * (C.HALF_L + rail_w + (frame_w - r) * 0.5)
-		_box(Vector3(frame_w - r, frame_h, outer_w - r * 2.0), Vector3(x, frame_h * 0.5, 0), wood)
 		_box(Vector3(r, frame_h - r, outer_w - r * 2.0), Vector3(sx * (outer_l * 0.5 - r * 0.5), (frame_h - r) * 0.5, 0), wood)
 		var edge2 := _cyl(r, r, outer_w - r * 2.0, Vector3(sx * (outer_l * 0.5 - r), frame_h - r, 0), wood)
 		edge2.rotation.x = PI * 0.5
@@ -175,8 +185,32 @@ func _build_table() -> void:
 			cap.mesh = sm
 			cap.position = Vector3(cxz.x, frame_h - r, cxz.y)
 			add_child(cap)
-			# Preenche o miolo do canto entre as duas peças
-			_box(Vector3(frame_w - r, frame_h, frame_w - r), Vector3(sx * (outer_l * 0.5 - r - (frame_w - r) * 0.5), frame_h * 0.5, sy * (outer_w * 0.5 - r - (frame_w - r) * 0.5)), wood)
+	# Tampo da moldura (entre a tabela e a borda arredondada), com as caçapas recortadas
+	var ix: float = C.HALF_L + rail_w
+	var iz: float = C.HALF_W + rail_w
+	var ox: float = outer_l * 0.5 - r
+	var oz: float = outer_w * 0.5 - r
+	var slabs: Array[PackedVector2Array] = []
+	for s: PackedVector2Array in [_rect_poly(-ox, iz, ox, oz), _rect_poly(-ox, -oz, ox, -iz), _rect_poly(ix, -iz, ox, iz), _rect_poly(-ox, -iz, -ix, iz)]:
+		slabs.append_array(_cut_pockets(s))
+	_prism(slabs, frame_h, -0.05, wood)
+	# Boca da caçapa: aro de couro escuro em volta do buraco, só em cima da madeira
+	var lip := _std(Color(0.07, 0.045, 0.035), 0.35)
+	var lips: Array[PackedVector2Array] = []
+	var pk: Array[Vector2] = SimTable.pockets()
+	for i: int in pk.size():
+		var rr: float = pocket_hole_radius(i)
+		for half: int in 2:
+			var arc := PackedVector2Array()
+			for k: int in 17:
+				arc.append(pk[i] + Vector2.from_angle(PI * (half + k / 16.0)) * (rr + 0.011))
+			for k: int in range(16, -1, -1):
+				arc.append(pk[i] + Vector2.from_angle(PI * (half + k / 16.0)) * (rr - 0.001))
+			for s: PackedVector2Array in slabs:
+				for q: PackedVector2Array in Geometry2D.intersect_polygons(arc, s):
+					if not Geometry2D.is_polygon_clockwise(q):
+						lips.append(q)
+	_prism(lips, frame_h + 0.003, frame_h - 0.01, lip)
 	# Diamantes de madrepérola na moldura
 	var pearl := _std(Color(0.96, 0.93, 0.85), 0.15)
 	pearl.emission_enabled = true
@@ -206,46 +240,23 @@ func _build_table() -> void:
 		for sy: float in [-1.0, 1.0]:
 			var lx: float = sx * (outer_l * 0.5 - 0.16)
 			var lz: float = sy * (outer_w * 0.5 - 0.15)
-			_box(Vector3(0.2, 0.22, 0.2), Vector3(lx, -0.14, lz), wood_dark)
+			_box(Vector3(0.2, 0.19, 0.2), Vector3(lx, -0.155, lz), wood_dark) # topo abaixo do fundo da caçapa
 			# Pé torneado do fundo da caixa até o chão: bojo, cintura e sapata
 			var top_y: float = -0.25
 			var h: float = maxf(top_y - floor_y, 0.04)
 			_cyl(0.075, 0.1, h * 0.45, Vector3(lx, top_y - h * 0.225, lz), wood, 16)
 			_cyl(0.1, 0.07, h * 0.35, Vector3(lx, floor_y + h * 0.2 + h * 0.175, lz), wood, 16)
 			_cyl(0.1, 0.1, h * 0.2, Vector3(lx, floor_y + h * 0.1, lz), _std(Color(0.12, 0.08, 0.06), 0.5), 16)
-	# Caçapas: copo de couro com a boca preta funda
-	var leather := _std(Color(0.2, 0.11, 0.06), 0.45)
-	var hole := _std(Color(0.01, 0.01, 0.012), 1.0)
+	# Caçapas: buraco recortado na mesa, parede de borracha escura e fundo preto
+	var hole_wall := _std(Color(0.035, 0.025, 0.022), 0.8)
+	hole_wall.cull_mode = BaseMaterial3D.CULL_DISABLED
+	var hole_floor := _std(Color(0.0, 0.0, 0.0), 1.0)
+	hole_floor.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	var pockets: Array[Vector2] = SimTable.pockets()
 	for i: int in pockets.size():
-		var radius: float = SimTable.pocket_capture(i) * 0.72
-		var pp := Vector3(pockets[i].x, 0.0, pockets[i].y)
-		# Copo de couro encaixado na tabela, com a boca preta funda
-		_cyl(radius + 0.004, radius + 0.004, frame_h + 0.06, pp + Vector3(0, frame_h * 0.5 - 0.03, 0), leather, 20)
-		_cyl(radius - 0.004, radius - 0.004, 0.004, pp + Vector3(0, frame_h, 0), hole, 20)
-		var rim := MeshInstance3D.new()
-		var torus := TorusMesh.new()
-		torus.inner_radius = radius
-		torus.outer_radius = radius + 0.016
-		torus.rings = 24
-		torus.ring_segments = 8
-		torus.material = leather
-		rim.mesh = torus
-		rim.position = pp + Vector3(0, frame_h + 0.002, 0)
-		rim.scale = Vector3(1.0, 0.6, 1.0)
-		add_child(rim)
+		_pocket_hole(pockets[i], pocket_hole_radius(i) - 0.001, -0.045, hole_wall, hole_floor, [[frame_h, slabs], [rail_h, cushion_parts]])
 	# Marca do foot spot
 	_cyl(0.008, 0.008, 0.002, to_world(SimTable.foot_spot(), 0.001), _std(Color(0.7, 0.85, 0.75), 0.9), 12)
-
-
-## Tabela de borracha: caixa com a quina de cima chanfrada para dentro (perfil de verdade).
-func _cushion(size: Vector3, pos: Vector3, mat: Material, outward: Vector3) -> void:
-	var mi := _box(size, pos, mat)
-	mi.name = "cushion"
-	# Friso escuro onde a borracha encontra a madeira
-	var along_x: bool = absf(outward.z) > 0.0
-	var strip := Vector3(size.x, 0.004, 0.006) if along_x else Vector3(0.006, 0.004, size.z)
-	_box(strip, pos + Vector3(0, size.y * 0.5, 0) + outward * (size.x if not along_x else size.z) * 0.5, _strip_mat)
 
 
 func _diamond(pos: Vector3, mat: Material) -> void:
@@ -380,7 +391,13 @@ func _drop_into_pocket(id: int, mi: MeshInstance3D, pocket: Vector2) -> void:
 	var tw := create_tween()
 	var center: Vector3 = to_world(pocket)
 	tw.tween_property(mi, "position", Vector3(center.x, C.BALL_RADIUS * 0.6, center.z), 0.09)
-	tw.tween_property(mi, "position", Vector3(center.x, -C.BALL_RADIUS * 2.5, center.z), 0.16).set_ease(Tween.EASE_IN).set_trans(Tween.TRANS_QUAD)
+	# Cai no buraco com gravidade, quica no fundo e some lá embaixo
+	var floor_y: float = -0.045 + C.BALL_RADIUS
+	tw.tween_property(mi, "position", Vector3(center.x, floor_y, center.z), 0.15).set_ease(Tween.EASE_IN).set_trans(Tween.TRANS_QUAD)
+	tw.tween_property(mi, "position:y", floor_y + 0.012, 0.06).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_QUAD)
+	tw.tween_property(mi, "position:y", floor_y, 0.06).set_ease(Tween.EASE_IN).set_trans(Tween.TRANS_QUAD)
+	tw.tween_interval(0.25)
+	tw.tween_property(mi, "position:y", -C.BALL_RADIUS * 4.0, 0.3).set_ease(Tween.EASE_IN)
 	tw.tween_callback(func() -> void:
 		mi.visible = false
 		_dropping.erase(id))
@@ -475,10 +492,11 @@ func _build_card_props() -> void:
 		var lid := Node3D.new()
 		lid.position = Vector3(pockets[i].x, 0.0, pockets[i].y)
 		add_child(lid)
-		var r: float = SimTable.pocket_capture(i) * 0.98
-		_cyl(r, r, FRAME_H + 0.012, Vector3(0, (FRAME_H + 0.012) * 0.5, 0), lid_mat, 24, lid)
+		var r: float = maxf(SimTable.pocket_capture(i) * 0.98, pocket_hole_radius(i) + 0.008)
+		# Tampa fina por cima do buraco (não é um copo: fica no nível da madeira)
+		_cyl(r, r, 0.012, Vector3(0, FRAME_H, 0), lid_mat, 28, lid)
 		for a: float in [PI * 0.25, -PI * 0.25]:
-			var bar := _box(Vector3(r * 1.5, 0.008, 0.014), Vector3(0, FRAME_H + 0.014, 0), red, lid)
+			var bar := _box(Vector3(r * 1.5, 0.006, 0.014), Vector3(0, FRAME_H + 0.008, 0), red, lid)
 			bar.rotation.y = a
 		lid.visible = false
 		_lids.append(lid)
@@ -597,3 +615,112 @@ func _dash_path(path: PackedVector2Array, color: Color, n: int) -> int:
 			next_at += DASH + GAP
 		walked += len_seg
 	return n
+
+
+# --- Geometria com as caçapas recortadas ----------------------------------------
+
+## Raio do buraco de cada caçapa (o que se vê na mesa; a captura da física é outra).
+static func pocket_hole_radius(index: int) -> float:
+	return 0.052 if SimTable.is_side_pocket(index) else 0.062
+
+
+static func _circle(c: Vector2, radius: float, n: int = 32) -> PackedVector2Array:
+	var pts := PackedVector2Array()
+	for i: int in n:
+		pts.append(c + Vector2.from_angle(TAU * i / n) * radius)
+	return pts
+
+
+static func _rect_poly(x0: float, z0: float, x1: float, z1: float) -> PackedVector2Array:
+	return PackedVector2Array([Vector2(x0, z0), Vector2(x1, z0), Vector2(x1, z1), Vector2(x0, z1)])
+
+
+## Tira os círculos das caçapas de um polígono (visto de cima, x/z).
+static func _cut_pockets(poly: PackedVector2Array, grow: float = 0.0) -> Array[PackedVector2Array]:
+	var parts: Array[PackedVector2Array] = [poly]
+	var pockets: Array[Vector2] = SimTable.pockets()
+	for i: int in pockets.size():
+		var hole: PackedVector2Array = _circle(pockets[i], pocket_hole_radius(i) + grow)
+		var next: Array[PackedVector2Array] = []
+		for p: PackedVector2Array in parts:
+			for q: PackedVector2Array in Geometry2D.clip_polygons(p, hole):
+				if not Geometry2D.is_polygon_clockwise(q):
+					next.append(q)
+		parts = next
+	return parts
+
+
+## Triângulo com a face da frente virada para `n` (a Godot desenha a frente em sentido horário).
+static func _tri(st: SurfaceTool, a: Vector3, b: Vector3, c: Vector3, n: Vector3) -> void:
+	if (b - a).cross(c - a).dot(n) > 0.0:
+		var t: Vector3 = b
+		b = c
+		c = t
+	for v: Vector3 in [a, b, c]:
+		st.set_normal(n)
+		st.add_vertex(v)
+
+
+## Prisma: os polígonos (x/z) viram peças sólidas de `bottom` até `top`.
+func _prism(polys: Array[PackedVector2Array], top: float, bottom: float, mat: Material) -> MeshInstance3D:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for poly: PackedVector2Array in polys:
+		var idx: PackedInt32Array = Geometry2D.triangulate_polygon(poly)
+		for k: int in range(0, idx.size(), 3):
+			var a: Vector2 = poly[idx[k]]
+			var b: Vector2 = poly[idx[k + 1]]
+			var c: Vector2 = poly[idx[k + 2]]
+			_tri(st, Vector3(a.x, top, a.y), Vector3(b.x, top, b.y), Vector3(c.x, top, c.y), Vector3.UP)
+		var cw: bool = Geometry2D.is_polygon_clockwise(poly)
+		for i: int in poly.size():
+			var p: Vector2 = poly[i]
+			var q: Vector2 = poly[(i + 1) % poly.size()]
+			var e: Vector2 = q - p
+			var out2 := Vector2(e.y, -e.x).normalized()
+			if cw:
+				out2 = -out2
+			var n := Vector3(out2.x, 0.0, out2.y)
+			var p0 := Vector3(p.x, top, p.y)
+			var p1 := Vector3(q.x, top, q.y)
+			var p2 := Vector3(q.x, bottom, q.y)
+			var p3 := Vector3(p.x, bottom, p.y)
+			_tri(st, p0, p1, p2, n)
+			_tri(st, p0, p2, p3, n)
+	var mi := MeshInstance3D.new()
+	mi.mesh = st.commit()
+	mi.material_override = mat
+	add_child(mi)
+	return mi
+
+
+## Buraco da caçapa: parede de borracha escura por dentro e fundo preto.
+func _pocket_hole(center: Vector2, radius: float, bottom: float, wall: Material, floor_mat: Material, walls: Array) -> void:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var n: int = 28
+	for i: int in n:
+		var a0: float = TAU * i / n
+		var a1: float = TAU * (i + 1) / n
+		var d0 := Vector3(cos(a0), 0.0, sin(a0))
+		var d1 := Vector3(cos(a1), 0.0, sin(a1))
+		var c := Vector3(center.x, 0.0, center.y)
+		var inward: Vector3 = -(d0 + d1).normalized()
+		# A parede sobe até a altura do que está em volta: madeira, tabela ou pano
+		var mid2: Vector2 = center + Vector2(d0.x + d1.x, d0.z + d1.z).normalized() * (radius + 0.006)
+		var top: float = 0.0
+		for w: Array in walls:
+			for poly: PackedVector2Array in w[1]:
+				if Geometry2D.is_point_in_polygon(mid2, poly):
+					top = maxf(top, float(w[0]))
+		var p0: Vector3 = c + d0 * radius + Vector3(0, top, 0)
+		var p1: Vector3 = c + d1 * radius + Vector3(0, top, 0)
+		var p2: Vector3 = c + d1 * radius + Vector3(0, bottom, 0)
+		var p3: Vector3 = c + d0 * radius + Vector3(0, bottom, 0)
+		_tri(st, p0, p1, p2, inward)
+		_tri(st, p0, p2, p3, inward)
+	var mi := MeshInstance3D.new()
+	mi.mesh = st.commit()
+	mi.material_override = wall
+	add_child(mi)
+	_cyl(radius, radius, 0.002, Vector3(center.x, bottom, center.y), floor_mat, 28)

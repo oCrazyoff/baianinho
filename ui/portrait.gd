@@ -6,6 +6,9 @@ var _viewport: SubViewport
 var _char: ChibiCharacter
 var _size: int = 96
 var _full_body: bool = false
+## Rosto pequeno se atualiza 15 vezes por segundo: cada retrato é uma cena 3D a mais.
+const FACE_STEP: float = 1.0 / 15.0
+var _wait: float = randf() * FACE_STEP
 
 
 func _init(p_size: int = 96, p_full_body: bool = false) -> void:
@@ -21,7 +24,7 @@ func _ready() -> void:
 	_viewport.own_world_3d = true
 	_viewport.transparent_bg = true
 	_viewport.size = Vector2i(_size, _size)
-	_viewport.render_target_update_mode = SubViewport.UPDATE_WHEN_VISIBLE
+	_viewport.render_target_update_mode = SubViewport.UPDATE_WHEN_VISIBLE if _full_body else SubViewport.UPDATE_ONCE
 	add_child(_viewport)
 	var cam := Camera3D.new()
 	cam.fov = 30
@@ -46,6 +49,11 @@ func _ready() -> void:
 func _process(delta: float) -> void:
 	if _full_body and is_visible_in_tree():
 		_char.rotate_y(delta * 0.6)
+	elif not _full_body:
+		_wait -= delta
+		if _wait <= 0.0 and is_visible_in_tree():
+			_wait = FACE_STEP
+			_viewport.render_target_update_mode = SubViewport.UPDATE_ONCE
 
 
 func set_look(look: Dictionary) -> void:

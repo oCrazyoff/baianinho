@@ -19,6 +19,7 @@ func _initialize() -> void:
 	_run("simulação é determinística", _test_deterministic)
 	_run("saída não deixa bola sobreposta", _test_break_no_overlap)
 	_run("branca encaçapada é falta e volta pra mesa", _test_scratch_foul)
+	_run("falta dá a branca na mão, sempre em lugar válido", _test_cue_in_hand)
 	_run("primeira bola encaçapada define o grupo", _test_group_assignment)
 	_run("8 antes da hora perde", _test_early_eight_loses)
 	_run("bot difícil encaçapa tacada simples", _test_bot_easy_shot)
@@ -58,6 +59,8 @@ func _initialize() -> void:
 	_run("online: quedas e desistências", NetTests.disconnects)
 	_run("online: código e link de convite", NetTests.codes)
 	_run("online: trocar nome e personagem na sala", NetTests.change_profile)
+	_run("online: branca na mão depois da falta", NetTests.cue_in_hand)
+	_run("online: escolher em qual inimigo a carta cai", NetTests.choose_enemy)
 	_run("online: aviso do limite do dia", NetTests.daily_limit)
 
 	var summary := "%d passaram, %d falharam" % [_passed, _failed]
@@ -91,6 +94,34 @@ func _two_players() -> Array[Dictionary]:
 		{"name": "A", "side": 0, "is_bot": false, "difficulty": 0},
 		{"name": "B", "side": 1, "is_bot": false, "difficulty": 0},
 	]
+
+
+func _test_cue_in_hand() -> String:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 3
+	for game: int in 60:
+		var s := MatchState.create(_two_players())
+		for b: SimBall in s.balls:
+			b.pos = Vector2(rng.randf_range(-1.05, 1.05), rng.randf_range(-0.5, 0.5))
+		s.is_break = false
+		if s.place_cue(Vector2(-0.3, 0.1)):
+			return "mexeu na branca sem falta"
+		Rules.resolve_shot(s, [])
+		if not s.cue_free or s.turn_index != 1 or not s.clone().cue_free:
+			return "a falta não deu a branca ao outro"
+		for p: Vector2 in [BotPlayer.choose_place(s, 2, rng), BotPlayer.choose_place(s, 0, rng), SimTable.nearest_place(s.balls, Vector2(5, 5)), SimTable.nearest_place(s.balls, s.ball(3).pos)]:
+			if p != s.ball(0).pos and not s.place_cue(p):
+				return "lugar ruim: %s" % p
+		var greedy := ShotParams.new()
+		greedy.capture_scale = 1.6
+		var alone: Array[SimBall] = [s.ball(0)]
+		for e: Dictionary in PhysicsStep.simulate_to_rest(alone, 60, greedy):
+			if e["type"] == "pocket":
+				return "a branca caiu sozinha em %s" % s.ball(0).pos
+		Rules.resolve_shot(s, [{"type": "collision", "a": 0, "b": 1, "speed": 1.0}] as Array[Dictionary])
+		if s.cue_free:
+			return "continuou na mão depois de uma tacada sem falta"
+	return ""
 
 
 func _test_ball_stops() -> String:

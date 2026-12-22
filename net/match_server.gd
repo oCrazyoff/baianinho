@@ -248,9 +248,17 @@ func handle(seat: int, d: Dictionary) -> void:
 				var msg: Dictionary = NetProtocol.pack_shot(a["angle"], a["power"], a["spin"], a["elevation"])
 				msg["type"] = "aim"
 				_all(msg, seat)
+		"place":
+			if step == Step.HUMAN and me == state.turn_index:
+				if state.place_cue(NetProtocol.read_cue(d)):
+					_all(_cue_place("place"), seat)
+				else:
+					_sync(seat)
 		"shot":
 			var shot: Dictionary = NetProtocol.read_shot(d)
-			if step == Step.HUMAN and me == state.turn_index and float(shot["power"]) >= C.MIN_POWER:
+			var placed: bool = not d.has("cx") or not in_match() or not state.cue_free or step != Step.HUMAN \
+				or me != state.turn_index or state.place_cue(NetProtocol.read_cue(d))
+			if placed and step == Step.HUMAN and me == state.turn_index and float(shot["power"]) >= C.MIN_POWER:
 				_shoot(shot)
 			else:
 				_sync(seat) # a tela dele estava atrasada
@@ -258,6 +266,12 @@ func handle(seat: int, d: Dictionary) -> void:
 			_play_card(me, d)
 		"rematch":
 			_vote(seat)
+
+
+## Onde a branca está, para as outras telas.
+func _cue_place(type: String) -> Dictionary:
+	var p: Vector2 = state.ball(0).pos
+	return {"type": type, "cx": p.x, "cy": p.y}
 
 
 func _hello(seat: int, d: Dictionary) -> void:
@@ -323,8 +337,13 @@ func _play_card(me: int, d: Dictionary) -> void:
 	# Entre uma vez e outra só valem as cartas que valeriam na vez do inimigo
 	if step == Step.PAUSE and not CardLibrary.get_card(hand[index]).effect.can_react():
 		return
-	var target: int = CardSystem.target_player(state, me, CardLibrary.get_card(hand[index]))
-	var id: String = CardSystem.play(state, me, index, NetProtocol.integer(d, "pocket", -1))
+	var enemy: int = NetProtocol.integer(d, "enemy", -1)
+	if enemy >= 0 and not enemy in CardSystem.enemies(state, me):
+		_send_cards(me)
+		return
+	enemy = CardSystem.victim(state, me, index, enemy)
+	var target: int = CardSystem.target_player(state, me, CardLibrary.get_card(hand[index]), enemy)
+	var id: String = CardSystem.play(state, me, index, NetProtocol.integer(d, "pocket", -1), enemy)
 	if id == "":
 		_send_cards(me)
 		return
@@ -413,6 +432,9 @@ func _begin_turn() -> void:
 	var bot: bool = slots[me] == 0
 	if bot:
 		played = CardSystem.bot_play(state, difficulty, _rng)
+		if state.cue_free:
+			state.place_cue(BotPlayer.choose_place(state, difficulty, _rng))
+			state.cue_free = false
 	step = Step.BOT if bot else Step.HUMAN
 	_time = 0.0
 	_warned = false
@@ -448,6 +470,8 @@ func _send_bot_aim(angle: float, power: float) -> void:
 
 
 func _shoot(shot: Dictionary) -> void:
+	state.cue_free = false
+	var cue: Dictionary = _cue_place("shot")
 	_params = CardSystem.shot_params(state)
 	var real: Dictionary = CardSystem.resolve_intent(state, shot["angle"], shot["power"], shot["spin"], shot["elevation"])
 	PhysicsStep.strike(state.balls, real["angle"], real["power"], real["spin"], float(real["elevation"]))
@@ -457,7 +481,7 @@ func _shoot(shot: Dictionary) -> void:
 	_still = 0.0
 	_time = 0.0
 	step = Step.ROLLING
-	_all({"type": "shot", "player": state.turn_index, "a": shot["angle"], "p": shot["power"], "e": shot["elevation"],
+	_all({"type": "shot", "cx": cue["cx"], "cy": cue["cy"], "player": state.turn_index, "a": shot["angle"], "p": shot["power"], "e": shot["elevation"],
 		"real": NetProtocol.pack_shot(real["angle"], real["power"], real["spin"], real["elevation"])})
 
 

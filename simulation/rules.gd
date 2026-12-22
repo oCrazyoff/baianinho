@@ -7,7 +7,8 @@ extends RefCounted
 ## Simplificações atuais:
 ##  - Não precisa cantar caçapa.
 ##  - Falta = branca encaçapada, não acertar nada ou acertar primeiro uma bola errada.
-##  - Na falta, a vez passa e, se a branca caiu, ela volta para o head spot.
+##  - Na falta, a vez passa e quem joga em seguida coloca a branca onde quiser
+##    (`MatchState.cue_free`). Se ela caiu, começa no head spot.
 ##  - 8 encaçapada na saída volta para o foot spot.
 
 const G := MatchState.Group
@@ -15,6 +16,7 @@ const G := MatchState.Group
 
 static func resolve_shot(state: MatchState, events: Array[Dictionary]) -> Dictionary:
 	state.shot_running = false
+	state.cue_free = false
 	var side: int = state.current_side()
 	var shooter: int = state.turn_index
 	var group_before: int = state.side_groups[side]
@@ -125,6 +127,7 @@ static func resolve_shot(state: MatchState, events: Array[Dictionary]) -> Dictio
 
 	if not result["continue_turn"]:
 		state.turn_index = (state.turn_index + 1) % state.players.size()
+		state.cue_free = result["foul"]
 
 	state.is_break = false
 	state.shot_count += 1

@@ -13,7 +13,8 @@ normalizados para o jogo; os originais estão nos links abaixo.
 | `sfx/pocket_1.ogg` (caçapa) | [B_1 pool ball falling](https://freesound.org/s/441857/) | Yarmonics / Stuart Bowditch (Freesound) | CC0 |
 | `sfx/pocket_2.ogg` (caçapa) | [Potting snooker balls](https://freesound.org/s/365525/) | Caitlin_100 (Freesound) | CC0 |
 | `sfx/win.ogg` (torcida na vitória) | crowd cheering pool ball 8 | u_9ym3jyt99n (Pixabay) | Pixabay Content License |
-| `sfx/click.ogg`, `sfx/turn.ogg`, `music/jazz_lounge.ogg`, `music/crowd_ambience.ogg` | [Pool And Billiards SFX Pack](https://papapleygames.itch.io/pool-and-billiards) | Suraj Kispotta (papapleygames) | CC0 — `LICENSE_pool_billiards_sfx.txt` |
+| `sfx/click.ogg`, `sfx/turn.ogg`, `music/crowd_ambience.ogg` | [Pool And Billiards SFX Pack](https://papapleygames.itch.io/pool-and-billiards) | Suraj Kispotta (papapleygames) | CC0 — `LICENSE_pool_billiards_sfx.txt` |
+| `music/songs/tarde_no_boteco.ogg`, `calculated_quiet.ogg`, `rack_and_rhythm.ogg` | Enviadas pelo dono do projeto (22/12/2026) | a confirmar | a confirmar |
 | `sfx/foul.ogg` (bong_001) | [Interface Sounds](https://opengameart.org/content/interface-sounds) | Kenney (kenney.nl) | CC0 — `LICENSE_kenney_interface_sounds.txt` |
 | `sfx/card_1..2.ogg`, `sfx/card_draw_1..2.ogg`, `sfx/chips.ogg` (cartas e fichas) | [Casino Audio](https://opengameart.org/content/54-casino-sound-effects-cards-dice-chips) | Kenney (kenney.nl) | CC0 — `LICENSE_kenney_casino_audio.txt` |
 | `sfx/boom.ogg` (explosionCrunch_000, carta Bola Explosiva) | [Sci-Fi Sounds](https://opengameart.org/content/sci-fi-sounds) | Kenney (kenney.nl) | CC0 |

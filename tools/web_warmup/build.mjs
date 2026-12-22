@@ -3,7 +3,7 @@
 //   node tools/web_warmup/build.mjs build/web
 // Precisa do Node 22 ou mais novo e de um Chrome ou Edge (variável CHROME para escolher).
 import { spawn } from 'node:child_process';
-import { createReadStream, copyFileSync, existsSync, mkdtempSync, readFileSync, statSync, writeFileSync } from 'node:fs';
+import { createReadStream, copyFileSync, cpSync, existsSync, mkdtempSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { tmpdir } from 'node:os';
 import { dirname, extname, join, normalize } from 'node:path';
@@ -17,6 +17,11 @@ const here = dirname(fileURLToPath(import.meta.url));
 const sleep = (ms) => new Promise((done) => setTimeout(done, ms));
 const fail = (text) => { console.error('warmup:', text); process.exit(1); };
 if (!dir || !existsSync(join(dir, 'index.html'))) fail('passe a pasta da versão Web exportada');
+
+// --- músicas: ficam fora do .pck e o jogo busca depois de abrir (game/game_audio.gd) --------
+const songs = join(here, '../../assets/audio/music/songs');
+cpSync(songs, join(dir, 'music'), { recursive: true, filter: (path) => !path.endsWith('.import') });
+if (readdirSync(join(dir, 'music')).some((f) => statSync(join(dir, 'music', f)).size < 10_000)) fail('as músicas não vieram do Git LFS');
 
 // --- captura ---------------------------------------------------------------------------
 const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.wasm': 'application/wasm', '.json': 'application/json', '.png': 'image/png' };

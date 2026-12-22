@@ -2,7 +2,7 @@ extends SceneTree
 ## Ferramenta de desenvolvimento: joga online de verdade, com um ou mais jogos abertos
 ## conversando pelo servidor de salas (`npx wrangler dev --port 8799` em server/relay).
 ##   Godot --path . --script res://tests/online_check.gd -- --server=ws://127.0.0.1:8799 --role=host --people=2 --file=C:/x/sala.txt
-##   (os outros com --role=guest). Opções: --shots=6, --cards, --name=, --customize, --drop (cai e volta), --limit (servidor no limite do dia)
+##   (os outros com --role=guest). Opções: --shots=6, --cards, --name=, --customize, --hold=5, --foul, --drop (cai e volta), --limit (servidor no limite do dia)
 ## Quem é host grava o código em --file. Cada jogo taca com um bot pela tela de verdade
 ## e imprime a mesa depois de cada resultado, para comparar os dois lados.
 
@@ -77,6 +77,7 @@ func _go() -> void:
 			online.server.set_size(int(_args["size"]))
 		await _wait(0.8)
 		await _save("room")
+		await _wait(float(_args.get("hold", "0"))) # tempo para mexer na sala
 		if _args.has("customize"): # troca o nome dentro da sala
 			hud.call("_open_customize")
 			await _wait(0.6)
@@ -108,6 +109,7 @@ func _play(online: OnlineSession, shots: int) -> void:
 	rng.seed = 7 if _args["role"] == "host" else 8
 	var n: int = 0
 	var dropped: bool = false
+	var fouled: bool = false
 	while _results < shots and _main.get("_mode") == "online" and int(_main.get("phase")) != 6:
 		await process_frame
 		var state: MatchState = _main.get("state")
@@ -119,7 +121,11 @@ func _play(online: OnlineSession, shots: int) -> void:
 		if _args.has("cards") and phase in [1, 2, 4, 5]:
 			for i: int in CardSystem.hand(state, _main.get("_me")).size():
 				if CardSystem.why_not(state, _main.get("_me"), i) == "":
-					_main.call("_on_card_play", i, 1)
+					var enemy: int = -1
+					for e: int in CardSystem.enemies(state, _main.get("_me")):
+						if CardSystem.why_not(state, _main.get("_me"), i, e) == "":
+							enemy = e # o último a jogar que servir: testa a escolha
+					_main.call("_on_card_play", i, 1, enemy)
 					await _wait(0.4)
 					break
 		if _args.has("drop") and not dropped and _results >= 2:
@@ -127,13 +133,31 @@ func _play(online: OnlineSession, shots: int) -> void:
 			print("CAIU")
 			var client: RoomClient = online.get("_client")
 			client.get("_socket").close(3000)
+		if _args.has("pick") and phase == 1 and CardSystem.enabled(state) and n == 0:
+			state.card_slots[_main.get("_me")]["hand"][0] = "one_eye" # só para ver a tela de escolher
+			state.card_slots[_main.get("_me")]["chalk"] = 5
+			_main.call("_on_card_play", 0)
+			await _wait(0.8)
+			await _save("pick")
+			_main.call("_on_enemy_picked", -1)
 		if phase != 1 or float(_main.get("_shot_wait")) >= 0.0:
 			continue
 		n += 1
 		await _wait(1.6)
 		if int(_main.get("phase")) != 1:
 			continue
+		if _main.get("_placing"): # falta do outro lado: arrasta a branca e confirma
+			for step: int in 12:
+				_main.call("_move_cue_ball", state.ball(0).pos.lerp(BotPlayer.choose_place(state, 2, rng), 0.3))
+				await _wait(0.08)
+			await _save("%splace%d" % [_args.get("name", ""), n])
+			print("BRANCA ", state.ball(0).pos)
+			_main.call("_finish_placing")
+			await _wait(1.6)
 		var s: Dictionary = BotPlayer.choose_shot(state.clone(), 2, rng)
+		if _args.has("foul") and not fouled: # primeira tacada fraca, sem acertar nada
+			fouled = true
+			s = {"angle": PI * 0.5, "power": 0.06}
 		var aim: AimController = _main.get("_aim")
 		aim.call("_set_angle", s["angle"])
 		await _wait(0.5)

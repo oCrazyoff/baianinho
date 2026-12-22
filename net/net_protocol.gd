@@ -5,10 +5,11 @@ extends RefCounted
 ##
 ## Do jogador para quem roda a partida:
 ##   hello {v, name, level, character}   sync   leave
-##   aim {a, p, e, sx, sy}   shot {a, p, e, sx, sy}   play_card {index, id, pocket}   rematch
+##   aim {a, p, e, sx, sy}   shot {a, p, e, sx, sy, cx?, cy?}
+##   place {cx, cy} (a branca, depois de uma falta)   play_card {index, id, pocket, enemy}   rematch
 ## De quem roda a partida para os jogadores:
-##   refused {reason}   room {...}   start {...}   turn {state, played}   aim {...}
-##   card {player, id, target, state}   shot {player, a, p, real}   result {result, shooter, state}
+##   refused {reason}   room {...}   start {...}   turn {state, played}   aim {...}   place {cx, cy}
+##   card {player, id, target, state}   shot {player, a, p, real, cx, cy}   result {result, shooter, state}
 ##   note {text}
 
 ## Suba quando mudar mensagem, regra ou física: versões diferentes não jogam juntas.
@@ -87,6 +88,11 @@ static func read_shot(d: Dictionary) -> Dictionary:
 	}
 
 
+## Lugar da branca que veio na mensagem (Vector2.INF se não veio).
+static func read_cue(d: Dictionary) -> Vector2:
+	return Vector2(num(d, "cx", INF), num(d, "cy", INF))
+
+
 # --- estado da partida ----------------------------------------------------------------
 
 ## O que o jogador `viewer` pode saber: a mão dele e a do parceiro. Dos inimigos, só a quantidade.
@@ -106,6 +112,7 @@ static func pack_state(state: MatchState, viewer: int) -> Dictionary:
 		"break": state.is_break,
 		"winner": state.winner_side,
 		"shots": state.shot_count,
+		"free": state.cue_free,
 		"slots": slots,
 		"mods": state.modifiers.duplicate(true),
 		"running": state.shot_running,
@@ -141,6 +148,7 @@ static func apply_state(state: MatchState, d: Dictionary, with_balls: bool = tru
 	state.is_break = bool(d["break"])
 	state.winner_side = integer(d, "winner", -1)
 	state.shot_count = integer(d, "shots")
+	state.cue_free = bool(d["free"])
 	state.shot_running = bool(d["running"])
 
 

@@ -5,6 +5,10 @@ extends Node
 
 const POOL_SIZE: int = 12
 const SFX_DIR := "res://assets/audio/sfx/"
+## Músicas de fundo, tocadas em sequência. No site elas ficam fora do jogo e chegam depois
+## que ele abre (veja tools/web_warmup/build.mjs), para não pesar na entrada.
+const SONGS: Array[String] = ["tarde_no_boteco", "calculated_quiet", "rack_and_rhythm"]
+const SONG_DIR := "res://assets/audio/music/songs/"
 const MUSIC_DB: float = -11.0
 const AMBIENCE_DB: float = -20.0
 
@@ -30,6 +34,8 @@ var _pool: Array[AudioStreamPlayer] = []
 var _next: int = 0
 var _music: AudioStreamPlayer
 var _ambience: AudioStreamPlayer
+var _songs: Dictionary = {} # nome -> AudioStream já carregado
+var _song: int = -1
 var _music_mode: String = ""
 var _rng := RandomNumberGenerator.new()
 
@@ -45,13 +51,50 @@ func _ready() -> void:
 	_load_sfx()
 	_music = AudioStreamPlayer.new()
 	_music.bus = "Music"
-	_music.stream = _looping(load("res://assets/audio/music/jazz_lounge.ogg"))
+	_music.volume_db = -40.0
+	_music.finished.connect(_next_song)
 	add_child(_music)
 	_ambience = AudioStreamPlayer.new()
 	_ambience.bus = "Music"
 	_ambience.stream = _looping(load("res://assets/audio/music/crowd_ambience.ogg"))
 	add_child(_ambience)
 	set_music("lobby")
+	_song = _rng.randi_range(0, SONGS.size() - 1)
+	_play_song()
+
+
+func _next_song() -> void:
+	_song = (_song + 1) % SONGS.size()
+	_play_song()
+
+
+func _play_song() -> void:
+	var id: String = SONGS[_song]
+	if not _songs.has(id):
+		if ResourceLoader.exists(SONG_DIR + id + ".ogg"):
+			_songs[id] = load(SONG_DIR + id + ".ogg")
+		elif OS.has_feature("web"):
+			_download_song(id)
+			return
+		else:
+			return
+	_music.stream = _songs[id]
+	_music.play()
+
+
+func _download_song(id: String) -> void:
+	var http := HTTPRequest.new()
+	add_child(http)
+	http.request_completed.connect(func(result: int, code: int, _headers: PackedStringArray, body: PackedByteArray) -> void:
+		http.queue_free()
+		if result != HTTPRequest.RESULT_SUCCESS or code != 200:
+			get_tree().create_timer(20.0).timeout.connect(_next_song) # sem internet: tenta outra depois
+			return
+		_songs[id] = AudioStreamOggVorbis.load_from_buffer(body)
+		_play_song())
+	var url: Variant = JavaScriptBridge.eval("new URL('music/%s.ogg', location.href).href" % id, true)
+	if not url is String or http.request(url) != OK:
+		http.queue_free()
 
 
 func _looping(stream: AudioStream) -> AudioStream:
@@ -94,15 +137,12 @@ func set_volume(bus_name: String, volume: float) -> void:
 
 # --- música -----------------------------------------------------------------------
 
-## "lobby": jazz mais alto. "match": jazz baixinho e o burburinho do salão.
+## "lobby": música mais alta. "match": baixinha, com o burburinho do salão.
 func set_music(mode: String) -> void:
 	if mode == _music_mode:
 		return
 	_music_mode = mode
 	var music_db: float = MUSIC_DB if mode == "lobby" else MUSIC_DB - 5.0
-	if not _music.playing:
-		_music.volume_db = -40.0
-		_music.play()
 	var tw := create_tween()
 	tw.set_parallel(true)
 	tw.tween_property(_music, "volume_db", music_db, 1.2)

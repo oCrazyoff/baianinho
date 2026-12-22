@@ -97,6 +97,34 @@ static func _small_rack_order(per_group: int) -> Array[int]:
 	return order
 
 
+## A branca pode ser colocada aqui? Dentro da mesa, sem encostar em outra bola e longe da
+## boca das caçapas (nem com Caçapas Gulosas ela cai sozinha).
+static func can_place(balls: Array[SimBall], p: Vector2) -> bool:
+	if not p.is_finite() or absf(p.x) > C.HALF_L - C.BALL_RADIUS or absf(p.y) > C.HALF_W - C.BALL_RADIUS:
+		return false
+	for i: int in _pockets.size():
+		if p.distance_to(_pockets[i]) < pocket_capture(i) * 1.6 + 0.005:
+			return false
+	for b: SimBall in balls:
+		if b.id != 0 and not b.pocketed and b.pos.distance_to(p) < C.BALL_RADIUS * 2.02:
+			return false
+	return true
+
+
+## O lugar livre mais perto de onde a pessoa apontou (Vector2.INF se não achar).
+static func nearest_place(balls: Array[SimBall], p: Vector2) -> Vector2:
+	var edge := Vector2(C.HALF_L - C.BALL_RADIUS - 0.001, C.HALF_W - C.BALL_RADIUS - 0.001)
+	p = p.clamp(-edge, edge)
+	if can_place(balls, p):
+		return p
+	for ring: int in range(1, 25):
+		for k: int in 24:
+			var q: Vector2 = (p + Vector2.from_angle(TAU * k / 24.0) * ring * 0.006).clamp(-edge, edge)
+			if can_place(balls, q):
+				return q
+	return Vector2.INF
+
+
 ## Encontra um lugar livre perto de `spot` (para recolocar a branca ou a 8).
 static func free_spot(balls: Array[SimBall], spot: Vector2, ignore_id: int) -> Vector2:
 	var p := spot

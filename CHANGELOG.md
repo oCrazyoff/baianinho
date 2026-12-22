@@ -12,6 +12,10 @@ O projeto segue [versionamento semântico](https://semver.org/lang/pt-BR/) e fic
 - **Nome e personagem na sala online:** o botão "Trocar", ao lado do seu nome, muda os dois sem sair da sala. Quem ainda se chama "Jogador" já entra com essa tela aberta. No navegador do celular, "Digitar nome" abre o teclado.
 - **Cartas do parceiro no 2 contra 2:** um quadro na esquerda mostra as cartas e o giz dele. Passe o mouse ou toque numa carta para ver o que ela faz.
 
+- **Branca na mão depois da falta:** quem joga em seguida arrasta a branca (ou toca na mesa) para qualquer lugar livre, com a mesa vista de cima, e aperta "Pronto". Até tacar, o botão de câmera deixa mudar de novo. Vale contra bots, em dupla, na Jornada e no online, e os bots também usam.
+- **Escolher o inimigo:** no 2 contra 2, as cartas que atrapalham (e a Mão Leve) perguntam em qual dos dois adversários vão cair.
+- **Três músicas novas** de fundo, tocadas em sequência, no lugar do jazz antigo. No site elas chegam depois que o jogo abre.
+
 ### Mudou
 - **Mais fácil ver quem está jogando:** cada personagem tem o nome em cima da cabeça, e o de quem está na vez fica laranja, maior e com uma seta. No 2 contra 2, o placar mostra os quatro nomes, acende o de quem joga e troca o rosto para o dele, e a pastilha da vez diz se é a sua dupla ou o adversário.
 

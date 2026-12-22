@@ -72,7 +72,11 @@ var _sway: float = 0.0
 var _sway_time: float = 0.0
 var _guide_dirty: bool = false
 var _preview: ShotPreview = null # traçado sendo calculado
-var _picking: int = -1 # carta esperando você escolher a caçapa (índice na mão)
+var _picking: int = -1 # carta esperando você escolher a caçapa ou o inimigo (índice na mão)
+var _pick_card: String = ""
+var _pick_enemy: int = -1
+var _placing: bool = false # quem está na vez está colocando a branca (depois de uma falta)
+var _place_dirty: bool = false
 var _bot_plan: int = 0 # muda quando o bot precisa repensar a tacada
 
 # Online
@@ -150,6 +154,10 @@ func _ready() -> void:
 	_hud.run_requested.connect(_on_run_requested)
 	_hud.card_play_requested.connect(_on_card_play)
 	_hud.pocket_picked.connect(_on_pocket_picked)
+	_hud.enemy_picked.connect(_on_enemy_picked)
+	_hud.placer.moved.connect(func(at: Vector2) -> void: _move_cue_ball(_table_point(at)))
+	_hud.placer.nudged.connect(func(by: Vector2) -> void: _move_cue_ball(state.ball(0).pos + by))
+	_hud.placer.confirmed.connect(_finish_placing)
 	_hud.game_over_closed.connect(_on_game_over_closed)
 	_hud.run_screen.play_requested.connect(_start_run_match)
 	_hud.run_screen.lobby_requested.connect(_leave_run)
@@ -258,6 +266,8 @@ func _process(delta: float) -> void:
 	_update_tags()
 	if _picking >= 0:
 		_update_pocket_points()
+	if _placing:
+		_hud.placer.set_ball(_camera.unproject_position(TableView.to_world(state.ball(0).pos)))
 	if phase == Phase.MENU:
 		_update_lobby_life(delta)
 	if phase in [Phase.AIMING, Phase.BOT_THINKING, Phase.STRIKING, Phase.ROLLING, Phase.REACTING]:
@@ -403,6 +413,13 @@ func _apply_watch_camera() -> void:
 func _toggle_view() -> void:
 	if _picking >= 0 or _shot_wait >= 0.0:
 		return
+	if phase == Phase.AIMING and state.cue_free:
+		_audio.play("click", 0.6)
+		if _placing:
+			_finish_placing()
+		else:
+			_start_placing()
+		return
 	if phase == Phase.AIMING:
 		# Na sua vez: de cima só se olha a mesa (e o traçado); mirar e tacar é em 1ª pessoa
 		_aim_top = not _aim_top
@@ -422,7 +439,9 @@ func _toggle_view() -> void:
 
 
 func _update_help() -> void:
-	if phase == Phase.AIMING and _aim_top:
+	if phase == Phase.AIMING and _placing:
+		_hud.set_help("Arraste a branca ou toque onde ela deve ficar • Setas ajustam fino • Pronto ou Enter: mirar")
+	elif phase == Phase.AIMING and _aim_top:
 		_hud.set_help("Vendo a mesa de cima • V ou o botão de câmera volta para a mira")
 	elif phase == Phase.AIMING:
 		_hud.set_help("Arraste para os lados: mirar • Para baixo e solte: tacar • Para cima: olhar mais alto • Barra Ângulo: inclinar o taco")
@@ -586,7 +605,7 @@ func _too_close_to_shot(spot: Vector3, shooter_pos: Vector3, angle: float) -> bo
 
 
 func _is_shooter(i: int) -> bool:
-	return i == state.turn_index and phase in [Phase.AIMING, Phase.BOT_THINKING, Phase.STRIKING, Phase.ROLLING]
+	return i == state.turn_index and not _placing and phase in [Phase.AIMING, Phase.BOT_THINKING, Phase.STRIKING, Phase.ROLLING]
 
 
 func _shooter() -> ChibiCharacter:
@@ -723,6 +742,7 @@ func _set_up_table(first_phase: int) -> void:
 	_rng.seed = Time.get_ticks_usec()
 	_match_time = 0.0
 	_look_pitch = 0.0
+	_placing = false
 	phase = first_phase
 	_clear_characters(_lobby_characters)
 	_build_match_characters()
@@ -819,6 +839,7 @@ func _back_to_menu() -> void:
 ## Sai da mesa e põe os personagens do lobby no mapa `map_id`.
 func _enter_menu_scene(map_id: String) -> void:
 	_picking = -1
+	_placing = false
 	_set_map(map_id)
 	_audio.set_music("lobby")
 	phase = Phase.MENU
@@ -857,7 +878,9 @@ func _refresh_hud() -> void:
 	var group: int = state.side_groups[state.current_side()]
 	var mine: bool = state.turn_index == _viewer() and _mode != "local_2p"
 	var note: String = MatchState.group_name(group)
-	if group == MatchState.Group.NONE:
+	if _placing:
+		note = "Falta! Coloque a branca onde quiser" if mine or _mode == "local_2p" else "Colocando a branca"
+	elif group == MatchState.Group.NONE:
 		note = "Mesa aberta: a primeira bola define o grupo"
 	elif state.remaining_in_group(group) == 0:
 		note = "Falta a bola 8"
@@ -961,21 +984,26 @@ func _refresh_cards() -> void:
 
 
 ## Jogou uma carta da mão, na sua vez ou para atrapalhar a do inimigo.
-func _on_card_play(index: int, pocket: int = -1) -> void:
+func _on_card_play(index: int, pocket: int = -1, enemy: int = -1) -> void:
 	if phase in [Phase.MENU, Phase.GAME_OVER] or _picking >= 0:
 		return
 	var me: int = _viewer()
-	if CardSystem.why_not(state, me, index) != "":
+	if CardSystem.why_not(state, me, index, enemy) != "":
 		return
 	var card: CardData = CardLibrary.get_card(CardSystem.hand(state, me)[index])
-	var target: int = CardSystem.target_player(state, me, card)
+	if card.effect.needs_enemy() and enemy < 0 and state.players.size() > 2:
+		_open_enemy_picker(index, card)
+		return
+	enemy = CardSystem.victim(state, me, index, enemy)
+	var target: int = CardSystem.target_player(state, me, card, enemy)
 	if card.effect.needs_pocket() and pocket < 0:
+		_pick_enemy = enemy
 		_open_pocket_picker(index, card, target)
 		return
 	if _mode == "online":
-		_online.send({"type": "play_card", "index": index, "id": card.id, "pocket": pocket})
+		_online.send({"type": "play_card", "index": index, "id": card.id, "pocket": pocket, "enemy": enemy})
 		return
-	if CardSystem.play(state, me, index, pocket) == "":
+	if CardSystem.play(state, me, index, pocket, enemy) == "":
 		return
 	_audio.play("card", 0.9)
 	_hud.set_message("%s em %s!" % [card.title, _player_name(target)] if card.is_attack() else "%s!" % card.title)
@@ -991,12 +1019,40 @@ func _on_card_play(index: int, pocket: int = -1) -> void:
 
 func _open_pocket_picker(index: int, card: CardData, target: int) -> void:
 	_picking = index
+	_pick_card = card.id
 	_audio.play("click", 0.6)
 	_aim.enabled = false
 	_cam_speed = 7.0
 	_set_camera_top()
 	_update_pocket_points()
 	_hud.open_pocket_picker(card.id, _player_name(target))
+
+
+## No 2 contra 2: em qual dos dois inimigos a carta cai. A partida espera, como na caçapa.
+func _open_enemy_picker(index: int, card: CardData) -> void:
+	var options: Array[Dictionary] = []
+	var order: Array[int] = CardSystem.enemies(state, _viewer())
+	for i: int in order.size():
+		var late: bool = state.shot_running or phase == Phase.REACTING
+		var note: String = "Está jogando agora" if order[i] == state.turn_index and not late else "É o próximo a jogar" if i == 0 else "Joga depois"
+		if state.shot_running and order[i] == state.turn_index:
+			note = "Vale na próxima tacada"
+		options.append({"player": order[i], "name": state.players[order[i]]["name"], "look": _player_looks[order[i]],
+			"note": note, "why": CardSystem.why_not(state, _viewer(), index, order[i])})
+	_picking = index
+	_pick_card = card.id
+	_audio.play("click", 0.6)
+	_aim.enabled = false
+	_hud.open_enemy_picker(card, options)
+
+
+func _on_enemy_picked(enemy: int) -> void:
+	if _picking < 0:
+		return
+	_on_pocket_picked(-1)
+	var index: int = CardSystem.hand(state, _viewer()).find(_pick_card)
+	if enemy >= 0 and index >= 0:
+		_on_card_play(index, -1, enemy)
 
 
 func _update_pocket_points() -> void:
@@ -1009,7 +1065,6 @@ func _update_pocket_points() -> void:
 func _on_pocket_picked(pocket: int) -> void:
 	if _picking < 0:
 		return
-	var index: int = _picking
 	_picking = -1
 	_hud.close_pocket_picker()
 	if phase == Phase.AIMING:
@@ -1019,11 +1074,66 @@ func _on_pocket_picked(pocket: int) -> void:
 	elif _is_watching():
 		_cam_speed = 4.0
 		_apply_watch_camera()
-	if pocket >= 0:
-		_on_card_play(index, pocket)
+	# A mão pode ter mudado enquanto você escolhia (alguém roubou uma carta)
+	var index: int = CardSystem.hand(state, _viewer()).find(_pick_card)
+	if pocket >= 0 and index >= 0:
+		_on_card_play(index, pocket, _pick_enemy)
+
+
+# Falta do outro lado: a branca vai para onde você quiser. A mesa fica vista de cima e o
+# personagem só anda até a bola depois do "Pronto". Até tacar, dá para voltar e mudar.
+
+func _start_placing() -> void:
+	_placing = true
+	_aim_top = true
+	_place_dirty = false
+	_aim.enabled = false
+	_hud.set_power_interactive(false)
+	_hud.set_spin_visible(false)
+	_table.hide_guide()
+	_update_cue(Vector2.ZERO, 0.0, 0.0, false)
+	_place_characters(0.0, true)
+	_hud.placer.open()
+	_cam_speed = 5.0
+	_set_camera_top()
+	_refresh_hud()
+	_update_help()
+
+
+func _finish_placing() -> void:
+	if not _placing or phase != Phase.AIMING or _picking >= 0:
+		return
+	_placing = false
+	_aim_top = false
+	_aim_sent = {} # a mira que vai agora conta aos outros que a branca está no lugar
+	_aim_wait = 0.0
+	_hud.placer.close()
+	_refresh_hud()
+	_start_aiming(_first_angle())
+
+
+## Ponto da tela -> ponto da mesa.
+func _table_point(at: Vector2) -> Vector2:
+	var from: Vector3 = _camera.project_ray_origin(at)
+	var dir: Vector3 = _camera.project_ray_normal(at)
+	if dir.y > -0.01:
+		return Vector2.INF
+	var hit: Vector3 = from + dir * ((C.BALL_RADIUS - from.y) / dir.y)
+	return Vector2(hit.x, hit.z)
+
+
+func _move_cue_ball(to: Vector2) -> void:
+	if not _placing or phase != Phase.AIMING or _picking >= 0 or not to.is_finite():
+		return
+	var p: Vector2 = SimTable.nearest_place(state.balls, to)
+	if p.is_finite() and state.place_cue(p):
+		_table.sync_balls(state.balls)
+		_place_dirty = true
 
 
 func _update_aim_effects(delta: float) -> void:
+	if _placing:
+		return
 	_sway_time += delta
 	if _flags.has("shaky"):
 		_sway = sin(_sway_time * 2.3) * 0.032 + sin(_sway_time * 5.9) * 0.014
@@ -1055,6 +1165,8 @@ func _next_frame() -> void:
 
 ## Taco do jogador na mira atual, com a tremedeira se tiver.
 func _show_my_cue() -> void:
+	if _placing:
+		return
 	_guide_dirty = true
 	_update_cue(state.ball(0).pos, _aim.angle + _sway, _aim.power, true, true)
 
@@ -1067,6 +1179,10 @@ func _begin_turn() -> void:
 		if not played.is_empty():
 			_audio.play("card", 0.9)
 			_hud.announce_cards("%s usou" % p["name"], played)
+		if state.cue_free:
+			state.place_cue(BotPlayer.choose_place(state, int(p["difficulty"]), _rng))
+			state.cue_free = false
+			_table.sync_balls(state.balls)
 	_show_turn()
 
 
@@ -1078,19 +1194,12 @@ func _show_turn() -> void:
 	_elevation = 0.0
 	_table.cue_elevation = 0.0
 	_elev_slider.value = 0.0
+	_placing = state.cue_free
+	_hud.placer.close()
 	_refresh_hud()
 	_hud.set_hand_visible(true)
 	_table.hide_guide()
-	var cue_pos: Vector2 = state.ball(0).pos
-	# Mira inicial: na saída, reto no triângulo; depois, na bola legal mais próxima
-	var targets := state.legal_targets()
-	var angle: float = 0.0
-	if not state.is_break and not targets.is_empty():
-		var best: int = targets[0]
-		for id: int in targets:
-			if state.ball(id).pos.distance_to(cue_pos) < state.ball(best).pos.distance_to(cue_pos):
-				best = id
-		angle = (state.ball(best).pos - cue_pos).angle()
+	var angle: float = _first_angle()
 	_aim.angle = angle
 	_spin = Vector2.ZERO
 	_table.cue_spin = Vector2.ZERO
@@ -1108,15 +1217,38 @@ func _show_turn() -> void:
 			_plan_bot_shot()
 	else:
 		phase = Phase.AIMING
-		_place_characters(angle, true)
-		_update_cue(cue_pos, angle, 0.0, true, true)
-		_cam_speed = 6.0
-		_set_camera_shot(cue_pos, angle)
-		_aim.enabled = true
-		_hud.set_power_interactive(true)
-		_hud.set_spin_visible(true, true)
-		_update_help()
 		_audio.play("turn", 0.5, 0.0)
+		if _placing:
+			_start_placing()
+		else:
+			_start_aiming(angle)
+
+
+## Mira inicial: na saída, reto no triângulo; depois, na bola legal mais próxima.
+func _first_angle() -> float:
+	var cue_pos: Vector2 = state.ball(0).pos
+	var targets := state.legal_targets()
+	if state.is_break or targets.is_empty():
+		return 0.0
+	var best: int = targets[0]
+	for id: int in targets:
+		if state.ball(id).pos.distance_to(cue_pos) < state.ball(best).pos.distance_to(cue_pos):
+			best = id
+	return (state.ball(best).pos - cue_pos).angle()
+
+
+## A sua mira começa: o personagem vai até a bola e a câmera desce para o taco.
+func _start_aiming(angle: float) -> void:
+	var cue_pos: Vector2 = state.ball(0).pos
+	_aim.angle = angle
+	_place_characters(angle, true)
+	_update_cue(cue_pos, angle, 0.0, true, true)
+	_cam_speed = 6.0
+	_set_camera_shot(cue_pos, angle)
+	_aim.enabled = true
+	_hud.set_power_interactive(true)
+	_hud.set_spin_visible(true, true)
+	_update_help()
 
 
 ## O bot decide a jogada antes e já vai andando para o lugar certo dela. Se jogam uma
@@ -1239,6 +1371,7 @@ func _on_shot_requested(angle: float, power: float) -> void:
 ## começa) e acompanha um pouquinho antes de sumir.
 func _shoot(angle: float, power: float) -> void:
 	_human_striking = phase == Phase.AIMING
+	state.cue_free = false
 	_aim_top = false
 	var hands: bool = _human_striking
 	phase = Phase.STRIKING
@@ -1415,6 +1548,8 @@ func _show_result(shooter: int, shooter_side: int, result: Dictionary) -> bool:
 	_hud.set_scores(_score(0), _score(1))
 	if result["game_over"]:
 		phase = Phase.GAME_OVER
+		_placing = false
+		_hud.placer.close()
 		_on_pocket_picked(-1)
 		_update_cue(Vector2.ZERO, 0.0, 0.0, false)
 		var winner_side: int = int(result["winner_side"])
@@ -1649,13 +1784,25 @@ func _update_online(delta: float) -> void:
 			_online.send({"type": "sync"}) # a tacada se perdeu no caminho
 	elif phase == Phase.AIMING:
 		_aim_wait -= delta
-		if _aim_wait <= 0.0:
+		if _aim_wait <= 0.0 and _placing:
+			if _place_dirty:
+				_place_dirty = false
+				_aim_wait = AIM_SEND_EVERY
+				_send_cue_place({"type": "place"})
+		elif _aim_wait <= 0.0:
 			var now: Dictionary = NetProtocol.pack_shot(_aim.angle, _aim.power, _spin, _elevation)
 			if _aim_changed(now):
 				_aim_sent = now.duplicate()
 				_aim_wait = AIM_SEND_EVERY
 				now["type"] = "aim"
 				_online.send(now)
+
+
+func _send_cue_place(message: Dictionary) -> void:
+	var p: Vector2 = state.ball(0).pos
+	message["cx"] = p.x
+	message["cy"] = p.y
+	_online.send(message)
 
 
 func _aim_changed(now: Dictionary) -> bool:
@@ -1682,6 +1829,8 @@ func _read_inbox(delta: float) -> void:
 				_apply_turn(d)
 			"aim":
 				_apply_aim(d)
+			"place":
+				_apply_place(d)
 			"card":
 				_apply_card(d)
 			"shot":
@@ -1710,7 +1859,36 @@ func _watch_player(angle: float) -> void:
 	_remote_power = 0.0
 	_hud.set_power(0.0)
 	_place_characters(angle, true)
-	_update_cue(state.ball(0).pos, angle, 0.0, true)
+	_update_cue(state.ball(0).pos, angle, 0.0, not _placing)
+
+
+## Outra pessoa está colocando a branca depois da falta.
+func _apply_place(d: Dictionary) -> void:
+	if phase != Phase.BOT_THINKING:
+		return
+	if not _placing:
+		_placing = true # voltou para mudar de lugar
+		_update_cue(Vector2.ZERO, 0.0, 0.0, false)
+		_refresh_hud()
+	_put_cue_ball(d)
+
+
+func _put_cue_ball(d: Dictionary) -> void:
+	var p: Vector2 = NetProtocol.read_cue(d)
+	if p.is_finite():
+		state.ball(0).pos = p
+		_table.sync_balls(state.balls)
+
+
+## Chegou a mira ou a tacada: a branca já está no lugar.
+func _end_placing(angle: float) -> void:
+	if not _placing:
+		return
+	_placing = false
+	_hud.placer.close()
+	_refresh_hud()
+	_aim.angle = angle
+	_place_characters(angle, true)
 
 
 func _apply_aim(d: Dictionary) -> void:
@@ -1718,6 +1896,8 @@ func _apply_aim(d: Dictionary) -> void:
 		# Demorou demais ou caiu na sua vez: um bot taca por você
 		_hud.toast("Tempo esgotado: um bot vai tacar por você")
 		_shot_wait = -1.0
+		if _picking >= 0:
+			_on_pocket_picked(-1)
 		phase = Phase.BOT_THINKING
 		_aim.enabled = false
 		_aim_top = false
@@ -1729,9 +1909,12 @@ func _apply_aim(d: Dictionary) -> void:
 		_update_help()
 	if phase == Phase.BOT_THINKING:
 		_remote_aim = NetProtocol.read_shot(d)
+		_end_placing(_remote_aim["angle"])
 
 
 func _follow_remote_aim(delta: float) -> void:
+	if _placing:
+		return
 	var k: float = 1.0 - exp(-delta * 7.0)
 	_aim.angle = lerp_angle(_aim.angle, _remote_aim["angle"], k)
 	_remote_power = lerpf(_remote_power, _remote_aim["power"], k)
@@ -1762,7 +1945,10 @@ func _apply_card(d: Dictionary) -> void:
 func _send_shot(angle: float, power: float) -> void:
 	var d: Dictionary = NetProtocol.pack_shot(angle, power, _spin, _elevation)
 	d["type"] = "shot"
-	_online.send(d)
+	if state.cue_free:
+		_send_cue_place(d)
+	else:
+		_online.send(d)
 	_shot_wait = 0.0
 	_aim.enabled = false
 	_hud.set_power_interactive(false)
@@ -1774,6 +1960,8 @@ func _apply_shot(d: Dictionary) -> void:
 	_shot_wait = -1.0
 	if phase not in [Phase.AIMING, Phase.BOT_THINKING]:
 		return # entrou no meio: o resultado põe tudo no lugar
+	_put_cue_ball(d)
+	_end_placing(float(d["a"]))
 	_net_shot = NetProtocol.read_shot(d["real"])
 	_net_params = CardSystem.shot_params(state)
 	var shot: Dictionary = NetProtocol.read_shot(d)

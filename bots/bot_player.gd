@@ -34,6 +34,33 @@ static func choose_shot(state: MatchState, difficulty: int, rng: RandomNumberGen
 	return shot
 
 
+## Depois da falta do outro lado: onde o bot põe a branca. Procura a bola legal com o
+## caminho mais curto até uma caçapa e fica reto atrás dela. O fácil erra um pouco o lugar.
+static func choose_place(state: MatchState, difficulty: int, rng: RandomNumberGenerator) -> Vector2:
+	var best: Vector2 = state.ball(0).pos
+	var best_d: float = INF
+	var params: ShotParams = CardSystem.shot_params(state)
+	for tid: int in state.legal_targets():
+		var t: SimBall = state.ball(tid)
+		for i: int in SimTable.pockets().size():
+			var aim: Vector2 = SimTable.pocket_aim_point(i)
+			var d: float = t.pos.distance_to(aim)
+			if d >= best_d or d < 0.001 or params.is_blocked(i) or not _path_clear(state, t.pos, aim, [0, tid]):
+				continue
+			var back: Vector2 = (t.pos - aim) / d
+			for gap: float in [0.32, 0.22, 0.45, 0.14]:
+				var p: Vector2 = t.pos + back * gap
+				if SimTable.can_place(state.balls, p) and _path_clear(state, p, t.pos, [0, tid]):
+					best = p
+					best_d = d
+					break
+	if clampi(difficulty, 0, 2) == 0:
+		var off: Vector2 = SimTable.nearest_place(state.balls, best + Vector2(rng.randfn(0.0, 0.12), rng.randfn(0.0, 0.12)))
+		if off.is_finite():
+			best = off
+	return best
+
+
 static func _best_shot(state: MatchState, difficulty: int, rng: RandomNumberGenerator) -> Dictionary:
 	var cue: SimBall = state.ball(0)
 	var candidates: Array[Dictionary] = []

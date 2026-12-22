@@ -15,13 +15,18 @@ enum Target { SELF, ENEMY, EVERYONE, INSTANT }
 @export var shots: int = 1
 
 
-## Dá para jogar esta carta agora?
-func can_play(_state: MatchState, _player: int) -> bool:
+## Dá para jogar esta carta agora? `_victim`: o inimigo escolhido (-1 se a carta não pede).
+func can_play(_state: MatchState, _player: int, _victim: int = -1) -> bool:
 	return true
 
 
 ## Dá para jogar fora da sua vez? As que atrapalham o inimigo, sim.
 func can_react() -> bool:
+	return target == Target.ENEMY
+
+
+## Cai em um inimigo só? No 2 contra 2, quem joga escolhe em qual.
+func needs_enemy() -> bool:
 	return target == Target.ENEMY
 
 
@@ -31,7 +36,7 @@ func needs_pocket() -> bool:
 
 
 ## Efeito na hora de jogar.
-func on_play(_state: MatchState, _player: int) -> void:
+func on_play(_state: MatchState, _player: int, _victim: int = -1) -> void:
 	pass
 
 

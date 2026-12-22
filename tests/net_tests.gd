@@ -110,6 +110,60 @@ static func hidden_cards() -> String:
 	return ""
 
 
+## Depois de uma falta, quem joga em seguida coloca a branca, e todo mundo vê.
+static func cue_in_hand() -> String:
+	var t := Table.new(2, false)
+	t.server.start()
+	var spot := Vector2(0.31, 0.123456789)
+	t.say(1, {"type": "place", "cx": spot.x, "cy": spot.y})
+	if t.server.state.ball(0).pos == spot:
+		return "deixou mexer na branca sem falta"
+	t.shoot(1, PI, 0.05) # não acerta nada
+	if not t.run_until(MatchServer.Step.PAUSE) or not t.run_until(MatchServer.Step.HUMAN) or not t.server.state.cue_free:
+		return "a falta não deu a branca na mão"
+	if not t.last(2, "turn")["state"]["free"]:
+		return "quem joga não ficou sabendo"
+	t.say(1, {"type": "place", "cx": spot.x, "cy": spot.y})
+	if t.server.state.ball(0).pos == spot:
+		return "quem fez a falta mexeu na branca"
+	for bad: Vector2 in [Vector2(2.0, 0.0), Vector2(1.09, 0.53), t.server.state.ball(8).pos]:
+		t.say(2, {"type": "place", "cx": bad.x, "cy": bad.y})
+		if t.server.state.ball(0).pos == bad:
+			return "aceitou lugar errado: %s" % bad
+	t.say(2, {"type": "place", "cx": spot.x, "cy": spot.y})
+	if NetProtocol.read_cue(t.last(1, "place")) != spot or t.server.state.ball(0).pos != spot:
+		return "o lugar da branca não chegou igual"
+	var m: Dictionary = NetProtocol.pack_shot(0.0, 0.3, Vector2.ZERO, 0.0)
+	m.merge({"type": "shot", "cx": -0.2, "cy": 0.1})
+	t.say(2, m)
+	if t.server.step != MatchServer.Step.ROLLING or not NetProtocol.read_cue(t.last(1, "shot")).is_equal_approx(Vector2(-0.2, 0.1)):
+		return "a tacada não levou o lugar da branca"
+	return ""
+
+
+## No 2v2, a carta contra o inimigo cai em quem a pessoa escolheu.
+static func choose_enemy() -> String:
+	var t := Table.new(4)
+	t.server.start()
+	var s: MatchState = t.server.state
+	for enemy: int in [3, 1]:
+		s.card_slots[0]["hand"] = ["one_eye"] as Array[String]
+		s.card_slots[0]["chalk"] = 5
+		t.say(1, {"type": "play_card", "index": 0, "id": "one_eye", "pocket": -1, "enemy": 2})
+		if CardSystem.hand(s, 0).is_empty():
+			return "deixou jogar contra a própria dupla"
+		t.say(1, {"type": "play_card", "index": 0, "id": "one_eye", "pocket": -1, "enemy": enemy})
+		if int(t.last(2, "card")["target"]) != enemy or not CardSystem.aim_flags(s, enemy).has("one_eye"):
+			return "a carta não caiu no jogador %d" % enemy
+		if enemy == 3 and CardSystem.aim_flags(s, 1).has("one_eye"):
+			return "a carta caiu nos dois"
+	s.card_slots[0]["hand"] = ["light_fingers"] as Array[String]
+	s.card_slots[0]["chalk"] = 5
+	var before: int = CardSystem.hand(s, 3).size()
+	t.say(1, {"type": "play_card", "index": 0, "id": "light_fingers", "pocket": -1, "enemy": 3})
+	return "" if CardSystem.hand(s, 3).size() == before - 1 else "não roubou do inimigo escolhido"
+
+
 ## Trocar o nome e o personagem dentro da sala.
 static func change_profile() -> String:
 	var t := Table.new(2)

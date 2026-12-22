@@ -21,6 +21,8 @@ signal run_requested(restart: bool)
 signal card_play_requested(index: int)
 ## Caçapa escolhida na mesa (-1 = desistiu).
 signal pocket_picked(pocket: int)
+## Inimigo escolhido para a carta (-1 = desistiu).
+signal enemy_picked(player: int)
 signal game_over_closed
 
 var profile: PlayerProfile
@@ -73,6 +75,9 @@ var _help_lines: VBoxContainer
 var _help_text: String = ""
 var _help_tween: Tween
 var _picker: PocketPicker
+var _enemy_picker: EnemyPicker
+## Colocar a branca depois da falta.
+var placer: CuePlacer
 var _power_bar: PowerBar
 var _spin_picker: SpinPicker
 var _spin_box: Control
@@ -124,6 +129,11 @@ func _ready() -> void:
 	_picker.chosen.connect(func(i: int) -> void: pocket_picked.emit(i))
 	_picker.cancelled.connect(func() -> void: pocket_picked.emit(-1))
 	_root.add_child(_picker)
+	_enemy_picker = EnemyPicker.new()
+	_enemy_picker.process_mode = Node.PROCESS_MODE_PAUSABLE
+	_enemy_picker.chosen.connect(func(i: int) -> void: enemy_picked.emit(i))
+	_enemy_picker.cancelled.connect(func() -> void: enemy_picked.emit(-1))
+	_root.add_child(_enemy_picker)
 	_modes = _build_modes()
 	_root.add_child(_modes)
 	_room = _build_room()
@@ -908,6 +918,9 @@ func _build_game() -> Control:
 	_tags = NameTags.new()
 	root.add_child(_tags)
 	root.move_child(_tags, 1) # por baixo dos botões e do placar
+	placer = CuePlacer.new()
+	root.add_child(placer)
+	root.move_child(placer, 2)
 	_partner = PartnerHand.new()
 	root.add_child(_partner)
 	_hand = HandView.new()
@@ -1076,6 +1089,8 @@ func _unhandled_input(event: InputEvent) -> void:
 		return
 	elif _picker.visible:
 		pocket_picked.emit(-1)
+	elif _enemy_picker.visible:
+		enemy_picked.emit(-1)
 	elif _game.visible and not _game_over.visible:
 		set_paused(not _pause.visible)
 	elif _custom.visible:
@@ -1126,6 +1141,8 @@ func _build_game_over() -> Control:
 
 func show_menu() -> void:
 	_picker.close()
+	_enemy_picker.close()
+	placer.close()
 	set_paused(false)
 	_room.visible = false
 	run_screen.visible = false
@@ -1144,6 +1161,8 @@ func set_rematch_mode(mode: String) -> void:
 func show_game() -> void:
 	online_screen.close()
 	_picker.close()
+	_enemy_picker.close()
+	placer.close()
 	set_paused(false)
 	_room.visible = false
 	run_screen.visible = false
@@ -1298,6 +1317,8 @@ func set_spin_visible(v: bool, reset: bool = false) -> void:
 ## Telas da jornada: some com o lobby e com a partida.
 func show_run(run: RunState, summary: String = "") -> void:
 	_picker.close()
+	_enemy_picker.close()
+	placer.close()
 	set_paused(false)
 	_room.visible = false
 	_lobby.visible = false
@@ -1355,7 +1376,12 @@ func open_pocket_picker(card_id: String, victim: String) -> void:
 	_picker.open(card_id, victim)
 
 
+func open_enemy_picker(card: CardData, options: Array[Dictionary]) -> void:
+	_enemy_picker.open(card, options)
+
+
 func close_pocket_picker() -> void:
+	_enemy_picker.close()
 	if _picker.visible:
 		_picker.close()
 		_game.visible = true

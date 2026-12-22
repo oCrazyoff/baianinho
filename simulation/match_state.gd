@@ -12,6 +12,8 @@ var turn_index: int = 0
 var side_groups: Array[int] = [Group.NONE, Group.NONE]
 var is_break: bool = true
 var winner_side: int = -1
+## O outro lado fez falta: quem está na vez pode colocar a branca onde quiser, antes de tacar.
+var cue_free: bool = false
 var shot_count: int = 0
 ## Bolas de cada grupo no começo (7 = jogo completo; a jornada usa mesas menores).
 var per_group: int = 7
@@ -45,6 +47,7 @@ func clone() -> MatchState:
 	s.side_groups = side_groups.duplicate()
 	s.is_break = is_break
 	s.winner_side = winner_side
+	s.cue_free = cue_free
 	s.shot_count = shot_count
 	s.per_group = per_group
 	s.card_slots = card_slots.duplicate(true)
@@ -69,6 +72,14 @@ func is_over() -> bool:
 
 func ball(id: int) -> SimBall:
 	return PhysicsStep.find_ball(balls, id)
+
+
+## Coloca a branca (só depois de uma falta). false = não pode ou o lugar está ocupado.
+func place_cue(p: Vector2) -> bool:
+	if not cue_free or shot_running or not SimTable.can_place(balls, p):
+		return false
+	ball(0).pos = p
+	return true
 
 
 static func group_of(id: int) -> int:

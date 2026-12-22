@@ -47,7 +47,7 @@ func _paint(t: Dictionary) -> void:
 		tip.y += sin(_time * 5.0) * 4.0
 	if tip.x < -40.0 or tip.x > size.x + 40.0:
 		return # fora da tela: o placar já diz de quem é a vez
-	tip.x = clampf(tip.x, area.x * 0.5 + 8.0, size.x - area.x * 0.5 - 8.0)
+	tip.x = clampf(tip.x, area.x * 0.5 + 8.0, size.x - area.x * 0.5 - 116.0) # à esquerda da barra de força
 	tip.y = maxf(tip.y, TOP_LIMIT + area.y + 10.0)
 	var box := Rect2(tip - Vector2(area.x * 0.5, area.y + 10.0), area)
 	var style := UiKit.flat(Color("b86a00f5") if active else UiKit.PANEL_DARK, 12)

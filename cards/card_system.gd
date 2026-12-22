@@ -91,8 +91,9 @@ static func draw(state: MatchState, player: int, count: int) -> int:
 	return drawn
 
 
-## Por que não dá para jogar esta carta agora ("" = dá).
-static func why_not(state: MatchState, player: int, index: int) -> String:
+## Por que não dá para jogar esta carta agora ("" = dá). `enemy` é o inimigo escolhido;
+## -1 = serve qualquer um deles.
+static func why_not(state: MatchState, player: int, index: int, enemy: int = -1) -> String:
 	if not enabled(state) or state.is_over():
 		return "Cartas desligadas"
 	var cards: Array[String] = hand(state, player)
@@ -106,27 +107,52 @@ static func why_not(state: MatchState, player: int, index: int) -> String:
 			return "Espere as bolas pararem"
 	if card.cost > chalk(state, player):
 		return "Falta giz (custa %d)" % card.cost
-	if _already_active(state, player, card):
+	if not card.effect.needs_enemy():
+		return _why_not_on(state, player, card, -1)
+	var reason: String = "Escolha um inimigo"
+	for e: int in enemies(state, player):
+		if enemy < 0 or enemy == e:
+			reason = _why_not_on(state, player, card, e)
+			if reason == "":
+				break
+	return reason
+
+
+static func _why_not_on(state: MatchState, player: int, card: CardData, enemy: int) -> String:
+	if _already_active(state, target_player(state, player, card, enemy), card):
 		return "Este efeito já está ativo"
-	if not card.effect.can_play(state, player):
-		return "Não adianta usar agora"
-	return ""
+	return "" if card.effect.can_play(state, player, enemy) else "Não adianta usar agora"
+
+
+## Em quem a carta `index` vai cair: o inimigo escolhido ou, sem escolha, o primeiro a jogar
+## que ela possa atingir. -1 se a carta não é contra um inimigo.
+static func victim(state: MatchState, player: int, index: int, enemy: int = -1) -> int:
+	if not CardLibrary.get_card(hand(state, player)[index]).effect.needs_enemy():
+		return -1
+	if enemy >= 0:
+		return enemy
+	for e: int in enemies(state, player):
+		if why_not(state, player, index, e) == "":
+			return e
+	return next_enemy(state, player)
 
 
 ## Joga a carta `index` da mão. `pocket` é a caçapa escolhida, nas cartas que pedem uma
-## (-1 = a mais útil). Devolve o id da carta, ou "" se não podia.
-static func play(state: MatchState, player: int, index: int, pocket: int = -1) -> String:
-	if why_not(state, player, index) != "" or pocket < -1 or pocket >= SimTable.pockets().size():
+## (-1 = a mais útil), e `enemy`, o inimigo (-1 = o próximo a jogar). Devolve o id da
+## carta, ou "" se não podia.
+static func play(state: MatchState, player: int, index: int, pocket: int = -1, enemy: int = -1) -> String:
+	if why_not(state, player, index, enemy) != "" or pocket < -1 or pocket >= SimTable.pockets().size():
 		return ""
 	var slot: Dictionary = state.card_slots[player]
 	var cards: Array[String] = slot["hand"]
 	var card: CardData = CardLibrary.get_card(cards[index])
+	enemy = victim(state, player, index, enemy)
 	cards.remove_at(index)
 	(slot["discard"] as Array[String]).append(card.id)
 	slot["chalk"] = int(slot["chalk"]) - card.cost
-	card.effect.on_play(state, player)
+	card.effect.on_play(state, player, enemy)
 	if card.effect.target != CardEffect.Target.INSTANT:
-		var who: int = target_player(state, player, card)
+		var who: int = target_player(state, player, card, enemy)
 		# Contra quem acabou de tacar: esta tacada já foi, vale a próxima
 		var late: int = 1 if state.shot_running and who == state.turn_index else 0
 		add_modifier(state, card.id, who, card.effect.shots + late)
@@ -137,10 +163,9 @@ static func play(state: MatchState, player: int, index: int, pocket: int = -1) -
 	return card.id
 
 
-static func _already_active(state: MatchState, player: int, card: CardData) -> bool:
+static func _already_active(state: MatchState, who: int, card: CardData) -> bool:
 	if card.effect.target == CardEffect.Target.INSTANT:
 		return false
-	var who: int = target_player(state, player, card)
 	for m: Dictionary in state.modifiers:
 		# Efeito que acaba com a tacada que está rolando não impede outro para a próxima
 		if state.shot_running and int(m["player"]) == state.turn_index and int(m["shots"]) == 1:
@@ -150,24 +175,31 @@ static func _already_active(state: MatchState, player: int, card: CardData) -> b
 	return false
 
 
-## Quem é afetado: você, o próximo inimigo a jogar ou todos (-1).
-static func target_player(state: MatchState, player: int, card: CardData) -> int:
+## Quem é afetado: você, o inimigo escolhido (sem escolha, o próximo a jogar) ou todos (-1).
+static func target_player(state: MatchState, player: int, card: CardData, enemy: int = -1) -> int:
+	if card.effect.needs_enemy():
+		return enemy if enemy >= 0 else next_enemy(state, player)
 	match card.effect.target:
 		CardEffect.Target.SELF:
 			return player
-		CardEffect.Target.ENEMY:
-			return next_enemy(state, player)
 	return -1
 
 
 ## O inimigo que joga agora ou, se não for a vez de um, o próximo a jogar.
 static func next_enemy(state: MatchState, player: int) -> int:
+	var list: Array[int] = enemies(state, player)
+	return player if list.is_empty() else list[0]
+
+
+## Os inimigos do jogador, na ordem em que vão jogar.
+static func enemies(state: MatchState, player: int) -> Array[int]:
+	var out: Array[int] = []
 	var n: int = state.players.size()
 	for step: int in n:
 		var i: int = (state.turn_index + step) % n
 		if int(state.players[i]["side"]) != int(state.players[player]["side"]):
-			return i
-	return player
+			out.append(i)
+	return out
 
 
 ## Tem carta que dá para jogar agora, fora da vez?

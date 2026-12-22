@@ -21,6 +21,12 @@ O projeto segue [versionamento semântico](https://semver.org/lang/pt-BR/) e fic
 - As partidas rápidas podem ser jogadas com ou sem cartas.
 - Sair no meio de uma partida da Jornada custa 1 vida (o jogo avisa antes).
 
+## [0.7.1] - 2026-12-22
+
+### Mudou
+- Câmera da tacada em primeira pessoa, centralizada no taco. O seu personagem some enquanto você mira, para a cabeça não tapar a bola.
+- Ícones da interface trocados por ícones prontos (game-icons.net e Kenney): coroa, moedas, pausa, cartas, câmera, chat e modos de jogo.
+
 ## [0.7.0] - 2026-12-19
 
 ### Mudou

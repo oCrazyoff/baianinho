@@ -17,8 +17,8 @@ const TABLE_EDGE_Z: float = C.HALF_W + 0.19
 const STAND_GAP: float = 0.3 # distância do corpo do personagem até a borda da mesa
 const SHOT_SIDE: float = 0.23 # o taco passa do lado direito do corpo, abaixo da bochecha (nunca na boca)
 const SHOT_GAP: float = 0.2 # na tacada o corpo chega mais perto da borda (a mão de apoio fica na madeira)
-const SHOT_CAM_BACK: float = 0.85 # câmera da tacada: atrás do corpo
-const SHOT_CAM_UP: float = 1.15 # câmera da tacada: altura acima da mesa
+const SHOT_CAM_BACK: float = 0.95 # câmera da tacada (1ª pessoa): distância atrás da bola, em cima do taco
+const SHOT_CAM_UP: float = 0.3 # câmera da tacada: altura dos olhos acima da bola
 
 var phase: int = Phase.MENU
 var state: MatchState
@@ -45,6 +45,7 @@ var _cam_smoothed: Transform3D
 var _shake: float = 0.0
 var _spin: Vector2 = Vector2.ZERO
 var _human_striking: bool = false
+var _first_person: bool = false # câmera da tacada em 1ª pessoa
 var _characters: Array[ChibiCharacter] = []
 var _lobby_characters: Array[ChibiCharacter] = []
 var _lobby_timer: float = 2.5
@@ -201,6 +202,7 @@ func _process(delta: float) -> void:
 		tr.origin += Vector3(randf_range(-1, 1), randf_range(-1, 1), randf_range(-1, 1)) * _shake
 		_shake *= exp(-delta * 14.0)
 	_camera.transform = tr
+	_hide_blocking_characters(tr)
 	if phase == Phase.MENU:
 		_update_lobby_life(delta)
 	if phase in [Phase.AIMING, Phase.BOT_THINKING, Phase.STRIKING, Phase.ROLLING, Phase.REACTING]:
@@ -262,6 +264,7 @@ func _look_transform(pos: Vector3, target: Vector3) -> Transform3D:
 
 
 func _set_camera_top() -> void:
+	_first_person = false
 	_cam_target = _look_transform(Vector3(0, 2.05, 1.05), Vector3(0, 0, 0.1))
 	_room.set_lamps_visible(false)
 
@@ -270,27 +273,56 @@ func _set_camera_free() -> void:
 	var horiz: float = cos(_orbit_pitch) * _orbit_dist
 	var pos := Vector3(sin(_orbit_yaw) * horiz, sin(_orbit_pitch) * _orbit_dist, cos(_orbit_yaw) * horiz)
 	pos.y = maxf(pos.y, 0.15)
+	_first_person = false
 	_cam_target = _look_transform(pos, Vector3(0, -0.05, 0))
 	_room.set_lamps_visible(true)
 
 
 func _set_camera_lobby() -> void:
+	_first_person = false
 	_cam_target = _look_transform(Vector3(-0.75, 0.55, 4.0), Vector3(0.35, -0.05, 1.3))
 	_room.set_lamps_visible(true)
 
 
-## Câmera da sua tacada: por cima do ombro do seu personagem, alinhada com o
-## taco e olhando a branca (como na arte de referência). A cabeça dele aparece
-## embaixo à esquerda e o taco fica no meio da tela.
+## Câmera da sua tacada: em primeira pessoa, centralizada no taco e olhando a
+## branca por cima dele. O seu personagem fica escondido enquanto a câmera está
+## no lugar, para a cabeça não tapar a mira.
 func _set_camera_shot(cue_pos: Vector2, angle: float) -> void:
+	# Primeira pessoa: os olhos ficam em cima da linha do taco, olhando a bola por cima dele
 	var dir := Vector3(cos(angle), 0.0, sin(angle))
 	var ball: Vector3 = TableView.to_world(cue_pos)
-	# Bola longe da borda: a câmera fica mais perto da bola (o personagem fica atrás dela)
-	var dist: float = minf(_shot_stand(cue_pos, angle)["dist"], 1.0)
-	var right := Vector3(-dir.z, 0.0, dir.x)
-	var pos: Vector3 = ball - dir * (dist + SHOT_CAM_BACK) + Vector3(0, SHOT_CAM_UP, 0) + right * 0.55
-	_cam_target = _look_transform(pos, ball + dir * 0.75 + Vector3(0, -0.08, 0))
+	var ch: ChibiCharacter = _shooter()
+	if ch != null and ch.is_walking():
+		# Ainda andando até a bola: câmera alta atrás da branca, acompanhando a mira.
+		# A primeira pessoa só entra quando ele chega e pega o taco.
+		_cam_target = _look_transform(ball - dir * 1.5 + Vector3(0, 1.05, 0), ball + dir * 0.35)
+		_first_person = false
+		_room.set_lamps_visible(true)
+		return
+	var pos: Vector3 = ball - dir * SHOT_CAM_BACK + Vector3(0, SHOT_CAM_UP, 0)
+	_cam_target = _look_transform(pos, ball + dir * 0.7)
+	_first_person = true
 	_room.set_lamps_visible(true)
+
+
+## Em primeira pessoa o seu corpo some (senão a cabeça tapa a mira) e também quem
+## estiver perto da câmera ou na frente da linha da tacada. O taco continua.
+func _hide_blocking_characters(cam: Transform3D) -> void:
+	var fp: bool = _first_person and cam.origin.distance_to(_cam_target.origin) < 0.6
+	var eye := Vector2(cam.origin.x, cam.origin.z)
+	var look: Vector3 = -cam.basis.z
+	var ahead := Vector2(look.x, look.z).normalized()
+	for i: int in _characters.size():
+		var ch := _characters[i]
+		var hide: bool = false
+		if fp:
+			var p := Vector2(ch.position.x, ch.position.z)
+			var rel: Vector2 = p - eye
+			var along: float = rel.dot(ahead)
+			var side: float = absf(rel.cross(ahead))
+			# A própria pessoa, quem está colado na câmera e quem está no cone da visão perto dela
+			hide = i == state.turn_index or rel.length() < 0.8 or (along > 0.0 and along < 1.6 and side < 0.25 + along * 0.45)
+		ch.visible = not hide
 
 
 func _apply_watch_camera() -> void:
@@ -443,6 +475,13 @@ func _spectator_spot(i: int) -> Vector3:
 	return spots[i % spots.size()]
 
 
+## O lugar de assistir fica perto demais de quem vai tacar (ou atrás dele, onde fica a câmera)?
+func _too_close_to_shot(spot: Vector3, shooter_pos: Vector3, angle: float) -> bool:
+	var back := Vector3(-cos(angle), 0.0, -sin(angle))
+	var flat := Vector3(spot.x, shooter_pos.y, spot.z)
+	return flat.distance_to(shooter_pos) < 1.3 or flat.distance_to(shooter_pos + back * 0.8) < 1.2
+
+
 func _is_shooter(i: int) -> bool:
 	return i == state.turn_index and phase in [Phase.AIMING, Phase.BOT_THINKING, Phase.STRIKING, Phase.ROLLING]
 
@@ -457,11 +496,19 @@ func _shooter() -> ChibiCharacter:
 ## segura o taco; os outros vão para o seu lugar e assistem.
 ## Com `walk` eles andam em volta da mesa até lá; sem, aparecem direto.
 func _place_characters(angle: float = 0.0, walk: bool = false) -> void:
+	var shooter_pos := Vector3.INF
+	if state.turn_index < _characters.size() and _is_shooter(state.turn_index):
+		shooter_pos = _shot_stand(state.ball(0).pos, angle)["pos"]
 	for i: int in _characters.size():
 		var ch := _characters[i]
 		var target: Vector3 = _spectator_spot(i)
 		if _is_shooter(i):
-			target = _shot_stand(state.ball(0).pos, angle)["pos"]
+			target = shooter_pos
+		elif shooter_pos != Vector3.INF and _too_close_to_shot(target, shooter_pos, angle):
+			# Ninguém assiste colado em quem vai tacar: vai para o lado oposto da sala
+			target = Vector3(target.x, target.y, -target.z)
+			if _too_close_to_shot(target, shooter_pos, angle):
+				target = Vector3(-target.x, target.y, target.z)
 		if walk and ch.position.distance_to(target) > 0.08:
 			ch.pose = "idle"
 			ch.walk_to(_walk_path(ch.position, target))
@@ -480,6 +527,10 @@ func _on_character_arrived(ch: ChibiCharacter) -> void:
 		ch.rotation.y = float(_shot_stand(state.ball(0).pos, angle)["yaw"])
 		ch.pose = "aim"
 		_update_cue(state.ball(0).pos, angle, _aim.power if phase == Phase.AIMING else 0.0, true)
+		if phase == Phase.AIMING:
+			# Chegou com o taco pronto: agora sim a câmera vai para a primeira pessoa
+			_cam_speed = 4.0
+			_set_camera_shot(state.ball(0).pos, angle)
 	else:
 		ch.pose = "idle"
 		ch.face(-ch.position)

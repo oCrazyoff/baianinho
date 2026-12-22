@@ -70,6 +70,7 @@ var _model: Node3D
 var _skeleton: Skeleton3D
 var _anim: AnimationPlayer
 var _aim_mod: ShotPose
+var _avoid: TableAvoid
 var _carried: Node3D
 var _arm_l: int = -1
 var _arm_r: int = -1
@@ -115,6 +116,10 @@ func rebuild() -> void:
 	_aim_mod.influence = 0.0
 	_aim_mod.active = false
 	_skeleton.add_child(_aim_mod)
+	_avoid = TableAvoid.new()
+	_avoid.arm_l = _arm_l
+	_avoid.arm_r = _arm_r
+	_skeleton.add_child(_avoid)
 	_carried = _build_carried_cue()
 	add_child(_carried)
 	_carried.visible = false
@@ -185,6 +190,9 @@ func _process(delta: float) -> void:
 	var w: float = ease(_aim_blend, -1.8)
 	_aim_mod.influence = w
 	_aim_mod.active = w > 0.001
+	# Braços sempre fora da mesa (o retângulo e a altura vêm de quem montou a partida)
+	_avoid.rect = table_rect
+	_avoid.top_y = table_hand_y - 0.04
 	_carried.visible = carry_cue and _aim_blend < 0.5
 	if _carried.visible:
 		_update_carried_cue()
@@ -298,13 +306,32 @@ func hold_cue(ball: Vector3, stick: Node3D, cue_length: float, ball_radius: floa
 	# Mão de apoio nunca passa da bola
 	if (bridge - tip_rest).dot(back) < 0.06:
 		bridge = tip_rest + back * 0.06
-	bridge = _above_table(bridge)
-	grip = _above_table(grip)
+	bridge = _fit_reach(ls, bridge, a)
+	grip = _fit_reach(rs, grip, a)
 	_aim_mod.target_l = to_model * bridge
 	_aim_mod.target_r = to_model * grip
 	# A cabeça olha para a bola (gira de volta parte do que o corpo girou)
 	_aim_mod.head_yaw = SHOT_TWIST * 0.8
 	_aim_mod.lean = SHOT_LEAN
+
+
+## O braço é um osso só, com comprimento fixo: a mão vai parar a `a` metros do
+## ombro na direção do alvo. Se essa mão cair em cima da mesa abaixo da altura
+## mínima, o braço levanta (mesma direção no plano) até a mão ficar em cima da madeira.
+func _fit_reach(shoulder: Vector3, target: Vector3, a: float) -> Vector3:
+	var dir: Vector3 = target - shoulder
+	if dir.length_squared() < 0.000001:
+		return target
+	var hand: Vector3 = shoulder + dir.normalized() * a
+	if not table_rect.has_point(Vector2(hand.x, hand.z)) or hand.y >= table_hand_y:
+		return hand
+	var dy: float = table_hand_y - shoulder.y
+	var flat := Vector2(dir.x, dir.z)
+	if absf(dy) >= a or flat.length_squared() < 0.000001:
+		return _above_table(hand)
+	var h: float = sqrt(a * a - dy * dy)
+	var fd: Vector2 = flat.normalized() * h
+	return shoulder + Vector3(fd.x, dy, fd.y)
 
 
 ## Mão em cima da mesa: sobe até a altura mínima (o punho fica acima da madeira).
@@ -428,4 +455,88 @@ class ShotPose extends SkeletonModifier3D:
 		if cur.dot(want) > 0.9999:
 			return
 		g.basis = Basis(Quaternion(cur, want)) * g.basis
+		sk.set_bone_global_pose(bone, g)
+
+
+## Depois de todas as animações (andar, comemorar, tacar): se a mão ou o meio do
+## braço entraria na mesa (pano, tabela, madeira ou saia), gira o braço no ombro
+## para fora até ficar do lado de fora da madeira. Vale para todos os personagens.
+class TableAvoid extends SkeletonModifier3D:
+	var arm_l: int = -1
+	var arm_r: int = -1
+	## Mesa vista de cima, no mundo (x, z), e a altura de cima da madeira.
+	var rect: Rect2 = Rect2()
+	var top_y: float = -INF
+	var bottom_y: float = -0.25
+	var enabled_fix: bool = true
+	var dir_l := Vector3.RIGHT
+	var dir_r := Vector3.LEFT
+	## Pontos finais dos braços no mundo (para a ferramenta tests/arm_check.gd).
+	var last_points: PackedVector3Array = PackedVector3Array()
+
+	func _ready() -> void:
+		var sk: Skeleton3D = get_skeleton()
+		if sk == null:
+			return
+		dir_l = (sk.get_bone_global_rest(arm_l).basis.inverse() * Vector3.RIGHT).normalized()
+		dir_r = (sk.get_bone_global_rest(arm_r).basis.inverse() * Vector3.LEFT).normalized()
+
+	func _process_modification_with_delta(_delta: float) -> void:
+		var sk: Skeleton3D = get_skeleton()
+		if sk == null or rect.size == Vector2.ZERO:
+			return
+		if enabled_fix:
+			_fix(sk, arm_l, dir_l)
+			_fix(sk, arm_r, dir_r)
+		last_points.clear()
+		for pair: Array in [[arm_l, dir_l], [arm_r, dir_r]]:
+			var g: Transform3D = sk.get_bone_global_pose(int(pair[0]))
+			for k: float in [0.35, 0.6, 0.85, 1.0]:
+				last_points.append(_point(sk, g, pair[1], k))
+
+	func _inside(w: Vector3) -> bool:
+		return rect.has_point(Vector2(w.x, w.z)) and w.y < top_y and w.y > bottom_y
+
+	## Ponto do braço (`k` = fração do comprimento) no mundo.
+	func _point(sk: Skeleton3D, g: Transform3D, local_dir: Vector3, k: float) -> Vector3:
+		return sk.global_transform * (g.origin + (g.basis * local_dir).normalized() * HAND * k)
+
+	func _fix(sk: Skeleton3D, bone: int, local_dir: Vector3) -> void:
+		if bone < 0:
+			return
+		var g: Transform3D = sk.get_bone_global_pose(bone)
+		if not _inside(_point(sk, g, local_dir, 1.0)) and not _inside(_point(sk, g, local_dir, 0.6)) and not _inside(_point(sk, g, local_dir, 0.35)):
+			return
+		var to_sk: Transform3D = sk.global_transform.affine_inverse()
+		var shoulder_w: Vector3 = sk.global_transform * g.origin
+		for _i: int in 6:
+			var hand_w: Vector3 = _point(sk, g, local_dir, 1.0)
+			var mid_w: Vector3 = _point(sk, g, local_dir, 0.6)
+			var high_w: Vector3 = _point(sk, g, local_dir, 0.35)
+			var bad: Vector3 = hand_w if _inside(hand_w) else (mid_w if _inside(mid_w) else high_w)
+			if not _inside(bad):
+				break
+			# Empurra o ponto para fora pela borda mais perto (com folga) e mira o braço nele
+			var p := Vector2(bad.x, bad.z)
+			var out := p
+			var dl: float = p.x - rect.position.x
+			var dr: float = rect.end.x - p.x
+			var dt: float = p.y - rect.position.y
+			var db: float = rect.end.y - p.y
+			var m: float = minf(minf(dl, dr), minf(dt, db))
+			if m == dl:
+				out.x = rect.position.x - 0.03
+			elif m == dr:
+				out.x = rect.end.x + 0.03
+			elif m == dt:
+				out.y = rect.position.y - 0.03
+			else:
+				out.y = rect.end.y + 0.03
+			var target_w := Vector3(out.x, bad.y, out.y)
+			# Mira de forma que esse ponto do braço caia no alvo
+			var cur: Vector3 = (g.basis * local_dir).normalized()
+			var want: Vector3 = (to_sk * target_w - g.origin).normalized()
+			if (shoulder_w - target_w).length() < 0.001 or cur.dot(want) > 0.99999:
+				break
+			g.basis = Basis(Quaternion(cur, want)) * g.basis
 		sk.set_bone_global_pose(bone, g)

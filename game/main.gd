@@ -419,6 +419,23 @@ func _shot_stand(cue_pos: Vector2, angle: float) -> Dictionary:
 	return {"pos": Vector3(pos.x, RoomView.FLOOR_Y, pos.z), "dist": d, "yaw": st["yaw"]}
 
 
+## Depois da tacada o personagem dá um passinho para trás, para os braços soltos
+## não ficarem encostados (ou entrando) na madeira da mesa.
+func _step_back(ch: ChibiCharacter) -> void:
+	var p: Vector3 = ch.position
+	var out_x: float = absf(p.x) - TABLE_EDGE_X
+	var out_z: float = absf(p.z) - TABLE_EDGE_Z
+	var goal: Vector3 = p
+	if out_x >= out_z:
+		goal.x = signf(p.x) * maxf(absf(p.x), TABLE_EDGE_X + STAND_GAP + 0.05)
+	else:
+		goal.z = signf(p.z) * maxf(absf(p.z), TABLE_EDGE_Z + STAND_GAP + 0.05)
+	if goal.distance_to(p) < 0.01:
+		return
+	var tw := ch.create_tween()
+	tw.tween_property(ch, "position", goal, 0.35).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_SINE)
+
+
 ## Caminho andando em volta da mesa (sem atravessar), de `from` até `to`.
 func _walk_path(from: Vector3, to: Vector3) -> PackedVector3Array:
 	var path := PackedVector3Array()
@@ -427,7 +444,9 @@ func _walk_path(from: Vector3, to: Vector3) -> PackedVector3Array:
 	var blocked := false
 	for i: int in range(1, 20):
 		var p: Vector3 = from.lerp(to, i / 20.0)
-		if absf(p.x) < TABLE_EDGE_X + 0.12 and absf(p.z) < TABLE_EDGE_Z + 0.12:
+		# Margem do corpo inteiro (com os braços soltos) longe da madeira; perto do
+		# destino vale, porque o lugar da tacada fica mais perto da mesa
+		if p.distance_to(to) > 0.45 and absf(p.x) < TABLE_EDGE_X + STAND_GAP - 0.02 and absf(p.z) < TABLE_EDGE_Z + STAND_GAP - 0.02:
 			blocked = true
 			break
 	if blocked:
@@ -1099,6 +1118,7 @@ func _follow_through(cue_pos: Vector2, angle: float, power: float, hands: bool) 
 		var ch: ChibiCharacter = _shooter()
 		if ch != null:
 			ch.pose = "idle"
+			_step_back(ch)
 		await get_tree().create_timer(0.1, false).timeout
 		if phase == Phase.ROLLING:
 			_update_cue(Vector2.ZERO, 0.0, 0.0, false)

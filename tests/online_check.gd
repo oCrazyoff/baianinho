@@ -2,7 +2,7 @@ extends SceneTree
 ## Ferramenta de desenvolvimento: joga online de verdade, com um ou mais jogos abertos
 ## conversando pelo servidor de salas (`npx wrangler dev --port 8799` em server/relay).
 ##   Godot --path . --script res://tests/online_check.gd -- --server=ws://127.0.0.1:8799 --role=host --people=2 --file=C:/x/sala.txt
-##   (os outros com --role=guest). Opções: --shots=6, --cards, --drop (cai e volta), --limit (servidor no limite do dia)
+##   (os outros com --role=guest). Opções: --shots=6, --cards, --name=, --customize, --drop (cai e volta), --limit (servidor no limite do dia)
 ## Quem é host grava o código em --file. Cada jogo taca com um bot pela tela de verdade
 ## e imprime a mesa depois de cada resultado, para comparar os dois lados.
 
@@ -38,7 +38,7 @@ func _go() -> void:
 	var host: bool = _args["role"] == "host"
 	var people: int = int(_args.get("people", "2"))
 	var profile: PlayerProfile = _main.get("profile")
-	profile.name = "Dono" if host else "Amigo"
+	profile.name = String(_args.get("name", "Dono" if host else "Amigo"))
 	profile.level = 6
 	profile.character = 0 if host else 3
 	var hud: Hud = _main.get("_hud")
@@ -77,6 +77,15 @@ func _go() -> void:
 			online.server.set_size(int(_args["size"]))
 		await _wait(0.8)
 		await _save("room")
+		if _args.has("customize"): # troca o nome dentro da sala
+			hud.call("_open_customize")
+			await _wait(0.6)
+			await _save("customize")
+			profile.name = "Walysson"
+			profile.character = 7
+			hud.call("_close_customize")
+			await _wait(0.6)
+			await _save("room2")
 		print("ROOM")
 		hud.online_screen.start_requested.emit()
 	else:
@@ -105,7 +114,7 @@ func _play(online: OnlineSession, shots: int) -> void:
 		var phase: int = _main.get("phase")
 		if phase == 2 and n % 4 == 0:
 			await _wait(1.0)
-			await _save("watch%d" % n)
+			await _save("%swatch%d" % [_args.get("name", ""), n])
 			n += 1
 		if _args.has("cards") and phase in [1, 2, 4, 5]:
 			for i: int in CardSystem.hand(state, _main.get("_me")).size():
@@ -129,7 +138,7 @@ func _play(online: OnlineSession, shots: int) -> void:
 		aim.call("_set_angle", s["angle"])
 		await _wait(0.5)
 		aim.set_external_power(s["power"])
-		await _save("aim%d" % n)
+		await _save("%saim%d" % [_args.get("name", ""), n])
 		await _wait(0.4)
 		aim.release_power()
 		await _wait(0.3)

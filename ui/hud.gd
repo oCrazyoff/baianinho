@@ -10,6 +10,8 @@ signal view_toggle_requested
 signal power_drag(power: float)
 signal power_release(power: float)
 signal profile_changed
+## Fechou a tela de personalizar.
+signal customize_closed
 signal spin_changed(spin: Vector2)
 signal map_changed
 signal pause_changed(paused: bool)
@@ -53,7 +55,8 @@ var _color_buttons: Array[Button] = []
 var _portraits: Array[Portrait] = []
 var _score_labels: Array[Label] = []
 var _side_frames: Array[PanelContainer] = []
-var _side_names: Array[Label] = []
+var _side_names: Array[Array] = [] # de cada lado, um nome ou os dois da dupla
+var _side_looks: Array = [{}, {}]
 var _side_balls: Array[BallRow] = []
 var _side_cards: Array[Label] = []
 var _side_chalks: Array[Label] = []
@@ -79,6 +82,8 @@ var _game_over_back: Button
 var _can_rematch: bool = false
 var _game_over_button: Button
 var _hand: HandView
+var _tags: NameTags
+var _partner: PartnerHand
 var _one_eye: ColorRect
 var _one_eye_tween: Tween
 var _one_eye_closed: bool = false
@@ -133,6 +138,8 @@ func _ready() -> void:
 	online_screen = OnlineScreen.new()
 	online_screen.profile = profile
 	_root.add_child(online_screen)
+	online_screen.customize_requested.connect(_open_customize)
+	_root.move_child(_custom, -1) # também abre por cima da sala online
 	_collection = CardGrid.new()
 	_root.add_child(_collection)
 	_pause = _build_pause()
@@ -404,6 +411,11 @@ func _open_collection() -> void:
 func _open_customize() -> void:
 	_refresh_customize()
 	_custom.visible = true
+
+
+func _close_customize() -> void:
+	_custom.visible = false
+	customize_closed.emit()
 
 
 func _build_modes() -> Control:
@@ -707,7 +719,15 @@ func _build_customize() -> Control:
 	name_edit.text_changed.connect(func(t: String) -> void:
 		profile.name = t.strip_edges() if t.strip_edges() != "" else "Jogador"
 		_profile_updated())
-	right.add_child(name_edit)
+	var name_row := HBoxContainer.new()
+	name_row.add_theme_constant_override("separation", 10)
+	right.add_child(name_row)
+	name_row.add_child(name_edit)
+	if OS.has_feature("web") and DisplayServer.is_touchscreen_available():
+		# No navegador do celular o jogo não consegue abrir o teclado: a pergunta do navegador abre
+		name_edit.editable = false
+		name_edit.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		name_row.add_child(UiKit.paint(UiKit.button("Digitar nome", _ask_name, Vector2(170, 46)), UiKit.BLUE))
 
 	var tabs := HBoxContainer.new()
 	tabs.add_theme_constant_override("separation", 8)
@@ -718,11 +738,18 @@ func _build_customize() -> Control:
 		soon.add_theme_font_size_override("font_size", 17)
 		soon.modulate.a = 0.65
 		tabs.add_child(soon)
-	var done := UiKit.primary(UiKit.button("Pronto", func() -> void: dim.visible = false, Vector2(180, 54)))
+	var done := UiKit.primary(UiKit.button("Pronto", _close_customize, Vector2(180, 54)))
 	done.size_flags_horizontal = Control.SIZE_SHRINK_END
 	done.add_theme_font_size_override("font_size", 24)
 	box.add_child(done)
 	return dim
+
+
+func _ask_name() -> void:
+	var typed: Variant = JavaScriptBridge.eval("prompt('Qual é o seu nome?', %s)" % JSON.stringify(profile.name), true)
+	if typed is String and (typed as String).strip_edges() != "":
+		profile.name = (typed as String).strip_edges().left(16)
+		_profile_updated()
 
 
 func _refresh_customize() -> void:
@@ -790,7 +817,7 @@ func _build_game() -> Control:
 	_turn_box = _pill(16)
 	top.add_child(_turn_box)
 	var turn_row := _turn_box.get_child(0) as HBoxContainer
-	_turn_label = UiKit.label("", 19)
+	_turn_label = UiKit.label("", 22)
 	_turn_label.add_theme_font_override("font", UiKit.font(700))
 	turn_row.add_child(_turn_label)
 	_groups_label = UiKit.label("", 15, UiKit.SOFT)
@@ -878,6 +905,11 @@ func _build_game() -> Control:
 	chat.pressed.connect(_soon)
 	buttons.add_child(chat)
 
+	_tags = NameTags.new()
+	root.add_child(_tags)
+	root.move_child(_tags, 1) # por baixo dos botões e do placar
+	_partner = PartnerHand.new()
+	root.add_child(_partner)
 	_hand = HandView.new()
 	_hand.process_mode = Node.PROCESS_MODE_PAUSABLE
 	_hand.play_requested.connect(func(i: int) -> void: card_play_requested.emit(i))
@@ -922,11 +954,21 @@ func _build_side_box(side: int) -> Control:
 	texts.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	inner.add_child(portrait)
 	inner.add_child(texts)
-	var n := UiKit.label("", 18)
-	n.add_theme_font_override("font", UiKit.font(700))
-	n.clip_text = true
-	n.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
-	texts.add_child(n)
+	var name_row := HBoxContainer.new()
+	name_row.add_theme_constant_override("separation", 10)
+	name_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	texts.add_child(name_row)
+	var names: Array[Label] = []
+	for i: int in 2:
+		var n := UiKit.label("", 18)
+		n.add_theme_font_override("font", UiKit.font(700))
+		n.clip_text = true
+		n.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+		n.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		if side == 1:
+			n.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+		name_row.add_child(n)
+		names.append(n)
 	var line := HBoxContainer.new()
 	line.add_theme_constant_override("separation", 5)
 	line.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -955,9 +997,8 @@ func _build_side_box(side: int) -> Control:
 		inner.move_child(portrait, 1)
 		line.move_child(extras, 0)
 		extras.alignment = BoxContainer.ALIGNMENT_BEGIN
-		n.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	_portraits.append(portrait)
-	_side_names.append(n)
+	_side_names.append(names)
 	_side_balls.append(balls)
 	_side_cards.append(cards)
 	_side_chalks.append(chalk)
@@ -1037,6 +1078,8 @@ func _unhandled_input(event: InputEvent) -> void:
 		pocket_picked.emit(-1)
 	elif _game.visible and not _game_over.visible:
 		set_paused(not _pause.visible)
+	elif _custom.visible:
+		_close_customize()
 	elif online_screen.visible:
 		online_screen.go_back()
 	elif _room.visible:
@@ -1044,7 +1087,6 @@ func _unhandled_input(event: InputEvent) -> void:
 		_modes.visible = true
 	else:
 		_modes.visible = false
-		_custom.visible = false
 		_collection.close()
 	get_viewport().set_input_as_handled()
 
@@ -1126,10 +1168,39 @@ func show_game_over(text: String, rematch: bool) -> void:
 	_game_over.visible = true
 
 
+## `names`: para cada lado, a lista de nomes (um, ou os dois da dupla).
 func set_sides(looks: Array, names: Array) -> void:
 	for side: int in 2:
-		_portraits[side].set_look(looks[side])
-		_side_names[side].text = names[side]
+		_set_side_look(side, looks[side])
+		for i: int in 2:
+			var l: Label = _side_names[side][i]
+			l.visible = i < (names[side] as Array).size()
+			l.text = names[side][i] if l.visible else ""
+			l.remove_theme_color_override("font_color")
+
+
+func _set_side_look(side: int, look: Dictionary) -> void:
+	if _side_looks[side] != look:
+		_side_looks[side] = look
+		_portraits[side].set_look(look)
+
+
+## Na dupla, o rosto do placar é o de quem está na vez e o nome dele fica aceso.
+func set_active_player(side: int, place: int, look: Dictionary) -> void:
+	_set_side_look(side, look)
+	for s: int in 2:
+		var pair: bool = (_side_names[s][1] as Label).visible
+		for i: int in 2:
+			var on: bool = s == side and i == place
+			(_side_names[s][i] as Label).add_theme_color_override("font_color", UiKit.YELLOW if on else UiKit.MUTED if pair else UiKit.TEXT)
+
+
+func set_tags(tags: Array[Dictionary]) -> void:
+	_tags.set_tags(tags)
+
+
+func set_partner(who: String, ids: Array[String], chalk: int) -> void:
+	_partner.set_partner(who, ids, chalk)
 
 
 func set_active_side(side: int) -> void:
@@ -1152,6 +1223,8 @@ func set_timer(seconds: float) -> void:
 
 ## De quem é a vez. `mine` deixa a pastilha laranja; `note` é o apoio ao lado.
 func set_turn(text: String, note: String, mine: bool) -> void:
+	if text != _turn_label.text:
+		_pulse_turn()
 	_turn_label.text = text
 	_groups_label.text = note
 	_groups_label.visible = note != ""
@@ -1159,6 +1232,14 @@ func set_turn(text: String, note: String, mine: bool) -> void:
 	sb.bg_color = Color("b86a00f0") if mine else UiKit.PANEL_DARK
 	sb.border_color = UiKit.ORANGE if mine else Color(1, 1, 1, 0.1)
 	_groups_label.add_theme_color_override("font_color", UiKit.TEXT if mine else UiKit.SOFT)
+
+
+## Mudou quem joga: a pastilha dá um pulo para chamar a atenção.
+func _pulse_turn() -> void:
+	_turn_box.pivot_offset = _turn_box.size * 0.5
+	var t := create_tween()
+	t.tween_property(_turn_box, "scale", Vector2.ONE * 1.3, 0.15).set_ease(Tween.EASE_OUT)
+	t.tween_property(_turn_box, "scale", Vector2.ONE, 0.35).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_BACK)
 
 
 func set_message(text: String) -> void:

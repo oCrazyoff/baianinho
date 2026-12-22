@@ -61,6 +61,15 @@ func open(profile: PlayerProfile, code: String = "") -> void:
 		_client.join_room(code)
 
 
+## A pessoa mudou o nome ou o personagem com a sala aberta.
+func update_profile(profile: PlayerProfile) -> void:
+	if not is_active():
+		return
+	_hello["name"] = profile.name
+	_hello["character"] = profile.character
+	send({"type": "profile", "name": profile.name, "character": profile.character})
+
+
 func send(data: Dictionary) -> void:
 	if server != null:
 		server.handle(1, NetProtocol.decode(NetProtocol.encode(data)))

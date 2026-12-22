@@ -238,6 +238,8 @@ func handle(seat: int, d: Dictionary) -> void:
 	match type:
 		"sync":
 			_sync(seat)
+		"profile":
+			_change_profile(seat, d)
 		"leave":
 			remove(seat)
 		"aim":
@@ -286,12 +288,22 @@ func _hello(seat: int, d: Dictionary) -> void:
 	_send_room()
 
 
+## Trocou o nome ou o personagem na sala. No meio da partida não vale.
+func _change_profile(seat: int, d: Dictionary) -> void:
+	if step != Step.LOBBY:
+		return
+	seats[seat]["name"] = _free_name(NetProtocol.text(d, "name", 16), seat)
+	seats[seat]["character"] = clampi(NetProtocol.integer(d, "character"), 0, CharacterPresets.PRESETS.size() - 1)
+	_send_room()
+
+
 ## Dois com o mesmo nome confundem o placar: o segundo ganha um número.
-func _free_name(wanted: String) -> String:
+func _free_name(wanted: String, mine: int = 0) -> String:
 	var base: String = wanted if wanted != "" else "Jogador"
 	var taken: Array[String] = []
-	for s: Dictionary in seats.values():
-		taken.append(s["name"])
+	for seat: int in seats:
+		if seat != mine:
+			taken.append(seats[seat]["name"])
 	var result: String = base
 	var n: int = 2
 	while result in taken:

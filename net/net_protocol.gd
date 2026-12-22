@@ -12,7 +12,7 @@ extends RefCounted
 ##   note {text}
 
 ## Suba quando mudar mensagem, regra ou física: versões diferentes não jogam juntas.
-const VERSION: int = 1
+const VERSION: int = 2
 
 const C = preload("res://simulation/constants.gd")
 
@@ -89,7 +89,7 @@ static func read_shot(d: Dictionary) -> Dictionary:
 
 # --- estado da partida ----------------------------------------------------------------
 
-## O que o jogador `viewer` pode saber: da mão dos outros, só a quantidade de cartas.
+## O que o jogador `viewer` pode saber: a mão dele e a do parceiro. Dos inimigos, só a quantidade.
 static func pack_state(state: MatchState, viewer: int) -> Dictionary:
 	var balls: Array = []
 	for b: SimBall in state.balls:
@@ -98,7 +98,7 @@ static func pack_state(state: MatchState, viewer: int) -> Dictionary:
 	for i: int in state.card_slots.size():
 		var slot: Dictionary = state.card_slots[i]
 		var hand: Array[String] = slot["hand"]
-		slots.append({"hand": hand.duplicate() if i == viewer else [], "count": hand.size(), "chalk": slot["chalk"]})
+		slots.append({"hand": hand.duplicate() if viewer >= 0 and i % 2 == viewer % 2 else [], "count": hand.size(), "chalk": slot["chalk"]})
 	return {
 		"balls": balls,
 		"turn": state.turn_index,

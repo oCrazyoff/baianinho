@@ -9,6 +9,7 @@ signal leave_requested
 signal start_requested
 signal size_requested(players: int)
 signal swap_requested(a: int, b: int)
+signal customize_requested
 signal options_changed(map: String, cards: bool, difficulty: int)
 
 const KEY_COLUMNS: int = 8
@@ -36,6 +37,7 @@ var _cards: Button
 var _options: Control
 var _data: Dictionary = {}
 var _code: String = ""
+var _asked_name: bool = false # já ofereceu trocar o nome padrão
 
 
 func _ready() -> void:
@@ -305,6 +307,9 @@ func show_room(data: Dictionary, code: String) -> void:
 	_map_preview.texture = load("res://assets/ui/maps/%s.png" % MapCatalog.get_map(data["map"])["id"])
 	_refresh_options()
 	_show(_room)
+	if profile.name == "Jogador" and not _asked_name:
+		customize_requested.emit() # ninguém sabe quem é quem se todos se chamam Jogador
+	_asked_name = true
 
 
 func _refresh_options() -> void:
@@ -346,6 +351,12 @@ func _player_line(p: Dictionary, slot: int, total: int, host: bool, me: bool) ->
 	if total > 2:
 		note = "Time %s • " % ["A", "B"][slot % 2] + note
 	texts.add_child(UiKit.label(note, 15, UiKit.SOFT))
+	if me:
+		var edit := UiKit.paint(UiKit.button("Trocar", func() -> void: customize_requested.emit(), Vector2(96, 48)), UiKit.BLUE)
+		edit.tooltip_text = "Trocar seu nome e personagem"
+		edit.add_theme_font_size_override("font_size", 16)
+		edit.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		row.add_child(edit)
 	# Montar as duplas: quem criou é sempre o primeiro do time A
 	if host and total > 2 and not bot and not me:
 		var mine: bool = slot == 2

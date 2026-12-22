@@ -9,7 +9,7 @@ import { tmpdir } from 'node:os';
 import { dirname, extname, join, normalize } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-const LIMIT_MS = 180_000;
+const LIMIT_MS = 240_000;
 const QUIET_MS = 8_000; // sem shader novo por este tempo = o lobby já apareceu
 const MIN_PROGRAMS = 40;
 const dir = process.argv[2];
@@ -57,8 +57,12 @@ const chrome = [process.env.CHROME, '/usr/bin/google-chrome', '/usr/bin/chromium
 ].find((path) => path && existsSync(path));
 if (!chrome) fail('não achei Chrome nem Edge');
 const browser = spawn(chrome, ['--headless=new', '--remote-debugging-pipe', `--user-data-dir=${mkdtempSync(join(tmpdir(), 'warmup-'))}`,
-	'--no-first-run', '--no-sandbox', '--mute-audio', '--window-size=1280,720', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', 'about:blank'],
-{ stdio: ['ignore', 'ignore', 'ignore', 'pipe', 'pipe'] });
+	'--no-first-run', '--no-sandbox', '--mute-audio', '--window-size=640,360', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', 'about:blank'],
+{ stdio: ['ignore', 'ignore', 'pipe', 'pipe', 'pipe'] });
+let complaints = '', count = 0, finished = false;
+browser.stderr.on('data', (chunk) => { complaints = (complaints + chunk).slice(-3000); });
+browser.on('exit', (code) => { if (!finished) fail(`o navegador fechou sozinho (${code})\n${complaints}`); });
+setTimeout(() => { browser.kill(); fail(`demorou demais (${count} shaders)\n${complaints}`); }, LIMIT_MS);
 const replies = new Map();
 let next = 0, buffer = '';
 browser.stdio[4].on('data', (chunk) => {
@@ -82,9 +86,8 @@ await call('Page.enable', {}, sessionId);
 await call('Page.addScriptToEvaluateOnNewDocument', { source: `(${recorder})()` }, sessionId);
 const start = Date.now();
 await call('Page.navigate', { url: `http://127.0.0.1:${server.address().port}/index.html` }, sessionId);
-let count = 0, changed = Date.now();
+let changed = Date.now();
 while (count < MIN_PROGRAMS || Date.now() - changed < QUIET_MS) {
-	if (Date.now() - start > LIMIT_MS) fail(`demorou demais (${count} shaders)`);
 	await sleep(500);
 	const now = await evaluate('window.__programs?.length ?? 0');
 	if (now !== count) {
@@ -93,6 +96,7 @@ while (count < MIN_PROGRAMS || Date.now() - changed < QUIET_MS) {
 	}
 }
 const recorded = JSON.parse(await evaluate('JSON.stringify(window.__programs.filter((p) => p.vertex && p.fragment))'));
+finished = true;
 await call('Browser.close');
 server.close();
 

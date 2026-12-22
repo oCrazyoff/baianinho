@@ -98,7 +98,32 @@ static func hidden_cards() -> String:
 		return "deu para ver a mão do outro"
 	if CardSystem.hand(s, 1) != CardSystem.hand(t.server.state, 1) or "" in CardSystem.hand(s, 1):
 		return "a minha mão veio errada"
+	# Na dupla dá para ver a do parceiro, e só a dele
+	t = Table.new(4)
+	t.server.start()
+	NetProtocol.apply_state(s, t.last(3, "turn")["state"]) # assento 3 = posição 2, dupla da posição 0
+	if CardSystem.hand(s, 0) != CardSystem.hand(t.server.state, 0) or "" in CardSystem.hand(s, 0):
+		return "não deu para ver a mão do parceiro"
+	for enemy: int in [1, 3]:
+		if CardSystem.hand(s, enemy) != (["", "", ""] as Array[String]):
+			return "deu para ver a mão do inimigo na dupla"
 	return ""
+
+
+## Trocar o nome e o personagem dentro da sala.
+static func change_profile() -> String:
+	var t := Table.new(2)
+	t.say(2, {"type": "profile", "name": "Beto", "character": 5})
+	var p: Dictionary = t.last(1, "room")["players"][1]
+	if p["name"] != "Beto" or int(p["character"]) != 5:
+		return "não trocou: %s" % p
+	t.say(2, {"type": "profile", "name": "Ana", "character": 999})
+	p = t.last(1, "room")["players"][1]
+	if p["name"] != "Ana 2" or int(p["character"]) >= CharacterPresets.PRESETS.size():
+		return "aceitou nome repetido ou personagem que não existe: %s" % p
+	t.server.start()
+	t.say(2, {"type": "profile", "name": "Zé", "character": 1})
+	return "" if t.server.seats[2]["name"] == "Ana 2" else "trocou no meio da partida"
 
 
 ## Mensagens fora da vez, erradas ou malucas não mudam a partida.

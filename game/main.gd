@@ -255,6 +255,7 @@ func _process(delta: float) -> void:
 		_shake *= exp(-delta * 14.0)
 	_camera.transform = tr
 	_hide_blocking_characters(tr)
+	_update_tags()
 	if _picking >= 0:
 		_update_pocket_points()
 	if phase == Phase.MENU:
@@ -729,7 +730,10 @@ func _set_up_table(first_phase: int) -> void:
 	_table.sync_balls(state.balls)
 	_hud.show_game()
 	_hud.set_cards_enabled(CardSystem.enabled(state))
-	_hud.set_sides([_player_looks[0], _player_looks[1]], [_side_label(0), _side_label(1)])
+	var names: Array = [[], []]
+	for p: Dictionary in state.players:
+		names[int(p["side"])].append(p["name"])
+	_hud.set_sides([_player_looks[0], _player_looks[1]], names)
 	_hud.set_scores(_score(0), _score(1))
 
 
@@ -857,8 +861,12 @@ func _refresh_hud() -> void:
 		note = "Mesa aberta: a primeira bola define o grupo"
 	elif state.remaining_in_group(group) == 0:
 		note = "Falta a bola 8"
-	_hud.set_turn("Sua vez" if mine else "Vez de %s" % p["name"], note, mine)
+	var who: String = "Sua vez" if mine else "Vez de %s" % p["name"]
+	if state.players.size() > 2 and not mine:
+		who += " (sua dupla)" if state.turn_index % 2 == _viewer() % 2 else " (adversário)"
+	_hud.set_turn(who, note, mine)
 	_hud.set_active_side(state.current_side())
+	_hud.set_active_player(state.current_side(), state.turn_index >> 1, _player_looks[state.turn_index])
 	_hud.set_scores(_score(0), _score(1))
 	_refresh_cards()
 
@@ -900,13 +908,34 @@ func _refresh_side_info() -> void:
 			CardSystem.hand(state, side).size() if show_cards else -1, CardSystem.chalk(state, side) if show_cards else 0)
 
 
+## Nome em cima de cada personagem. Some enquanto você mira, para não atrapalhar.
+func _update_tags() -> void:
+	var tags: Array[Dictionary] = []
+	if phase not in [Phase.MENU, Phase.GAME_OVER] and state != null and not _first_person and _picking < 0:
+		for i: int in mini(_characters.size(), state.players.size()):
+			var head: Vector3 = _characters[i].global_position + Vector3(0.0, 1.22, 0.0)
+			if not _characters[i].visible or _camera.is_position_behind(head):
+				continue
+			var mine: bool = i == _viewer() and _mode != "local_2p"
+			tags.append({"at": _camera.unproject_position(head), "text": "Você" if mine else String(state.players[i]["name"]),
+				"side": i % 2, "active": i == state.turn_index})
+	_hud.set_tags(tags)
+
+
 ## A sua mão, o que dá para jogar agora e os efeitos ativos.
 func _refresh_hand() -> void:
 	_refresh_side_info()
+	var none: Array[String] = []
 	if not CardSystem.enabled(state):
 		_hud.set_effects([])
+		_hud.set_partner("", none, 0)
 		return
 	var me: int = _viewer()
+	if state.players.size() > 2:
+		var partner: int = (me + 2) % 4
+		_hud.set_partner(state.players[partner]["name"], CardSystem.hand(state, partner), CardSystem.chalk(state, partner))
+	else:
+		_hud.set_partner("", none, 0)
 	var reasons: Array[String] = []
 	for i: int in CardSystem.hand(state, me).size():
 		reasons.append(CardSystem.why_not(state, me, i))
@@ -1500,6 +1529,7 @@ func _setup_online() -> void:
 		_online.leave()
 		screen.open())
 	screen.start_requested.connect(func() -> void: _online.server.start())
+	_hud.customize_closed.connect(func() -> void: _online.update_profile(profile))
 	screen.size_requested.connect(func(n: int) -> void:
 		if not _online.server.set_size(n):
 			_hud.toast("Tem gente demais na sala para 1 contra 1")

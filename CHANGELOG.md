@@ -9,6 +9,9 @@ O projeto segue [versionamento semântico](https://semver.org/lang/pt-BR/) e fic
 ## [Não lançado]
 
 ### Adicionado
+- **Ângulo do taco e pulo:** uma barra azul ao lado da força inclina o taco. Inclinado e com força, a branca pula por cima de outras bolas, e o traçado da Mira Longa mostra o arco do pulo.
+- **Vista de cima na sua vez:** o botão de câmera mostra a mesa toda e o traçado. Mirar e tacar continuam em primeira pessoa.
+- Na mira dá para olhar um pouco para cima e para baixo (arrastar para cima, roda do mouse ou setas).
 - **Cartas (13):** a cada vez você ganha giz e gasta em cartas que ajudam (Mira Longa, Tacada Dupla, Bola Explosiva, Caçapas Gulosas, Juiz Comprado, Giz Extra, Carta na Manga), atrapalham o inimigo (Taco Invertido, Fechou um Olho, Mão Tremendo, Caçapa Fechada, Mão Leve) ou mudam a mesa toda (Mesa de Gelo). Encaçapar bola sua dá carta nova. Os bots também jogam cartas.
 - **Jornada (modo roguelike):** 9 partidas curtas em 3 atos, com 3 vidas. Antes de cada partida você escolhe o adversário e pode gastar fichas no balcão; quem ganha escolhe 1 de 3 cartas, e cada chefe derrotado dá um amuleto. São 15 adversários, vários com uma mania própria. O progresso fica salvo.
 - **Mapas novos:** Praia, Chalé e Salão Futurista, liberados por nível ou comprados com moedas.
@@ -26,6 +29,8 @@ O projeto segue [versionamento semântico](https://semver.org/lang/pt-BR/) e fic
 - **Cartas contra o inimigo a qualquer hora:** as que atrapalham podem ser jogadas também na vez dele, com o giz que você guardou. Antes da tacada do bot aparece "Dá tempo de atrapalhar!" com o tempo que falta, e ele repensa a jogada se você usar. Com as bolas rolando, a carta vale para a próxima tacada dele.
 
 ### Mudou
+- Com a branca colada na tabela, a câmera sobe acima do taco e o cabo não tapa mais a tela.
+- Os braços dos personagens não entram mais na mesa em nenhuma animação (andar, esperar, comemorar, tacar), e depois da tacada o personagem dá um passo para trás.
 - **Mão de cartas nova:** ao passar o mouse, a carta sobe, as outras abrem espaço e a explicação aparece num balão em cima dela; tirou o mouse, some. Um clique joga. No toque, o primeiro toque mostra e o segundo joga; tocar fora fecha. No teclado, 1 a 5 e C para esconder.
 - **Tela da partida refeita:** as bolas que faltam para cada lado aparecem no placar, com cartas e giz; vez, mensagens, ajuda, força e efeito ganharam molduras próprias. A ajuda dos controles some depois de alguns segundos.
 - **Giz com cara de giz:** cubos azuis numa bandeja, que piscam para mostrar quanto a carta vai gastar. O custo de cada carta também é um cubo.

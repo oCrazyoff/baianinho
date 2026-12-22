@@ -11,6 +11,7 @@ const C = preload("res://simulation/constants.gd")
 
 enum Phase { MENU, AIMING, BOT_THINKING, STRIKING, ROLLING, REACTING, GAME_OVER }
 
+const GUIDE_BUDGET_USEC: int = 4000 # tempo por quadro para calcular o tracejado
 const TABLE_EDGE_X: float = C.HALF_L + 0.19
 const TABLE_EDGE_Z: float = C.HALF_W + 0.19
 const STAND_GAP: float = 0.3 # distância do corpo do personagem até a borda da mesa
@@ -60,6 +61,7 @@ var _flags: Dictionary = {}
 var _sway: float = 0.0
 var _sway_time: float = 0.0
 var _guide_dirty: bool = false
+var _preview: ShotPreview = null # traçado sendo calculado
 
 # Câmera livre (andar em volta da mesa)
 var _orbit_yaw: float = 0.6
@@ -724,6 +726,7 @@ func _refresh_cards() -> void:
 	_table.set_cue_flipped(_flags.has("inverted"))
 	_hud.set_one_eye(human and _flags.has("one_eye"), 1.0 if state.shot_count % 2 == 0 else -1.0)
 	_guide_dirty = true
+	_preview = null # as cartas mudaram: o traçado antigo não vale mais
 
 
 func _on_card_play(index: int) -> void:
@@ -749,13 +752,19 @@ func _update_aim_effects(delta: float) -> void:
 		_guide_dirty = true
 	else:
 		_sway = 0.0
-	# O traçado simula a tacada de verdade; recalcula no máximo a cada 3 quadros
+	# O traçado simula a tacada de verdade, um pedaço por quadro para não engasgar.
+	# Mexeu na mira no meio da conta: termina esta, mostra e começa outra.
 	if not _flags.has("guide"):
+		_preview = null
 		_table.hide_guide()
-	elif _guide_dirty and Engine.get_process_frames() % 3 == 0:
+		return
+	if _preview == null and _guide_dirty:
 		_guide_dirty = false
 		var power: float = _aim.power if _aim.power > 0.05 else 0.55
-		_table.show_guide(ShotPreview.trace(state, _aim.angle + _sway, power, _spin, int(_flags["guide"])))
+		_preview = ShotPreview.new(state, _aim.angle + _sway, power, _spin, int(_flags["guide"]))
+	if _preview != null and _preview.advance(GUIDE_BUDGET_USEC):
+		_table.show_guide(_preview.result())
+		_preview = null
 
 
 ## Taco do jogador na mira atual, com a tremedeira se tiver.

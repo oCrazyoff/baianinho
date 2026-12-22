@@ -2,56 +2,89 @@ class_name ShotPreview
 extends RefCounted
 ## Traçado da tacada (cartas de mira). Usa a mesma física da partida, então
 ## mostra a verdade, inclusive com outras cartas ativas. Código puro.
+##
+## A conta pode ser feita aos poucos (`advance` com um limite de tempo por
+## quadro), para a mira não engasgar no celular. `trace` faz tudo de uma vez.
 
-const C = preload("res://simulation/constants.gd")
 const SHORT_LENGTH: float = 0.5 # tracejado curto (amuleto), em metros
+const TARGET_LENGTH: float = 0.8 # quanto mostrar do caminho da bola atingida
 const MAX_TICKS: int = 300
 const TICKS_AFTER_HIT: int = 100
 
+## Caminho da branca, caminho da bola atingida e onde a branca bate (ou null).
+var cue_path := PackedVector2Array()
+var target_path := PackedVector2Array()
+var hit: Variant = null
+
+var _level: int
+var _params: ShotParams
+var _balls: Array[SimBall] = []
+var _cue: SimBall
+var _target: SimBall
+var _events: Array[Dictionary] = []
+var _length: float = 0.0
+var _target_length: float = 0.0
+var _tick: int = 0
+var _last_tick: int = MAX_TICKS
+
 
 ## `level`: 1 = só o comecinho do caminho da branca, 2 = tacada completa.
-## Devolve {"cue": caminho da branca, "target": caminho da bola atingida,
-## "hit": posição da branca na batida ou null}.
-static func trace(state: MatchState, angle: float, power: float, spin: Vector2, level: int) -> Dictionary:
-	var out := {"cue": PackedVector2Array(), "target": PackedVector2Array(), "hit": null}
+func _init(state: MatchState, angle: float, power: float, spin: Vector2, level: int) -> void:
+	_level = level
 	var shot: Dictionary = CardSystem.resolve_intent(state, angle, power, spin)
-	var params: ShotParams = CardSystem.shot_params(state)
-	var balls: Array[SimBall] = []
+	_params = CardSystem.shot_params(state)
 	for b: SimBall in state.balls:
 		if not b.pocketed:
-			balls.append(b.copy())
-	PhysicsStep.strike(balls, shot["angle"], shot["power"], shot["spin"])
-	var cue: SimBall = PhysicsStep.find_ball(balls, 0)
-	var target: SimBall = null
-	var events: Array[Dictionary] = []
-	var cue_path := PackedVector2Array([cue.pos])
-	var target_path := PackedVector2Array()
-	var length: float = 0.0
-	var last_tick: int = MAX_TICKS
-	var t: int = 0
-	while t < last_tick:
-		t += 1
-		var seen: int = events.size()
-		var moving: bool = PhysicsStep.tick(balls, events, params)
-		if not cue.pocketed:
-			length += cue_path[-1].distance_to(cue.pos)
-			cue_path.append(cue.pos)
-		if target != null and not target.pocketed:
-			target_path.append(target.pos)
-		if target == null:
-			for i: int in range(seen, events.size()):
-				var e: Dictionary = events[i]
-				if e["type"] == "collision" and 0 in [int(e["a"]), int(e["b"])]:
-					target = PhysicsStep.find_ball(balls, int(e["b"]) if int(e["a"]) == 0 else int(e["a"]))
-					target_path.append(state.ball(target.id).pos)
-					out["hit"] = cue.pos
-					last_tick = mini(MAX_TICKS, t + TICKS_AFTER_HIT)
-					break
-		if not moving or (level < 2 and (length >= SHORT_LENGTH or target != null)):
-			break
-	out["cue"] = cue_path
-	if level >= 2:
-		out["target"] = target_path
-	else:
-		out["hit"] = null
-	return out
+			_balls.append(b.copy())
+	PhysicsStep.strike(_balls, shot["angle"], shot["power"], shot["spin"])
+	_cue = PhysicsStep.find_ball(_balls, 0)
+	cue_path.append(_cue.pos)
+
+
+## Continua a conta por até `budget_usec` (0 = sem limite). Devolve true quando acabou.
+func advance(budget_usec: int = 0) -> bool:
+	var limit: int = Time.get_ticks_usec() + budget_usec
+	while _step():
+		if budget_usec > 0 and Time.get_ticks_usec() >= limit:
+			return false
+	return true
+
+
+## Um tick da tacada. Devolve false quando não há mais o que mostrar.
+func _step() -> bool:
+	if _tick >= _last_tick:
+		return false
+	_tick += 1
+	var seen: int = _events.size()
+	var moving: bool = PhysicsStep.tick(_balls, _events, _params)
+	if not _cue.pocketed:
+		_length += cue_path[-1].distance_to(_cue.pos)
+		cue_path.append(_cue.pos)
+	if _target != null and not _target.pocketed:
+		_target_length += target_path[-1].distance_to(_target.pos)
+		target_path.append(_target.pos)
+	if _target == null:
+		for i: int in range(seen, _events.size()):
+			var e: Dictionary = _events[i]
+			if e["type"] == "collision" and 0 in [int(e["a"]), int(e["b"])]:
+				_target = PhysicsStep.find_ball(_balls, int(e["b"]) if int(e["a"]) == 0 else int(e["a"]))
+				target_path.append(_target.pos)
+				hit = _cue.pos
+				_last_tick = mini(MAX_TICKS, _tick + TICKS_AFTER_HIT)
+				break
+	if _level < 2 and (_length >= SHORT_LENGTH or _target != null):
+		return false
+	return moving and _target_length < TARGET_LENGTH
+
+
+## O que desenhar: {"cue", "target", "hit"}.
+func result() -> Dictionary:
+	if _level < 2:
+		return {"cue": cue_path, "target": PackedVector2Array(), "hit": null}
+	return {"cue": cue_path, "target": target_path, "hit": hit}
+
+
+static func trace(state: MatchState, angle: float, power: float, spin: Vector2, level: int) -> Dictionary:
+	var preview := ShotPreview.new(state, angle, power, spin, level)
+	preview.advance()
+	return preview.result()

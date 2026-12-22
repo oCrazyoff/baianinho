@@ -9,7 +9,16 @@ const C = preload("res://simulation/constants.gd")
 const RACK_ORDER: Array[int] = [1, 9, 2, 10, 8, 3, 11, 4, 12, 5, 6, 13, 7, 14, 15]
 
 
+static var _pockets: Array[Vector2] = _make_pockets()
+static var _jaws: Array[Vector2] = _make_jaw_points()
+
+
+## Centros das caçapas (lista pronta: só para leitura).
 static func pockets() -> Array[Vector2]:
+	return _pockets
+
+
+static func _make_pockets() -> Array[Vector2]:
 	var cx: float = C.HALF_L + C.CORNER_POCKET_OFFSET
 	var cy: float = C.HALF_W + C.CORNER_POCKET_OFFSET
 	var sy: float = C.HALF_W + C.SIDE_POCKET_OFFSET
@@ -37,6 +46,10 @@ static func pocket_aim_point(index: int) -> Vector2:
 
 ## Pontas das tabelas na boca das caçapas (colidem como pontos).
 static func jaw_points() -> Array[Vector2]:
+	return _jaws
+
+
+static func _make_jaw_points() -> Array[Vector2]:
 	var pts: Array[Vector2] = []
 	for sx: float in [-1.0, 1.0]:
 		for sy: float in [-1.0, 1.0]:

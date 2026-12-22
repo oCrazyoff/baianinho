@@ -17,6 +17,7 @@ O projeto segue [versionamento semântico](https://semver.org/lang/pt-BR/) e fic
 - Sons de carta, fichas e explosão (Kenney, CC0).
 
 ### Mudou
+- A física calcula duas vezes mais rápido, com o mesmo resultado: bots pensam mais rápido e o jogo pesa menos no celular.
 - As partidas rápidas podem ser jogadas com ou sem cartas.
 - Sair no meio de uma partida da Jornada custa 1 vida (o jogo avisa antes).
 

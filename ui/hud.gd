@@ -61,6 +61,8 @@ var _game_over_button: Button
 var _hand: HandView
 var _one_eye: ColorRect
 var _one_eye_tween: Tween
+var _one_eye_closed: bool = false
+var _one_eye_amount: float = 0.0 # 0 = aberto, 1 = fechado
 
 ## Telas da jornada entre as partidas.
 var run_screen: RunScreen
@@ -851,18 +853,23 @@ func set_side_name(side: int, text: String) -> void:
 ## Fecha ou abre um olho. `side`: 1 = direito, -1 = esquerdo.
 func set_one_eye(v: bool, side: float = 1.0) -> void:
 	var mat := _one_eye.material as ShaderMaterial
-	var from: float = float(mat.get_shader_parameter("closed")) if _one_eye.visible else 0.0
-	if v == (from > 0.5):
+	if v == _one_eye_closed:
 		return
+	_one_eye_closed = v
 	if _one_eye_tween:
 		_one_eye_tween.kill()
 	_one_eye.visible = true
 	if v:
 		mat.set_shader_parameter("side", side)
 	_one_eye_tween = create_tween()
-	_one_eye_tween.tween_method(func(x: float) -> void: mat.set_shader_parameter("closed", x), from, 1.0 if v else 0.0, 0.35).set_ease(Tween.EASE_IN_OUT).set_trans(Tween.TRANS_CUBIC)
+	_one_eye_tween.tween_method(_set_one_eye_amount, _one_eye_amount, 1.0 if v else 0.0, 0.35).set_ease(Tween.EASE_IN_OUT).set_trans(Tween.TRANS_CUBIC)
 	if not v:
 		_one_eye_tween.tween_callback(_one_eye.hide)
+
+
+func _set_one_eye_amount(x: float) -> void:
+	_one_eye_amount = x
+	(_one_eye.material as ShaderMaterial).set_shader_parameter("closed", x)
 
 
 # --- ícones desenhados ------------------------------------------------------------

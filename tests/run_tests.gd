@@ -33,6 +33,7 @@ func _initialize() -> void:
 	_run("todas as cartas e adversários carregam", _test_cards_load)
 	_run("cartas: vez, giz e duração", _test_card_rules)
 	_run("carta Mira Longa liga o tracejado", _test_card_guide)
+	_run("tracejado mostra a tacada de verdade", _test_shot_preview)
 	_run("carta Taco Invertido troca a força do inimigo", _test_card_inverted)
 	_run("caçapa fechada vira tabela", _test_card_blocked_pocket)
 	_run("cartas de física: gelo e explosão", _test_card_physics)
@@ -599,4 +600,31 @@ func _test_card_bot_matches() -> String:
 	print("  %d partidas com cartas em %d ms, %d cartas diferentes usadas" % [Opponents.ALL.size(), Time.get_ticks_msec() - start, played_ids.size()])
 	if played_ids.size() < CardLibrary.all_ids().size() - 2:
 		return "bots só usaram %s" % [played_ids.keys()]
+	return ""
+
+
+## O tracejado (feito de uma vez ou aos poucos) bate com a tacada real.
+func _test_shot_preview() -> String:
+	for i: int in 12:
+		var s := MatchState.create(_two_players(), 4)
+		var angle: float = -0.12 + i * 0.02
+		var whole := ShotPreview.trace(s, angle, 0.6, Vector2(0.2, -0.3), 2)
+		var parts := ShotPreview.new(s, angle, 0.6, Vector2(0.2, -0.3), 2)
+		var pieces: int = 1
+		while not parts.advance(50):
+			pieces += 1
+		if parts.result() != whole:
+			return "aos poucos deu diferente no ângulo %.2f" % angle
+		if pieces < 2:
+			return "não dividiu a conta"
+		if s.ball(0).pos != SimTable.head_spot():
+			return "o tracejado mexeu na mesa"
+		var balls: Array[SimBall] = s.balls
+		PhysicsStep.strike(balls, angle, 0.6, Vector2(0.2, -0.3))
+		var events: Array[Dictionary] = []
+		var path: PackedVector2Array = whole["cue"]
+		for t: int in range(1, path.size()):
+			PhysicsStep.tick(balls, events)
+			if not s.ball(0).pocketed and path[t] != s.ball(0).pos:
+				return "caminho da branca diferente no tick %d" % t
 	return ""

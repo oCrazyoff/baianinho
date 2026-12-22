@@ -91,37 +91,28 @@ static func _substep(balls: Array[SimBall], events: Array[Dictionary], params: S
 		b.pos += b.vel * dt
 		_apply_friction(b, dt, params.friction_scale)
 
-	# 2) Colisões bola-bola
+	# 2) Colisões bola-bola. Bola parada só precisa olhar as que se movem
+	# (`active`, em ordem); o resultado é idêntico ao de testar todos os pares.
 	var n: int = balls.size()
-	var min_d: float = C.BALL_RADIUS * 2.0
+	var reach_sq: float = C.BALL_RADIUS * 2.0 * C.BALL_RADIUS * 2.0
+	var active: Array[int] = _active_balls(balls)
 	for i: int in n:
 		var a: SimBall = balls[i]
 		if a.pocketed:
 			continue
-		for j: int in range(i + 1, n):
+		var next: int = i + 1
+		if a.vel == Vector2.ZERO:
+			next = n
+			for j: int in active:
+				if j > i and a.pos.distance_squared_to(balls[j].pos) < reach_sq and _collide_balls(balls, a, balls[j], events, params):
+					# Foi atingida: daqui em diante ela também se move
+					next = j + 1
+					active = _active_balls(balls)
+					break
+		for j: int in range(next, n):
 			var b: SimBall = balls[j]
-			if b.pocketed:
-				continue
-			if a.vel == Vector2.ZERO and b.vel == Vector2.ZERO:
-				continue
-			var delta: Vector2 = b.pos - a.pos
-			var dist_sq: float = delta.length_squared()
-			if dist_sq >= min_d * min_d or dist_sq == 0.0:
-				continue
-			var dist: float = sqrt(dist_sq)
-			var normal: Vector2 = delta / dist
-			# Separa as bolas
-			var overlap: float = (min_d - dist) * 0.5
-			a.pos -= normal * overlap
-			b.pos += normal * overlap
-			var approach: float = (a.vel - b.vel).dot(normal)
-			if approach > 0.0:
-				var impulse: float = approach * (1.0 + C.BALL_RESTITUTION) * 0.5
-				a.vel -= normal * impulse
-				b.vel += normal * impulse
-				events.append({"type": "collision", "a": a.id, "b": b.id, "speed": approach})
-				for hook: Callable in params.on_collision:
-					hook.call(balls, a, b, events)
+			if a.pos.distance_squared_to(b.pos) < reach_sq and not b.pocketed and _collide_balls(balls, a, b, events, params):
+				active = _active_balls(balls)
 
 	# 3) Tabelas, pontas das caçapas e caçapas
 	for b: SimBall in balls:
@@ -130,6 +121,40 @@ static func _substep(balls: Array[SimBall], events: Array[Dictionary], params: S
 		_collide_cushions(b, events, params)
 		_collide_jaws(b)
 		_check_pockets(b, events, params)
+
+
+static func _active_balls(balls: Array[SimBall]) -> Array[int]:
+	var out: Array[int] = []
+	for i: int in balls.size():
+		if not balls[i].pocketed and balls[i].vel != Vector2.ZERO:
+			out.append(i)
+	return out
+
+
+## Separa duas bolas encostadas e troca o impulso. Devolve true se bateram.
+static func _collide_balls(balls: Array[SimBall], a: SimBall, b: SimBall, events: Array[Dictionary], params: ShotParams) -> bool:
+	var min_d: float = C.BALL_RADIUS * 2.0
+	var delta: Vector2 = b.pos - a.pos
+	var dist_sq: float = delta.length_squared()
+	if dist_sq >= min_d * min_d or dist_sq == 0.0:
+		return false
+	if a.vel == Vector2.ZERO and b.vel == Vector2.ZERO:
+		return false
+	var dist: float = sqrt(dist_sq)
+	var normal: Vector2 = delta / dist
+	var overlap: float = (min_d - dist) * 0.5
+	a.pos -= normal * overlap
+	b.pos += normal * overlap
+	var approach: float = (a.vel - b.vel).dot(normal)
+	if approach <= 0.0:
+		return false
+	var impulse: float = approach * (1.0 + C.BALL_RESTITUTION) * 0.5
+	a.vel -= normal * impulse
+	b.vel += normal * impulse
+	events.append({"type": "collision", "a": a.id, "b": b.id, "speed": approach})
+	for hook: Callable in params.on_collision:
+		hook.call(balls, a, b, events)
+	return true
 
 
 ## Atrito do pano: deslizando, freia forte e "pega" giro até rolar;
@@ -222,6 +247,9 @@ static func _bounce(b: SimBall, n: Vector2) -> float:
 
 static func _collide_jaws(b: SimBall) -> void:
 	var r: float = C.BALL_RADIUS
+	# Longe das tabelas não há ponta para bater
+	if absf(b.pos.x) < C.HALF_L - r and absf(b.pos.y) < C.HALF_W - r:
+		return
 	for p: Vector2 in SimTable.jaw_points():
 		var delta: Vector2 = b.pos - p
 		var dist_sq: float = delta.length_squared()
@@ -234,6 +262,9 @@ static func _collide_jaws(b: SimBall) -> void:
 
 
 static func _check_pockets(b: SimBall, events: Array[Dictionary], params: ShotParams) -> void:
+	# Todas as caçapas ficam além das tabelas compridas: no meio da mesa não há o que testar
+	if absf(b.pos.y) < C.HALF_W + C.CORNER_POCKET_OFFSET - C.CORNER_CAPTURE * params.capture_scale - 0.001 and absf(b.pos.x) < C.HALF_L:
+		return
 	var pockets: Array[Vector2] = SimTable.pockets()
 	var out_of_table: bool = absf(b.pos.x) > C.HALF_L + C.BALL_RADIUS or absf(b.pos.y) > C.HALF_W + C.BALL_RADIUS
 	var best: int = -1

@@ -6,7 +6,10 @@ extends RefCounted
 ## Como funciona:
 ##  - Cada jogador tem um baralho, uma mão e giz (a "energia" das cartas).
 ##  - Começo da vez: +1 giz. Encaçapou bola sua: +1 carta por bola.
-##  - Dá para jogar quantas cartas o giz deixar, antes da tacada.
+##  - Na sua vez, dá para jogar quantas cartas o giz deixar, antes da tacada.
+##  - Cartas que atrapalham o inimigo valem a qualquer hora, até na vez dele, com o giz
+##    que você guardou: pegam a tacada que ele está preparando ou, com as bolas rolando,
+##    a próxima dele. Os bots só jogam cartas na vez deles, para não mexer na sua mira.
 ##  - Carta usada vai para o descarte; acabou o baralho, o descarte volta embaralhado.
 
 const START_HAND: int = 3
@@ -92,12 +95,15 @@ static func draw(state: MatchState, player: int, count: int) -> int:
 static func why_not(state: MatchState, player: int, index: int) -> String:
 	if not enabled(state) or state.is_over():
 		return "Cartas desligadas"
-	if player != state.turn_index:
-		return "Espere a sua vez"
 	var cards: Array[String] = hand(state, player)
 	if index < 0 or index >= cards.size():
 		return "Carta não encontrada"
 	var card: CardData = CardLibrary.get_card(cards[index])
+	if not card.effect.can_react():
+		if player != state.turn_index:
+			return "Só na sua vez"
+		if state.shot_running:
+			return "Espere as bolas pararem"
 	if card.cost > chalk(state, player):
 		return "Falta giz (custa %d)" % card.cost
 	if _already_active(state, player, card):
@@ -107,9 +113,10 @@ static func why_not(state: MatchState, player: int, index: int) -> String:
 	return ""
 
 
-## Joga a carta `index` da mão. Devolve o id da carta, ou "" se não podia.
-static func play(state: MatchState, player: int, index: int) -> String:
-	if why_not(state, player, index) != "":
+## Joga a carta `index` da mão. `pocket` é a caçapa escolhida, nas cartas que pedem uma
+## (-1 = a mais útil). Devolve o id da carta, ou "" se não podia.
+static func play(state: MatchState, player: int, index: int, pocket: int = -1) -> String:
+	if why_not(state, player, index) != "" or pocket < -1 or pocket >= SimTable.pockets().size():
 		return ""
 	var slot: Dictionary = state.card_slots[player]
 	var cards: Array[String] = slot["hand"]
@@ -119,7 +126,14 @@ static func play(state: MatchState, player: int, index: int) -> String:
 	slot["chalk"] = int(slot["chalk"]) - card.cost
 	card.effect.on_play(state, player)
 	if card.effect.target != CardEffect.Target.INSTANT:
-		add_modifier(state, card.id, target_player(state, player, card), card.effect.shots)
+		var who: int = target_player(state, player, card)
+		# Contra quem acabou de tacar: esta tacada já foi, vale a próxima
+		var late: int = 1 if state.shot_running and who == state.turn_index else 0
+		add_modifier(state, card.id, who, card.effect.shots + late)
+		if card.effect.needs_pocket():
+			if pocket < 0:
+				pocket = BlockedPocketEffect.best_pocket(state, int(state.players[who]["side"]))
+			state.modifiers[-1]["data"] = {"pocket": pocket, "chosen": true}
 	return card.id
 
 
@@ -128,6 +142,9 @@ static func _already_active(state: MatchState, player: int, card: CardData) -> b
 		return false
 	var who: int = target_player(state, player, card)
 	for m: Dictionary in state.modifiers:
+		# Efeito que acaba com a tacada que está rolando não impede outro para a próxima
+		if state.shot_running and int(m["player"]) == state.turn_index and int(m["shots"]) == 1:
+			continue
 		if m["card"] == card.id and int(m["player"]) in [who, -1]:
 			return true
 	return false
@@ -143,13 +160,22 @@ static func target_player(state: MatchState, player: int, card: CardData) -> int
 	return -1
 
 
+## O inimigo que joga agora ou, se não for a vez de um, o próximo a jogar.
 static func next_enemy(state: MatchState, player: int) -> int:
 	var n: int = state.players.size()
-	for step: int in range(1, n):
-		var i: int = (player + step) % n
+	for step: int in n:
+		var i: int = (state.turn_index + step) % n
 		if int(state.players[i]["side"]) != int(state.players[player]["side"]):
 			return i
 	return player
+
+
+## Tem carta que dá para jogar agora, fora da vez?
+static func can_react(state: MatchState, player: int) -> bool:
+	for i: int in hand(state, player).size():
+		if CardLibrary.get_card(hand(state, player)[i]).effect.can_react() and why_not(state, player, i) == "":
+			return true
+	return false
 
 
 # --- efeitos ativos -----------------------------------------------------------------

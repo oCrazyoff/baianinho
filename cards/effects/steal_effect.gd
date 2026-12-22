@@ -3,6 +3,10 @@ extends CardEffect
 ## Rouba uma carta da mão do próximo inimigo.
 
 
+func can_react() -> bool:
+	return true
+
+
 func can_play(state: MatchState, player: int) -> bool:
 	return not CardSystem.hand(state, CardSystem.next_enemy(state, player)).is_empty()
 

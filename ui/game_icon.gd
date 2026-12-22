@@ -10,6 +10,8 @@ const FILES: Dictionary = {
 	"chat": "chat.svg",
 	"cards": "style.svg",
 	"camera": "visibility.svg",
+	"down": "keyboard_arrow_down.svg",
+	"up": "keyboard_arrow_up.svg",
 	"trophy": "emoji_events.svg",
 	"clock": "timer.svg",
 	"duo": "group.svg",

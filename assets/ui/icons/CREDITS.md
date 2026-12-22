@@ -10,7 +10,8 @@ padrão de ícones usado em muitos apps e jogos de celular, para ficarem fáceis
 | Arquivo | Onde aparece |
 |---|---|
 | `pause.svg` | botão de pausa |
-| `style.svg` | botão das cartas |
+| `style.svg` | placar e dica das cartas |
+| `keyboard_arrow_down.svg`, `keyboard_arrow_up.svg` | esconder e mostrar as cartas |
 | `visibility.svg` | botão de trocar a visão (de cima / andar em volta) |
 | `chat.svg` | chat |
 | `crown.svg`, `monetization_on.svg` | nível e moedas no lobby |

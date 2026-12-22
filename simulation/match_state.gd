@@ -23,6 +23,8 @@ var card_slots: Array[Dictionary] = []
 var modifiers: Array[Dictionary] = []
 ## A vez atual já começou (já ganhou o giz)?
 var turn_started: bool = false
+## As bolas estão rolando? Carta jogada agora contra quem tacou vale para a próxima tacada dele.
+var shot_running: bool = false
 var card_rng := RandomNumberGenerator.new()
 
 
@@ -48,6 +50,7 @@ func clone() -> MatchState:
 	s.card_slots = card_slots.duplicate(true)
 	s.modifiers = modifiers.duplicate(true)
 	s.turn_started = turn_started
+	s.shot_running = shot_running
 	s.card_rng.state = card_rng.state
 	return s
 
@@ -94,10 +97,10 @@ func remaining_in_group(g: int) -> int:
 	return count
 
 
-## Ids das bolas que o jogador da vez pode acertar primeiro.
-func legal_targets() -> Array[int]:
+## Ids das bolas que o lado `side` (o da vez, se não disser) pode acertar primeiro.
+func legal_targets(side: int = -1) -> Array[int]:
 	var out: Array[int] = []
-	var g: int = side_groups[current_side()]
+	var g: int = side_groups[side if side >= 0 else current_side()]
 	if g == Group.NONE:
 		for b: SimBall in balls:
 			if not b.pocketed and b.id != 0 and b.id != 8:

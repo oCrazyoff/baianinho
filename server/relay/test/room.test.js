@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { RoomCore, GRACE_MS, MAX_PER_SECOND, makeCode, validCode, validToken } from "../src/room_core.js";
+import { DAILY_BUDGET, Meter, RoomCore, GRACE_MS, MAX_PER_SECOND, connectionCost, isLimitError, makeCode, nextReset, validCode, validToken } from "../src/room_core.js";
 
 const T = (n) => String(n).repeat(20);
 
@@ -31,7 +31,7 @@ function setup() {
     room.list = room.list.filter((x) => x !== ws);
     await room.core.disconnect(ws, left);
   };
-  room.say = (ws, m) => room.core.message(ws, JSON.stringify(m));
+  room.say = (ws, ...m) => room.core.message(ws, JSON.stringify({ m }));
   return room;
 }
 
@@ -71,6 +71,32 @@ test("dono fala com um ou com todos", async () => {
   r.say(host, { to: 0, d: { a: 2 } });
   assert.deepEqual(guest.got.at(-1), { from: 1, d: { a: 2 } });
   assert.deepEqual(third.got.slice(-2).map((m) => m.d.a), [1, 2]);
+});
+
+test("várias mensagens num envio só", async () => {
+  const { r, host, guest } = await pair();
+  const third = await r.join(T(3));
+  r.say(host, { to: 2, d: { a: 1 } }, { to: 3, d: { a: 2 } }, null, { to: 0, d: { a: 3 } });
+  assert.deepEqual(guest.got.slice(-2).map((m) => m.d.a), [1, 3]);
+  assert.deepEqual(third.got.slice(-2).map((m) => m.d.a), [2, 3]);
+  r.core.message(guest, JSON.stringify({ d: {} }));
+  assert.equal(guest.closed[0], 4400);
+});
+
+test("conta do dia: para antes do limite e zera às 00:00 UTC", async () => {
+  const data = new Map();
+  let now = Date.parse("2026-12-22T23:50:00Z");
+  const m = new Meter({ get: async (k) => data.get(k), put: async (k, v) => void data.set(k, v) }, () => now);
+  assert.equal(nextReset(now), Date.parse("2026-12-23T00:00:00Z") / 1000);
+  assert.equal(connectionCost(41), 7);
+  await m.add(DAILY_BUDGET - 1);
+  assert.equal(await m.allowed(), true);
+  await m.add(1);
+  assert.equal(await m.allowed(), false);
+  now += 11 * 60_000;
+  assert.equal(await m.allowed(), true);
+  assert.ok(isLimitError(new Error("Exceeded allowed requests in Durable Objects free tier.")));
+  assert.ok(!isLimitError(new Error("socket hang up")));
 });
 
 test("sala que não existe e sala cheia", async () => {

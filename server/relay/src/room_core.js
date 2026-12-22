@@ -4,12 +4,14 @@
 // resultado; os outros falam só com ele. O servidor carimba quem mandou, então
 // ninguém consegue se passar por outro jogador.
 //
-// Do jogo para a sala:   {"d": {...}}  ou, vindo do dono, {"to": assento, "d": {...}} (0 = todos)
+// Do jogo para a sala:   {"m": [...]}, uma lista para gastar menos do limite grátis. Cada item é
+//                        {"d": {...}} ou, vindo do dono, {"to": assento, "d": {...}} (0 = todos)
 // Da sala para o jogo:   {"from": assento, "d": {...}}  e avisos {"sys": "..."}
 
 export const HOST = 1;
 export const MAX_SEATS = 4;
-export const MAX_MESSAGE = 16 * 1024;
+export const MAX_MESSAGE = 32 * 1024;
+export const MAX_BATCH = 24;
 export const MAX_PER_SECOND = 40;
 export const GRACE_MS = 90_000; // tempo para voltar depois de a internet cair
 export const ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"; // sem 0/O e 1/I
@@ -18,6 +20,50 @@ export const CODE_LENGTH = 5;
 export function makeCode(random = (n) => crypto.getRandomValues(new Uint8Array(n))) {
   // 32 letras: cada byte vira uma letra sem favorecer nenhuma
   return Array.from(random(CODE_LENGTH), (b) => ALPHABET[b % ALPHABET.length]).join("");
+}
+
+// Limite grátis da Cloudflare: 100 mil pedidos por dia, e cada 20 mensagens recebidas contam
+// como um. Perto do fim só param as salas novas, para as partidas em andamento terminarem.
+export const DAILY_BUDGET = 85_000;
+export const MESSAGES_PER_REQUEST = 20;
+const DAY_MS = 86_400_000;
+
+/** Quando o limite zera: a próxima 00:00 UTC (21h em Brasília), em segundos. */
+export function nextReset(now = Date.now()) {
+  return ((Math.floor(now / DAY_MS) + 1) * DAY_MS) / 1000;
+}
+
+/** O erro é do limite do plano grátis? (o texto exato não é documentado) */
+export function isLimitError(error) {
+  return /free (tier|plan)|daily|exceed|limit/i.test(String(error?.message ?? error));
+}
+
+/** Pedidos gastos por uma conexão: entrar, avisar o gasto e as mensagens. */
+export function connectionCost(messages) {
+  return 4 + Math.ceil(messages / MESSAGES_PER_REQUEST);
+}
+
+/** Soma do gasto de hoje. `store`: {get, put}. */
+export class Meter {
+  constructor(store, now = Date.now, budget = DAILY_BUDGET) {
+    this.budget = budget;
+    this.store = store;
+    this.now = now;
+  }
+
+  async used() {
+    const saved = await this.store.get("usage");
+    return saved?.day === Math.floor(this.now() / DAY_MS) ? saved.used : 0;
+  }
+
+  async add(cost) {
+    const used = (await this.used()) + cost;
+    await this.store.put("usage", { day: Math.floor(this.now() / DAY_MS), used });
+  }
+
+  async allowed() {
+    return (await this.used()) < this.budget;
+  }
 }
 
 export function validCode(code) {
@@ -98,6 +144,11 @@ export class RoomCore {
     } catch {
       return ws.close(4400, "bad_message");
     }
+    if (!Array.isArray(msg?.m) || msg.m.length > MAX_BATCH) return ws.close(4400, "bad_message");
+    for (const item of msg.m) this.deliver(seat, item);
+  }
+
+  deliver(seat, msg) {
     if (msg === null || typeof msg !== "object" || msg.d === null || typeof msg.d !== "object") return;
     const out = { from: seat, d: msg.d };
     if (seat !== HOST) return this.sendTo(HOST, out);

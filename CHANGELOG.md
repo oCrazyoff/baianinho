@@ -10,6 +10,7 @@ O projeto segue [versionamento semântico](https://semver.org/lang/pt-BR/) e fic
 
 ### Adicionado
 - **Online com amigos:** crie uma sala, mande o código ou o link de convite e jogue 1 contra 1 ou 2 contra 2, com cartas. PC e navegador jogam na mesma sala, e bots completam as vagas livres. No 2 contra 2, quem criou a sala monta as duplas.
+- **Aviso de limite:** o servidor é grátis e tem um limite por dia. Se ele bater, o jogo mostra a hora em que o online volta, no horário do aparelho.
 - Todo mundo vê a mira, a força e as cartas dos outros na hora. Se a internet cair, o jogo volta sozinho para a partida; enquanto isso (ou se alguém demorar demais na vez), um bot taca no lugar.
 - Teclado próprio para o código da sala, que funciona no celular também na versão Web.
 - **Ângulo do taco e pulo:** uma barra azul ao lado da força inclina o taco. Inclinado e com força, a branca pula por cima de outras bolas, e o traçado da Mira Longa mostra o arco do pulo.

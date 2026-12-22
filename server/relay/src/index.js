@@ -2,7 +2,7 @@
 //   wss://.../create?token=...          cria uma sala e devolve o código em {"sys":"welcome"}
 //   wss://.../join?code=...&token=...   entra (ou volta) na sala
 import { DurableObject } from "cloudflare:workers";
-import { RoomCore, makeCode, validCode, validToken } from "./room_core.js";
+import { DAILY_BUDGET, Meter, RoomCore, connectionCost, isLimitError, makeCode, nextReset, validCode, validToken } from "./room_core.js";
 
 export default {
   async fetch(request, env) {
@@ -13,22 +13,44 @@ export default {
     const token = url.searchParams.get("token");
     if (!validToken(token)) return new Response("token", { status: 400 });
 
-    if (url.pathname === "/create") {
-      for (let attempt = 0; attempt < 5; attempt++) {
-        const code = makeCode();
-        const room = env.ROOMS.get(env.ROOMS.idFromName(code));
-        if (await room.reserve(token)) return room.fetch(forward(request, code));
-      }
-      return new Response("sem código livre", { status: 503 });
+    if (url.pathname !== "/create" && url.pathname !== "/join") return new Response("não existe", { status: 404 });
+    try {
+      return await open(url, request, env, token);
+    } catch (error) {
+      console.error(error);
+      return isLimitError(error) ? refuse("daily_limit", { back_at: nextReset() }) : refuse("server_error");
     }
-    if (url.pathname === "/join") {
-      const code = (url.searchParams.get("code") ?? "").toUpperCase();
-      if (!validCode(code)) return new Response("code", { status: 400 });
-      return env.ROOMS.get(env.ROOMS.idFromName(code)).fetch(forward(request, code));
-    }
-    return new Response("não existe", { status: 404 });
   },
 };
+
+async function open(url, request, env, token) {
+  if (url.pathname === "/create") {
+    if (!(await meter(env).allowed())) return refuse("daily_limit", { back_at: nextReset() });
+    for (let attempt = 0; attempt < 5; attempt++) {
+      const code = makeCode();
+      const room = env.ROOMS.get(env.ROOMS.idFromName(code));
+      if (await room.reserve(token)) return room.fetch(forward(request, code));
+    }
+    return new Response("sem código livre", { status: 503 });
+  }
+  const code = (url.searchParams.get("code") ?? "").toUpperCase();
+  if (!validCode(code)) return new Response("code", { status: 400 });
+  return env.ROOMS.get(env.ROOMS.idFromName(code)).fetch(forward(request, code));
+}
+
+function meter(env) {
+  return env.METER.get(env.METER.idFromName("hoje"));
+}
+
+/** Aceita a conexão só para explicar: o navegador não mostra ao jogo o erro de um pedido recusado. */
+function refuse(reason, extra = {}) {
+  const { 0: client, 1: server } = new WebSocketPair();
+  server.accept();
+  server.send(JSON.stringify({ sys: "closed", reason, ...extra }));
+  // O motivo vai também na despedida: a mensagem se perde se as duas chegarem juntas
+  server.close(4430, extra.back_at ? `${reason} ${extra.back_at}` : reason);
+  return new Response(null, { status: 101, webSocket: client });
+}
 
 function forward(request, code) {
   const url = new URL(request.url);
@@ -49,7 +71,7 @@ function wrap(ws) {
       }
     },
     seat: () => ws.deserializeAttachment()?.seat ?? 0,
-    setSeat: (seat) => ws.serializeAttachment({ seat }),
+    setSeat: (seat) => ws.serializeAttachment({ ...ws.deserializeAttachment(), seat }),
   };
 }
 
@@ -83,6 +105,9 @@ export class Room extends DurableObject {
   }
 
   webSocketMessage(ws, message) {
+    // A conta fica na própria conexão: não gasta gravação e sobrevive ao sono
+    const saved = ws.deserializeAttachment();
+    ws.serializeAttachment({ ...saved, messages: (saved?.messages ?? 0) + 1 });
     return this.core.message(wrap(ws), message);
   }
 
@@ -90,13 +115,41 @@ export class Room extends DurableObject {
     const peer = wrap(ws);
     peer.close(1000, "bye"); // completa a despedida
     await this.core.disconnect(peer, code === 1000);
+    await this.report(ws);
   }
 
   async webSocketError(ws) {
     await this.core.disconnect(wrap(ws), false);
+    await this.report(ws);
+  }
+
+  /** Soma o gasto desta conexão na conta do dia. */
+  async report(ws) {
+    const saved = ws.deserializeAttachment();
+    if (saved?.reported) return;
+    ws.serializeAttachment({ ...saved, reported: true });
+    await meter(this.env).add(connectionCost(saved?.messages ?? 0));
   }
 
   alarm() {
     return this.core.alarm();
+  }
+}
+
+/** Quanto do limite de hoje já foi. Um só para o servidor inteiro. */
+export class UsageMeter extends DurableObject {
+  constructor(ctx, env) {
+    super(ctx, env);
+    const store = { get: (k) => ctx.storage.get(k), put: (k, v) => ctx.storage.put(k, v) };
+    // `--var DAILY_BUDGET:0` no wrangler dev mostra como fica quando o limite bate
+    this.core = new Meter(store, Date.now, Number(env.DAILY_BUDGET ?? DAILY_BUDGET));
+  }
+
+  add(cost) {
+    return this.core.add(cost);
+  }
+
+  allowed() {
+    return this.core.allowed();
   }
 }

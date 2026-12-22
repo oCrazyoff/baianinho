@@ -18,9 +18,12 @@ const REASONS: Dictionary = {
 	"host_left": "Quem criou a sala saiu.",
 	"offline": "Não deu para conectar. Confira a internet e tente de novo.",
 	"replaced": "Você entrou nesta sala em outro lugar.",
+	"server_error": "O servidor teve um problema. Tente de novo daqui a pouco.",
 }
 
 var server: MatchServer # só para quem criou a sala
+## Até quando o online está parado pelo limite grátis do dia (0 = funcionando).
+var closed_until: int = 0
 var _client := RoomClient.new()
 var _hello: Dictionary = {}
 var _loopback: Array[Dictionary] = []
@@ -79,9 +82,27 @@ func _clear() -> void:
 
 
 func _end(reason: String) -> void:
+	if reason == "daily_limit":
+		closed_until = _client.back_at
 	_client.leave()
 	_clear()
-	ended.emit(REASONS.get(reason, "A conexão com a sala acabou."))
+	ended.emit(limit_text() if reason == "daily_limit" else String(REASONS.get(reason, "A conexão com a sala acabou.")))
+
+
+## Aviso enquanto o online está parado ("" = pode jogar).
+func limit_text() -> String:
+	var now: float = Time.get_unix_time_from_system()
+	if now >= closed_until:
+		return ""
+	return back_text(closed_until, int(now), int(Time.get_time_zone_from_system()["bias"]))
+
+
+## `bias`: minutos do fuso da pessoa em relação ao UTC.
+static func back_text(back_at: int, now: int, bias: int) -> String:
+	var local: int = back_at + bias * 60
+	var days: int = local / 86400 - (now + bias * 60) / 86400
+	var clock: Dictionary = Time.get_datetime_dict_from_unix_time(local)
+	return "O online atingiu o limite grátis do dia. Volta %s às %02d:%02d." % ["hoje" if days == 0 else "amanhã", clock["hour"], clock["minute"]]
 
 
 ## Mensagem do MatchServer para um assento.

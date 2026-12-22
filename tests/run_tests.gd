@@ -57,6 +57,7 @@ func _initialize() -> void:
 	_run("online: partidas inteiras e revanche", NetTests.full_matches)
 	_run("online: quedas e desistências", NetTests.disconnects)
 	_run("online: código e link de convite", NetTests.codes)
+	_run("online: aviso do limite do dia", NetTests.daily_limit)
 
 	var summary := "%d passaram, %d falharam" % [_passed, _failed]
 	_log.append(summary)

@@ -2,7 +2,7 @@ extends SceneTree
 ## Ferramenta de desenvolvimento: joga online de verdade, com um ou mais jogos abertos
 ## conversando pelo servidor de salas (`npx wrangler dev --port 8799` em server/relay).
 ##   Godot --path . --script res://tests/online_check.gd -- --server=ws://127.0.0.1:8799 --role=host --people=2 --file=C:/x/sala.txt
-##   (os outros com --role=guest). Opções: --shots=6, --cards, --drop (cai e volta), --quit-early
+##   (os outros com --role=guest). Opções: --shots=6, --cards, --drop (cai e volta), --limit (servidor no limite do dia)
 ## Quem é host grava o código em --file. Cada jogo taca com um bot pela tela de verdade
 ## e imprime a mesa depois de cada resultado, para comparar os dois lados.
 
@@ -55,6 +55,15 @@ func _go() -> void:
 	hud.call("_open_online")
 	await _wait(0.4)
 	await _save("entry")
+	if _args.has("limit"): # servidor com `--var DAILY_BUDGET:0`: só confere o aviso
+		online.ended.connect(func(text: String) -> void: print("AVISO ", text))
+		hud.online_screen.create_requested.emit()
+		await _wait(2.5)
+		hud.online_screen.join_requested.emit("ZZZZZ")
+		await _wait(2.5)
+		await _save("limit")
+		quit()
+		return
 	if host:
 		hud.online_screen.create_requested.emit()
 		while online.room_code() == "":
@@ -78,6 +87,7 @@ func _go() -> void:
 	while _main.get("_mode") != "online":
 		await process_frame
 	await _play(online, int(_args.get("shots", "6")))
+	print("ENVIOS ", (online.get("_client") as RoomClient).packets_sent)
 	print("FIM ", _main.get("phase"))
 	online.leave()
 	await _wait(0.5)

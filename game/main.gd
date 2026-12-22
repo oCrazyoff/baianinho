@@ -76,7 +76,8 @@ var _picking: int = -1 # carta esperando você escolher a caçapa (índice na m�
 var _bot_plan: int = 0 # muda quando o bot precisa repensar a tacada
 
 # Online
-const AIM_SEND_EVERY: float = 0.12 # de quanto em quanto tempo os outros veem a sua mira
+const AIM_SEND_EVERY: float = 0.25 # de quanto em quanto tempo os outros veem a sua mira
+const AIM_MIN_CHANGE: float = 0.004 # mexeu menos que isso: nem manda (economiza o servidor)
 const SHOT_ECHO_LIMIT: float = 4.0
 var _online: OnlineSession
 var _me: int = 0 # sua posição na partida
@@ -1513,6 +1514,9 @@ func _setup_online() -> void:
 
 
 func _open_online(code: String) -> void:
+	if code == "" and _online.limit_text() != "": # salas abertas ainda aceitam gente
+		_hud.online_screen.open(_online.limit_text()) # nem tenta: ainda não voltou
+		return
 	_rewarded_game = -1
 	_online.open(profile, code)
 	_hud.online_screen.show_waiting("Criando a sala..." if code == "" else "Entrando na sala %s..." % code)
@@ -1545,7 +1549,7 @@ func _on_online_ended(text: String) -> void:
 		return
 	_end_online()
 	_back_to_menu()
-	_hud.toast(text)
+	_hud.online_screen.open(text)
 
 
 func _ask_rematch() -> void:
@@ -1616,12 +1620,19 @@ func _update_online(delta: float) -> void:
 	elif phase == Phase.AIMING:
 		_aim_wait -= delta
 		if _aim_wait <= 0.0:
-			var now: Dictionary = NetProtocol.pack_shot(_aim.angle + _sway, _aim.power, _spin, _elevation)
-			if now != _aim_sent:
+			var now: Dictionary = NetProtocol.pack_shot(_aim.angle, _aim.power, _spin, _elevation)
+			if _aim_changed(now):
 				_aim_sent = now.duplicate()
 				_aim_wait = AIM_SEND_EVERY
 				now["type"] = "aim"
 				_online.send(now)
+
+
+func _aim_changed(now: Dictionary) -> bool:
+	for k: String in now:
+		if absf(float(now[k]) - float(_aim_sent.get(k, INF))) > AIM_MIN_CHANGE:
+			return true
+	return false
 
 
 func _read_inbox(delta: float) -> void:
@@ -1691,7 +1702,7 @@ func _apply_aim(d: Dictionary) -> void:
 
 
 func _follow_remote_aim(delta: float) -> void:
-	var k: float = 1.0 - exp(-delta * 9.0)
+	var k: float = 1.0 - exp(-delta * 7.0)
 	_aim.angle = lerp_angle(_aim.angle, _remote_aim["angle"], k)
 	_remote_power = lerpf(_remote_power, _remote_aim["power"], k)
 	_table.cue_elevation = lerpf(_table.cue_elevation, _remote_aim["elevation"], k)

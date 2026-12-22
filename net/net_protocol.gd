@@ -39,7 +39,7 @@ static func num(d: Dictionary, key: String, fallback: float = 0.0) -> float:
 
 
 static func integer(d: Dictionary, key: String, fallback: int = 0) -> int:
-	return int(clampf(num(d, key, fallback), -1000000.0, 1000000.0))
+	return int(clampf(num(d, key, fallback), -1e12, 1e12))
 
 
 static func text(d: Dictionary, key: String, max_length: int = 64) -> String:

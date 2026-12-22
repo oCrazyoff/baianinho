@@ -35,7 +35,7 @@ pointing/emulate_mouse_from_touch=true
 
 [network]
 
-room_server=""
+room_server="wss://baianinho-salas.baianinho-salas.workers.dev"
 
 [physics]
 

@@ -5,6 +5,12 @@ sala roda a partida no próprio aparelho (`net/match_server.gd`); este servidor 
 as regras da sinuca. Roda no plano gratuito da Cloudflare (Workers + Durable Objects):
 se passar do limite do dia ele para até o dia seguinte, sem cobrar.
 
+Para nunca chegar lá no meio de uma partida, o servidor soma o próprio gasto e, perto do
+limite, para só de abrir salas novas. O jogo avisa a hora em que volta (00:00 UTC, 21h em
+Brasília).
+
+No ar em `wss://baianinho-salas.baianinho-salas.workers.dev`.
+
 ## Colocar no ar
 
 Uma vez só, com uma conta gratuita da Cloudflare:

@@ -226,3 +226,13 @@ static func codes() -> String:
 		if NetConfig.clean_code(bad) != "":
 			return "aceitou '%s'" % bad
 	return ""
+
+
+## Aviso de quando o online volta, no horário da pessoa.
+static func daily_limit() -> String:
+	var back: int = int(Time.get_unix_time_from_datetime_string("2026-12-23T00:00:00"))
+	var brasilia: String = OnlineSession.back_text(back, back - 7200, -180)
+	if not brasilia.ends_with("Volta hoje às 21:00."):
+		return brasilia
+	var lisbon: String = OnlineSession.back_text(back, back - 7200, 0)
+	return "" if lisbon.ends_with("Volta amanhã às 00:00.") else lisbon

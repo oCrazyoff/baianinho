@@ -90,7 +90,9 @@ Toda mensagem que chega do cliente é **validada no servidor**: se é a vez daqu
 - **Quem cria a sala roda o `MatchServer`** no próprio aparelho; o servidor de salas só entrega as mensagens e carimba quem mandou. É grátis e serve para jogar com amigos, mas não impede trapaça de quem criou a sala. O `MatchServer` é puro: dá para rodar num servidor Godot headless depois, sem mexer nas regras.
 - O dono da sala também é um cliente: no `main.gd` tudo passa por `_online.send` e pelas mensagens "start", "turn", "aim", "card", "shot" e "result", iguais para todos. Use `_is_local(i)` para saber se quem joga está neste aparelho.
 - A mão dos outros nunca é enviada (vai só a quantidade). Mudou mensagem, regra ou física: suba `NetProtocol.VERSION`.
-- O endereço fica em `project.godot` → `network/room_server` (vazio = online desligado).
+- O endereço fica em `project.godot` → `network/room_server` (vazio = online desligado). O servidor publicado é `wss://baianinho-salas.baianinho-salas.workers.dev`; mudou `server/relay`, rode `npx wrangler deploy` lá dentro.
+- **Limite grátis:** 100 mil pedidos por dia, zera às 00:00 UTC (21h de Brasília); cada 20 mensagens recebidas contam 1, enviar é grátis. O `RoomClient` junta num envio só o que sai no mesmo quadro (`{"m": [...]}`), a mira vai 4 vezes por segundo e só se mudou, e a reconexão espera cada vez mais. O `Meter` soma o gasto e, em 85 mil, só recusa salas novas (`daily_limit` com `back_at`); o jogo mostra a hora da volta. Não mande nada por quadro.
+- Para ver o aviso: `npx wrangler dev --port 8798 --var DAILY_BUDGET:0` e `tests/online_check.gd` com `--limit`.
 - Testes: `tests/net_tests.gd` (sem rede, dentro do run_tests) e `tests/online_check.gd` (jogos de verdade pelo servidor local). Para rodar os testes em partes: `-- --only=online` ou `-- --skip=online`.
 - O jogo online não pausa: o menu de pausa abre, mas a partida segue.
 

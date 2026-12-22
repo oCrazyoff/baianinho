@@ -17,6 +17,7 @@ var _info_title: Label
 var _info_tag: Label
 var _info_desc: Label
 var _use: Button
+var _hint: Label
 var _effects: VBoxContainer
 var _banner: Control
 var _banner_tween: Tween
@@ -68,6 +69,14 @@ func _ready() -> void:
 	row.add_child(_use)
 	_info.visible = false
 
+	# Regra sempre à vista: como se ganha carta
+	_hint = UiKit.label("", 16, UiKit.YELLOW)
+	_hint.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
+	_hint.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	_hint.offset_top = -168
+	_hint.offset_bottom = -146
+	add_child(_hint)
+
 	_effects = VBoxContainer.new()
 	_effects.position = Vector2(24, 104)
 	_effects.add_theme_constant_override("separation", 6)
@@ -88,6 +97,7 @@ func _unhandled_key_input(event: InputEvent) -> void:
 func set_hand(ids: Array[String], chalk: int, max_chalk: int, reasons: Array[String]) -> void:
 	_reasons = reasons.duplicate()
 	_chalk.set_value(chalk, max_chalk)
+	_hint.text = "Mão cheia: use uma carta para poder ganhar outra" if ids.size() >= CardSystem.MAX_HAND else "Encaçape uma bola sua, sem falta, e ganhe 1 carta"
 	if ids != _ids or _views.size() != ids.size():
 		var old: int = _ids.size()
 		_ids = ids.duplicate()
@@ -139,6 +149,7 @@ func _select(i: int) -> void:
 	_chalk.offset_top = -104.0
 	_chalk.visible = _open
 	_info.visible = _selected >= 0
+	_hint.visible = _open and _selected < 0
 	if _selected >= 0:
 		var c: CardData = _views[_selected].card
 		_info_title.text = c.title
@@ -166,6 +177,7 @@ func _play_selected() -> void:
 func set_hand_visible(v: bool) -> void:
 	_cards_root.visible = v
 	_chalk.visible = v and _open
+	_hint.visible = v and _open and _selected < 0
 	if not v:
 		_info.visible = false
 
@@ -187,8 +199,9 @@ func set_effects(list: Array[Dictionary]) -> void:
 		_effects.add_child(p)
 
 
-## Anúncio grande de carta jogada (pode chamar de novo antes de acabar).
-func announce(who: String, card_ids: Array[String]) -> void:
+## Anúncio grande de cartas, com um título ("Fulano usou", "Você ganhou").
+## Pode chamar de novo antes de acabar.
+func announce(headline: String, card_ids: Array[String]) -> void:
 	if card_ids.is_empty():
 		return
 	clear_banner()
@@ -201,7 +214,7 @@ func announce(who: String, card_ids: Array[String]) -> void:
 	box.alignment = BoxContainer.ALIGNMENT_CENTER
 	box.add_theme_constant_override("separation", 12)
 	_banner.add_child(box)
-	var title := UiKit.label("%s usou" % who, 28, UiKit.YELLOW)
+	var title := UiKit.label(headline, 28, UiKit.YELLOW)
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	box.add_child(title)
 	var row := HBoxContainer.new()

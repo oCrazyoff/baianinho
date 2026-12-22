@@ -17,8 +17,8 @@ const TABLE_EDGE_Z: float = C.HALF_W + 0.19
 const STAND_GAP: float = 0.3 # distância do corpo do personagem até a borda da mesa
 const SHOT_SIDE: float = 0.23 # o taco passa do lado direito do corpo, abaixo da bochecha (nunca na boca)
 const SHOT_GAP: float = 0.2 # na tacada o corpo chega mais perto da borda (a mão de apoio fica na madeira)
-const SHOT_CAM_BACK: float = 0.85 # câmera da tacada: atrás do corpo
-const SHOT_CAM_UP: float = 1.15 # câmera da tacada: altura acima da mesa
+const SHOT_CAM_BACK: float = 0.95 # câmera da tacada (1ª pessoa): distância atrás da bola, em cima do taco
+const SHOT_CAM_UP: float = 0.3 # câmera da tacada: altura dos olhos acima da bola
 
 var phase: int = Phase.MENU
 var state: MatchState
@@ -45,6 +45,7 @@ var _cam_smoothed: Transform3D
 var _shake: float = 0.0
 var _spin: Vector2 = Vector2.ZERO
 var _human_striking: bool = false
+var _first_person: bool = false # câmera da tacada em 1ª pessoa
 var _characters: Array[ChibiCharacter] = []
 var _lobby_characters: Array[ChibiCharacter] = []
 var _lobby_timer: float = 2.5
@@ -201,6 +202,10 @@ func _process(delta: float) -> void:
 		tr.origin += Vector3(randf_range(-1, 1), randf_range(-1, 1), randf_range(-1, 1)) * _shake
 		_shake *= exp(-delta * 14.0)
 	_camera.transform = tr
+	# Em primeira pessoa o próprio corpo some (senão a cabeça tapa a mira); o taco continua
+	var me_hidden: bool = _first_person and tr.origin.distance_to(_cam_target.origin) < 0.6
+	for i: int in _characters.size():
+		_characters[i].visible = not (me_hidden and i == state.turn_index)
 	if phase == Phase.MENU:
 		_update_lobby_life(delta)
 	if phase in [Phase.AIMING, Phase.BOT_THINKING, Phase.STRIKING, Phase.ROLLING, Phase.REACTING]:
@@ -262,6 +267,7 @@ func _look_transform(pos: Vector3, target: Vector3) -> Transform3D:
 
 
 func _set_camera_top() -> void:
+	_first_person = false
 	_cam_target = _look_transform(Vector3(0, 2.05, 1.05), Vector3(0, 0, 0.1))
 	_room.set_lamps_visible(false)
 
@@ -270,26 +276,27 @@ func _set_camera_free() -> void:
 	var horiz: float = cos(_orbit_pitch) * _orbit_dist
 	var pos := Vector3(sin(_orbit_yaw) * horiz, sin(_orbit_pitch) * _orbit_dist, cos(_orbit_yaw) * horiz)
 	pos.y = maxf(pos.y, 0.15)
+	_first_person = false
 	_cam_target = _look_transform(pos, Vector3(0, -0.05, 0))
 	_room.set_lamps_visible(true)
 
 
 func _set_camera_lobby() -> void:
+	_first_person = false
 	_cam_target = _look_transform(Vector3(-0.75, 0.55, 4.0), Vector3(0.35, -0.05, 1.3))
 	_room.set_lamps_visible(true)
 
 
-## Câmera da sua tacada: por cima do ombro do seu personagem, alinhada com o
-## taco e olhando a branca (como na arte de referência). A cabeça dele aparece
-## embaixo à esquerda e o taco fica no meio da tela.
+## Câmera da sua tacada: em primeira pessoa, centralizada no taco e olhando a
+## branca por cima dele. O seu personagem fica escondido enquanto a câmera está
+## no lugar, para a cabeça não tapar a mira.
 func _set_camera_shot(cue_pos: Vector2, angle: float) -> void:
+	# Primeira pessoa: os olhos ficam em cima da linha do taco, olhando a bola por cima dele
 	var dir := Vector3(cos(angle), 0.0, sin(angle))
 	var ball: Vector3 = TableView.to_world(cue_pos)
-	# Bola longe da borda: a câmera fica mais perto da bola (o personagem fica atrás dela)
-	var dist: float = minf(_shot_stand(cue_pos, angle)["dist"], 1.0)
-	var right := Vector3(-dir.z, 0.0, dir.x)
-	var pos: Vector3 = ball - dir * (dist + SHOT_CAM_BACK) + Vector3(0, SHOT_CAM_UP, 0) + right * 0.55
-	_cam_target = _look_transform(pos, ball + dir * 0.75 + Vector3(0, -0.08, 0))
+	var pos: Vector3 = ball - dir * SHOT_CAM_BACK + Vector3(0, SHOT_CAM_UP, 0)
+	_cam_target = _look_transform(pos, ball + dir * 0.7)
+	_first_person = true
 	_room.set_lamps_visible(true)
 
 
@@ -780,7 +787,7 @@ func _begin_turn() -> void:
 		var played: Array[String] = CardSystem.bot_play(state, int(p["difficulty"]), _rng)
 		if not played.is_empty():
 			_audio.play("card", 0.9)
-			_hud.announce_cards(p["name"], played)
+			_hud.announce_cards("%s usou" % p["name"], played)
 	_sway = 0.0
 	_refresh_hud()
 	_hud.set_hand_visible(not bool(p["is_bot"]))
@@ -1049,7 +1056,10 @@ func _finish_shot() -> void:
 	if drawn > 0:
 		_audio.play("card_draw", 0.8)
 		if not bool(state.players[shooter]["is_bot"]):
-			message += "  +%d carta%s" % [drawn, "" if drawn == 1 else "s"]
+			var who: String = String(state.players[shooter]["name"]) if _mode == "local_2p" else "Você"
+			_hud.announce_cards("%s ganhou" % who, CardSystem.hand(state, shooter).slice(-drawn))
+	elif int(result["own_pocketed"]) > 0 and not result["foul"] and CardSystem.enabled(state) and not bool(state.players[shooter]["is_bot"]):
+		message += "  Mão cheia: nenhuma carta nova"
 	_hud.set_message(message)
 	if not reacted:
 		_begin_turn()
@@ -1102,9 +1112,18 @@ func _give_rewards(won: bool) -> String:
 		var gain: Dictionary = _run.report_result(won)
 		_run.save()
 		if won:
-			return "+%d fichas  •  %s" % [gain["chips"], _reward_text(20 + act * 10, 40 + act * 10)]
-		return "Você perdeu 1 vida (restam %d)\n%s" % [_run.lives, _reward_text(5, 15)]
-	return _reward_text(50 if won else 10, 60 if won else 25)
+			return "+%d fichas  •  %s" % [gain["chips"], _reward_text(20 + act * 10, 40 + act * 10)] + ("" if _run.is_over() else "\nAgora escolha sua carta nova!")
+		return "Você perdeu 1 vida (restam %d)\n%s" % [_run.lives, _reward_text(5, 15)] + "\nVença para ganhar uma carta"
+	return _reward_text(50 if won else 10, 60 if won else 25) + _next_card_text()
+
+
+## Lembra quando vem a próxima carta por nível ("" se já tem todas).
+func _next_card_text() -> String:
+	for id: String in CardLibrary.all_ids():
+		var c: CardData = CardLibrary.get_card(id)
+		if c.unlock_level > profile.level:
+			return "\nPróxima carta: %s, no nível %d" % [c.title, c.unlock_level]
+	return ""
 
 
 func _reward_text(coins: int, xp: int) -> String:

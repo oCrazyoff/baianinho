@@ -220,7 +220,7 @@ func _build_lobby() -> Control:
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 12)
 	card.add_child(row)
-	var crown := _CrownIcon.new()
+	var crown := GameIcon.new("crown", GameIcon.GOLD)
 	crown.custom_minimum_size = Vector2(52, 52)
 	row.add_child(crown)
 	var info := VBoxContainer.new()
@@ -267,10 +267,20 @@ func _build_lobby() -> Control:
 	coins.offset_right = -24
 	coins.offset_top = 22
 	root.add_child(coins)
+	# Versão, para saber em qual você está jogando
+	var version := UiKit.label("v%s" % ProjectSettings.get_setting("application/config/version", ""), 15, UiKit.SOFT)
+	version.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
+	version.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+	version.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	version.offset_left = -24
+	version.offset_right = -24
+	version.offset_top = -20
+	version.offset_bottom = -20
+	root.add_child(version)
 	var crow := HBoxContainer.new()
 	crow.add_theme_constant_override("separation", 10)
 	coins.add_child(crow)
-	var coin := _CoinIcon.new()
+	var coin := GameIcon.new("coins", GameIcon.GOLD)
 	coin.custom_minimum_size = Vector2(30, 30)
 	crow.add_child(coin)
 	_coins_label = UiKit.label("0", 24)
@@ -389,7 +399,7 @@ func refresh_modes() -> void:
 	if has_run:
 		_run_note.text = "Ato %d, partida %d de %d  •  %d vidas  •  %d fichas" % [saved.act() + 1, saved.stage + 1, saved.total_stages(), saved.lives, saved.chips]
 	else:
-		_run_note.text = "Vença 9 partidas curtas em 3 lugares, ganhe cartas e derrote os chefes"
+		_run_note.text = "Vença 9 partidas curtas em 3 lugares, derrote os chefes e ganhe 1 carta a cada vitória"
 	for i: int in _map_buttons.size():
 		var m: Dictionary = MapCatalog.MAPS[i]
 		var open: bool = profile.has_map(m["id"])
@@ -428,9 +438,8 @@ func _mode_card(icon: String, title: String, desc: String, cb: Callable, soon: b
 	box.alignment = BoxContainer.ALIGNMENT_CENTER
 	box.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	b.add_child(box)
-	var ic := _ModeIcon.new()
-	ic.kind = icon
-	ic.custom_minimum_size = Vector2(56, 56)
+	var ic := GameIcon.new(icon, GameIcon.GOLD if icon in ["trophy", "pass"] else GameIcon.WHITE)
+	ic.custom_minimum_size = Vector2(70, 70)
 	ic.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	ic.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	box.add_child(ic)
@@ -685,12 +694,12 @@ func _build_game() -> Control:
 	buttons.offset_bottom = -20
 	buttons.add_theme_constant_override("separation", 14)
 	root.add_child(buttons)
-	var cards := IconButton.new("cue", 68)
+	var cards := IconButton.new("cards", 68)
 	cards.tooltip_text = "Mostrar ou esconder as cartas"
 	cards.pressed.connect(func() -> void: _hand.toggle_open())
 	_cards_button = cards
 	buttons.add_child(cards)
-	var view := IconButton.new("crosshair", 68)
+	var view := IconButton.new("camera", 68)
 	_view_button = view
 	view.tooltip_text = "Trocar câmera (V)"
 	view.pressed.connect(func() -> void: view_toggle_requested.emit())
@@ -841,8 +850,8 @@ func set_effects(list: Array[Dictionary]) -> void:
 	_hand.set_effects(list)
 
 
-func announce_cards(who: String, ids: Array[String]) -> void:
-	_hand.announce(who, ids)
+func announce_cards(headline: String, ids: Array[String]) -> void:
+	_hand.announce(headline, ids)
 
 
 ## Nome embaixo do retrato (com quantas cartas e giz a pessoa tem).
@@ -870,58 +879,3 @@ func set_one_eye(v: bool, side: float = 1.0) -> void:
 func _set_one_eye_amount(x: float) -> void:
 	_one_eye_amount = x
 	(_one_eye.material as ShaderMaterial).set_shader_parameter("closed", x)
-
-
-# --- ícones desenhados ------------------------------------------------------------
-
-class _CrownIcon extends Control:
-	func _draw() -> void:
-		var s: Vector2 = size
-		var pts := PackedVector2Array([
-			Vector2(s.x * 0.1, s.y * 0.8), Vector2(s.x * 0.1, s.y * 0.3), Vector2(s.x * 0.32, s.y * 0.55),
-			Vector2(s.x * 0.5, s.y * 0.15), Vector2(s.x * 0.68, s.y * 0.55), Vector2(s.x * 0.9, s.y * 0.3),
-			Vector2(s.x * 0.9, s.y * 0.8),
-		])
-		draw_colored_polygon(pts, Color(1.0, 0.74, 0.2))
-		draw_rect(Rect2(s.x * 0.1, s.y * 0.72, s.x * 0.8, s.y * 0.12), Color(0.95, 0.55, 0.1))
-
-
-class _CoinIcon extends Control:
-	func _draw() -> void:
-		var c: Vector2 = size * 0.5
-		draw_circle(c, size.x * 0.5, Color(0.9, 0.6, 0.1))
-		draw_circle(c, size.x * 0.38, Color(1.0, 0.78, 0.2))
-
-
-class _ModeIcon extends Control:
-	var kind: String = "trophy"
-
-	func _draw() -> void:
-		var s: Vector2 = size
-		var c: Vector2 = s * 0.5
-		var gold := Color(1.0, 0.74, 0.2)
-		var white := Color(0.96, 0.95, 0.92)
-		match kind:
-			"trophy":
-				draw_colored_polygon(PackedVector2Array([Vector2(s.x * 0.25, s.y * 0.12), Vector2(s.x * 0.75, s.y * 0.12), Vector2(s.x * 0.68, s.y * 0.5), Vector2(s.x * 0.32, s.y * 0.5)]), gold)
-				draw_circle(Vector2(c.x, s.y * 0.48), s.x * 0.18, gold)
-				draw_rect(Rect2(s.x * 0.45, s.y * 0.6, s.x * 0.1, s.y * 0.15), gold)
-				draw_rect(Rect2(s.x * 0.3, s.y * 0.75, s.x * 0.4, s.y * 0.1), gold)
-				draw_arc(Vector2(s.x * 0.25, s.y * 0.28), s.x * 0.12, PI * 0.5, PI * 1.5, 12, gold, 4)
-				draw_arc(Vector2(s.x * 0.75, s.y * 0.28), s.x * 0.12, -PI * 0.5, PI * 0.5, 12, gold, 4)
-			"duo":
-				for dx: float in [-0.17, 0.17]:
-					draw_circle(Vector2(c.x + s.x * dx, s.y * 0.3), s.x * 0.13, white)
-					draw_colored_polygon(PackedVector2Array([Vector2(c.x + s.x * (dx - 0.22), s.y * 0.85), Vector2(c.x + s.x * (dx - 0.15), s.y * 0.5), Vector2(c.x + s.x * (dx + 0.15), s.y * 0.5), Vector2(c.x + s.x * (dx + 0.22), s.y * 0.85)]), white)
-			"clock":
-				draw_arc(c, s.x * 0.38, 0, TAU, 32, white, 5, true)
-				draw_line(c, c + Vector2(0, -s.y * 0.25), white, 5)
-				draw_line(c, c + Vector2(s.x * 0.18, 0), white, 5)
-			"pass":
-				for dx: float in [-0.22, 0.22]:
-					draw_line(Vector2(c.x + s.x * dx * 1.6, s.y * 0.85), Vector2(c.x - s.x * dx * 1.2, s.y * 0.15), gold if dx > 0.0 else white, 6, true)
-				draw_circle(Vector2(c.x, s.y * 0.86), s.x * 0.11, white)
-			"target":
-				draw_arc(c, s.x * 0.4, 0, TAU, 32, white, 5, true)
-				draw_arc(c, s.x * 0.26, 0, TAU, 32, white, 5, true)
-				draw_circle(c, s.x * 0.1, white)

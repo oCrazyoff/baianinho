@@ -125,7 +125,26 @@ func _go() -> void:
 		await _save("free_" + map_id)
 		_main.set("watch_mode", "top")
 	var shown: Array[String] = ["inverted_cue", "one_eye"]
-	_hud.call("announce_cards", "Rubi Neon", shown)
+	_hud.call("announce_cards", "Rubi Neon usou", shown)
 	await _wait(0.9)
 	await _save("announce")
+
+	# Ganhar carta de verdade: bola 1 na boca da caçapa, tacada reta
+	_main.call("_back_to_menu")
+	_main.call("_start_match", "vs_bot", 0)
+	await _wait(2.5)
+	var w: MatchState = _main.get("state")
+	w.is_break = false
+	var corner: Vector2 = SimTable.pocket_aim_point(5)
+	var dir := Vector2(1, 1).normalized()
+	w.ball(1).pos = corner - dir * 0.1
+	w.ball(0).pos = corner - dir * 0.5
+	_main.set("_spin", Vector2(0, -0.7)) # puxe, para a branca não cair junto
+	_main.call("_on_shot_requested", dir.angle(), 0.35)
+	await _wait(2.6)
+	await _save("card_won")
+	print("mão depois da bola: ", CardSystem.hand(w, 0).size())
+	_hud.call("show_game_over", "Encaçapou a 8!\nJogador venceu!\n" + String(_main.call("_give_rewards", true)))
+	await _wait(0.4)
+	await _save("game_over")
 	quit()

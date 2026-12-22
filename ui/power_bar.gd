@@ -46,10 +46,7 @@ func cancel() -> void:
 
 
 func _draw() -> void:
-	# Moldura com o nome em cima e a força em % embaixo
-	draw_style_box(_rounded(UiKit.PANEL_DARK, 16), Rect2(-9, -36, size.x + 18, size.y + 72))
-	_text(UiKit.font(700), "Força", -13.0, 15, UiKit.YELLOW)
-	_text(UiKit.text_font(700), "%d%%" % roundi(power * 100.0), size.y + 25.0, 17, UiKit.TEXT)
+	UiKit.draw_meter_frame(self, size, "Força", "%d%%" % roundi(power * 100.0))
 	var w: float = 30.0
 	var x: float = (size.x - w) * 0.5
 	var track := Rect2(x, 0, w, size.y)
@@ -72,11 +69,6 @@ func _draw() -> void:
 	draw_circle(Vector2(size.x * 0.5, handle_y), 22, Color(0, 0, 0, 0.35))
 	draw_circle(Vector2(size.x * 0.5, handle_y - 1), 20, Color(0.97, 0.96, 0.92))
 	draw_circle(Vector2(size.x * 0.5 - 6, handle_y - 8), 5, Color(1, 1, 1))
-
-
-func _text(font: Font, content: String, y: float, font_size: int, color: Color) -> void:
-	var w: float = font.get_string_size(content, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x
-	draw_string(font, Vector2((size.x - w) * 0.5, y), content, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size, color)
 
 
 func _rounded(color: Color, radius: int) -> StyleBoxFlat:

@@ -220,6 +220,18 @@ static func animate(b: BaseButton) -> void:
 	b.button_up.connect(func() -> void: grow.call(HOVER_SCALE if b.is_hovered() else 1.0))
 
 
+## Moldura das barras verticais da partida (Força, Ângulo): nome em cima e valor embaixo.
+static func draw_meter_frame(ci: CanvasItem, area: Vector2, title: String, value: String) -> void:
+	var sb := flat(PANEL_DARK, 16)
+	sb.border_color = Color(1, 1, 1, 0.1)
+	sb.set_border_width_all(2)
+	ci.draw_style_box(sb, Rect2(-9, -36, area.x + 18, area.y + 72))
+	for line: Array in [[font(700), title, -13.0, 15, YELLOW], [text_font(700), value, area.y + 25.0, 17, TEXT]]:
+		var f: Font = line[0]
+		var w: float = f.get_string_size(line[1], HORIZONTAL_ALIGNMENT_LEFT, -1, line[3]).x
+		ci.draw_string(f, Vector2((area.x - w) * 0.5, line[2]), line[1], HORIZONTAL_ALIGNMENT_LEFT, -1, line[3], line[4])
+
+
 ## Fundo escuro que cobre a tela inteira.
 static func overlay(alpha: float = 0.55) -> ColorRect:
 	var dim := ColorRect.new()

@@ -51,6 +51,21 @@ static func art_view(id: String, side: float) -> Control:
 	return r
 
 
+## Quebra o nome em 2 linhas de tamanho parecido ("Giz Extra" -> "Giz" / "Extra").
+static func two_lines(title: String) -> String:
+	var words: PackedStringArray = title.split(" ", false)
+	var best: String = title
+	var best_len: int = title.length() + 1
+	for i: int in range(1, words.size()):
+		var top: String = " ".join(words.slice(0, i))
+		var bottom: String = " ".join(words.slice(i))
+		var longest: int = maxi(top.length(), bottom.length())
+		if longest < best_len:
+			best_len = longest
+			best = top + "\n" + bottom
+	return best
+
+
 static func type_color(c: CardData) -> Color:
 	match c.effect.target:
 		CardEffect.Target.ENEMY:
@@ -102,8 +117,13 @@ func _ready() -> void:
 		if _locked:
 			icon.modulate = Color(0.35, 0.32, 0.45)
 		art.add_child(icon)
-	var title := _text(card.title, _width * (0.105 if _with_text else 0.14), Color.WHITE)
-	title.add_theme_font_override("font", UiKit.font(700))
+	# Nome sempre no espaço de 2 linhas, para o desenho ter o mesmo tamanho em todas as cartas
+	var title_size: int = int(_width * (0.105 if _with_text else 0.14))
+	var title_font: Font = UiKit.font(700)
+	var title := _text(two_lines(card.title), title_size, Color.WHITE)
+	title.add_theme_font_override("font", title_font)
+	title.custom_minimum_size.y = ceilf(title_font.get_height(title_size)) * 2.0 - 1.0
+	title.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	box.add_child(title)
 	if _with_text:
 		var desc := _text("Chega no nível %d" % card.unlock_level if _locked else card.description, _width * 0.078, Color(0.95, 0.93, 0.98))

@@ -81,6 +81,8 @@ Toda mensagem que chega do cliente é **validada no servidor**: se é a vez daqu
 - **Mapas:** `game/maps/map_catalog.gd` lista nome, nível, preço, pano, luz e névoa. Cada cenário herda de `RoomView` e sobrescreve `_build`.
 - **Telas:** `ui/ui_kit.gd` tem os botões, painéis e textos comuns. `tests/screenshot.gd` abre o jogo e salva um print de cada tela em `user://`, sem mexer no progresso salvo.
 
+- **Juntou câmera e cartas:** com `_picking >= 0` (escolha de caçapa) a vista de cima manda; `_aim_top` é a vista de cima na sua vez, onde dá para jogar cartas, mas não mirar.
+
 ## Salas e convites
 
 - Código de sala com 4 a 5 caracteres, sem os ambíguos (0/O, 1/I).

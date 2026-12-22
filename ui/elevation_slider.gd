@@ -60,11 +60,12 @@ func _set_from(y: float) -> void:
 
 
 func _draw() -> void:
+	UiKit.draw_meter_frame(self, size, "Ângulo", "%d°" % roundi(rad_to_deg(elevation())))
 	var t: Rect2 = _track()
 	var w: float = 30.0
 	var x: float = (size.x - w) * 0.5
 	var track := Rect2(x, t.position.y, w, t.size.y)
-	draw_style_box(UiKit.flat(UiKit.PANEL_DARK, 15), track)
+	draw_style_box(UiKit.flat(Color("151520"), 15), track)
 	# Preenchimento azul de baixo para cima
 	var inner_h: float = t.size.y - 8.0
 	var fill_h: float = inner_h * value
@@ -76,7 +77,6 @@ func _draw() -> void:
 	draw_circle(Vector2(size.x * 0.5, hy), 20, UiKit.TEXT)
 	# Ícone no topo: bola e taco inclinado no ângulo atual
 	var c := Vector2(size.x * 0.5, 24)
-	draw_circle(c, 26, UiKit.PANEL)
 	var ball := c + Vector2(9, 6)
 	draw_circle(ball, 7, UiKit.TEXT)
 	var a: float = elevation()
@@ -84,7 +84,3 @@ func _draw() -> void:
 	var tip: Vector2 = ball + dir * 9.0
 	draw_line(tip, tip + dir * 26.0, UiKit.ORANGE, 4.0, true)
 	draw_line(Vector2(c.x - 20, ball.y + 7), Vector2(c.x + 20, ball.y + 7), UiKit.MUTED, 2.0)
-	var deg: String = "%d°" % roundi(rad_to_deg(a))
-	var f: Font = UiKit.text_font(700)
-	var tw: float = f.get_string_size(deg, HORIZONTAL_ALIGNMENT_LEFT, -1, 14).x
-	draw_string(f, Vector2(size.x * 0.5 - tw * 0.5, hy + 5), deg, HORIZONTAL_ALIGNMENT_LEFT, -1, 14, UiKit.BACKGROUND)

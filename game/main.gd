@@ -402,7 +402,7 @@ func _update_help() -> void:
 	if phase == Phase.AIMING and _aim_top:
 		_hud.set_help("Vendo a mesa de cima • V ou o botão de câmera volta para a mira")
 	elif phase == Phase.AIMING:
-		_hud.set_help("Arraste para os lados para mirar • Para cima olha mais alto ou mais baixo (roda do mouse também) • Para baixo ou a barra dá força • A barra azul inclina o taco")
+		_hud.set_help("Arraste para os lados: mirar • Para baixo e solte: tacar • Para cima: olhar mais alto • Barra Ângulo: inclinar o taco")
 	elif watch_mode == "free":
 		_hud.set_help("Arraste para andar em volta da mesa • Roda do mouse aproxima • V ou o botão de câmera vê de cima")
 	else:
@@ -691,6 +691,7 @@ func _launch_match() -> void:
 	_audio.set_music("match")
 	_rng.seed = Time.get_ticks_usec()
 	_match_time = 0.0
+	_look_pitch = 0.0
 	phase = Phase.AIMING
 	_clear_characters(_lobby_characters)
 	_build_match_characters()
@@ -994,6 +995,11 @@ func _begin_turn() -> void:
 			_audio.play("card", 0.9)
 			_hud.announce_cards("%s usou" % p["name"], played)
 	_sway = 0.0
+	# Toda vez começa em primeira pessoa e com o taco deitado
+	_aim_top = false
+	_elevation = 0.0
+	_table.cue_elevation = 0.0
+	_elev_slider.value = 0.0
 	_refresh_hud()
 	_hud.set_hand_visible(true)
 	_table.hide_guide()

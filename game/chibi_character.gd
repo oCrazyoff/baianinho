@@ -192,7 +192,7 @@ func _process(delta: float) -> void:
 	_aim_mod.active = w > 0.001
 	# Braços sempre fora da mesa (o retângulo e a altura vêm de quem montou a partida)
 	_avoid.rect = table_rect
-	_avoid.top_y = table_hand_y - 0.04
+	_avoid.top_y = table_hand_y - 0.024
 	_carried.visible = carry_cue and _aim_blend < 0.5
 	if _carried.visible:
 		_update_carried_cue()
@@ -501,21 +501,26 @@ class TableAvoid extends SkeletonModifier3D:
 	func _point(sk: Skeleton3D, g: Transform3D, local_dir: Vector3, k: float) -> Vector3:
 		return sk.global_transform * (g.origin + (g.basis * local_dir).normalized() * HAND * k)
 
+	## Primeiro ponto do braço (da mão para o ombro) dentro da mesa, ou -1.
+	func _first_inside(sk: Skeleton3D, g: Transform3D, local_dir: Vector3) -> float:
+		for k: float in [1.0, 0.85, 0.6, 0.35]:
+			if _inside(_point(sk, g, local_dir, k)):
+				return k
+		return -1.0
+
 	func _fix(sk: Skeleton3D, bone: int, local_dir: Vector3) -> void:
 		if bone < 0:
 			return
 		var g: Transform3D = sk.get_bone_global_pose(bone)
-		if not _inside(_point(sk, g, local_dir, 1.0)) and not _inside(_point(sk, g, local_dir, 0.6)) and not _inside(_point(sk, g, local_dir, 0.35)):
+		if _first_inside(sk, g, local_dir) < 0.0:
 			return
 		var to_sk: Transform3D = sk.global_transform.affine_inverse()
 		var shoulder_w: Vector3 = sk.global_transform * g.origin
 		for _i: int in 6:
-			var hand_w: Vector3 = _point(sk, g, local_dir, 1.0)
-			var mid_w: Vector3 = _point(sk, g, local_dir, 0.6)
-			var high_w: Vector3 = _point(sk, g, local_dir, 0.35)
-			var bad: Vector3 = hand_w if _inside(hand_w) else (mid_w if _inside(mid_w) else high_w)
-			if not _inside(bad):
+			var k: float = _first_inside(sk, g, local_dir)
+			if k < 0.0:
 				break
+			var bad: Vector3 = _point(sk, g, local_dir, k)
 			# Empurra o ponto para fora pela borda mais perto (com folga) e mira o braço nele
 			var p := Vector2(bad.x, bad.z)
 			var out := p
@@ -539,4 +544,14 @@ class TableAvoid extends SkeletonModifier3D:
 			if (shoulder_w - target_w).length() < 0.001 or cur.dot(want) > 0.99999:
 				break
 			g.basis = Basis(Quaternion(cur, want)) * g.basis
+		# Ainda dentro (quina da mesa, por exemplo): afasta o braço da mesa aos poucos
+		var near := Vector3(clampf(shoulder_w.x, rect.position.x, rect.end.x), shoulder_w.y, clampf(shoulder_w.z, rect.position.y, rect.end.y))
+		var away: Vector3 = to_sk.basis * (shoulder_w - near)
+		if away.length_squared() > 0.000001:
+			for _i: int in 8:
+				if _first_inside(sk, g, local_dir) < 0.0:
+					break
+				var now: Vector3 = (g.basis * local_dir).normalized()
+				var next: Vector3 = now.slerp(away.normalized(), 0.25) if now.dot(away.normalized()) > -0.99 else Vector3.UP
+				g.basis = Basis(Quaternion(now, next.normalized())) * g.basis
 		sk.set_bone_global_pose(bone, g)

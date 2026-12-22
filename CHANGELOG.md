@@ -34,6 +34,7 @@ O projeto segue [versionamento semântico](https://semver.org/lang/pt-BR/) e fic
 - **Mão de cartas nova:** ao passar o mouse, a carta sobe, as outras abrem espaço e a explicação aparece num balão em cima dela; tirou o mouse, some. Um clique joga. No toque, o primeiro toque mostra e o segundo joga; tocar fora fecha. No teclado, 1 a 5 e C para esconder.
 - **Tela da partida refeita:** as bolas que faltam para cada lado aparecem no placar, com cartas e giz; vez, mensagens, ajuda, força e efeito ganharam molduras próprias. A ajuda dos controles some depois de alguns segundos.
 - **Giz com cara de giz:** cubos azuis numa bandeja, que piscam para mostrar quanto a carta vai gastar. O custo de cada carta também é um cubo.
+- O nome das cartas ocupa sempre 2 linhas, e o desenho tem o mesmo tamanho em todas.
 - O botão de esconder as cartas virou uma seta com texto, ao lado da mão.
 - **Interface nova, seguindo o guia de design:** cores, fontes Montserrat e Inter, botões que crescem com o mouse em cima, tela inicial, placar numa barra só, janelas, cartas, Jornada e balcão.
 - Comprar um mapa pergunta antes de gastar as moedas.

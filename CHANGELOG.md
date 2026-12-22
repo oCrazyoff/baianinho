@@ -16,7 +16,7 @@ O projeto segue [versionamento semântico](https://semver.org/lang/pt-BR/) e fic
 - **Lado a lado:** 2 jogadores no mesmo aparelho.
 - Sons de carta, fichas e explosão (Kenney, CC0).
 - A carta que você ganha aparece grande na tela, a regra fica escrita em cima da mão e o fim da partida diz quando vem a próxima. O lobby mostra a versão do jogo.
-- **Ilustrações das 13 cartas**, enviadas pelo dono do projeto.
+- **Ilustrações das 13 cartas e dos 6 amuletos**, enviadas pelo dono do projeto.
 - **Sala de Jogo** antes da partida rápida: quem vai jogar, foto do lugar, dificuldade e cartas.
 - **Menu de pausa** (Continuar, Configurações, Sair da partida), também com Esc. O jogo para de verdade enquanto ele está aberto.
 - **Revanche** no fim da partida rápida, com o placar final.

@@ -6,7 +6,7 @@ O projeto segue [versionamento semântico](https://semver.org/lang/pt-BR/) e fic
 - **0.MINOR.0**: funcionalidade nova (uma fase do roadmap, um sistema novo).
 - **0.x.PATCH**: correção ou ajuste pequeno.
 
-## [Não lançado]
+## [0.9.0] - 2026-12-22
 
 ### Adicionado
 - **Nome e personagem na sala online:** o botão "Trocar", ao lado do seu nome, muda os dois sem sair da sala. Quem ainda se chama "Jogador" já entra com essa tela aberta. No navegador do celular, "Digitar nome" abre o teclado.

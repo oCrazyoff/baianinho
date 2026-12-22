@@ -53,6 +53,7 @@ jobs:
         if: startsWith(github.ref, 'refs/tags/v') || github.event_name == 'workflow_dispatch'
         run: |
           mkdir -p build/web build/windows build/linux dist
+          touch build/.gdignore # senão a Godot importa a versão Web e a coloca dentro das outras
           ./godot --headless --export-release "Web" build/web/index.html
           node tools/web_warmup/build.mjs build/web
           ./godot --headless --export-release "Windows" build/windows/Baianinho.exe

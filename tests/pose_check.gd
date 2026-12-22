@@ -74,4 +74,15 @@ func _go() -> void:
 		_snap(ch.global_position - right * 1.6 + Vector3(0, 0.55, 0), ch.global_position + Vector3(0, 0.35, 0) + dir * 0.25)
 		await _wait(0.3)
 		await _save(name + "_side2")
+	# Close das caçapas (canto e meio) e da mesa inteira
+	var pk: Array[Vector2] = SimTable.pockets()
+	for i: int in [2, 4]:
+		var c3 := Vector3(pk[i].x, 0.0, pk[i].y)
+		var out := Vector3(signf(pk[i].x), 0.0, signf(pk[i].y)).normalized()
+		_snap(c3 - out * 0.45 + Vector3(0, 0.3, 0), c3)
+		await _wait(0.3)
+		await _save("cacapa_%d" % i)
+	_snap(Vector3(0.0, 1.6, 2.2), Vector3(0, -0.1, 0))
+	await _wait(0.3)
+	await _save("mesa")
 	quit()

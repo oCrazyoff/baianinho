@@ -48,6 +48,18 @@ var _characters: Array[ChibiCharacter] = []
 var _lobby_characters: Array[ChibiCharacter] = []
 var _lobby_timer: float = 2.5
 var _bot_shot: Dictionary = {}
+var _env: Environment
+var _sun: DirectionalLight3D
+var _map_id: String = ""
+## Jornada em andamento (null nas partidas rápidas).
+var _run: RunState
+## Física da tacada atual, com as cartas ativas.
+var _params: ShotParams
+## O que as cartas mudam na mira de quem está jogando (veja CardEffect.aim_flags).
+var _flags: Dictionary = {}
+var _sway: float = 0.0
+var _sway_time: float = 0.0
+var _guide_dirty: bool = false
 
 # Câmera livre (andar em volta da mesa)
 var _orbit_yaw: float = 0.6
@@ -59,10 +71,9 @@ var _orbit_dragging: bool = false
 func _ready() -> void:
 	profile = PlayerProfile.load_or_create()
 	_build_world()
-	_room = RoomView.new()
-	add_child(_room)
 	_table = TableView.new()
 	add_child(_table)
+	_set_map(profile.map)
 	_fx = TableFX.new()
 	add_child(_fx)
 	_audio = GameAudio.new()
@@ -79,12 +90,20 @@ func _ready() -> void:
 	_hud.audio = _audio
 	add_child(_hud)
 	_hud.start_requested.connect(_start_match)
-	_hud.menu_requested.connect(_back_to_menu)
+	_hud.menu_requested.connect(_on_pause)
 	_hud.view_toggle_requested.connect(_toggle_view)
 	_hud.power_drag.connect(func(p: float) -> void: _aim.set_external_power(p))
 	_hud.power_release.connect(func(_p: float) -> void: _aim.release_power())
 	_hud.profile_changed.connect(_build_lobby_characters)
 	_hud.spin_changed.connect(_on_spin_changed)
+	_hud.map_changed.connect(func() -> void: _set_map(profile.map))
+	_hud.run_requested.connect(_on_run_requested)
+	_hud.card_play_requested.connect(_on_card_play)
+	_hud.game_over_closed.connect(_on_game_over_closed)
+	_hud.run_screen.play_requested.connect(_start_run_match)
+	_hud.run_screen.lobby_requested.connect(_leave_run)
+	_hud.run_screen.new_run_requested.connect(_on_run_requested.bind(true))
+	_hud.run_screen.changed.connect(func() -> void: _run.save())
 	state = MatchState.create([{"name": "", "side": 0, "is_bot": false, "difficulty": 0}])
 	_table.sync_balls(state.balls)
 	_back_to_menu()
@@ -94,6 +113,7 @@ func _ready() -> void:
 
 func _build_world() -> void:
 	var env := Environment.new()
+	_env = env
 	env.background_mode = Environment.BG_COLOR
 	env.background_color = Color(0.08, 0.05, 0.12)
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
@@ -136,6 +156,7 @@ func _build_world() -> void:
 	light.light_energy = 0.3
 	light.light_color = Color(0.9, 0.85, 1.0)
 	add_child(light)
+	_sun = light
 
 	_camera = Camera3D.new()
 	_camera.fov = 55
@@ -143,7 +164,30 @@ func _build_world() -> void:
 	add_child(_camera)
 
 
+## Troca o lugar da partida: salão, luzes, névoa e cor do pano.
+func _set_map(id: String) -> void:
+	if id == _map_id:
+		return
+	_map_id = id
+	var m: Dictionary = MapCatalog.get_map(id)
+	if _room != null:
+		_room.queue_free()
+	_room = MapCatalog.create_room(id)
+	add_child(_room)
+	_env.background_color = m["bg"]
+	_env.ambient_light_color = m["ambient"]
+	_env.ambient_light_energy = m["ambient_energy"]
+	_env.fog_light_color = m["fog"]
+	_env.fog_density = m["fog_density"]
+	_sun.light_color = m["sun"]
+	_sun.light_energy = m["sun_energy"]
+	_sun.rotation_degrees = m["sun_rotation"]
+	_table.set_felt(m["felt"])
+
+
 func _process(delta: float) -> void:
+	if phase == Phase.AIMING:
+		_update_aim_effects(delta)
 	if _is_watching() and watch_mode == "free":
 		_update_orbit_keys(delta)
 		_set_camera_free()
@@ -467,9 +511,8 @@ func _update_cue(cue_pos: Vector2, angle: float, power: float, show: bool, _hand
 # --- fluxo da partida ------------------------------------------------------------
 
 func _start_match(mode: String, difficulty: int) -> void:
-	_audio.set_music("match")
 	_mode = mode
-	_rng.seed = Time.get_ticks_usec()
+	_run = null
 	var me: String = profile.name
 	var others: Array[int] = []
 	for i: int in CharacterPresets.PRESETS.size():
@@ -500,6 +543,20 @@ func _start_match(mode: String, difficulty: int) -> void:
 			]
 			_player_looks = [profile.look(), CharacterPresets.get_look(others[0])]
 	state = MatchState.create(players)
+	if profile.cards_on:
+		# Partida rápida: todo mundo joga com uma cópia de cada carta liberada
+		var decks: Array = []
+		for p: Dictionary in players:
+			decks.append(CardLibrary.unlocked_ids(profile.level))
+		CardSystem.setup(state, decks, [], Time.get_ticks_usec())
+	_set_map(profile.map)
+	_launch_match()
+
+
+## Começa a partida que está em `state`, com os visuais de `_player_looks`.
+func _launch_match() -> void:
+	_audio.set_music("match")
+	_rng.seed = Time.get_ticks_usec()
 	_match_time = 0.0
 	phase = Phase.AIMING
 	_clear_characters(_lobby_characters)
@@ -507,12 +564,84 @@ func _start_match(mode: String, difficulty: int) -> void:
 	_table.reset_balls()
 	_table.sync_balls(state.balls)
 	_hud.show_game()
+	_hud.set_cards_enabled(CardSystem.enabled(state))
 	_hud.set_sides([_player_looks[0], _player_looks[1]], [_side_label(0), _side_label(1)])
 	_hud.set_scores(0, 0)
 	_begin_turn()
 
 
+# --- jornada ---------------------------------------------------------------------
+
+func _on_run_requested(restart: bool) -> void:
+	_run = null if restart else RunState.load_saved()
+	if _run == null or _run.is_over():
+		_run = RunState.create(Time.get_ticks_usec(), profile.level)
+		_run.save()
+	_mode = "run"
+	_open_run()
+
+
+## Tela entre as partidas, com o lugar do ato no fundo.
+func _open_run(summary: String = "") -> void:
+	_enter_menu_scene(_run.map_id())
+	_hud.show_run(_run, summary)
+
+
+func _start_run_match(route: int) -> void:
+	if not _run.choose_route(route):
+		return
+	var opp: Dictionary = Opponents.get_opponent(_run.current_opponent)
+	var players: Array[Dictionary] = [
+		{"name": profile.name, "side": 0, "is_bot": false, "difficulty": 0},
+		{"name": opp["name"], "side": 1, "is_bot": true, "difficulty": int(opp["difficulty"])},
+	]
+	_player_looks = [profile.look(), CharacterPresets.get_look(int(opp["look"]))]
+	state = MatchState.create(players, _run.balls_per_group())
+	_run.setup_match(state, Time.get_ticks_usec())
+	_launch_match()
+
+
+func _leave_run() -> void:
+	_run.save()
+	_run = null
+	_back_to_menu()
+
+
+func _on_game_over_closed() -> void:
+	if _mode == "run":
+		var summary: String = ""
+		if _run.is_over():
+			RunState.delete_saved()
+			if _run.step == RunState.Step.WON:
+				profile.runs_won += 1
+				summary = _reward_text(200, 150)
+		_open_run(summary)
+	else:
+		_back_to_menu()
+
+
+## Botão de pausa: sair no meio de uma partida da jornada conta como derrota.
+func _on_pause() -> void:
+	if _mode != "run" or phase == Phase.GAME_OVER:
+		_back_to_menu()
+		return
+	var asked: MatchState = state
+	_hud.confirm("Sair agora conta como derrota e custa 1 vida. Quer sair mesmo?", "Sair", func() -> void:
+		if state != asked or phase in [Phase.GAME_OVER, Phase.MENU]:
+			return
+		_run.report_result(false)
+		_run.save()
+		_on_game_over_closed())
+
+
 func _back_to_menu() -> void:
+	_enter_menu_scene(profile.map)
+	_hud.show_menu()
+
+
+## Sai da mesa e põe os personagens do lobby no mapa `map_id`.
+func _enter_menu_scene(map_id: String) -> void:
+	_set_map(map_id)
 	_audio.set_music("lobby")
 	phase = Phase.MENU
 	_aim.enabled = false
@@ -520,7 +649,10 @@ func _back_to_menu() -> void:
 	_hud.set_spin_visible(false)
 	_clear_characters(_characters)
 	_update_cue(Vector2.ZERO, 0.0, 0.0, false)
-	_hud.show_menu()
+	_hud.set_one_eye(false)
+	_table.show_shot_params(ShotParams.new())
+	_table.hide_guide()
+	_table.set_cue_flipped(false)
 	_build_lobby_characters()
 	_cam_speed = 5.0
 	_set_camera_lobby()
@@ -539,27 +671,111 @@ func _score(side: int) -> int:
 	var g: int = state.side_groups[side]
 	if g == MatchState.Group.NONE:
 		return 0
-	return 7 - state.remaining_in_group(g)
+	return state.per_group - state.remaining_in_group(g)
 
 
 func _refresh_hud() -> void:
 	var p: Dictionary = state.current_player()
 	var group: String = MatchState.group_name(state.side_groups[state.current_side()])
-	_hud.set_turn("Vez de %s • %s" % [p["name"], group])
+	var open_table: bool = state.side_groups[0] == MatchState.Group.NONE
+	_hud.set_turn("Vez de %s" % p["name"] if open_table else "Vez de %s • %s" % [p["name"], group])
 	_hud.set_active_side(state.current_side())
 	_hud.set_scores(_score(0), _score(1))
-	if state.side_groups[0] == MatchState.Group.NONE:
+	if open_table:
 		_hud.set_groups("Mesa aberta: a primeira bola encaçapada define o grupo")
 	else:
 		var parts: PackedStringArray = []
 		for side: int in 2:
 			parts.append("%s: %s" % [_side_label(side), MatchState.group_name(state.side_groups[side])])
 		_hud.set_groups("   •   ".join(parts))
+	_refresh_cards()
+
+
+# --- cartas na partida -------------------------------------------------------------
+
+## Atualiza a mão, os efeitos ativos e o que eles mudam na mesa e na tela.
+func _refresh_cards() -> void:
+	if not CardSystem.enabled(state):
+		_params = ShotParams.new()
+		_flags = {}
+		_table.show_shot_params(_params)
+		_hud.set_effects([])
+		return
+	var me: int = state.turn_index
+	var human: bool = not bool(state.current_player()["is_bot"])
+	if human:
+		var reasons: Array[String] = []
+		for i: int in CardSystem.hand(state, me).size():
+			reasons.append(CardSystem.why_not(state, me, i))
+		_hud.set_hand(CardSystem.hand(state, me), CardSystem.chalk(state, me), CardSystem.MAX_CHALK, reasons)
+	if state.players.size() == 2:
+		for i: int in 2:
+			_hud.set_side_name(i, "%s  •  %d %s  •  %d giz" % [state.players[i]["name"], CardSystem.hand(state, i).size(), "carta" if CardSystem.hand(state, i).size() == 1 else "cartas", CardSystem.chalk(state, i)])
+	var effects: Array[Dictionary] = []
+	for m: Dictionary in state.modifiers:
+		var who: int = int(m["player"])
+		if CardLibrary.get_card(m["card"]).effect.target == CardEffect.Target.EVERYONE:
+			who = -1
+		effects.append({"id": m["card"], "who": "todos" if who < 0 else ("você" if who == 0 and _mode != "local_2p" else String(state.players[who]["name"]))})
+	_hud.set_effects(effects)
+	_flags = CardSystem.aim_flags(state, me)
+	_params = CardSystem.shot_params(state)
+	_table.show_shot_params(_params)
+	_table.set_cue_flipped(_flags.has("inverted"))
+	_hud.set_one_eye(human and _flags.has("one_eye"), 1.0 if state.shot_count % 2 == 0 else -1.0)
+	_guide_dirty = true
+
+
+func _on_card_play(index: int) -> void:
+	if phase != Phase.AIMING:
+		return
+	var card_id: String = CardSystem.play(state, state.turn_index, index)
+	if card_id == "":
+		return
+	var card: CardData = CardLibrary.get_card(card_id)
+	_audio.play("card", 0.9)
+	var text: String = "%s!" % card.title
+	if card.is_attack():
+		text = "%s em %s!" % [card.title, state.players[CardSystem.next_enemy(state, state.turn_index)]["name"]]
+	_hud.set_message(text)
+	_refresh_cards()
+
+
+func _update_aim_effects(delta: float) -> void:
+	_sway_time += delta
+	if _flags.has("shaky"):
+		_sway = sin(_sway_time * 2.3) * 0.032 + sin(_sway_time * 5.9) * 0.014
+		_show_my_cue()
+		_guide_dirty = true
+	else:
+		_sway = 0.0
+	# O traçado simula a tacada de verdade; recalcula no máximo a cada 3 quadros
+	if not _flags.has("guide"):
+		_table.hide_guide()
+	elif _guide_dirty and Engine.get_process_frames() % 3 == 0:
+		_guide_dirty = false
+		var power: float = _aim.power if _aim.power > 0.05 else 0.55
+		_table.show_guide(ShotPreview.trace(state, _aim.angle + _sway, power, _spin, int(_flags["guide"])))
+
+
+## Taco do jogador na mira atual, com a tremedeira se tiver.
+func _show_my_cue() -> void:
+	_guide_dirty = true
+	_update_cue(state.ball(0).pos, _aim.angle + _sway, _aim.power, true, true)
 
 
 func _begin_turn() -> void:
-	_refresh_hud()
+	CardSystem.begin_turn(state)
 	var p: Dictionary = state.current_player()
+	if bool(p["is_bot"]):
+		var played: Array[String] = CardSystem.bot_play(state, int(p["difficulty"]), _rng)
+		if not played.is_empty():
+			_audio.play("card", 0.9)
+			_hud.announce_cards(p["name"], played)
+	_sway = 0.0
+	_refresh_hud()
+	_hud.set_hand_visible(not bool(p["is_bot"]))
+	_table.hide_guide()
 	var cue_pos: Vector2 = state.ball(0).pos
 	# Mira inicial: na saída, reto no triângulo; depois, na bola legal mais próxima
 	var targets := state.legal_targets()
@@ -642,7 +858,7 @@ func _run_bot_turn() -> void:
 func _on_aim_changed(angle: float) -> void:
 	if phase == Phase.AIMING:
 		var cue_pos: Vector2 = state.ball(0).pos
-		_update_cue(cue_pos, angle, _aim.power, true, true)
+		_show_my_cue()
 		_cam_speed = 18.0 # mirando: a câmera acompanha o taco sem atraso
 		_set_camera_shot(cue_pos, angle)
 
@@ -650,7 +866,7 @@ func _on_aim_changed(angle: float) -> void:
 func _on_power_changed(power: float) -> void:
 	_hud.set_power(power)
 	if phase == Phase.AIMING:
-		_update_cue(state.ball(0).pos, _aim.angle, power, true, true)
+		_show_my_cue()
 
 
 func _on_spin_changed(spin: Vector2) -> void:
@@ -658,12 +874,12 @@ func _on_spin_changed(spin: Vector2) -> void:
 		return
 	_spin = spin
 	_table.cue_spin = spin
-	_update_cue(state.ball(0).pos, _aim.angle, _aim.power, true, true)
+	_show_my_cue()
 
 
 func _on_shot_requested(angle: float, power: float) -> void:
 	if phase == Phase.AIMING:
-		_shoot(angle, power)
+		_shoot(angle + _sway, power)
 
 
 ## Tacada: o taco vai para frente acelerando, bate na branca (aí a física
@@ -675,7 +891,9 @@ func _shoot(angle: float, power: float) -> void:
 	_aim.enabled = false
 	_hud.set_power_interactive(false)
 	_hud.set_spin_visible(false)
+	_hud.set_hand_visible(false)
 	_hud.set_message("")
+	_table.hide_guide()
 	var cue_pos: Vector2 = state.ball(0).pos
 	var duration: float = lerpf(0.22, 0.1, power)
 	var t: float = 0.0
@@ -689,13 +907,17 @@ func _shoot(angle: float, power: float) -> void:
 			return
 	_events.clear()
 	_sounded_events = 0
-	PhysicsStep.strike(state.balls, angle, power, _spin)
+	# As cartas podem mudar a tacada (taco invertido) e a física (gelo, caçapas...)
+	_params = CardSystem.shot_params(state)
+	var shot: Dictionary = CardSystem.resolve_intent(state, angle, power, _spin)
+	PhysicsStep.strike(state.balls, shot["angle"], shot["power"], shot["spin"])
 	_fx.chalk_puff(TableView.to_world(cue_pos), power)
 	_audio.play("cue", 0.35 + power * 0.65)
 	_shake = maxf(_shake, 0.001 + power * power * 0.006)
 	phase = Phase.ROLLING
 	_update_help()
 	_follow_through(cue_pos, angle, power, hands)
+	_hud.set_one_eye(false)
 	if _human_striking:
 		# Fica um instante atrás do taco vendo a branca sair, depois sobe
 		get_tree().create_timer(0.5).timeout.connect(func() -> void:
@@ -729,7 +951,7 @@ func _follow_through(cue_pos: Vector2, angle: float, power: float, hands: bool) 
 func _physics_process(_delta: float) -> void:
 	if phase != Phase.ROLLING:
 		return
-	var moving: bool = PhysicsStep.tick(state.balls, _events)
+	var moving: bool = PhysicsStep.tick(state.balls, _events, _params)
 	_table.sync_balls(state.balls, C.TICK_DT)
 	_fx.update_trails(state.balls, TableView.BALL_COLORS)
 	_play_event_sounds()
@@ -763,6 +985,10 @@ func _play_event_sounds() -> void:
 				_audio.play("pocket", 0.9)
 				_shake = maxf(_shake, 0.0025)
 				played += 1
+			"explosion":
+				_audio.play("boom", 0.9)
+				_shake = maxf(_shake, 0.012)
+				played += 1
 
 
 ## Efeitos visuais de cada evento da física (faísca, confete).
@@ -783,6 +1009,8 @@ func _play_event_fx(e: Dictionary) -> void:
 			var p: Vector2 = SimTable.pockets()[int(e["pocket"])]
 			var color: Color = TableView.BALL_COLORS[id if id <= 8 else id - 8]
 			_fx.pocket_burst(TableView.to_world(p, TableView.FRAME_H), color)
+		"explosion":
+			_fx.explosion(TableView.to_world(Vector2(float(e["x"]), float(e["y"]))))
 
 
 func _finish_shot() -> void:
@@ -800,13 +1028,20 @@ func _finish_shot() -> void:
 		var won: bool = winner_side == 0 and _mode != "local_2p"
 		_audio.play("win" if (won or _mode == "local_2p") else "foul", 1.0, 0.0)
 		var reward: String = _give_rewards(won)
-		_hud.set_message(result["message"])
-		_hud.show_game_over("%s\n%s venceu!\n%s" % [result["message"], winner, reward])
+		_hud.set_message("")
+		_hud.set_hand_visible(false)
+		_hud.show_game_over("%s\n%s venceu!\n%s" % [result["message"], winner, reward], "Continuar" if _mode == "run" else "Voltar ao lobby")
 		_update_help()
 		return
 	if result["foul"]:
 		_audio.play("foul", 0.7, 0.0)
-	_hud.set_message(result["message"])
+	var message: String = result["message"]
+	var drawn: int = int(result.get("cards_drawn", 0))
+	if drawn > 0:
+		_audio.play("card_draw", 0.8)
+		if not bool(state.players[shooter]["is_bot"]):
+			message += "  +%d carta%s" % [drawn, "" if drawn == 1 else "s"]
+	_hud.set_message(message)
 	if not reacted:
 		_begin_turn()
 		return
@@ -849,21 +1084,24 @@ func _react_to_shot(shooter: int, shooter_side: int, result: Dictionary) -> bool
 	return false
 
 
-## Recompensa simples de progressão (moedas e XP) no fim da partida.
+## Recompensa de progressão (moedas e XP) no fim da partida.
 func _give_rewards(won: bool) -> String:
 	if _mode == "local_2p":
 		return ""
-	var coins: int = 50 if won else 10
-	var xp: int = 60 if won else 25
-	profile.coins += coins
-	profile.xp += xp
-	var level_up := false
-	while profile.xp >= profile.xp_to_next():
-		profile.xp -= profile.xp_to_next()
-		profile.level += 1
-		level_up = true
+	if _mode == "run":
+		var act: int = _run.act()
+		var gain: Dictionary = _run.report_result(won)
+		_run.save()
+		if won:
+			return "+%d fichas  •  %s" % [gain["chips"], _reward_text(20 + act * 10, 40 + act * 10)]
+		return "Você perdeu 1 vida (restam %d)\n%s" % [_run.lives, _reward_text(5, 15)]
+	return _reward_text(50 if won else 10, 60 if won else 25)
+
+
+func _reward_text(coins: int, xp: int) -> String:
+	var news: PackedStringArray = profile.add_rewards(coins, xp)
 	profile.save()
 	var text := "+%d moedas  •  +%d XP" % [coins, xp]
-	if level_up:
-		text += "\nSubiu para o nível %d!" % profile.level
+	for line: String in news:
+		text += "\n" + line
 	return text

@@ -25,6 +25,9 @@ const HEAL_COST: int = 35
 const REMOVE_COST: int = 20
 const SKIP_CHIPS: int = 12
 
+## false nas ferramentas de teste: nada é gravado no aparelho.
+static var persist: bool = true
+
 var stage: int = 0
 var lives: int = START_LIVES
 var chips: int = 0
@@ -256,18 +259,20 @@ static func from_dict(d: Dictionary) -> RunState:
 
 
 func save() -> void:
+	if not persist:
+		return
 	var f := FileAccess.open(PATH, FileAccess.WRITE)
 	if f:
 		f.store_string(JSON.stringify(to_dict()))
 
 
 static func load_saved() -> RunState:
-	if not FileAccess.file_exists(PATH):
+	if not persist or not FileAccess.file_exists(PATH):
 		return null
 	var data: Variant = JSON.parse_string(FileAccess.get_file_as_string(PATH))
 	return from_dict(data) if data is Dictionary else null
 
 
 static func delete_saved() -> void:
-	if FileAccess.file_exists(PATH):
+	if persist and FileAccess.file_exists(PATH):
 		DirAccess.remove_absolute(PATH)

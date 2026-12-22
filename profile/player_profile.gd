@@ -4,6 +4,9 @@ extends RefCounted
 
 const PATH := "user://profile.cfg"
 
+## false nas ferramentas de teste: nada é gravado no aparelho.
+static var persist: bool = true
+
 var name: String = "Jogador"
 var level: int = 1
 var xp: int = 0
@@ -12,6 +15,11 @@ var character: int = 0
 var top_color: int = -1
 var music_volume: float = 0.7
 var sfx_volume: float = 0.9
+var cards_on: bool = true
+## Último mapa escolhido nas partidas rápidas.
+var map: String = "neon"
+var bought_maps: Array[String] = []
+var runs_won: int = 0
 
 
 static func load_or_create() -> PlayerProfile:
@@ -26,10 +34,16 @@ static func load_or_create() -> PlayerProfile:
 		p.top_color = cfg.get_value("player", "top_color", p.top_color)
 		p.music_volume = cfg.get_value("settings", "music_volume", p.music_volume)
 		p.sfx_volume = cfg.get_value("settings", "sfx_volume", p.sfx_volume)
+		p.cards_on = cfg.get_value("settings", "cards_on", p.cards_on)
+		p.map = cfg.get_value("player", "map", p.map)
+		p.bought_maps.assign(cfg.get_value("player", "bought_maps", []))
+		p.runs_won = cfg.get_value("player", "runs_won", p.runs_won)
 	return p
 
 
 func save() -> void:
+	if not persist:
+		return
 	var cfg := ConfigFile.new()
 	cfg.set_value("player", "name", name)
 	cfg.set_value("player", "level", level)
@@ -39,6 +53,10 @@ func save() -> void:
 	cfg.set_value("player", "top_color", top_color)
 	cfg.set_value("settings", "music_volume", music_volume)
 	cfg.set_value("settings", "sfx_volume", sfx_volume)
+	cfg.set_value("settings", "cards_on", cards_on)
+	cfg.set_value("player", "map", map)
+	cfg.set_value("player", "bought_maps", bought_maps)
+	cfg.set_value("player", "runs_won", runs_won)
 	cfg.save(PATH)
 
 
@@ -48,3 +66,36 @@ func look() -> Dictionary:
 
 func xp_to_next() -> int:
 	return 100 + (level - 1) * 50
+
+
+## Soma moedas e XP. Devolve o que mudou, uma linha por novidade (nível, cartas e mapas novos).
+func add_rewards(p_coins: int, p_xp: int) -> PackedStringArray:
+	var news: PackedStringArray = []
+	var old_level: int = level
+	coins += p_coins
+	xp += p_xp
+	while xp >= xp_to_next():
+		xp -= xp_to_next()
+		level += 1
+	if level > old_level:
+		news.append("Subiu para o nível %d!" % level)
+		for id: String in CardLibrary.unlocked_ids(level):
+			if CardLibrary.get_card(id).unlock_level > old_level:
+				news.append("Carta nova: %s" % CardLibrary.get_card(id).title)
+		for m: Dictionary in MapCatalog.MAPS:
+			if int(m["level"]) > old_level and int(m["level"]) <= level and not String(m["id"]) in bought_maps:
+				news.append("Mapa novo: %s" % m["name"])
+	return news
+
+
+func has_map(id: String) -> bool:
+	return level >= int(MapCatalog.get_map(id)["level"]) or id in bought_maps
+
+
+func buy_map(id: String) -> bool:
+	var price: int = int(MapCatalog.get_map(id)["price"])
+	if has_map(id) or coins < price:
+		return false
+	coins -= price
+	bought_maps.append(id)
+	return true

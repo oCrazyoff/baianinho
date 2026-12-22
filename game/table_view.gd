@@ -38,12 +38,23 @@ var _shadows: Dictionary = {} # id -> MeshInstance3D (sombra de contato)
 var _last_pos: Dictionary = {} # id -> Vector2
 var _dropping: Dictionary = {} # id -> Tween da bola caindo na caçapa
 var _numbers: Texture2D
+var _felt_mat: ShaderMaterial
+var _cushion_mat: ShaderMaterial
+var _strip_mat: StandardMaterial3D
+var _cue_pivot: Node3D
+var _lids: Array[Node3D] = []
+var _greedy_rings: Array[MeshInstance3D] = []
+var _guide: MultiMeshInstance3D
+var _guide_ring: MeshInstance3D
+var _ice_tween: Tween
+var _ice: float = 0.0
 
 
 func _ready() -> void:
 	_build_numbers_atlas()
 	_build_table()
 	_build_cue()
+	_build_card_props()
 
 
 func _process(_delta: float) -> void:
@@ -110,9 +121,12 @@ func _cyl(top_r: float, bottom_r: float, height: float, pos: Vector3, mat: Mater
 func _build_table() -> void:
 	var felt := ShaderMaterial.new()
 	felt.shader = SH_FELT
+	_felt_mat = felt
 	var cushion := ShaderMaterial.new()
 	cushion.shader = SH_FELT
-	cushion.set_shader_parameter("color", Color(0.04, 0.35, 0.235))
+	_cushion_mat = cushion
+	_strip_mat = _std(Color.BLACK, 0.9)
+	set_felt(Color(0.05, 0.42, 0.28))
 	var wood := _wood(Color(0.6, 0.3, 0.13), Color(0.4, 0.18, 0.07), 34.0, 0.22)
 	var wood_dark := _wood(Color(0.34, 0.16, 0.07), Color(0.22, 0.1, 0.04), 20.0, 0.35)
 	var rail_w: float = RAIL_W
@@ -231,7 +245,7 @@ func _cushion(size: Vector3, pos: Vector3, mat: Material, outward: Vector3) -> v
 	# Friso escuro onde a borracha encontra a madeira
 	var along_x: bool = absf(outward.z) > 0.0
 	var strip := Vector3(size.x, 0.004, 0.006) if along_x else Vector3(0.006, 0.004, size.z)
-	_box(strip, pos + Vector3(0, size.y * 0.5, 0) + outward * (size.x if not along_x else size.z) * 0.5, _std(Color(0.02, 0.18, 0.12), 0.9))
+	_box(strip, pos + Vector3(0, size.y * 0.5, 0) + outward * (size.x if not along_x else size.z) * 0.5, _strip_mat)
 
 
 func _diamond(pos: Vector3, mat: Material) -> void:
@@ -273,6 +287,8 @@ func _build_numbers_atlas() -> void:
 func _build_cue() -> void:
 	cue_stick = Node3D.new()
 	add_child(cue_stick)
+	_cue_pivot = Node3D.new()
+	cue_stick.add_child(_cue_pivot)
 	var L: float = CUE_LENGTH
 	var y0: float = -L * 0.5 # ponta
 	# Haste de maple clara, junta de latão, cabo de madeira escura com empunhadura de couro
@@ -298,7 +314,7 @@ func _build_cue() -> void:
 	for p: Array in parts:
 		var h: float = float(p[0])
 		# CylinderMesh: top_radius fica em +y (lado do cabo)
-		var mi := _cyl(float(p[2]), float(p[1]), h, Vector3(0, y + h * 0.5, 0), p[3], 14, cue_stick)
+		var mi := _cyl(float(p[2]), float(p[1]), h, Vector3(0, y + h * 0.5, 0), p[3], 14, _cue_pivot)
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 		y += h
 	cue_stick.visible = false
@@ -413,6 +429,9 @@ func reset_balls() -> void:
 		tw.kill()
 	_dropping.clear()
 	_last_pos.clear()
+	# Mesas menores não usam todas as bolas
+	for mi: MeshInstance3D in _balls.values():
+		mi.visible = false
 
 
 ## Inclinação do taco: o normal é quase deitado, mas perto da tabela ele sobe
@@ -430,3 +449,151 @@ func _cue_slope(cue_pos: Vector2, angle: float) -> float:
 	# A tabela de borracha (mais baixa) começa RAIL_W antes da madeira
 	need = maxf(need, (C.BALL_RADIUS * 1.4 + 0.016 - tip_y) / maxf(s_frame - RAIL_W, 0.02))
 	return clampf(need, 0.08, 0.6)
+
+
+# --- Mapa e cartas ------------------------------------------------------------
+
+func set_felt(color: Color) -> void:
+	_felt_mat.set_shader_parameter("color", color)
+	_cushion_mat.set_shader_parameter("color", color.darkened(0.16))
+	_strip_mat.albedo_color = color.darkened(0.6)
+
+
+func _build_card_props() -> void:
+	# Tampas de madeira das caçapas fechadas, com um X vermelho
+	var lid_mat := _wood(Color(0.75, 0.45, 0.2), Color(0.5, 0.27, 0.1), 40.0, 0.4)
+	var red := _std(Color(0.95, 0.2, 0.22), 0.5)
+	red.emission_enabled = true
+	red.emission = Color(0.95, 0.15, 0.18)
+	red.emission_energy_multiplier = 0.7
+	var gold := _std(Color(1.0, 0.75, 0.2), 0.4)
+	gold.emission_enabled = true
+	gold.emission = Color(1.0, 0.65, 0.15)
+	gold.emission_energy_multiplier = 1.8
+	var pockets: Array[Vector2] = SimTable.pockets()
+	for i: int in pockets.size():
+		var lid := Node3D.new()
+		lid.position = Vector3(pockets[i].x, 0.0, pockets[i].y)
+		add_child(lid)
+		var r: float = SimTable.pocket_capture(i) * 0.98
+		_cyl(r, r, FRAME_H + 0.012, Vector3(0, (FRAME_H + 0.012) * 0.5, 0), lid_mat, 24, lid)
+		for a: float in [PI * 0.25, -PI * 0.25]:
+			var bar := _box(Vector3(r * 1.5, 0.008, 0.014), Vector3(0, FRAME_H + 0.014, 0), red, lid)
+			bar.rotation.y = a
+		lid.visible = false
+		_lids.append(lid)
+		# Anel dourado das caçapas gulosas (mostra até onde elas alcançam)
+		var ring := MeshInstance3D.new()
+		var torus := TorusMesh.new()
+		torus.inner_radius = 0.95
+		torus.outer_radius = 1.0
+		torus.rings = 40
+		torus.ring_segments = 6
+		torus.material = gold
+		ring.mesh = torus
+		ring.position = Vector3(pockets[i].x, 0.002, pockets[i].y)
+		ring.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		ring.visible = false
+		add_child(ring)
+		_greedy_rings.append(ring)
+	# Tracejado da mira: tracinhos deitados no pano
+	var dash := QuadMesh.new()
+	dash.size = Vector2(1.0, 1.0)
+	dash.orientation = PlaneMesh.FACE_Y
+	var dm := StandardMaterial3D.new()
+	dm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	dm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	dm.vertex_color_use_as_albedo = true
+	dash.material = dm
+	var mm := MultiMesh.new()
+	mm.transform_format = MultiMesh.TRANSFORM_3D
+	mm.use_colors = true
+	mm.mesh = dash
+	mm.instance_count = 200
+	mm.visible_instance_count = 0
+	_guide = MultiMeshInstance3D.new()
+	_guide.multimesh = mm
+	_guide.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	# A caixa de corte padrão nasce vazia: cobre a mesa inteira
+	_guide.custom_aabb = AABB(Vector3(-1.5, -0.1, -1.0), Vector3(3.0, 0.3, 2.0))
+	add_child(_guide)
+	_guide_ring = MeshInstance3D.new()
+	var gt := TorusMesh.new()
+	gt.inner_radius = C.BALL_RADIUS * 0.86
+	gt.outer_radius = C.BALL_RADIUS
+	gt.rings = 28
+	gt.ring_segments = 4
+	var gm := StandardMaterial3D.new()
+	gm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	gm.albedo_color = Color(1, 1, 1)
+	gt.material = gm
+	_guide_ring.mesh = gt
+	_guide_ring.scale.y = 0.3
+	_guide_ring.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_guide_ring.visible = false
+	add_child(_guide_ring)
+
+
+## Mostra na mesa o que as cartas mudaram na física desta tacada.
+func show_shot_params(params: ShotParams) -> void:
+	for i: int in _lids.size():
+		var closed: bool = params.is_blocked(i)
+		if closed and not _lids[i].visible:
+			# A tampa cai na caçapa
+			_lids[i].position.y = 0.35
+			create_tween().tween_property(_lids[i], "position:y", 0.0, 0.35).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_BOUNCE)
+		_lids[i].visible = closed
+		_greedy_rings[i].visible = params.capture_scale > 1.01 and not closed
+		_greedy_rings[i].scale = Vector3(1.0, 0.1, 1.0) * SimTable.pocket_capture(i) * params.capture_scale
+	var ice: float = 1.0 if params.friction_scale < 0.9 else 0.0
+	if ice != _ice:
+		if _ice_tween:
+			_ice_tween.kill()
+		_ice_tween = create_tween()
+		_ice_tween.tween_method(func(v: float) -> void:
+			_felt_mat.set_shader_parameter("ice", v)
+			_cushion_mat.set_shader_parameter("ice", v * 0.7), _ice, ice, 0.6)
+		_ice = ice
+
+
+## Taco invertido: o cabo fica na frente.
+func set_cue_flipped(v: bool) -> void:
+	_cue_pivot.rotation.x = PI if v else 0.0
+
+
+func hide_guide() -> void:
+	_guide.multimesh.visible_instance_count = 0
+	_guide_ring.visible = false
+
+
+## Desenha o traçado do ShotPreview.
+func show_guide(trace: Dictionary) -> void:
+	var n: int = _dash_path(trace["cue"], Color(1, 1, 1, 0.95), 0)
+	n = _dash_path(trace["target"], Color(1.0, 0.82, 0.3, 0.95), n)
+	_guide.multimesh.visible_instance_count = n
+	_guide_ring.visible = trace["hit"] != null
+	if trace["hit"] != null:
+		_guide_ring.position = to_world(trace["hit"], 0.004)
+
+
+## Tracinhos ao longo do caminho, a partir da instância `n`. Devolve a próxima livre.
+func _dash_path(path: PackedVector2Array, color: Color, n: int) -> int:
+	const DASH: float = 0.034
+	const GAP: float = 0.022
+	var mm: MultiMesh = _guide.multimesh
+	var walked: float = 0.0
+	var next_at: float = C.BALL_RADIUS * 1.3
+	for i: int in range(1, path.size()):
+		var a: Vector2 = path[i - 1]
+		var seg: Vector2 = path[i] - a
+		var len_seg: float = seg.length()
+		while len_seg > 0.0 and walked + len_seg >= next_at and n < mm.instance_count:
+			var p: Vector2 = a + seg * ((next_at - walked) / len_seg)
+			var basis := Basis(Vector3.UP, -seg.angle()).scaled_local(Vector3(DASH, 1.0, 0.008))
+			mm.set_instance_transform(n, Transform3D(basis, to_world(p, 0.004)))
+			# Vai sumindo com a distância
+			mm.set_instance_color(n, Color(color, color.a * clampf(1.15 - next_at / 3.5, 0.25, 1.0)))
+			n += 1
+			next_at += DASH + GAP
+		walked += len_seg
+	return n

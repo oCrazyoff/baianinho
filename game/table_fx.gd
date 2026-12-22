@@ -187,3 +187,20 @@ func _ring(pos: Vector3, color: Color, size: float, life: float) -> void:
 	tw.tween_property(mi, "scale", Vector3.ONE * size, life).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_CUBIC)
 	tw.tween_property(m, "albedo_color:a", 0.0, life)
 	tw.chain().tween_callback(mi.queue_free)
+
+
+## Explosão da carta "Bola Explosiva": clarão, estilhaços e anéis.
+func explosion(pos: Vector3) -> void:
+	_burst(pos, 46, Color(1.0, 0.95, 0.6), Color(1.0, 0.35, 0.1), 1.5, 0.55, 1.6)
+	_burst(pos, 18, Color(0.5, 0.45, 0.5, 0.8), Color(0.3, 0.28, 0.3), 0.6, 0.9, 3.0)
+	_ring(pos, Color(1.0, 0.75, 0.3, 1.0), 0.75, 0.45)
+	_ring(pos, Color(1.0, 0.4, 0.15, 1.0), 0.45, 0.35)
+	var light := OmniLight3D.new()
+	light.light_color = Color(1.0, 0.7, 0.35)
+	light.light_energy = 5.0
+	light.omni_range = 1.4
+	light.position = pos + Vector3(0, 0.2, 0)
+	add_child(light)
+	var tw := light.create_tween()
+	tw.tween_property(light, "light_energy", 0.0, 0.4)
+	tw.tween_callback(light.queue_free)

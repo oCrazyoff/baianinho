@@ -11,17 +11,17 @@ signal power_drag(power: float)
 signal power_release(power: float)
 signal profile_changed
 signal spin_changed(spin: Vector2)
-
-const ORANGE := Color(0.98, 0.56, 0.12)
-const YELLOW := Color(1.0, 0.74, 0.25)
-const PANEL := Color(0.14, 0.12, 0.27, 0.94)
-const PANEL_LIGHT := Color(0.2, 0.18, 0.36, 0.95)
-const TEXT := Color(0.97, 0.95, 0.92)
+signal map_changed
+## Abrir a jornada; `restart` joga fora a que estava salva.
+signal run_requested(restart: bool)
+signal card_play_requested(index: int)
+signal game_over_closed
 
 var profile: PlayerProfile
 var audio: GameAudio
 var _settings: Control
 var _view_button: IconButton
+var _cards_button: IconButton
 
 var _root: Control
 var _lobby: Control
@@ -57,13 +57,26 @@ var _power_bar: PowerBar
 var _spin_picker: SpinPicker
 var _spin_box: Control
 var _game_over_label: Label
+var _game_over_button: Button
+var _hand: HandView
+var _one_eye: ColorRect
+var _one_eye_tween: Tween
+
+## Telas da jornada entre as partidas.
+var run_screen: RunScreen
+var _collection: CardGrid
+var _run_button: Button
+var _run_restart: Button
+var _run_note: Label
+var _cards_toggle: Button
+var _map_buttons: Array[Button] = []
 
 
 func _ready() -> void:
 	_root = Control.new()
 	_root.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_root.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_root.theme = _make_theme()
+	_root.theme = UiKit.make_theme()
 	add_child(_root)
 	_lobby = _build_lobby()
 	_root.add_child(_lobby)
@@ -75,9 +88,14 @@ func _ready() -> void:
 	_root.add_child(_custom)
 	_game_over = _build_game_over()
 	_root.add_child(_game_over)
+	run_screen = RunScreen.new()
+	run_screen.audio = audio
+	_root.add_child(run_screen)
+	_collection = CardGrid.new()
+	_root.add_child(_collection)
 	_settings = _build_settings()
 	_root.add_child(_settings)
-	_toast = _label("", 22)
+	_toast = UiKit.label("", 22)
 	_toast.set_anchors_preset(Control.PRESET_CENTER_TOP)
 	_toast.grow_horizontal = Control.GROW_DIRECTION_BOTH
 	_toast.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -98,19 +116,19 @@ func _hook_clicks(node: Node) -> void:
 
 
 func _build_settings() -> Control:
-	var dim := _overlay()
+	var dim := UiKit.overlay()
 	var center := CenterContainer.new()
 	center.set_anchors_preset(Control.PRESET_FULL_RECT)
 	dim.add_child(center)
-	var panel := _panel()
+	var panel := UiKit.panel()
 	center.add_child(panel)
 	var box := VBoxContainer.new()
 	box.add_theme_constant_override("separation", 14)
 	box.custom_minimum_size = Vector2(460, 0)
 	panel.add_child(box)
-	box.add_child(_title_chip("Configurações"))
+	box.add_child(UiKit.title_chip("Configurações"))
 	for item: Array in [["Música", "Music", "music_volume"], ["Efeitos sonoros", "SFX", "sfx_volume"]]:
-		box.add_child(_label(item[0], 22, YELLOW))
+		box.add_child(UiKit.label(item[0], 22, UiKit.YELLOW))
 		var slider := HSlider.new()
 		slider.min_value = 0.0
 		slider.max_value = 1.0
@@ -128,7 +146,7 @@ func _build_settings() -> Control:
 				profile.set(key, v)
 				profile.save())
 		box.add_child(slider)
-	var done := _primary(_button("Pronto", func() -> void: dim.visible = false, Vector2(180, 54)))
+	var done := UiKit.primary(UiKit.button("Pronto", func() -> void: dim.visible = false, Vector2(180, 54)))
 	done.add_theme_font_size_override("font_size", 24)
 	done.size_flags_horizontal = Control.SIZE_SHRINK_END
 	box.add_child(done)
@@ -140,113 +158,6 @@ func set_view_button_visible(v: bool) -> void:
 		_view_button.visible = v
 
 
-# --- tema e helpers -----------------------------------------------------------
-
-func _make_theme() -> Theme:
-	var t := Theme.new()
-	var font := FontVariation.new()
-	font.base_font = ThemeDB.fallback_font
-	font.variation_embolden = 0.9
-	t.default_font = font
-	t.default_font_size = 22
-	var states: Dictionary = {
-		"normal": PANEL_LIGHT,
-		"hover": Color(0.28, 0.25, 0.48),
-		"pressed": ORANGE,
-		"hover_pressed": ORANGE.lightened(0.1),
-		"disabled": Color(0.16, 0.14, 0.26, 0.8),
-	}
-	for state_name: String in states:
-		var sb := _flat(states[state_name], 12)
-		sb.content_margin_left = 16
-		sb.content_margin_right = 16
-		t.set_stylebox(state_name, "Button", sb)
-	t.set_stylebox("focus", "Button", _border_box())
-	t.set_color("font_color", "Button", TEXT)
-	t.set_color("font_hover_color", "Button", Color.WHITE)
-	t.set_color("font_pressed_color", "Button", Color(0.1, 0.06, 0.02))
-	t.set_color("font_hover_pressed_color", "Button", Color(0.1, 0.06, 0.02))
-	t.set_color("font_disabled_color", "Button", Color(0.6, 0.58, 0.7))
-	t.set_color("font_color", "Label", TEXT)
-	t.set_stylebox("normal", "LineEdit", _flat(Color(0.08, 0.06, 0.16), 10))
-	return t
-
-
-func _flat(color: Color, radius: int) -> StyleBoxFlat:
-	var sb := StyleBoxFlat.new()
-	sb.bg_color = color
-	sb.set_corner_radius_all(radius)
-	sb.content_margin_left = 12
-	sb.content_margin_right = 12
-	sb.content_margin_top = 8
-	sb.content_margin_bottom = 8
-	return sb
-
-
-func _border_box() -> StyleBoxFlat:
-	var sb := StyleBoxFlat.new()
-	sb.draw_center = false
-	sb.border_color = Color(1, 1, 1, 0.85)
-	sb.set_border_width_all(2)
-	sb.set_corner_radius_all(12)
-	return sb
-
-
-func _label(text: String, size: int, color: Color = TEXT) -> Label:
-	var l := Label.new()
-	l.text = text
-	l.add_theme_font_size_override("font_size", size)
-	l.add_theme_color_override("font_color", color)
-	l.add_theme_color_override("font_outline_color", Color(0.05, 0.03, 0.1))
-	l.add_theme_constant_override("outline_size", 6)
-	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	return l
-
-
-func _panel(color: Color = PANEL, radius: int = 18, margin: int = 20) -> PanelContainer:
-	var p := PanelContainer.new()
-	var sb := _flat(color, radius)
-	sb.content_margin_left = margin
-	sb.content_margin_right = margin
-	sb.content_margin_top = margin
-	sb.content_margin_bottom = margin
-	sb.border_color = Color(1, 1, 1, 0.08)
-	sb.set_border_width_all(2)
-	p.add_theme_stylebox_override("panel", sb)
-	return p
-
-
-## Etiqueta amarela de título, como "Modos de Jogo" na arte.
-func _title_chip(text: String) -> Control:
-	var p := _panel(Color(0.1, 0.08, 0.2, 0.95), 12, 10)
-	p.add_child(_label(text, 28, YELLOW))
-	p.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
-	return p
-
-
-func _button(text: String, cb: Callable, min_size: Vector2 = Vector2(260, 54)) -> Button:
-	var b := Button.new()
-	b.text = text
-	b.custom_minimum_size = min_size
-	b.alignment = HORIZONTAL_ALIGNMENT_LEFT
-	b.pressed.connect(cb)
-	return b
-
-
-func _primary(b: Button) -> Button:
-	var sb := _flat(ORANGE, 12)
-	sb.content_margin_left = 20
-	sb.shadow_color = Color(0.6, 0.25, 0.0, 0.6)
-	sb.shadow_offset = Vector2(0, 4)
-	sb.shadow_size = 1
-	b.add_theme_stylebox_override("normal", sb)
-	var hv := sb.duplicate() as StyleBoxFlat
-	hv.bg_color = ORANGE.lightened(0.12)
-	b.add_theme_stylebox_override("hover", hv)
-	b.add_theme_color_override("font_color", Color.WHITE)
-	b.add_theme_font_size_override("font_size", 30)
-	return b
-
 
 func toast(text: String) -> void:
 	_toast.text = text
@@ -256,6 +167,33 @@ func toast(text: String) -> void:
 	_toast.modulate.a = 1.0
 	_toast_tween.tween_interval(1.6)
 	_toast_tween.tween_property(_toast, "modulate:a", 0.0, 0.5)
+
+## Pergunta com dois botões. `yes` só roda se a pessoa confirmar.
+func confirm(question: String, yes_text: String, yes: Callable) -> void:
+	var dim := UiKit.overlay(0.7)
+	dim.visible = true
+	_root.add_child(dim)
+	var center := CenterContainer.new()
+	center.set_anchors_preset(Control.PRESET_FULL_RECT)
+	dim.add_child(center)
+	var panel := UiKit.panel()
+	center.add_child(panel)
+	var box := VBoxContainer.new()
+	box.add_theme_constant_override("separation", 20)
+	panel.add_child(box)
+	var q := UiKit.text(question, 24, 480)
+	q.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	box.add_child(q)
+	var row := HBoxContainer.new()
+	row.alignment = BoxContainer.ALIGNMENT_CENTER
+	row.add_theme_constant_override("separation", 16)
+	box.add_child(row)
+	var stay := UiKit.primary(UiKit.button("Continuar jogando", dim.queue_free, Vector2(290, 58)))
+	stay.add_theme_font_size_override("font_size", 24)
+	row.add_child(stay)
+	row.add_child(UiKit.button(yes_text, func() -> void:
+		dim.queue_free()
+		yes.call(), Vector2(170, 58)))
 
 
 func _soon() -> void:
@@ -275,7 +213,7 @@ func _build_lobby() -> Control:
 	root.add_child(left)
 
 	# Card do jogador: coroa, nome, nível e barra de XP
-	var card := _panel(Color(0.1, 0.08, 0.2, 0.85), 14, 12)
+	var card := UiKit.panel(Color(0.1, 0.08, 0.2, 0.85), 14, 12)
 	left.add_child(card)
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 12)
@@ -286,41 +224,42 @@ func _build_lobby() -> Control:
 	var info := VBoxContainer.new()
 	info.add_theme_constant_override("separation", 2)
 	row.add_child(info)
-	_name_label = _label("Jogador", 24)
+	_name_label = UiKit.label("Jogador", 24)
 	info.add_child(_name_label)
 	var lv_row := HBoxContainer.new()
 	info.add_child(lv_row)
-	_level_label = _label("Nv. 1", 16)
+	_level_label = UiKit.label("Nv. 1", 16)
 	lv_row.add_child(_level_label)
 	_xp_bar = ProgressBar.new()
 	_xp_bar.custom_minimum_size = Vector2(150, 12)
 	_xp_bar.show_percentage = false
 	_xp_bar.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	_xp_bar.add_theme_stylebox_override("background", _flat(Color(0.05, 0.04, 0.1), 6))
-	_xp_bar.add_theme_stylebox_override("fill", _flat(Color(0.55, 0.35, 1.0), 6))
+	_xp_bar.add_theme_stylebox_override("background", UiKit.flat(Color(0.05, 0.04, 0.1), 6))
+	_xp_bar.add_theme_stylebox_override("fill", UiKit.flat(Color(0.55, 0.35, 1.0), 6))
 	lv_row.add_child(_xp_bar)
 
 	left.add_child(Control.new()) # espaço
-	var play := _primary(_button("Jogar", _open_modes, Vector2(280, 66)))
+	var play := UiKit.primary(UiKit.button("Jogar", _open_modes, Vector2(280, 66)))
 	left.add_child(play)
-	left.add_child(_button("Personalizar", _open_customize))
-	left.add_child(_button("Loja", _soon))
-	left.add_child(_button("Configurações", func() -> void: _settings.visible = true))
+	left.add_child(UiKit.button("Personalizar", _open_customize))
+	left.add_child(UiKit.button("Cartas", _open_collection))
+	left.add_child(UiKit.button("Loja", _soon))
+	left.add_child(UiKit.button("Configurações", func() -> void: _settings.visible = true))
 	if OS.get_name() != "Web":
-		left.add_child(_button("Sair", func() -> void: get_tree().quit()))
+		left.add_child(UiKit.button("Sair", func() -> void: get_tree().quit()))
 
 	# Banner "Desafie seus amigos!"
-	var banner := _button("  Desafie seus amigos!  ›", func() -> void: toast("Online chega na próxima fase!"), Vector2(300, 70))
+	var banner := UiKit.button("  Desafie seus amigos!  ›", func() -> void: toast("Online chega na próxima fase!"), Vector2(300, 70))
 	banner.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
 	banner.offset_left = 28
 	banner.offset_top = -100
 	banner.offset_bottom = -28
 	banner.offset_right = 340
-	banner.add_theme_stylebox_override("normal", _flat(Color(0.1, 0.08, 0.22, 0.92), 16))
+	banner.add_theme_stylebox_override("normal", UiKit.flat(Color(0.1, 0.08, 0.22, 0.92), 16))
 	root.add_child(banner)
 
 	# Moedas no canto superior direito
-	var coins := _panel(Color(0.1, 0.08, 0.2, 0.85), 24, 10)
+	var coins := UiKit.panel(Color(0.1, 0.08, 0.2, 0.85), 24, 10)
 	coins.set_anchors_preset(Control.PRESET_TOP_RIGHT)
 	coins.offset_left = -220
 	coins.offset_right = -24
@@ -332,15 +271,20 @@ func _build_lobby() -> Control:
 	var coin := _CoinIcon.new()
 	coin.custom_minimum_size = Vector2(30, 30)
 	crow.add_child(coin)
-	_coins_label = _label("0", 24)
+	_coins_label = UiKit.label("0", 24)
 	_coins_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	crow.add_child(_coins_label)
-	crow.add_child(_label("+", 30, YELLOW))
+	crow.add_child(UiKit.label("+", 30, UiKit.YELLOW))
 	return root
 
 
 func _open_modes() -> void:
+	refresh_modes()
 	_modes.visible = true
+
+
+func _open_collection() -> void:
+	_collection.open("Coleção de cartas", "Suba de nível para liberar mais", CardLibrary.all_ids(), profile.level)
 
 
 func _open_customize() -> void:
@@ -348,61 +292,134 @@ func _open_customize() -> void:
 	_custom.visible = true
 
 
-func _overlay() -> Control:
-	var dim := ColorRect.new()
-	dim.color = Color(0.03, 0.02, 0.08, 0.55)
-	dim.set_anchors_preset(Control.PRESET_FULL_RECT)
-	dim.visible = false
-	return dim
-
-
 func _build_modes() -> Control:
-	var dim := _overlay()
+	var dim := UiKit.overlay()
 	var center := CenterContainer.new()
 	center.set_anchors_preset(Control.PRESET_FULL_RECT)
 	dim.add_child(center)
-	var panel := _panel()
+	var panel := UiKit.panel()
 	center.add_child(panel)
 	var box := VBoxContainer.new()
 	box.add_theme_constant_override("separation", 14)
 	panel.add_child(box)
-	box.add_child(_title_chip("Modos de Jogo"))
+	box.add_child(UiKit.title_chip("Modos de Jogo"))
 
+	# Jornada: o modo principal, em destaque
+	var run_row := HBoxContainer.new()
+	run_row.add_theme_constant_override("separation", 12)
+	box.add_child(run_row)
+	_run_button = UiKit.primary(UiKit.button("Jornada", func() -> void: run_requested.emit(false), Vector2(0, 84)))
+	_run_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	run_row.add_child(_run_button)
+	_run_restart = UiKit.button("Começar\noutra", func() -> void: run_requested.emit(true), Vector2(130, 84))
+	_run_restart.alignment = HORIZONTAL_ALIGNMENT_CENTER
+	run_row.add_child(_run_restart)
+	_run_note = UiKit.label("", 17, UiKit.SOFT)
+	box.add_child(_run_note)
+
+	box.add_child(UiKit.label("Partida rápida", 22, UiKit.YELLOW))
 	var cards := HBoxContainer.new()
 	cards.add_theme_constant_override("separation", 12)
 	box.add_child(cards)
 	cards.add_child(_mode_card("trophy", "Clássico", "1v1 contra\num bot", func() -> void: _start("vs_bot")))
 	cards.add_child(_mode_card("duo", "2x2", "Você e um bot\ncontra 2 bots", func() -> void: _start("2v2_bots")))
-	cards.add_child(_mode_card("clock", "Tempo", "Faça o maior\nnúmero de pontos", _soon, true))
-	cards.add_child(_mode_card("target", "Desafio", "Complete objetivos\nespeciais", _soon, true))
+	cards.add_child(_mode_card("pass", "Lado a lado", "2 jogadores no\nmesmo aparelho", func() -> void: _start("local_2p")))
+	cards.add_child(_mode_card("clock", "Tempo", "", _soon, true))
+	cards.add_child(_mode_card("target", "Desafio", "", _soon, true))
+
+	var map_row := HBoxContainer.new()
+	map_row.add_theme_constant_override("separation", 8)
+	box.add_child(map_row)
+	map_row.add_child(_row_title("Mapa"))
+	for m: Dictionary in MapCatalog.MAPS:
+		var b := Button.new()
+		b.toggle_mode = true
+		b.custom_minimum_size = Vector2(186, 58)
+		b.add_theme_font_size_override("font_size", 18)
+		b.pressed.connect(_on_map_pressed.bind(String(m["id"])))
+		map_row.add_child(b)
+		_map_buttons.append(b)
 
 	var diff_row := HBoxContainer.new()
 	diff_row.add_theme_constant_override("separation", 8)
 	box.add_child(diff_row)
-	diff_row.add_child(_label("Bots:", 22))
+	diff_row.add_child(_row_title("Bots"))
 	for d: int in 3:
 		var b := Button.new()
 		b.text = BotPlayer.difficulty_name(d)
 		b.toggle_mode = true
-		b.custom_minimum_size = Vector2(120, 46)
+		b.custom_minimum_size = Vector2(110, 50)
 		b.pressed.connect(_set_difficulty.bind(d))
 		diff_row.add_child(b)
 		_difficulty_buttons.append(b)
 	_set_difficulty(_difficulty)
-
-	var bottom := HBoxContainer.new()
-	bottom.add_theme_constant_override("separation", 12)
-	box.add_child(bottom)
-	bottom.add_child(_button("2 jogadores no mesmo aparelho", func() -> void: _start("local_2p"), Vector2(380, 50)))
-	var back := _button("Voltar", func() -> void: dim.visible = false, Vector2(140, 50))
+	_cards_toggle = Button.new()
+	_cards_toggle.toggle_mode = true
+	_cards_toggle.custom_minimum_size = Vector2(190, 50)
+	_cards_toggle.pressed.connect(func() -> void:
+		profile.cards_on = _cards_toggle.button_pressed
+		profile.save()
+		refresh_modes())
+	diff_row.add_child(_cards_toggle)
+	var gap := Control.new()
+	gap.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	diff_row.add_child(gap)
+	var back := UiKit.button("Voltar", func() -> void: dim.visible = false, Vector2(140, 50))
 	back.alignment = HORIZONTAL_ALIGNMENT_CENTER
-	bottom.add_child(back)
+	diff_row.add_child(back)
 	return dim
+
+
+func _row_title(text: String) -> Label:
+	var l := UiKit.label(text, 22)
+	l.custom_minimum_size.x = 70
+	return l
+
+
+## Atualiza jornada salva, mapas liberados e o botão de cartas.
+func refresh_modes() -> void:
+	if profile == null:
+		return
+	var saved := RunState.load_saved()
+	var has_run: bool = saved != null and not saved.is_over()
+	_run_button.text = "Continuar jornada" if has_run else "Jornada"
+	_run_restart.visible = has_run
+	if has_run:
+		_run_note.text = "Ato %d, partida %d de %d  •  %d vidas  •  %d fichas" % [saved.act() + 1, saved.stage + 1, saved.total_stages(), saved.lives, saved.chips]
+	else:
+		_run_note.text = "Vença 9 partidas curtas em 3 lugares, ganhe cartas e derrote os chefes"
+	for i: int in _map_buttons.size():
+		var m: Dictionary = MapCatalog.MAPS[i]
+		var open: bool = profile.has_map(m["id"])
+		_map_buttons[i].text = m["name"] if open else "%s\nNv. %d ou %d moedas" % [m["name"], m["level"], m["price"]]
+		_map_buttons[i].add_theme_font_size_override("font_size", 19 if open else 15)
+		_map_buttons[i].modulate = Color.WHITE if open else Color(0.75, 0.72, 0.82)
+		_map_buttons[i].set_pressed_no_signal(profile.map == m["id"])
+	_cards_toggle.set_pressed_no_signal(profile.cards_on)
+	_cards_toggle.text = "Com cartas" if profile.cards_on else "Sem cartas"
+
+
+func _on_map_pressed(id: String) -> void:
+	if not profile.has_map(id):
+		if profile.buy_map(id):
+			toast("%s é seu!" % MapCatalog.get_map(id)["name"])
+			if audio:
+				audio.play("chips", 0.8)
+		else:
+			var m: Dictionary = MapCatalog.get_map(id)
+			toast("Libera no nível %d ou por %d moedas (você tem %d)" % [m["level"], m["price"], profile.coins])
+			refresh_modes()
+			return
+	profile.map = id
+	profile.save()
+	refresh_profile()
+	refresh_modes()
+	map_changed.emit()
 
 
 func _mode_card(icon: String, title: String, desc: String, cb: Callable, soon: bool = false) -> Control:
 	var b := Button.new()
-	b.custom_minimum_size = Vector2(170, 200)
+	b.custom_minimum_size = Vector2(158, 164)
 	b.pressed.connect(cb)
 	var box := VBoxContainer.new()
 	box.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -411,14 +428,14 @@ func _mode_card(icon: String, title: String, desc: String, cb: Callable, soon: b
 	b.add_child(box)
 	var ic := _ModeIcon.new()
 	ic.kind = icon
-	ic.custom_minimum_size = Vector2(70, 70)
+	ic.custom_minimum_size = Vector2(56, 56)
 	ic.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	ic.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	box.add_child(ic)
-	var t := _label(title, 26)
+	var t := UiKit.label(title, 22)
 	t.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	box.add_child(t)
-	var d := _label(desc if not soon else "Em breve", 15, Color(0.85, 0.82, 0.9))
+	var d := UiKit.label(desc if not soon else "Em breve", 15, Color(0.85, 0.82, 0.9))
 	d.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	box.add_child(d)
 	if soon:
@@ -438,21 +455,21 @@ func _set_difficulty(d: int) -> void:
 
 
 func _build_customize() -> Control:
-	var dim := _overlay()
+	var dim := UiKit.overlay()
 	var center := CenterContainer.new()
 	center.set_anchors_preset(Control.PRESET_FULL_RECT)
 	dim.add_child(center)
-	var panel := _panel()
+	var panel := UiKit.panel()
 	center.add_child(panel)
 	var box := VBoxContainer.new()
 	box.add_theme_constant_override("separation", 14)
 	panel.add_child(box)
-	box.add_child(_title_chip("Personagens"))
+	box.add_child(UiKit.title_chip("Personagens"))
 
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 20)
 	box.add_child(row)
-	var big := _panel(Color(0.1, 0.08, 0.2, 0.9), 14, 6)
+	var big := UiKit.panel(Color(0.1, 0.08, 0.2, 0.9), 14, 6)
 	row.add_child(big)
 	_custom_portrait = Portrait.new(260, true)
 	big.add_child(_custom_portrait)
@@ -460,7 +477,7 @@ func _build_customize() -> Control:
 	var right := VBoxContainer.new()
 	right.add_theme_constant_override("separation", 10)
 	row.add_child(right)
-	right.add_child(_label("Personagem", 20, YELLOW))
+	right.add_child(UiKit.label("Personagem", 20, UiKit.YELLOW))
 	var grid := GridContainer.new()
 	grid.columns = 5
 	grid.add_theme_constant_override("h_separation", 8)
@@ -481,7 +498,7 @@ func _build_customize() -> Control:
 		grid.add_child(b)
 		_char_buttons.append(b)
 
-	right.add_child(_label("Nome", 20, YELLOW))
+	right.add_child(UiKit.label("Nome", 20, UiKit.YELLOW))
 	var name_edit := LineEdit.new()
 	name_edit.max_length = 16
 	name_edit.custom_minimum_size = Vector2(300, 46)
@@ -495,8 +512,8 @@ func _build_customize() -> Control:
 	tabs.add_theme_constant_override("separation", 8)
 	box.add_child(tabs)
 	for t: String in ["Roupas", "Acessórios", "Mesas e tacos", "Ambientes"]:
-		tabs.add_child(_button(t + " (em breve)", _soon, Vector2(150, 44)))
-	var done := _primary(_button("Pronto", func() -> void: dim.visible = false, Vector2(180, 54)))
+		tabs.add_child(UiKit.button(t + " (em breve)", _soon, Vector2(150, 44)))
+	var done := UiKit.primary(UiKit.button("Pronto", func() -> void: dim.visible = false, Vector2(180, 54)))
 	done.size_flags_horizontal = Control.SIZE_SHRINK_END
 	done.add_theme_font_size_override("font_size", 24)
 	box.add_child(done)
@@ -538,6 +555,16 @@ func _build_game() -> Control:
 	root.set_anchors_preset(Control.PRESET_FULL_RECT)
 	root.mouse_filter = Control.MOUSE_FILTER_IGNORE
 
+	# Carta "Fechou um Olho": pálpebra por cima da mesa e por baixo dos botões
+	_one_eye = ColorRect.new()
+	_one_eye.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_one_eye.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var eye_mat := ShaderMaterial.new()
+	eye_mat.shader = preload("res://game/shaders/one_eye.gdshader")
+	_one_eye.material = eye_mat
+	_one_eye.visible = false
+	root.add_child(_one_eye)
+
 	# Placar no topo: [retrato A][pontos A] vs [pontos B][retrato B] e o tempo
 	var top := VBoxContainer.new()
 	top.set_anchors_preset(Control.PRESET_CENTER_TOP)
@@ -552,14 +579,14 @@ func _build_game() -> Control:
 	board.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	top.add_child(board)
 	for side: int in 2:
-		var frame := _panel(Color(0.1, 0.08, 0.2, 0.9), 12, 6)
+		var frame := UiKit.panel(Color(0.1, 0.08, 0.2, 0.9), 12, 6)
 		frame.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		var inner := HBoxContainer.new()
 		inner.add_theme_constant_override("separation", 10)
 		inner.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		frame.add_child(inner)
 		var portrait := Portrait.new(64)
-		var score := _label("0", 36)
+		var score := UiKit.label("0", 36)
 		score.custom_minimum_size = Vector2(44, 0)
 		score.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		if side == 0:
@@ -573,44 +600,39 @@ func _build_game() -> Control:
 		_side_frames.append(frame)
 		board.add_child(frame)
 		if side == 0:
-			board.add_child(_label("vs", 30))
+			board.add_child(UiKit.label("vs", 30))
 	var names := HBoxContainer.new()
 	names.alignment = BoxContainer.ALIGNMENT_CENTER
 	names.add_theme_constant_override("separation", 120)
 	names.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	top.add_child(names)
 	for side: int in 2:
-		var n := _label("", 16)
+		var n := UiKit.label("", 16)
 		_side_names.append(n)
 		names.add_child(n)
-	var timer_box := _panel(Color(0.1, 0.08, 0.2, 0.85), 14, 6)
+	var timer_box := UiKit.panel(Color(0.1, 0.08, 0.2, 0.85), 14, 6)
 	timer_box.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	timer_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_timer_label = _label("00:00", 22)
+	_timer_label = UiKit.label("00:00", 22)
 	timer_box.add_child(_timer_label)
 	top.add_child(timer_box)
-	_turn_label = _label("", 22, YELLOW)
+	_turn_label = UiKit.label("", 22, UiKit.YELLOW)
 	_turn_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	top.add_child(_turn_label)
-	_groups_label = _label("", 16)
+	_groups_label = UiKit.label("", 16)
 	_groups_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	top.add_child(_groups_label)
 
 	# Mensagem
-	_message_label = _label("", 28, YELLOW)
-	_message_label.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
+	_message_label = UiKit.label("", 28, UiKit.YELLOW)
+	_message_label.set_anchors_preset(Control.PRESET_CENTER_TOP)
 	_message_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_message_label.grow_horizontal = Control.GROW_DIRECTION_BOTH
-	_message_label.offset_top = -120
-	_message_label.offset_bottom = -80
+	_message_label.offset_top = 232
 	root.add_child(_message_label)
 
-	_help_label = _label("", 16, Color(0.9, 0.88, 0.95))
-	_help_label.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
-	_help_label.offset_left = 24
-	_help_label.offset_top = -44
-	_help_label.offset_bottom = -16
-	_help_label.offset_right = 900
+	_help_label = UiKit.text("", 15, 340, Color(0.9, 0.88, 0.95))
+	_help_label.position = Vector2(24, 20)
 	root.add_child(_help_label)
 
 	# Barra de força na direita
@@ -632,7 +654,7 @@ func _build_game() -> Control:
 	spin_box.offset_bottom = -54
 	spin_box.offset_right = 150
 	spin_box.alignment = BoxContainer.ALIGNMENT_END
-	var spin_title := _label("Efeito", 18, YELLOW)
+	var spin_title := UiKit.label("Efeito", 18, UiKit.YELLOW)
 	spin_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	spin_box.add_child(spin_title)
 	_spin_picker = SpinPicker.new()
@@ -662,8 +684,9 @@ func _build_game() -> Control:
 	buttons.add_theme_constant_override("separation", 14)
 	root.add_child(buttons)
 	var cards := IconButton.new("cue", 68)
-	cards.tooltip_text = "Cartas (em breve)"
-	cards.pressed.connect(func() -> void: toast("Cartas chegam na próxima versão!"))
+	cards.tooltip_text = "Mostrar ou esconder as cartas"
+	cards.pressed.connect(func() -> void: _hand.toggle_open())
+	_cards_button = cards
 	buttons.add_child(cards)
 	var view := IconButton.new("crosshair", 68)
 	_view_button = view
@@ -674,23 +697,28 @@ func _build_game() -> Control:
 	chat.tooltip_text = "Chat (em breve)"
 	chat.pressed.connect(_soon)
 	buttons.add_child(chat)
+
+	_hand = HandView.new()
+	_hand.play_requested.connect(func(i: int) -> void: card_play_requested.emit(i))
+	root.add_child(_hand)
 	return root
 
 
 func _build_game_over() -> Control:
-	var dim := _overlay()
+	var dim := UiKit.overlay()
 	var center := CenterContainer.new()
 	center.set_anchors_preset(Control.PRESET_FULL_RECT)
 	dim.add_child(center)
-	var panel := _panel()
+	var panel := UiKit.panel()
 	center.add_child(panel)
 	var box := VBoxContainer.new()
 	box.add_theme_constant_override("separation", 16)
 	panel.add_child(box)
-	_game_over_label = _label("", 34)
+	_game_over_label = UiKit.label("", 34)
 	_game_over_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	box.add_child(_game_over_label)
-	var back := _primary(_button("Voltar ao lobby", func() -> void: menu_requested.emit(), Vector2(300, 60)))
+	var back := UiKit.primary(UiKit.button("Voltar ao lobby", func() -> void: game_over_closed.emit(), Vector2(300, 60)))
+	_game_over_button = back
 	back.alignment = HORIZONTAL_ALIGNMENT_CENTER
 	box.add_child(back)
 	return dim
@@ -699,6 +727,7 @@ func _build_game_over() -> Control:
 # --- API usada pelo main.gd ------------------------------------------------------
 
 func show_menu() -> void:
+	run_screen.visible = false
 	refresh_profile()
 	_lobby.visible = true
 	_game.visible = false
@@ -707,6 +736,8 @@ func show_menu() -> void:
 
 
 func show_game() -> void:
+	run_screen.visible = false
+	_hand.clear_banner()
 	_lobby.visible = false
 	_modes.visible = false
 	_custom.visible = false
@@ -715,7 +746,9 @@ func show_game() -> void:
 	set_message("")
 
 
-func show_game_over(text: String) -> void:
+func show_game_over(text: String, button_text: String = "Voltar ao lobby") -> void:
+	_hand.clear_banner()
+	_game_over_button.text = button_text
 	_game_over_label.text = text
 	_game_over.visible = true
 
@@ -729,7 +762,7 @@ func set_sides(looks: Array, names: Array) -> void:
 func set_active_side(side: int) -> void:
 	for i: int in 2:
 		var sb := (_side_frames[i].get_theme_stylebox("panel") as StyleBoxFlat).duplicate() as StyleBoxFlat
-		sb.border_color = ORANGE if i == side else Color(1, 1, 1, 0.08)
+		sb.border_color = UiKit.ORANGE if i == side else Color(1, 1, 1, 0.08)
 		sb.set_border_width_all(4 if i == side else 2)
 		_side_frames[i].add_theme_stylebox_override("panel", sb)
 
@@ -775,6 +808,61 @@ func set_spin_visible(v: bool, reset: bool = false) -> void:
 	_spin_box.visible = v
 	if reset:
 		_spin_picker.spin = Vector2.ZERO
+
+## Telas da jornada: some com o lobby e com a partida.
+func show_run(run: RunState, summary: String = "") -> void:
+	_lobby.visible = false
+	_modes.visible = false
+	_custom.visible = false
+	_game.visible = false
+	_game_over.visible = false
+	run_screen.summary = summary
+	run_screen.open(run)
+
+
+# --- cartas na partida ---------------------------------------------------------------
+
+func set_cards_enabled(v: bool) -> void:
+	_hand.visible = v
+	_cards_button.visible = v
+
+
+func set_hand(ids: Array[String], chalk: int, max_chalk: int, reasons: Array[String]) -> void:
+	_hand.set_hand(ids, chalk, max_chalk, reasons)
+
+
+func set_hand_visible(v: bool) -> void:
+	_hand.set_hand_visible(v)
+
+
+func set_effects(list: Array[Dictionary]) -> void:
+	_hand.set_effects(list)
+
+
+func announce_cards(who: String, ids: Array[String]) -> void:
+	_hand.announce(who, ids)
+
+
+## Nome embaixo do retrato (com quantas cartas e giz a pessoa tem).
+func set_side_name(side: int, text: String) -> void:
+	_side_names[side].text = text
+
+
+## Fecha ou abre um olho. `side`: 1 = direito, -1 = esquerdo.
+func set_one_eye(v: bool, side: float = 1.0) -> void:
+	var mat := _one_eye.material as ShaderMaterial
+	var from: float = float(mat.get_shader_parameter("closed")) if _one_eye.visible else 0.0
+	if v == (from > 0.5):
+		return
+	if _one_eye_tween:
+		_one_eye_tween.kill()
+	_one_eye.visible = true
+	if v:
+		mat.set_shader_parameter("side", side)
+	_one_eye_tween = create_tween()
+	_one_eye_tween.tween_method(func(x: float) -> void: mat.set_shader_parameter("closed", x), from, 1.0 if v else 0.0, 0.35).set_ease(Tween.EASE_IN_OUT).set_trans(Tween.TRANS_CUBIC)
+	if not v:
+		_one_eye_tween.tween_callback(_one_eye.hide)
 
 
 # --- ícones desenhados ------------------------------------------------------------
@@ -822,6 +910,10 @@ class _ModeIcon extends Control:
 				draw_arc(c, s.x * 0.38, 0, TAU, 32, white, 5, true)
 				draw_line(c, c + Vector2(0, -s.y * 0.25), white, 5)
 				draw_line(c, c + Vector2(s.x * 0.18, 0), white, 5)
+			"pass":
+				for dx: float in [-0.22, 0.22]:
+					draw_line(Vector2(c.x + s.x * dx * 1.6, s.y * 0.85), Vector2(c.x - s.x * dx * 1.2, s.y * 0.15), gold if dx > 0.0 else white, 6, true)
+				draw_circle(Vector2(c.x, s.y * 0.86), s.x * 0.11, white)
 			"target":
 				draw_arc(c, s.x * 0.4, 0, TAU, 32, white, 5, true)
 				draw_arc(c, s.x * 0.26, 0, TAU, 32, white, 5, true)

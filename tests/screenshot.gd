@@ -92,7 +92,7 @@ func _go() -> void:
 	(_main.get("state") as MatchState).is_break = false
 	await _wait(0.6)
 	await _save("match_hand")
-	_hud.get("_hand").call("_on_card_pressed", 1)
+	_hud.get("_hand").set("_selected", 1)
 	await _wait(0.4)
 	await _save("match_card_info")
 	_hud.call("set_paused", true)
@@ -144,6 +144,28 @@ func _go() -> void:
 	_hud.call("announce_cards", "Rubi Neon usou", shown)
 	await _wait(0.9)
 	await _save("announce")
+
+	# Meio de jogo: grupos definidos, vez do bot com tempo para atrapalhar e a escolha da caçapa
+	var m: MatchState = _main.get("state")
+	m.side_groups = [MatchState.Group.STRIPES, MatchState.Group.SOLIDS]
+	for id: int in [2, 5, 9, 12, 14]:
+		m.ball(id).pocketed = true
+	m.is_break = false
+	m.turn_index = 1
+	m.turn_started = false
+	m.modifiers.clear()
+	var attacks: Array[String] = ["blocked_pocket", "long_aim", "shaky_hand"]
+	_main.get("_table").sync_balls(m.balls)
+	_main.call("_begin_turn")
+	_give(attacks)
+	await _wait(1.2)
+	await _save("react")
+	_main.call("_on_card_play", 0)
+	await _wait(1.4)
+	await _save("pick_pocket")
+	_main.call("_on_pocket_picked", 2)
+	await _wait(1.0)
+	await _save("react_played")
 
 	# Ganhar carta de verdade: bola 1 na boca da caçapa, tacada reta
 	_main.call("_back_to_menu")

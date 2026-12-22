@@ -1,31 +1,51 @@
 class_name HandView
 extends Control
-## A mão de cartas durante a partida: cartas embaixo no centro, giz ao lado,
-## painel com a explicação da carta escolhida, efeitos ativos e o anúncio
-## "Fulano usou...". Um toque escolhe a carta, outro (ou o botão Usar) joga.
-## Só mostra e emite sinais; não conhece as regras.
+## A mão de cartas durante a partida, em leque embaixo no centro. Só mostra e emite
+## sinais; não conhece as regras.
+##
+##  - Mouse: passar por cima levanta a carta, abre espaço entre as vizinhas e mostra o
+##    balão com a explicação. Tirou o mouse, o balão some. Um clique joga a carta.
+##  - Toque: o primeiro toque levanta a carta e mostra o balão (dá para deslizar o dedo
+##    pelas cartas); outro toque nela joga. Tocar fora fecha.
+##  - Teclado: 1 a 5 funcionam como o toque; C esconde ou mostra a mão.
+##
+## Também cuida do giz, dos efeitos ativos, do tempo para reagir e do anúncio "Fulano usou...".
 
 signal play_requested(index: int)
 
-const CARD_W: float = 98.0
-const PEEK: float = 4.0 # quanto a carta fica escondida embaixo da tela
+const CARD_W: float = 124.0 # tamanho de verdade da carta; na mão ela aparece menor
+const CARD_H: float = CARD_W * 1.3
+const REST: float = 0.76
+const RAISED: float = 1.14
+const STEP: float = CARD_W * REST + 7.0
+const PUSH: float = 30.0 # quanto as vizinhas se afastam da carta levantada
+const SIDE_GAP: float = 38.0 # folga para as vizinhas não passarem por cima do giz
+const LOW: float = 52.0 # quanto a mão desce quando não há nada para jogar
+const FOLLOW: float = 15.0 # velocidade com que as cartas vão para o lugar
 
 var _cards_root: Control
-var _chalk: _ChalkMeter
-var _info: PanelContainer
-var _info_title: Label
-var _info_tag: Label
-var _info_desc: Label
-var _use: Button
-var _hint: Label
+var _zone: _Zone
+var _chalk: ChalkTray
+var _balloon: CardBalloon
+var _handle: Button
+var _hint: PanelContainer
+var _hint_label: Label
+var _react: _ReactBar
 var _effects: VBoxContainer
 var _banner: Control
 var _banner_tween: Tween
 var _views: Array[CardView] = []
 var _ids: Array[String] = []
 var _reasons: Array[String] = []
-var _selected: int = -1
+var _hover: int = -1 # carta levantada agora
+var _selected: int = -1 # escolhida por toque ou teclado
+var _touch: bool = false
+var _press: int = -1
+var _tap_plays: bool = false
+var _free_drag: bool = false # arraste que começou fora das cartas (a mira): não é com a mão
 var _open: bool = true
+var _shown: bool = true
+var _low: float = 0.0
 
 
 func _init() -> void:
@@ -34,168 +54,318 @@ func _init() -> void:
 
 
 func _ready() -> void:
+	_hint = UiKit.panel(UiKit.PANEL_DARK, 14, 7)
+	_hint.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
+	_hint.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	_hint.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	_hint.offset_top = -CARD_H * REST - 24.0
+	_hint.offset_bottom = _hint.offset_top
+	_hint.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(_hint)
+	var hint_row := HBoxContainer.new()
+	hint_row.add_theme_constant_override("separation", 8)
+	hint_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_hint.add_child(hint_row)
+	var hint_icon := GameIcon.new("cards", UiKit.YELLOW)
+	hint_icon.custom_minimum_size = Vector2(20, 20)
+	hint_row.add_child(hint_icon)
+	_hint_label = UiKit.label("", 15)
+	hint_row.add_child(_hint_label)
+
+	_react = _ReactBar.new()
+	add_child(_react)
+	_chalk = ChalkTray.new()
+	add_child(_chalk)
+
+	_handle = UiKit.paint(UiKit.button("", toggle_open, Vector2(126, 48)), UiKit.PANEL_LIGHT)
+	_handle.focus_mode = Control.FOCUS_NONE
+	_handle.add_theme_constant_override("icon_max_width", 26)
+	_handle.add_theme_font_size_override("font_size", 16)
+	_handle.tooltip_text = "Esconder ou mostrar as cartas (C)"
+	for s: String in ["normal", "hover", "pressed"]:
+		var sb := _handle.get_theme_stylebox(s) as StyleBoxFlat
+		sb.content_margin_left = 8
+		sb.content_margin_right = 10
+	add_child(_handle)
+
 	_cards_root = Control.new()
 	_cards_root.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
 	_cards_root.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_cards_root)
-
-	_chalk = _ChalkMeter.new()
-	_chalk.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
-	add_child(_chalk)
-
-	_info = UiKit.panel(UiKit.PANEL_DARK, 16, 14)
-	_info.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
-	_info.grow_horizontal = Control.GROW_DIRECTION_BOTH
-	_info.grow_vertical = Control.GROW_DIRECTION_BEGIN
-	_info.offset_bottom = -178
-	_info.offset_top = -178
-	add_child(_info)
-	var row := HBoxContainer.new()
-	row.add_theme_constant_override("separation", 18)
-	_info.add_child(row)
-	var texts := VBoxContainer.new()
-	texts.add_theme_constant_override("separation", 2)
-	row.add_child(texts)
-	_info_title = UiKit.label("", 24, UiKit.YELLOW)
-	texts.add_child(_info_title)
-	_info_tag = UiKit.label("", 15, UiKit.SOFT)
-	texts.add_child(_info_tag)
-	_info_desc = UiKit.text("", 19, 380)
-	texts.add_child(_info_desc)
-	_use = UiKit.primary(UiKit.button("Usar", _play_selected, Vector2(120, 60)))
-	_use.alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_use.add_theme_font_size_override("font_size", 24)
-	_use.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	row.add_child(_use)
-	_info.visible = false
-
-	# Regra sempre à vista: como se ganha carta
-	_hint = UiKit.label("", 16, UiKit.YELLOW)
-	_hint.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
-	_hint.grow_horizontal = Control.GROW_DIRECTION_BOTH
-	_hint.offset_top = -168
-	_hint.offset_bottom = -146
-	add_child(_hint)
+	_zone = _Zone.new(self)
+	add_child(_zone)
+	_balloon = CardBalloon.new()
+	_balloon.z_index = 30
+	add_child(_balloon)
 
 	_effects = VBoxContainer.new()
-	_effects.position = Vector2(24, 124)
+	_effects.position = Vector2(24, 128)
 	_effects.add_theme_constant_override("separation", 6)
 	_effects.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_effects)
+	resized.connect(_layout)
+	_layout()
 
 
 func _unhandled_key_input(event: InputEvent) -> void:
-	if not is_visible_in_tree() or get_tree().paused or not event.is_pressed() or event.is_echo():
+	if not is_visible_in_tree() or not _shown or get_tree().paused or not event.is_pressed() or event.is_echo():
 		return
 	var key: int = (event as InputEventKey).keycode
 	if key >= KEY_1 and key <= KEY_5 and key - KEY_1 < _views.size():
-		_on_card_pressed(key - KEY_1)
+		if not _open:
+			set_open(true)
+		_tap(key - KEY_1)
+		get_viewport().set_input_as_handled()
+	elif key == KEY_C:
+		toggle_open()
 		get_viewport().set_input_as_handled()
 
+
+## Só observa: sabe se é toque ou mouse, onde o arraste começou e fecha o balão ao tocar fora.
+func _input(event: InputEvent) -> void:
+	if not (event is InputEventMouse) or not is_visible_in_tree():
+		return
+	_touch = event.device == InputEvent.DEVICE_ID_EMULATION
+	if event is InputEventMouseMotion and not _touch and (event as InputEventMouseMotion).relative != Vector2.ZERO:
+		_selected = -1
+	var mb := event as InputEventMouseButton
+	if mb == null or mb.button_index != MOUSE_BUTTON_LEFT:
+		return
+	if mb.pressed:
+		_free_drag = hit((make_input_local(mb) as InputEventMouseButton).position) < 0
+		if _free_drag:
+			_selected = -1
+	else:
+		set_deferred("_free_drag", false)
+
+
+# --- a mão ------------------------------------------------------------------------
 
 ## Mostra a mão. `reasons[i]` diz por que a carta não pode ser usada ("" = pode).
 func set_hand(ids: Array[String], chalk: int, max_chalk: int, reasons: Array[String]) -> void:
 	_reasons = reasons.duplicate()
 	_chalk.set_value(chalk, max_chalk)
-	_hint.text = "Mão cheia: use uma carta para poder ganhar outra" if ids.size() >= CardSystem.MAX_HAND else "Encaçape uma bola sua, sem falta, e ganhe 1 carta"
-	if ids != _ids or _views.size() != ids.size():
-		var old: int = _ids.size()
-		_ids = ids.duplicate()
-		UiKit.clear(_cards_root)
-		_views.clear()
-		for i: int in ids.size():
-			var v := CardView.new(ids[i], CARD_W, false)
-			v.focus_mode = Control.FOCUS_NONE
-			v.pressed.connect(_on_card_pressed.bind(i))
-			_cards_root.add_child(v)
-			_views.append(v)
-			if i >= old:
-				v.position = Vector2(400, 40) # carta nova entra voando da direita
-			else:
-				v.position = _slot(i)
-	_select(-1)
+	if ids != _ids:
+		_match_views(ids)
+	_layout()
+
+
+## Aproveita as cartas que continuam na mão, para elas deslizarem até o lugar novo.
+func _match_views(ids: Array[String]) -> void:
+	var old: Array[CardView] = _views.duplicate()
+	var now: Array[CardView] = []
+	var arriving: int = 0
+	for id: String in ids:
+		var view: CardView = null
+		for v: CardView in old:
+			if v.card.id == id:
+				view = v
+				break
+		if view != null:
+			old.erase(view)
+		else:
+			view = CardView.new(id, CARD_W, false)
+			view.focus_mode = Control.FOCUS_NONE
+			view.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			_cards_root.add_child(view)
+			view.add_theme_stylebox_override("normal", view.get_theme_stylebox("hover"))
+			view.pivot_offset = Vector2(CARD_W * 0.5, CARD_H)
+			view.position = Vector2(480 + arriving * 90, -40) - view.pivot_offset # entra voando da direita
+			view.scale = Vector2.ONE * 0.5
+			arriving += 1
+		now.append(view)
+	for v: CardView in old:
+		if old.size() == 1:
+			_fly_away(v)
+		else:
+			v.queue_free()
+	_views = now
+	_ids = ids.duplicate()
+	_selected = -1
+	_hover = -1
+	_press = -1
+
+
+## Carta que saiu da mão: sobe, cresce e some.
+func _fly_away(v: CardView) -> void:
+	v.z_index = 20
+	v.modulate = Color.WHITE
+	var tw := v.create_tween().set_parallel()
+	tw.tween_property(v, "position", Vector2(-v.pivot_offset.x, -470.0), 0.42).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_CUBIC)
+	tw.tween_property(v, "scale", Vector2.ONE * 1.25, 0.42).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_BACK)
+	tw.tween_property(v, "rotation", 0.0, 0.2)
+	tw.tween_property(v, "modulate:a", 0.0, 0.25).set_delay(0.3)
+	tw.chain().tween_callback(v.queue_free)
 
 
 func set_open(v: bool) -> void:
 	_open = v
-	_select(-1)
+	_selected = -1
+	_layout()
 
 
 func toggle_open() -> void:
 	set_open(not _open)
 
 
-func _slot(i: int) -> Vector2:
-	var step: float = CARD_W + 10.0
-	var h: float = CARD_W * 1.3
-	var x: float = (i - _views.size() * 0.5) * step + 5.0
-	var y: float = -h + PEEK
-	if i == _selected:
-		y = -h - 26.0
-	elif not _open:
-		y = 10.0
-	return Vector2(x, y)
+## Coisas em volta da mão: giz à esquerda, "Esconder" à direita.
+func _layout() -> void:
+	var half: float = _views.size() * STEP * 0.5
+	_chalk.visible = _shown and _open
+	_chalk.position = Vector2(size.x * 0.5 - half - _chalk.size.x - SIDE_GAP, size.y - _chalk.size.y - 12.0)
+	_react.position = Vector2((size.x - _react.size.x) * 0.5, size.y - CARD_H * REST - 78.0)
+	_handle.visible = _shown and not _views.is_empty()
+	_handle.text = "Esconder" if _open else "Mostrar cartas (%d)" % _views.size()
+	_handle.icon = GameIcon.texture("down" if _open else "up")
+	_handle.reset_size()
+	_handle.position = Vector2(size.x * 0.5 + (half + SIDE_GAP if _open else -_handle.size.x * 0.5), size.y - _handle.size.y - 12.0)
+	_hint_label.text = "Mão cheia: use uma carta para poder ganhar outra" if _views.size() >= CardSystem.MAX_HAND else "Encaçape uma bola sua, sem falta, e ganhe 1 carta"
 
 
-func _select(i: int) -> void:
-	_selected = i if i >= 0 and i < _views.size() else -1
-	for k: int in _views.size():
-		var usable: bool = _reasons[k] == ""
-		_views[k].modulate = Color.WHITE if usable or k == _selected else Color(0.55, 0.52, 0.62)
-		_views[k].z_index = 1 if k == _selected else 0
-		var tw := _views[k].create_tween()
-		tw.tween_property(_views[k], "position", _slot(k), 0.18).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_BACK)
-	_chalk.offset_left = -_views.size() * 0.5 * (CARD_W + 10.0) - 92.0
-	_chalk.offset_top = -104.0
-	_chalk.visible = _open
-	_info.visible = _selected >= 0
-	_hint.visible = _open and _selected < 0
-	if _selected >= 0:
-		var c: CardData = _views[_selected].card
-		_info_title.text = c.title
-		_info_tag.text = "%s • custa %d de giz" % [c.target_name(), c.cost]
-		_info_desc.text = c.description
-		_use.disabled = _reasons[_selected] != ""
-		_use.text = "Usar" if _reasons[_selected] == "" else "Não dá"
-		if _reasons[_selected] != "":
-			_info_tag.text = _reasons[_selected]
+## Carta embaixo do ponto (coordenadas desta tela), ou -1. Usa o lugar de repouso das
+## cartas, que não muda: assim a carta não foge do mouse enquanto as outras se mexem.
+func hit(p: Vector2) -> int:
+	if not _shown or not _open or _views.is_empty():
+		return -1
+	var i: int = floori((p.x - size.x * 0.5) / STEP + _views.size() * 0.5)
+	if i < 0 or i >= _views.size():
+		return -1
+	var top: float = CARD_H * RAISED + 14.0 if i == _hover else CARD_H * REST - _low
+	return i if p.y >= size.y - top and p.y <= size.y else -1
 
 
-func _on_card_pressed(i: int) -> void:
-	if i == _selected and _reasons[i] == "":
-		_play_selected()
+func _process(delta: float) -> void:
+	if not is_visible_in_tree():
+		return
+	var over: int = -1
+	if not _touch and not _free_drag:
+		over = hit(get_local_mouse_position())
+	_hover = over if over >= 0 else _selected
+	if _hover >= _views.size() or not _shown or not _open:
+		_hover = -1
+	var playable: bool = _reasons.has("")
+	var k: float = 1.0 - exp(-delta * FOLLOW)
+	_low = lerpf(_low, 0.0 if playable or _hover >= 0 else LOW, k)
+	var middle: float = (_views.size() - 1) * 0.5
+	for i: int in _views.size():
+		var v: CardView = _views[i]
+		var mid: float = i - middle
+		var at := Vector2(mid * STEP, mid * mid * 1.6 - 5.0 + _low)
+		var zoom: float = REST
+		var tilt: float = deg_to_rad(mid * 2.0)
+		var tone := Color.WHITE if _reasons[i] == "" else Color(0.5, 0.48, 0.58)
+		if i == _hover:
+			at.y = -8.0
+			zoom = RAISED
+			tilt = 0.0
+			if _reasons[i] != "":
+				tone = Color(0.8, 0.78, 0.85)
+		elif _hover >= 0:
+			at.x += PUSH / float(i - _hover)
+		if not _shown or not _open:
+			at.y = CARD_H + 30.0
+		v.position = v.position.lerp(at - v.pivot_offset, k)
+		v.scale = v.scale.lerp(Vector2.ONE * zoom, k)
+		v.rotation = lerp_angle(v.rotation, tilt, k)
+		v.modulate = v.modulate.lerp(tone, k)
+		v.z_index = 10 if i == _hover else i
+	_zone.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND if _hover >= 0 and _reasons[_hover] == "" else Control.CURSOR_ARROW
+	_chalk.preview = _views[_hover].card.cost if _hover >= 0 else 0
+	_hint.visible = _shown and _open and _hover < 0 and not _react.visible and playable and (_views.size() < 3 or _views.size() >= CardSystem.MAX_HAND)
+	if _hover >= 0:
+		_balloon.show_card(_views[_hover].card, _reasons[_hover], over < 0)
+		_balloon.follow(Vector2(size.x * 0.5 + (_hover - middle) * STEP, size.y - 20.0 - CARD_H * RAISED), size.x, k)
+	_balloon.fade(_hover >= 0, delta)
+
+
+## Está vendo uma carta agora? (o bot espera um pouco mais)
+func is_busy() -> bool:
+	return _hover >= 0
+
+
+## Toque ou tecla: a primeira vez mostra, a segunda joga.
+func _tap(i: int) -> void:
+	if _selected == i:
+		_try_play(i)
 	else:
-		_select(-1 if i == _selected else i)
+		_selected = i
 
 
-func _play_selected() -> void:
-	if _selected >= 0 and _reasons[_selected] == "":
-		play_requested.emit(_selected)
+func _try_play(i: int) -> void:
+	if i < 0 or i >= _views.size():
+		return
+	if _reasons[i] != "":
+		_balloon.shake()
+		return
+	play_requested.emit(i)
 
 
-## Some com a mão (não é a sua vez), mas mantém os efeitos ativos à vista.
+func _zone_input(event: InputEvent) -> void:
+	if event is InputEventMouseButton and (event as InputEventMouseButton).button_index == MOUSE_BUTTON_LEFT:
+		var i: int = hit((event as InputEventMouseButton).position)
+		if event.is_pressed():
+			_press = i
+			_tap_plays = not _touch or _selected == i
+			if _touch:
+				_selected = i
+		else:
+			if i >= 0 and i == _press and _tap_plays:
+				_try_play(i)
+			_press = -1
+		_zone.accept_event()
+	elif event is InputEventMouseMotion and _touch and _press >= 0:
+		# Dedo deslizando pelas cartas: vai mostrando uma por uma, sem jogar
+		var j: int = hit((event as InputEventMouseMotion).position)
+		if j >= 0 and j != _press:
+			_selected = j
+			_press = j
+			_tap_plays = false
+
+
+## Some com a mão (fim da partida), mas mantém os efeitos ativos à vista.
 func set_hand_visible(v: bool) -> void:
-	_cards_root.visible = v
-	_chalk.visible = v and _open
-	_hint.visible = v and _open and _selected < 0
+	_shown = v
+	_selected = -1
 	if not v:
-		_info.visible = false
+		set_react(-1.0)
+	_layout()
 
 
-## `list`: [{"id", "who", "bad"}], uma etiqueta para cada efeito ativo.
+## Tempo que falta para reagir à vez do inimigo, de 1 a 0 (negativo = esconde).
+func set_react(left: float) -> void:
+	_react.visible = left >= 0.0 and _shown and _open
+	_react.left = left
+	_react.queue_redraw()
+
+
+# --- efeitos ativos e anúncios --------------------------------------------------------
+
+## `list`: [{"id", "who"}], uma etiqueta para cada efeito ativo.
 func set_effects(list: Array[Dictionary]) -> void:
 	UiKit.clear(_effects)
 	for e: Dictionary in list:
 		var c: CardData = CardLibrary.get_card(e["id"])
-		var p := UiKit.panel(Color(CardView.type_color(c).darkened(0.45), 0.92), 12, 6)
+		var p := UiKit.panel(UiKit.PANEL_DARK, 12, 6)
+		var sb := p.get_theme_stylebox("panel") as StyleBoxFlat
+		sb.border_color = CardView.type_color(c)
+		sb.set_border_width_all(0)
+		sb.border_width_left = 6
+		sb.content_margin_left = 12
+		sb.content_margin_right = 14
 		p.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		p.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 		var row := HBoxContainer.new()
 		row.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		row.add_theme_constant_override("separation", 8)
+		row.add_theme_constant_override("separation", 10)
 		p.add_child(row)
-		row.add_child(CardView.art_view(c.id, 34))
-		row.add_child(UiKit.label("%s: %s" % [c.title, e["who"]], 16))
+		row.add_child(CardView.art_view(c.id, 38))
+		var texts := VBoxContainer.new()
+		texts.alignment = BoxContainer.ALIGNMENT_CENTER
+		texts.add_theme_constant_override("separation", -3)
+		texts.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		row.add_child(texts)
+		texts.add_child(UiKit.label(c.title, 16))
+		texts.add_child(UiKit.label("em %s" % e["who"], 13, UiKit.MUTED))
 		_effects.add_child(p)
 
 
@@ -214,21 +384,23 @@ func announce(headline: String, card_ids: Array[String]) -> void:
 	box.alignment = BoxContainer.ALIGNMENT_CENTER
 	box.add_theme_constant_override("separation", 12)
 	_banner.add_child(box)
-	var title := UiKit.label(headline, 28, UiKit.YELLOW)
-	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	box.add_child(title)
+	var title_box := UiKit.panel(UiKit.PANEL_DARK, 14, 8)
+	title_box.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	title_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	title_box.add_child(UiKit.label(headline, 26, UiKit.YELLOW))
+	box.add_child(title_box)
 	var row := HBoxContainer.new()
 	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	row.alignment = BoxContainer.ALIGNMENT_CENTER
 	row.add_theme_constant_override("separation", 20)
 	box.add_child(row)
 	for id: String in card_ids:
-		var v := CardView.new(id, 170)
+		var v := CardView.new(id, 150)
 		v.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		v.focus_mode = Control.FOCUS_NONE
 		row.add_child(v)
 	box.reset_size()
-	box.position = -box.size * 0.5 + Vector2(0, 45) # abaixo das mensagens do topo
+	box.position = -box.size * 0.5 + Vector2(0, -12) # entre as mensagens do topo e a mão
 	_banner.scale = Vector2.ONE * 0.4
 	_banner.modulate.a = 0.0
 	_banner_tween = create_tween()
@@ -248,31 +420,40 @@ func clear_banner() -> void:
 		_banner = null
 
 
-## Giz disponível: número grande e pontinhos.
-class _ChalkMeter extends Control:
-	var _value: int = 0
-	var _max: int = 5
+## Área de clique das cartas. Só existe onde há carta: o resto da tela continua sendo da mira.
+class _Zone extends Control:
+	var _hand: HandView
+
+	func _init(hand: HandView) -> void:
+		_hand = hand
+		set_anchors_preset(Control.PRESET_FULL_RECT)
+		mouse_filter = Control.MOUSE_FILTER_STOP
+
+	func _has_point(p: Vector2) -> bool:
+		return not _hand._free_drag and _hand.hit(p) >= 0
+
+	func _gui_input(event: InputEvent) -> void:
+		_hand._zone_input(event)
+
+
+## "Dá tempo de atrapalhar!" com a barra do tempo que falta.
+class _ReactBar extends Control:
+	var left: float = 0.0
 
 	func _init() -> void:
 		mouse_filter = Control.MOUSE_FILTER_IGNORE
-		custom_minimum_size = Vector2(80, 96)
-
-	func set_value(v: int, m: int) -> void:
-		_value = v
-		_max = m
-		queue_redraw()
+		size = Vector2(300, 48)
+		visible = false
 
 	func _draw() -> void:
-		var font: Font = UiKit.text_font(700)
-		var c := Vector2(40, 34)
-		draw_circle(c, 33, UiKit.OUTLINE)
-		draw_circle(c, 29, UiKit.BLUE)
-		var w: float = font.get_string_size(str(_value), HORIZONTAL_ALIGNMENT_LEFT, -1, 40).x
-		draw_string(font, c + Vector2(-w * 0.5, 14), str(_value), HORIZONTAL_ALIGNMENT_LEFT, -1, 40, Color.WHITE)
-		for i: int in _max:
-			var p := Vector2(40 + (i - (_max - 1) * 0.5) * 14.0, 76)
-			draw_circle(p, 5.5, UiKit.OUTLINE)
-			draw_circle(p, 4.0, Color(0.45, 0.75, 1.0) if i < _value else Color(0.3, 0.28, 0.42))
-		var tw: float = font.get_string_size("Giz", HORIZONTAL_ALIGNMENT_LEFT, -1, 16).x
-		draw_string_outline(font, Vector2(40 - tw * 0.5, 98), "Giz", HORIZONTAL_ALIGNMENT_LEFT, -1, 16, 5, Color(0.05, 0.03, 0.1))
-		draw_string(font, Vector2(40 - tw * 0.5, 98), "Giz", HORIZONTAL_ALIGNMENT_LEFT, -1, 16, Color.WHITE)
+		var sb := UiKit.flat(UiKit.PANEL_DARK, 14)
+		sb.border_color = Color(CardView.ATTACK.lightened(0.2), 0.8)
+		sb.set_border_width_all(2)
+		draw_style_box(sb, Rect2(Vector2.ZERO, size))
+		var text: String = "Dá tempo de atrapalhar!"
+		var font: Font = UiKit.font(700)
+		var w: float = font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, 17).x
+		draw_string(font, Vector2((size.x - w) * 0.5, 23), text, HORIZONTAL_ALIGNMENT_LEFT, -1, 17, UiKit.TEXT)
+		draw_style_box(UiKit.flat(Color(0, 0, 0, 0.45), 4), Rect2(16, 33, size.x - 32, 7))
+		if left > 0.02:
+			draw_style_box(UiKit.flat(UiKit.ORANGE, 4), Rect2(16, 33, (size.x - 32) * left, 7))

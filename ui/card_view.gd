@@ -113,7 +113,10 @@ func _ready() -> void:
 		var foot := _text("%s • %s" % [card.target_name(), card.rarity_name()], _width * 0.07, Color("85849a") if _locked else UiKit.TEXT)
 		box.add_child(foot)
 	if not _locked:
-		add_child(_CostBadge.new(card.cost, _width * 0.27))
+		# Custo: um cubo de giz com o número
+		var cost := ChalkIcon.new(_width * 0.34, str(card.cost))
+		cost.position = Vector2.ONE * _width * -0.1
+		add_child(cost)
 
 
 func _text(content: String, font_size: float, color: Color) -> Label:
@@ -142,23 +145,3 @@ func _focus_box() -> StyleBoxFlat:
 	sb.draw_center = false
 	sb.shadow_size = 0
 	return sb
-
-
-## Bolinha azul com o custo em giz.
-class _CostBadge extends Control:
-	var _cost: int
-
-	func _init(cost: int, diameter: float) -> void:
-		_cost = cost
-		size = Vector2(diameter, diameter)
-		position = Vector2(-diameter * 0.22, -diameter * 0.22)
-		mouse_filter = Control.MOUSE_FILTER_IGNORE
-
-	func _draw() -> void:
-		var c: Vector2 = size * 0.5
-		draw_circle(c, size.x * 0.5, UiKit.OUTLINE)
-		draw_circle(c, size.x * 0.44, UiKit.BLUE)
-		var font: Font = UiKit.text_font(700)
-		var fs: int = int(size.x * 0.66)
-		var w: float = font.get_string_size(str(_cost), HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
-		draw_string(font, c + Vector2(-w * 0.5, fs * 0.36), str(_cost), HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color.WHITE)

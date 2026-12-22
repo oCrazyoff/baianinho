@@ -22,7 +22,14 @@ O projeto segue [versionamento semântico](https://semver.org/lang/pt-BR/) e fic
 - **Revanche** no fim da partida rápida, com o placar final.
 - Configurações: volume dos botões, sensibilidade da mira e "Restaurar padrão".
 
+- **Caçapa Fechada com escolha:** ao jogar a carta, a câmera sobe e você escolhe qual das 6 caçapas fechar (clique, toque ou teclas 1 a 6). Dá para cancelar sem gastar a carta.
+- **Cartas contra o inimigo a qualquer hora:** as que atrapalham podem ser jogadas também na vez dele, com o giz que você guardou. Antes da tacada do bot aparece "Dá tempo de atrapalhar!" com o tempo que falta, e ele repensa a jogada se você usar. Com as bolas rolando, a carta vale para a próxima tacada dele.
+
 ### Mudou
+- **Mão de cartas nova:** ao passar o mouse, a carta sobe, as outras abrem espaço e a explicação aparece num balão em cima dela; tirou o mouse, some. Um clique joga. No toque, o primeiro toque mostra e o segundo joga; tocar fora fecha. No teclado, 1 a 5 e C para esconder.
+- **Tela da partida refeita:** as bolas que faltam para cada lado aparecem no placar, com cartas e giz; vez, mensagens, ajuda, força e efeito ganharam molduras próprias. A ajuda dos controles some depois de alguns segundos.
+- **Giz com cara de giz:** cubos azuis numa bandeja, que piscam para mostrar quanto a carta vai gastar. O custo de cada carta também é um cubo.
+- O botão de esconder as cartas virou uma seta com texto, ao lado da mão.
 - **Interface nova, seguindo o guia de design:** cores, fontes Montserrat e Inter, botões que crescem com o mouse em cima, tela inicial, placar numa barra só, janelas, cartas, Jornada e balcão.
 - Comprar um mapa pergunta antes de gastar as moedas.
 - Sair de uma partida rápida pede confirmação.

@@ -74,6 +74,8 @@ Toda mensagem que chega do cliente é **validada no servidor**: se é a vez daqu
 
 - **Carta nova:** crie um `.tres` em `cards/data/` (id, título, descrição, custo, raridade, `unlock_level`, efeito); a `CardLibrary` lê a pasta sozinha. Se nenhum script de `cards/effects/` servir, crie outro herdando de `CardEffect` e sobrescreva só os ganchos necessários. Desenhe o ícone em `ui/card_icon.gd`.
 - **Partida com cartas:** `CardSystem` (puro, sem nós) cuida de mão, giz, modificadores ativos e das cartas do bot. Tudo mora em `MatchState.card_slots` e `modifiers`. Sem `CardSystem.setup`, a partida é a sinuca normal. O efeito na física passa por `ShotParams`.
+- **Quando dá para jogar:** cartas de ajuda, só na sua vez e antes da tacada. As que atrapalham (`CardEffect.can_react`) valem a qualquer hora, com o giz guardado; com `state.shot_running` ligado, pegam a próxima tacada do inimigo. Os bots só jogam cartas na vez deles. Efeito que precisa de uma caçapa devolve `needs_pocket()` e recebe a escolha em `CardSystem.play(..., pocket)`; a tela é `ui/pocket_picker.gd`.
+- **Mão na tela** (`ui/hand_view.gd`): o mouse em cima mostra o balão e um clique joga; no toque são dois. A área de clique usa o lugar de repouso das cartas, para elas não fugirem do mouse.
 - **Embaralhar e sortear** usa `state.card_rng` (com seed), nunca `randf()`, para o servidor poder repetir.
 - **Jornada:** `run/run_state.gd` é o estado (3 atos de 3 partidas, vidas, fichas, loja, prêmios), salvo em `user://run.json`. Adversários em `run/opponents.gd` e amuletos em `run/amulets.gd`. A tela é `ui/run_screen.gd`.
 - **Mapas:** `game/maps/map_catalog.gd` lista nome, nível, preço, pano, luz e névoa. Cada cenário herda de `RoomView` e sobrescreve `_build`.

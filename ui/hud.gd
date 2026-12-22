@@ -17,13 +17,14 @@ signal settings_changed
 ## Abrir a jornada; `restart` joga fora a que estava salva.
 signal run_requested(restart: bool)
 signal card_play_requested(index: int)
+## Caçapa escolhida na mesa (-1 = desistiu).
+signal pocket_picked(pocket: int)
 signal game_over_closed
 
 var profile: PlayerProfile
 var audio: GameAudio
 var _settings: Control
 var _view_button: IconButton
-var _cards_button: IconButton
 
 var _root: Control
 var _lobby: Control
@@ -53,12 +54,22 @@ var _portraits: Array[Portrait] = []
 var _score_labels: Array[Label] = []
 var _side_frames: Array[PanelContainer] = []
 var _side_names: Array[Label] = []
-var _side_infos: Array[Label] = []
+var _side_balls: Array[BallRow] = []
+var _side_cards: Array[Label] = []
+var _side_chalks: Array[Label] = []
+var _side_extras: Array[Control] = []
 var _timer_label: Label
+var _turn_box: PanelContainer
 var _turn_label: Label
 var _groups_label: Label
+var _message_box: PanelContainer
 var _message_label: Label
-var _help_label: Label
+var _message_tween: Tween
+var _help_box: PanelContainer
+var _help_lines: VBoxContainer
+var _help_text: String = ""
+var _help_tween: Tween
+var _picker: PocketPicker
 var _power_bar: PowerBar
 var _spin_picker: SpinPicker
 var _spin_box: Control
@@ -101,6 +112,11 @@ func _ready() -> void:
 	_root.add_child(_lobby)
 	_game = _build_game()
 	_root.add_child(_game)
+	_picker = PocketPicker.new()
+	_picker.process_mode = Node.PROCESS_MODE_PAUSABLE
+	_picker.chosen.connect(func(i: int) -> void: pocket_picked.emit(i))
+	_picker.cancelled.connect(func() -> void: pocket_picked.emit(-1))
+	_root.add_child(_picker)
 	_modes = _build_modes()
 	_root.add_child(_modes)
 	_room = _build_room()
@@ -740,13 +756,13 @@ func _build_game() -> Control:
 	_one_eye.visible = false
 	root.add_child(_one_eye)
 
-	# Placar do guia, numa barra só: rosto, nome e cartas de cada lado e os pontos no meio
+	# Placar do guia: rosto, nome, bolas que faltam, cartas e giz de cada lado, e os pontos no meio
 	var top := VBoxContainer.new()
 	top.set_anchors_preset(Control.PRESET_CENTER_TOP)
 	top.grow_horizontal = Control.GROW_DIRECTION_BOTH
-	top.offset_top = 12
+	top.offset_top = 10
 	top.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	top.add_theme_constant_override("separation", 4)
+	top.add_theme_constant_override("separation", 6)
 	root.add_child(top)
 	var board := HBoxContainer.new()
 	board.alignment = BoxContainer.ALIGNMENT_CENTER
@@ -756,59 +772,38 @@ func _build_game() -> Control:
 	for side: int in 2:
 		if side == 1:
 			board.add_child(_build_score_box())
-		var frame := UiKit.panel(UiKit.PANEL, 14, 6)
-		frame.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		var inner := HBoxContainer.new()
-		inner.add_theme_constant_override("separation", 10)
-		inner.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		frame.add_child(inner)
-		var portrait := Portrait.new(56)
-		var texts := VBoxContainer.new()
-		texts.custom_minimum_size.x = 176
-		texts.alignment = BoxContainer.ALIGNMENT_CENTER
-		texts.add_theme_constant_override("separation", 0)
-		texts.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		var n := UiKit.label("", 19)
-		n.add_theme_font_override("font", UiKit.font(700))
-		n.clip_text = true
-		n.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
-		var info := UiKit.label("", 14, UiKit.SOFT)
-		texts.add_child(n)
-		texts.add_child(info)
-		if side == 0:
-			inner.add_child(portrait)
-			inner.add_child(texts)
-		else:
-			inner.add_child(texts)
-			inner.add_child(portrait)
-			n.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-			info.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-		_portraits.append(portrait)
-		_side_names.append(n)
-		_side_infos.append(info)
-		_side_frames.append(frame)
-		board.add_child(frame)
-	_turn_label = UiKit.label("", 22, UiKit.YELLOW)
-	_turn_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	top.add_child(_turn_label)
-	_groups_label = UiKit.label("", 16)
-	_groups_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	top.add_child(_groups_label)
+		board.add_child(_build_side_box(side))
+	_turn_box = _pill(16)
+	top.add_child(_turn_box)
+	var turn_row := _turn_box.get_child(0) as HBoxContainer
+	_turn_label = UiKit.label("", 19)
+	_turn_label.add_theme_font_override("font", UiKit.font(700))
+	turn_row.add_child(_turn_label)
+	_groups_label = UiKit.label("", 15, UiKit.SOFT)
+	turn_row.add_child(_groups_label)
 
-	# Mensagem
-	_message_label = UiKit.label("", 28, UiKit.YELLOW)
-	_message_label.set_anchors_preset(Control.PRESET_CENTER_TOP)
-	_message_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_message_label.grow_horizontal = Control.GROW_DIRECTION_BOTH
-	_message_label.offset_top = 150
-	root.add_child(_message_label)
+	# Mensagem ("Boa! Joga de novo.")
+	_message_box = _pill(20)
+	_message_box.set_anchors_preset(Control.PRESET_CENTER_TOP)
+	_message_box.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	_message_box.offset_top = 142
+	(_message_box.get_theme_stylebox("panel") as StyleBoxFlat).border_color = UiKit.ORANGE
+	_message_label = UiKit.label("", 24, UiKit.YELLOW)
+	_message_box.get_child(0).add_child(_message_label)
+	_message_box.visible = false
+	root.add_child(_message_box)
 
-	_help_label = UiKit.text("", 14, 272, UiKit.SOFT)
-	_help_label.add_theme_font_override("font", UiKit.font(600))
-	_help_label.position = Vector2(24, 20)
-	root.add_child(_help_label)
+	# Ajuda dos controles: aparece quando muda e some sozinha
+	_help_box = UiKit.panel(UiKit.PANEL_DARK, 14, 10)
+	_help_box.position = Vector2(24, 14)
+	_help_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_help_lines = VBoxContainer.new()
+	_help_lines.add_theme_constant_override("separation", 3)
+	_help_lines.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_help_box.add_child(_help_lines)
+	root.add_child(_help_box)
 
-	# Barra de força na direita
+	# Barra de força na direita. À esquerda dela, de -172 a -112, fica livre para o ângulo do taco.
 	_power_bar = PowerBar.new()
 	_power_bar.set_anchors_preset(Control.PRESET_CENTER_RIGHT)
 	_power_bar.offset_left = -90
@@ -819,20 +814,23 @@ func _build_game() -> Control:
 	_power_bar.power_release.connect(func(p: float) -> void: power_release.emit(p))
 	root.add_child(_power_bar)
 
-	# Efeito na branca, embaixo à esquerda (acima da ajuda)
-	var spin_box := VBoxContainer.new()
+	# Efeito na branca, embaixo à esquerda
+	var spin_box := UiKit.panel(UiKit.PANEL_DARK, 16, 10)
 	spin_box.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
+	spin_box.grow_vertical = Control.GROW_DIRECTION_BEGIN
 	spin_box.offset_left = 24
-	spin_box.offset_top = -210
-	spin_box.offset_bottom = -54
-	spin_box.offset_right = 150
-	spin_box.alignment = BoxContainer.ALIGNMENT_END
-	var spin_title := UiKit.label("Efeito", 18, UiKit.YELLOW)
+	spin_box.offset_top = -14
+	spin_box.offset_bottom = -14
+	var spin_col := VBoxContainer.new()
+	spin_col.add_theme_constant_override("separation", 4)
+	spin_box.add_child(spin_col)
+	var spin_title := UiKit.label("Efeito", 15, UiKit.YELLOW)
+	spin_title.add_theme_font_override("font", UiKit.font(700))
 	spin_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	spin_box.add_child(spin_title)
+	spin_col.add_child(spin_title)
 	_spin_picker = SpinPicker.new()
 	_spin_picker.spin_changed.connect(func(s: Vector2) -> void: spin_changed.emit(s))
-	spin_box.add_child(_spin_picker)
+	spin_col.add_child(_spin_picker)
 	_spin_box = spin_box
 	root.add_child(spin_box)
 
@@ -856,11 +854,6 @@ func _build_game() -> Control:
 	buttons.offset_bottom = -20
 	buttons.add_theme_constant_override("separation", 14)
 	root.add_child(buttons)
-	var cards := IconButton.new("cards", 68)
-	cards.tooltip_text = "Mostrar ou esconder as cartas"
-	cards.pressed.connect(func() -> void: _hand.toggle_open())
-	_cards_button = cards
-	buttons.add_child(cards)
 	var view := IconButton.new("camera", 68)
 	_view_button = view
 	view.tooltip_text = "Trocar câmera (V)"
@@ -872,9 +865,91 @@ func _build_game() -> Control:
 	buttons.add_child(chat)
 
 	_hand = HandView.new()
+	_hand.process_mode = Node.PROCESS_MODE_PAUSABLE
 	_hand.play_requested.connect(func(i: int) -> void: card_play_requested.emit(i))
 	root.add_child(_hand)
 	return root
+
+
+## Pastilha escura que se ajusta ao conteúdo. O primeiro filho é a linha onde ele entra.
+func _pill(margin: int) -> PanelContainer:
+	var p := PanelContainer.new()
+	var sb := UiKit.flat(UiKit.PANEL_DARK, 16)
+	sb.content_margin_left = margin
+	sb.content_margin_right = margin
+	sb.content_margin_top = 4
+	sb.content_margin_bottom = 5
+	sb.border_color = Color(1, 1, 1, 0.1)
+	sb.set_border_width_all(2)
+	p.add_theme_stylebox_override("panel", sb)
+	p.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	p.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var row := HBoxContainer.new()
+	row.alignment = BoxContainer.ALIGNMENT_CENTER
+	row.add_theme_constant_override("separation", 10)
+	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	p.add_child(row)
+	return p
+
+
+## Um lado do placar: rosto, nome e, embaixo, as bolas que faltam, as cartas e o giz.
+func _build_side_box(side: int) -> Control:
+	var frame := UiKit.panel(UiKit.PANEL, 14, 6)
+	frame.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var inner := HBoxContainer.new()
+	inner.add_theme_constant_override("separation", 10)
+	inner.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	frame.add_child(inner)
+	var portrait := Portrait.new(56)
+	var texts := VBoxContainer.new()
+	texts.custom_minimum_size.x = 236
+	texts.alignment = BoxContainer.ALIGNMENT_CENTER
+	texts.add_theme_constant_override("separation", 4)
+	texts.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	inner.add_child(portrait)
+	inner.add_child(texts)
+	var n := UiKit.label("", 18)
+	n.add_theme_font_override("font", UiKit.font(700))
+	n.clip_text = true
+	n.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	texts.add_child(n)
+	var line := HBoxContainer.new()
+	line.add_theme_constant_override("separation", 5)
+	line.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	texts.add_child(line)
+	var balls := BallRow.new()
+	line.add_child(balls)
+	var extras := HBoxContainer.new()
+	extras.add_theme_constant_override("separation", 4)
+	extras.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	extras.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	extras.alignment = BoxContainer.ALIGNMENT_END
+	var icon := GameIcon.new("cards", UiKit.SOFT)
+	icon.custom_minimum_size = Vector2(18, 18)
+	icon.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	extras.add_child(icon)
+	var cards := UiKit.label("0", 15)
+	extras.add_child(cards)
+	var chalk_icon := ChalkIcon.new(18)
+	chalk_icon.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	extras.add_child(chalk_icon)
+	var chalk := UiKit.label("0", 15)
+	extras.add_child(chalk)
+	line.add_child(extras)
+	if side == 1:
+		# Espelhado: rosto na ponta de fora
+		inner.move_child(portrait, 1)
+		line.move_child(extras, 0)
+		extras.alignment = BoxContainer.ALIGNMENT_BEGIN
+		n.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	_portraits.append(portrait)
+	_side_names.append(n)
+	_side_balls.append(balls)
+	_side_cards.append(cards)
+	_side_chalks.append(chalk)
+	_side_extras.append(extras)
+	_side_frames.append(frame)
+	return frame
 
 
 ## Meio do placar: "0 - 0" e o tempo embaixo.
@@ -944,6 +1019,8 @@ func _unhandled_input(event: InputEvent) -> void:
 		_settings.visible = false
 	elif _asking != null:
 		return
+	elif _picker.visible:
+		pocket_picked.emit(-1)
 	elif _game.visible and not _game_over.visible:
 		set_paused(not _pause.visible)
 	elif _room.visible:
@@ -990,6 +1067,7 @@ func _build_game_over() -> Control:
 # --- API usada pelo main.gd ------------------------------------------------------
 
 func show_menu() -> void:
+	_picker.close()
 	set_paused(false)
 	_room.visible = false
 	run_screen.visible = false
@@ -1001,6 +1079,7 @@ func show_menu() -> void:
 
 
 func show_game() -> void:
+	_picker.close()
 	set_paused(false)
 	_room.visible = false
 	run_screen.visible = false
@@ -1049,20 +1128,51 @@ func set_timer(seconds: float) -> void:
 	_timer_label.text = "%02d:%02d" % [s / 60, s % 60]
 
 
-func set_turn(text: String) -> void:
+## De quem é a vez. `mine` deixa a pastilha laranja; `note` é o apoio ao lado.
+func set_turn(text: String, note: String, mine: bool) -> void:
 	_turn_label.text = text
-
-
-func set_groups(text: String) -> void:
-	_groups_label.text = text
+	_groups_label.text = note
+	_groups_label.visible = note != ""
+	var sb := _turn_box.get_theme_stylebox("panel") as StyleBoxFlat
+	sb.bg_color = Color("b86a00f0") if mine else UiKit.PANEL_DARK
+	sb.border_color = UiKit.ORANGE if mine else Color(1, 1, 1, 0.1)
+	_groups_label.add_theme_color_override("font_color", UiKit.TEXT if mine else UiKit.SOFT)
 
 
 func set_message(text: String) -> void:
+	if text == "":
+		_message_box.visible = false
+		return
 	_message_label.text = text
+	_message_box.visible = true
+	_message_box.reset_size()
+	_message_box.pivot_offset = _message_box.size * 0.5
+	if _message_tween:
+		_message_tween.kill()
+	_message_box.scale = Vector2.ONE * 0.7
+	_message_box.modulate.a = 1.0
+	_message_tween = create_tween()
+	_message_tween.tween_property(_message_box, "scale", Vector2.ONE, 0.22).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_BACK)
+	_message_tween.tween_interval(3.5)
+	_message_tween.tween_property(_message_box, "modulate:a", 0.0, 0.5)
+	_message_tween.tween_callback(_message_box.hide)
 
 
+## Ajuda dos controles, uma linha por item (separados por " • "). Fica uns segundos e some.
 func set_help(text: String) -> void:
-	_help_label.text = text
+	if text == _help_text:
+		return
+	_help_text = text
+	UiKit.clear(_help_lines)
+	for line: String in text.split(" • ", false):
+		_help_lines.add_child(UiKit.text(line, 14, 204, UiKit.SOFT))
+	_help_box.reset_size()
+	if _help_tween:
+		_help_tween.kill()
+	_help_box.modulate.a = 1.0
+	_help_tween = create_tween()
+	_help_tween.tween_interval(7.0)
+	_help_tween.tween_property(_help_box, "modulate:a", 0.0, 0.6)
 
 
 func set_power(p: float) -> void:
@@ -1071,6 +1181,7 @@ func set_power(p: float) -> void:
 
 func set_power_interactive(v: bool) -> void:
 	_power_bar.interactive = v
+	_power_bar.modulate.a = 1.0 if v else 0.6
 	if not v:
 		_power_bar.cancel()
 
@@ -1083,6 +1194,7 @@ func set_spin_visible(v: bool, reset: bool = false) -> void:
 
 ## Telas da jornada: some com o lobby e com a partida.
 func show_run(run: RunState, summary: String = "") -> void:
+	_picker.close()
 	set_paused(false)
 	_room.visible = false
 	_lobby.visible = false
@@ -1099,7 +1211,6 @@ func show_run(run: RunState, summary: String = "") -> void:
 
 func set_cards_enabled(v: bool) -> void:
 	_hand.visible = v
-	_cards_button.visible = v
 
 
 func set_hand(ids: Array[String], chalk: int, max_chalk: int, reasons: Array[String]) -> void:
@@ -1118,10 +1229,37 @@ func announce_cards(headline: String, ids: Array[String]) -> void:
 	_hand.announce(headline, ids)
 
 
-## Linha pequena embaixo do nome (grupo, cartas e giz).
-func set_side_info(side: int, text: String) -> void:
-	_side_infos[side].text = text
-	_side_infos[side].visible = text != ""
+## Um lado do placar: bolas do grupo, as que faltam e, com `cards` >= 0, cartas e giz.
+func set_side_info(side: int, ids: Array[int], left: Array[int], total: int, cards: int, chalk: int) -> void:
+	_side_balls[side].set_balls(ids, left, total)
+	_side_extras[side].visible = cards >= 0
+	_side_cards[side].text = str(cards)
+	_side_chalks[side].text = str(chalk)
+
+
+## Tempo para jogar uma carta na vez do inimigo, de 1 a 0 (negativo = esconde).
+func set_react(left: float) -> void:
+	_hand.set_react(left)
+
+
+func is_hand_busy() -> bool:
+	return _hand.is_busy()
+
+
+## Escolha de caçapa: a partida sai da frente e ficam só os alvos em cima da mesa.
+func open_pocket_picker(card_id: String, victim: String) -> void:
+	_game.visible = false
+	_picker.open(card_id, victim)
+
+
+func close_pocket_picker() -> void:
+	if _picker.visible:
+		_picker.close()
+		_game.visible = true
+
+
+func set_pocket_points(points: PackedVector2Array) -> void:
+	_picker.set_points(points)
 
 
 ## Fecha ou abre um olho. `side`: 1 = direito, -1 = esquerdo.

@@ -18,18 +18,19 @@ static func difficulty_name(d: int) -> String:
 	return ["Fácil", "Médio", "Difícil"][clampi(d, 0, 2)]
 
 
-## Devolve {"angle": float, "power": float}.
+## Devolve {"angle": float, "power": float}. Leva em conta as cartas ativas.
 static func choose_shot(state: MatchState, difficulty: int, rng: RandomNumberGenerator) -> Dictionary:
 	difficulty = clampi(difficulty, 0, 2)
 	var cue: SimBall = state.ball(0)
+	var error: float = CardSystem.bot_error_scale(state, state.turn_index)
 	var shot: Dictionary
 	if state.is_break:
 		var apex := SimTable.foot_spot()
 		shot = {"angle": (apex - cue.pos).angle(), "power": 1.0}
 	else:
 		shot = _best_shot(state, difficulty, rng)
-	shot["angle"] = float(shot["angle"]) + rng.randfn(0.0, ANGLE_ERROR[difficulty])
-	shot["power"] = clampf(float(shot["power"]) * (1.0 + rng.randfn(0.0, POWER_ERROR[difficulty])), 0.08, 1.0)
+	shot["angle"] = float(shot["angle"]) + rng.randfn(0.0, ANGLE_ERROR[difficulty] * error)
+	shot["power"] = clampf(float(shot["power"]) * (1.0 + rng.randfn(0.0, POWER_ERROR[difficulty] * error)), 0.08, 1.0)
 	return shot
 
 
@@ -38,10 +39,13 @@ static func _best_shot(state: MatchState, difficulty: int, rng: RandomNumberGene
 	var candidates: Array[Dictionary] = []
 	var targets: Array[int] = state.legal_targets()
 	var pockets: Array[Vector2] = SimTable.pockets()
+	var params: ShotParams = CardSystem.shot_params(state)
 
 	for tid: int in targets:
 		var t: SimBall = state.ball(tid)
 		for pocket_i: int in pockets.size():
+			if params.is_blocked(pocket_i):
+				continue
 			var aim_point: Vector2 = SimTable.pocket_aim_point(pocket_i)
 			var to_pocket: Vector2 = aim_point - t.pos
 			var d2: float = to_pocket.length()
@@ -89,7 +93,7 @@ static func _best_shot(state: MatchState, difficulty: int, rng: RandomNumberGene
 static func _shot_works(state: MatchState, c: Dictionary) -> bool:
 	var sim := state.clone()
 	PhysicsStep.strike(sim.balls, c["angle"], c["power"])
-	var events := PhysicsStep.simulate_to_rest(sim.balls, C.TICK_HZ * 10)
+	var events := PhysicsStep.simulate_to_rest(sim.balls, C.TICK_HZ * 10, CardSystem.shot_params(state))
 	var target_in := false
 	for e: Dictionary in events:
 		if e["type"] == "pocket":

@@ -55,19 +55,33 @@ static func foot_spot() -> Vector2:
 
 
 ## Bolas na posição inicial: branca no head spot e triângulo no foot spot.
-static func rack() -> Array[SimBall]:
+## `per_group` menor que 7 monta um triângulo menor (partidas curtas da jornada).
+static func rack(per_group: int = 7) -> Array[SimBall]:
 	var balls: Array[SimBall] = []
 	balls.append(SimBall.new(0, head_spot()))
+	var order: Array[int] = RACK_ORDER if per_group >= 7 else _small_rack_order(per_group)
 	var d: float = C.BALL_RADIUS * 2.0 + 0.0004
 	var row_dx: float = d * sqrt(3.0) * 0.5
 	var i: int = 0
 	for row: int in 5:
 		for k: int in row + 1:
+			if i >= order.size():
+				break
 			var p := foot_spot() + Vector2(row * row_dx, (k - row * 0.5) * d)
-			balls.append(SimBall.new(RACK_ORDER[i], p))
+			balls.append(SimBall.new(order[i], p))
 			i += 1
 	balls.sort_custom(func(a: SimBall, b: SimBall) -> bool: return a.id < b.id)
 	return balls
+
+
+## Lisas e listradas alternadas, com a 8 no meio da terceira linha.
+static func _small_rack_order(per_group: int) -> Array[int]:
+	var order: Array[int] = []
+	for n: int in range(1, per_group + 1):
+		order.append(n)
+		order.append(n + 8)
+	order.insert(mini(4, order.size()), 8)
+	return order
 
 
 ## Encontra um lugar livre perto de `spot` (para recolocar a branca ou a 8).

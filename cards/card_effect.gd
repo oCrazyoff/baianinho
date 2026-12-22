@@ -1,0 +1,61 @@
+class_name CardEffect
+extends Resource
+## Base dos efeitos de carta. Cada tipo de efeito é um script em cards/effects/
+## que sobrescreve só os ganchos de que precisa. Código puro: nada de nós de cena.
+##
+## Um "modificador" (mod) é o efeito ativo na partida, um Dictionary simples:
+##   {"card": id, "player": quem é afetado (-1 = todos), "shots": tacadas que
+##    faltam (-1 = a partida toda), "data": dados do efeito}
+
+enum Target { SELF, ENEMY, EVERYONE, INSTANT }
+
+## Quem a carta afeta. INSTANT acontece na hora e não deixa modificador.
+@export var target: Target = Target.SELF
+## Quantas tacadas o efeito dura.
+@export var shots: int = 1
+
+
+## Dá para jogar esta carta agora?
+func can_play(_state: MatchState, _player: int) -> bool:
+	return true
+
+
+## Efeito na hora de jogar.
+func on_play(_state: MatchState, _player: int) -> void:
+	pass
+
+
+## Começou a vez de um jogador afetado (a mesa já está parada).
+func on_turn_start(_state: MatchState, _mod: Dictionary) -> void:
+	pass
+
+
+## Muda a intenção da tacada: {"angle", "power", "spin"}.
+func modify_shot(_shot: Dictionary, _state: MatchState, _mod: Dictionary) -> void:
+	pass
+
+
+## Muda a física da tacada.
+func modify_params(_params: ShotParams, _state: MatchState, _mod: Dictionary) -> void:
+	pass
+
+
+## Muda o resultado das regras (falta, continuar jogando), antes de passar a vez.
+func modify_result(_result: Dictionary, _state: MatchState, _mod: Dictionary) -> void:
+	pass
+
+
+## O que muda na mira de quem é afetado. Chaves conhecidas:
+## "guide" (tracejado: 1 = curto, 2 = completo), "one_eye", "shaky", "inverted".
+func aim_flags() -> Dictionary:
+	return {}
+
+
+## Quanto o erro de mira do bot muda sob este efeito.
+func bot_error_scale() -> float:
+	return 1.0
+
+
+## Vontade do bot de jogar esta carta agora (0 = não vale a pena).
+func bot_value(_state: MatchState, _player: int) -> float:
+	return 1.0

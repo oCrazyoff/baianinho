@@ -1,0 +1,19 @@
+[gd_resource type="Resource" script_class="CardData" load_steps=4 format=3]
+
+[ext_resource type="Script" path="res://cards/card_data.gd" id="1"]
+[ext_resource type="Script" path="res://cards/effects/steal_effect.gd" id="2"]
+
+[sub_resource type="Resource" id="effect"]
+script = ExtResource("2")
+target = 3
+shots = 0
+
+[resource]
+script = ExtResource("1")
+id = "light_fingers"
+title = "Mão Leve"
+description = "Roube uma carta da mão do inimigo."
+cost = 1
+rarity = 2
+unlock_level = 7
+effect = SubResource("effect")

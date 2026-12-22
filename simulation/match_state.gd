@@ -13,12 +13,24 @@ var side_groups: Array[int] = [Group.NONE, Group.NONE]
 var is_break: bool = true
 var winner_side: int = -1
 var shot_count: int = 0
+## Bolas de cada grupo no começo (7 = jogo completo; a jornada usa mesas menores).
+var per_group: int = 7
+
+# Cartas (vazio = partida sem cartas). Quem mexe aqui é o CardSystem.
+## Por jogador: {"deck", "hand", "discard": Array[String], "chalk": int, "perks": Dictionary}
+var card_slots: Array[Dictionary] = []
+## Efeitos ativos: {"card": id, "player": int (-1 = todos), "shots": int (-1 = sempre), "data": Dictionary}
+var modifiers: Array[Dictionary] = []
+## A vez atual já começou (já ganhou o giz)?
+var turn_started: bool = false
+var card_rng := RandomNumberGenerator.new()
 
 
-static func create(p_players: Array[Dictionary]) -> MatchState:
+static func create(p_players: Array[Dictionary], p_per_group: int = 7) -> MatchState:
 	var s := MatchState.new()
 	s.players = p_players
-	s.balls = SimTable.rack()
+	s.per_group = p_per_group
+	s.balls = SimTable.rack(p_per_group)
 	return s
 
 
@@ -32,6 +44,11 @@ func clone() -> MatchState:
 	s.is_break = is_break
 	s.winner_side = winner_side
 	s.shot_count = shot_count
+	s.per_group = per_group
+	s.card_slots = card_slots.duplicate(true)
+	s.modifiers = modifiers.duplicate(true)
+	s.turn_started = turn_started
+	s.card_rng.state = card_rng.state
 	return s
 
 
@@ -85,6 +102,8 @@ func legal_targets() -> Array[int]:
 		for b: SimBall in balls:
 			if not b.pocketed and b.id != 0 and b.id != 8:
 				out.append(b.id)
+		if out.is_empty():
+			out.append(8)
 	elif remaining_in_group(g) > 0:
 		for b: SimBall in balls:
 			if not b.pocketed and group_of(b.id) == g:

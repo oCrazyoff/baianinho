@@ -15,6 +15,7 @@ const G := MatchState.Group
 
 static func resolve_shot(state: MatchState, events: Array[Dictionary]) -> Dictionary:
 	var side: int = state.current_side()
+	var shooter: int = state.turn_index
 	var group_before: int = state.side_groups[side]
 	var was_break: bool = state.is_break
 
@@ -67,6 +68,7 @@ static func resolve_shot(state: MatchState, events: Array[Dictionary]) -> Dictio
 		"game_over": false,
 		"winner_side": -1,
 		"message": "",
+		"own_pocketed": 0,
 	}
 
 	# Bola 8
@@ -103,7 +105,7 @@ static func resolve_shot(state: MatchState, events: Array[Dictionary]) -> Dictio
 				continue
 			if my_group == G.NONE or MatchState.group_of(id) == my_group:
 				result["continue_turn"] = true
-				break
+				result["own_pocketed"] = int(result["own_pocketed"]) + 1
 
 	# Branca volta para a mesa
 	var cue := state.ball(0)
@@ -116,12 +118,14 @@ static func resolve_shot(state: MatchState, events: Array[Dictionary]) -> Dictio
 		result["message"] = "Falta: %s" % reason
 	elif result["continue_turn"]:
 		result["message"] = "Boa! Joga de novo."
-	else:
-		result["message"] = ""
+
+	# Cartas podem perdoar a falta ou dar outra tacada
+	CardSystem.modify_result(state, result)
 
 	if not result["continue_turn"]:
 		state.turn_index = (state.turn_index + 1) % state.players.size()
 
 	state.is_break = false
 	state.shot_count += 1
+	CardSystem.after_shot(state, shooter, result)
 	return result

@@ -1,0 +1,272 @@
+class_name CardSystem
+extends RefCounted
+## Liga as cartas à partida. Código puro sobre o MatchState (vai rodar igual no
+## servidor): mão, baralho, giz e os efeitos ativos.
+##
+## Como funciona:
+##  - Cada jogador tem um baralho, uma mão e giz (a "energia" das cartas).
+##  - Começo da vez: +1 giz. Encaçapou bola sua: +1 carta por bola.
+##  - Dá para jogar quantas cartas o giz deixar, antes da tacada.
+##  - Carta usada vai para o descarte; acabou o baralho, o descarte volta embaralhado.
+
+const START_HAND: int = 3
+const MAX_HAND: int = 5
+const START_CHALK: int = 1 # +1 no começo da primeira vez
+const MAX_CHALK: int = 5
+
+
+# --- preparação ------------------------------------------------------------------
+
+## Liga as cartas nesta partida. `decks[i]` é o baralho do jogador i e `perks[i]`
+## os bônus dele: {"chalk", "chalk_gain", "hand", "guide", "capture"}.
+static func setup(state: MatchState, decks: Array, perks: Array, seed_value: int) -> void:
+	state.card_rng.seed = seed_value
+	state.card_slots.clear()
+	state.modifiers.clear()
+	state.turn_started = false
+	for i: int in state.players.size():
+		var perk: Dictionary = perks[i] if i < perks.size() else {}
+		var deck: Array[String] = []
+		deck.assign(decks[i])
+		_shuffle(deck, state.card_rng)
+		var hand: Array[String] = []
+		state.card_slots.append({
+			"deck": deck,
+			"hand": hand,
+			"discard": [] as Array[String],
+			"chalk": START_CHALK + int(perk.get("chalk", 0)),
+			"perks": perk.duplicate(),
+		})
+		draw(state, i, START_HAND + int(perk.get("hand", 0)))
+
+
+static func enabled(state: MatchState) -> bool:
+	return not state.card_slots.is_empty()
+
+
+static func _shuffle(list: Array[String], rng: RandomNumberGenerator) -> void:
+	for i: int in range(list.size() - 1, 0, -1):
+		var j: int = rng.randi_range(0, i)
+		var t: String = list[i]
+		list[i] = list[j]
+		list[j] = t
+
+
+# --- mão, baralho e giz -----------------------------------------------------------
+
+static func hand(state: MatchState, player: int) -> Array[String]:
+	if not enabled(state):
+		return []
+	return state.card_slots[player]["hand"]
+
+
+static func chalk(state: MatchState, player: int) -> int:
+	return int(state.card_slots[player]["chalk"]) if enabled(state) else 0
+
+
+static func add_chalk(state: MatchState, player: int, amount: int) -> void:
+	var slot: Dictionary = state.card_slots[player]
+	slot["chalk"] = clampi(int(slot["chalk"]) + amount, 0, MAX_CHALK)
+
+
+## Compra até `count` cartas. Devolve quantas vieram.
+static func draw(state: MatchState, player: int, count: int) -> int:
+	var slot: Dictionary = state.card_slots[player]
+	var deck: Array[String] = slot["deck"]
+	var in_hand: Array[String] = slot["hand"]
+	var discard: Array[String] = slot["discard"]
+	var drawn: int = 0
+	while drawn < count and in_hand.size() < MAX_HAND:
+		if deck.is_empty():
+			if discard.is_empty():
+				break
+			deck.append_array(discard)
+			discard.clear()
+			_shuffle(deck, state.card_rng)
+		in_hand.append(deck.pop_back())
+		drawn += 1
+	return drawn
+
+
+## Por que não dá para jogar esta carta agora ("" = dá).
+static func why_not(state: MatchState, player: int, index: int) -> String:
+	if not enabled(state) or state.is_over():
+		return "Cartas desligadas"
+	if player != state.turn_index:
+		return "Espere a sua vez"
+	var cards: Array[String] = hand(state, player)
+	if index < 0 or index >= cards.size():
+		return "Carta não encontrada"
+	var card: CardData = CardLibrary.get_card(cards[index])
+	if card.cost > chalk(state, player):
+		return "Falta giz (custa %d)" % card.cost
+	if _already_active(state, player, card):
+		return "Este efeito já está ativo"
+	if not card.effect.can_play(state, player):
+		return "Não adianta usar agora"
+	return ""
+
+
+## Joga a carta `index` da mão. Devolve o id da carta, ou "" se não podia.
+static func play(state: MatchState, player: int, index: int) -> String:
+	if why_not(state, player, index) != "":
+		return ""
+	var slot: Dictionary = state.card_slots[player]
+	var cards: Array[String] = slot["hand"]
+	var card: CardData = CardLibrary.get_card(cards[index])
+	cards.remove_at(index)
+	(slot["discard"] as Array[String]).append(card.id)
+	slot["chalk"] = int(slot["chalk"]) - card.cost
+	card.effect.on_play(state, player)
+	if card.effect.target != CardEffect.Target.INSTANT:
+		add_modifier(state, card.id, target_player(state, player, card), card.effect.shots)
+	return card.id
+
+
+static func _already_active(state: MatchState, player: int, card: CardData) -> bool:
+	if card.effect.target == CardEffect.Target.INSTANT:
+		return false
+	var who: int = target_player(state, player, card)
+	for m: Dictionary in state.modifiers:
+		if m["card"] == card.id and int(m["player"]) in [who, -1]:
+			return true
+	return false
+
+
+## Quem é afetado: você, o próximo inimigo a jogar ou todos (-1).
+static func target_player(state: MatchState, player: int, card: CardData) -> int:
+	match card.effect.target:
+		CardEffect.Target.SELF:
+			return player
+		CardEffect.Target.ENEMY:
+			return next_enemy(state, player)
+	return -1
+
+
+static func next_enemy(state: MatchState, player: int) -> int:
+	var n: int = state.players.size()
+	for step: int in range(1, n):
+		var i: int = (player + step) % n
+		if int(state.players[i]["side"]) != int(state.players[player]["side"]):
+			return i
+	return player
+
+
+# --- efeitos ativos -----------------------------------------------------------------
+
+## `shots` = -1 deixa o efeito ligado a partida toda.
+static func add_modifier(state: MatchState, card_id: String, player: int, shots: int) -> void:
+	state.modifiers.append({"card": card_id, "player": player, "shots": shots, "data": {}})
+
+
+## Modificadores que valem para o jogador.
+static func active_for(state: MatchState, player: int) -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	for m: Dictionary in state.modifiers:
+		if int(m["player"]) in [player, -1]:
+			out.append(m)
+	return out
+
+
+static func _effect(mod: Dictionary) -> CardEffect:
+	return CardLibrary.get_card(mod["card"]).effect
+
+
+## Começo de cada tacada. Só dá giz quando a vez é nova (não ao continuar jogando).
+static func begin_turn(state: MatchState) -> void:
+	if not enabled(state):
+		return
+	var me: int = state.turn_index
+	if not state.turn_started:
+		state.turn_started = true
+		add_chalk(state, me, 1 + int(state.card_slots[me]["perks"].get("chalk_gain", 0)))
+		# Quem ficou sem cartas não fica de mãos abanando
+		if hand(state, me).is_empty():
+			draw(state, me, 1)
+	for m: Dictionary in active_for(state, me):
+		_effect(m).on_turn_start(state, m)
+
+
+## Intenção -> tacada de verdade, com os efeitos aplicados.
+static func resolve_intent(state: MatchState, angle: float, power: float, spin: Vector2) -> Dictionary:
+	var shot := {"angle": angle, "power": power, "spin": spin}
+	for m: Dictionary in active_for(state, state.turn_index):
+		_effect(m).modify_shot(shot, state, m)
+	return shot
+
+
+## Física da próxima tacada de quem está na vez.
+static func shot_params(state: MatchState) -> ShotParams:
+	var p := ShotParams.new()
+	if enabled(state):
+		p.capture_scale = 1.0 + float(state.card_slots[state.turn_index]["perks"].get("capture", 0.0))
+	for m: Dictionary in active_for(state, state.turn_index):
+		_effect(m).modify_params(p, state, m)
+	return p
+
+
+static func aim_flags(state: MatchState, player: int) -> Dictionary:
+	var out: Dictionary = {}
+	if enabled(state) and int(state.card_slots[player]["perks"].get("guide", 0)) > 0:
+		out["guide"] = 1
+	for m: Dictionary in active_for(state, player):
+		var flags: Dictionary = _effect(m).aim_flags()
+		for k: String in flags:
+			out[k] = maxi(int(out.get(k, 0)), int(flags[k]))
+	return out
+
+
+static func bot_error_scale(state: MatchState, player: int) -> float:
+	var s: float = 1.0
+	for m: Dictionary in active_for(state, player):
+		s *= _effect(m).bot_error_scale()
+	return s
+
+
+## Chamado pelas regras antes de decidir se a vez passa.
+static func modify_result(state: MatchState, result: Dictionary) -> void:
+	for m: Dictionary in active_for(state, state.turn_index):
+		_effect(m).modify_result(result, state, m)
+
+
+## Depois da tacada: gasta os efeitos usados e dá carta por bola encaçapada.
+static func after_shot(state: MatchState, shooter: int, result: Dictionary) -> void:
+	if not enabled(state):
+		return
+	var kept: Array[Dictionary] = []
+	for m: Dictionary in state.modifiers:
+		if int(m["player"]) in [shooter, -1] and int(m["shots"]) > 0:
+			m["shots"] = int(m["shots"]) - 1
+		if int(m["shots"]) != 0:
+			kept.append(m)
+	state.modifiers = kept
+	if not result["foul"]:
+		result["cards_drawn"] = draw(state, shooter, int(result.get("own_pocketed", 0)))
+	if not result["continue_turn"]:
+		state.turn_started = false
+
+
+# --- bots ---------------------------------------------------------------------------
+
+## O bot joga as cartas dele. Devolve os ids jogados, na ordem.
+static func bot_play(state: MatchState, difficulty: int, rng: RandomNumberGenerator) -> Array[String]:
+	var played: Array[String] = []
+	if not enabled(state):
+		return played
+	var me: int = state.turn_index
+	var max_cards: int = 1 if difficulty == 0 else 2
+	var eagerness: float = [0.45, 0.7, 0.9][clampi(difficulty, 0, 2)]
+	while played.size() < max_cards and rng.randf() < eagerness:
+		var best: int = -1
+		var best_value: float = 0.0
+		for i: int in hand(state, me).size():
+			if why_not(state, me, i) != "":
+				continue
+			var v: float = CardLibrary.get_card(hand(state, me)[i]).effect.bot_value(state, me) * rng.randf_range(0.6, 1.0)
+			if v > best_value:
+				best_value = v
+				best = i
+		if best < 0:
+			break
+		played.append(play(state, me, best))
+	return played

@@ -30,6 +30,19 @@ func _initialize() -> void:
 	_run("efeito em cima: branca segue", _test_follow_shot)
 	_run("efeito lateral muda a saída da tabela", _test_side_spin_cushion)
 	_run("curva de força tem inversa", _test_power_curve)
+	_run("todas as cartas e adversários carregam", _test_cards_load)
+	_run("cartas: vez, giz e duração", _test_card_rules)
+	_run("carta Mira Longa liga o tracejado", _test_card_guide)
+	_run("carta Taco Invertido troca a força do inimigo", _test_card_inverted)
+	_run("caçapa fechada vira tabela", _test_card_blocked_pocket)
+	_run("cartas de física: gelo e explosão", _test_card_physics)
+	_run("cartas de regra: tacada dupla e juiz", _test_card_results)
+	_run("roubar, comprar e ganhar cartas", _test_card_draws)
+	_run("clonar a partida não mistura as cartas", _test_clone_isolated)
+	_run("mesas menores têm os grupos certos", _test_small_racks)
+	_run("jornada completa, salvando a cada passo", _test_run_full)
+	_run("jornada: loja e derrota", _test_run_loss_and_shop)
+	_run("bots jogam a jornada toda com cartas", _test_card_bot_matches)
 
 	var summary := "%d passaram, %d falharam" % [_passed, _failed]
 	_log.append(summary)
@@ -330,4 +343,260 @@ func _test_power_curve() -> String:
 		var back: float = PhysicsStep.power_for_speed(PhysicsStep.speed_for_power(p))
 		if absf(back - p) > 0.001:
 			return "p=%.2f voltou %.4f" % [p, back]
+	return ""
+
+
+# --- cartas -------------------------------------------------------------------------
+
+## Partida com cartas em que o jogador 0 tem exatamente `cards` na mão e giz cheio.
+func _card_match(cards: Array[String]) -> MatchState:
+	var s := MatchState.create(_two_players())
+	var filler: Array[String] = ["long_aim", "long_aim", "long_aim", "long_aim", "long_aim", "long_aim"]
+	CardSystem.setup(s, [filler, filler], [], 5)
+	s.card_slots[0]["hand"] = cards.duplicate()
+	s.is_break = false
+	CardSystem.begin_turn(s)
+	s.card_slots[0]["chalk"] = CardSystem.MAX_CHALK
+	return s
+
+
+func _test_cards_load() -> String:
+	var ids := CardLibrary.all_ids()
+	if ids.size() < 13:
+		return "só %d cartas" % ids.size()
+	for id: String in ids:
+		var c := CardLibrary.get_card(id)
+		if c.title == "" or c.description == "" or c.effect == null:
+			return "carta %s incompleta" % id
+		if FileAccess.file_exists("res://cards/data/%s.tres" % id) == false:
+			return "id %s diferente do nome do arquivo" % id
+	for o: Dictionary in Opponents.ALL:
+		for id: String in o["deck"]:
+			if CardLibrary.get_card(id) == null:
+				return "%s usa a carta %s, que não existe" % [o["name"], id]
+		if not Opponents.TRAITS.has(o["trait"]):
+			return "mania %s não existe" % o["trait"]
+	return ""
+
+
+func _test_card_rules() -> String:
+	var s := _card_match(["one_eye", "long_aim"])
+	if CardSystem.play(s, 1, 0) != "":
+		return "jogou carta fora da vez"
+	s.card_slots[0]["chalk"] = 1
+	if CardSystem.play(s, 0, 0) != "":
+		return "jogou sem giz"
+	s.card_slots[0]["chalk"] = 3
+	if CardSystem.play(s, 0, 0) != "one_eye" or CardSystem.chalk(s, 0) != 1:
+		return "não gastou o giz certo"
+	if CardSystem.aim_flags(s, 0).has("one_eye") or not CardSystem.aim_flags(s, 1).has("one_eye"):
+		return "o olho fechado tinha que ser só do inimigo"
+	# Minha tacada não gasta o efeito do inimigo; a dele gasta
+	Rules.resolve_shot(s, [{"type": "collision", "a": 0, "b": 1}])
+	if not CardSystem.aim_flags(s, 1).has("one_eye"):
+		return "efeito sumiu antes da vez do inimigo"
+	Rules.resolve_shot(s, [{"type": "collision", "a": 0, "b": 1}])
+	if CardSystem.aim_flags(s, 1).has("one_eye"):
+		return "efeito não acabou"
+	return ""
+
+
+func _test_card_guide() -> String:
+	var s := _card_match(["long_aim"])
+	if CardSystem.aim_flags(s, 0).has("guide"):
+		return "tracejado sem carta"
+	CardSystem.play(s, 0, 0)
+	return "" if int(CardSystem.aim_flags(s, 0).get("guide", 0)) == 2 else "sem tracejado"
+
+
+func _test_card_inverted() -> String:
+	var s := _card_match(["inverted_cue"])
+	CardSystem.play(s, 0, 0)
+	if CardSystem.resolve_intent(s, 0.0, 0.2, Vector2.ZERO)["power"] != 0.2:
+		return "mexeu na minha tacada"
+	s.turn_index = 1
+	var weak: float = CardSystem.resolve_intent(s, 0.0, 0.2, Vector2.ZERO)["power"]
+	var strong: float = CardSystem.resolve_intent(s, 0.0, 1.0, Vector2.ZERO)["power"]
+	return "" if weak > 0.8 and strong < 0.2 else "fraca=%.2f forte=%.2f" % [weak, strong]
+
+
+func _test_card_blocked_pocket() -> String:
+	# Bola que cairia no canto e no meio agora volta da tampa
+	for pocket: int in [5, 4]:
+		var target: Vector2 = SimTable.pockets()[pocket]
+		var start := Vector2(0.6, 0.0) if pocket == 5 else Vector2.ZERO
+		for blocked: bool in [false, true]:
+			var ball := SimBall.new(1, start)
+			ball.vel = (target - start).normalized() * 2.0
+			var balls: Array[SimBall] = [ball]
+			var p := ShotParams.new()
+			if blocked:
+				p.blocked_pockets.append(pocket)
+			var fell_here := false
+			for e: Dictionary in PhysicsStep.simulate_to_rest(balls, C.MAX_SIM_TICKS, p):
+				if e["type"] == "pocket" and int(e["pocket"]) == pocket:
+					fell_here = true
+			if fell_here == blocked:
+				return "caçapa %d fechada=%s, caiu=%s" % [pocket, blocked, fell_here]
+			if absf(ball.pos.x) > C.HALF_L + 0.05 or absf(ball.pos.y) > C.HALF_W + 0.05:
+				return "bola saiu da mesa"
+	return ""
+
+
+func _test_card_physics() -> String:
+	# Gelo anda mais longe, bola explosiva espalha, caçapa gulosa engole
+	var dist: Array[float] = []
+	for scale: float in [1.0, 0.3]:
+		var balls: Array[SimBall] = [SimBall.new(0, Vector2(-1.0, 0.0))]
+		balls[0].vel = Vector2(0.4, 0.0)
+		var p := ShotParams.new()
+		p.friction_scale = scale
+		PhysicsStep.simulate_to_rest(balls, C.MAX_SIM_TICKS, p)
+		dist.append(balls[0].pos.x)
+	if dist[1] <= dist[0] + 0.1:
+		return "gelo não deslizou mais (%s)" % [dist]
+	var s := _card_match(["explosive_ball"])
+	CardSystem.play(s, 0, 0)
+	var bomb: Array[SimBall] = [SimBall.new(0, Vector2(-0.3, 0.0)), SimBall.new(1, Vector2.ZERO), SimBall.new(2, Vector2(0.0, 0.2))]
+	PhysicsStep.strike(bomb, 0.0, 0.4)
+	var explosions: int = 0
+	for e: Dictionary in PhysicsStep.simulate_to_rest(bomb, C.MAX_SIM_TICKS, CardSystem.shot_params(s)):
+		explosions += 1 if e["type"] == "explosion" else 0
+	if explosions != 1 or bomb[2].pos.distance_to(Vector2(0.0, 0.2)) < 0.05:
+		return "explosões=%d, bola 2 em %s" % [explosions, bomb[2].pos]
+	return ""
+
+
+func _test_card_results() -> String:
+	var s := _card_match(["double_shot"])
+	CardSystem.play(s, 0, 0)
+	if not Rules.resolve_shot(s, [{"type": "collision", "a": 0, "b": 1}])["continue_turn"] or s.turn_index != 0:
+		return "tacada dupla não deu outra tacada"
+	Rules.resolve_shot(s, [{"type": "collision", "a": 0, "b": 1}])
+	if s.turn_index != 1:
+		return "tacada dupla valeu duas vezes"
+	s = _card_match(["bribed_referee"])
+	CardSystem.play(s, 0, 0)
+	var r := Rules.resolve_shot(s, [])
+	if r["foul"] or s.turn_index != 0:
+		return "juiz comprado não perdoou"
+	return ""
+
+
+func _test_card_draws() -> String:
+	var s := _card_match(["light_fingers", "card_up_sleeve"])
+	var theirs: int = CardSystem.hand(s, 1).size()
+	CardSystem.play(s, 0, 0)
+	if CardSystem.hand(s, 1).size() != theirs - 1 or CardSystem.hand(s, 0).size() != 2:
+		return "não roubou"
+	CardSystem.play(s, 0, 0)
+	if CardSystem.hand(s, 0).size() != 3:
+		return "não comprou 2"
+	# Encaçapar bola sua dá carta
+	s.ball(1).pocketed = true
+	Rules.resolve_shot(s, [{"type": "collision", "a": 0, "b": 1}, {"type": "pocket", "ball": 1, "pocket": 0}])
+	if CardSystem.hand(s, 0).size() != 4:
+		return "encaçapou e não ganhou carta"
+	return ""
+
+
+func _test_clone_isolated() -> String:
+	var s := _card_match(["long_aim"])
+	var c := s.clone()
+	CardSystem.play(c, 0, 0)
+	if CardSystem.hand(s, 0).size() != 1 or not s.modifiers.is_empty():
+		return "a cópia mexeu no original"
+	return ""
+
+
+# --- jornada --------------------------------------------------------------------------
+
+func _test_small_racks() -> String:
+	for n: int in RunState.BALLS:
+		var s := MatchState.create(_two_players(), n)
+		if s.balls.size() != n * 2 + 2 or s.ball(8) == null:
+			return "mesa de %d com %d bolas" % [n, s.balls.size()]
+		if s.remaining_in_group(MatchState.Group.SOLIDS) != n or s.remaining_in_group(MatchState.Group.STRIPES) != n:
+			return "grupos errados com %d" % n
+	return ""
+
+
+func _test_run_full() -> String:
+	var r := RunState.create(11, 7)
+	var guard: int = 0
+	while not r.is_over() and guard < 60:
+		guard += 1
+		# Salva e carrega a cada passo: tem que continuar igual
+		var copy := RunState.from_dict(JSON.parse_string(JSON.stringify(r.to_dict())))
+		if copy == null or JSON.stringify(copy.to_dict()) != JSON.stringify(r.to_dict()):
+			return "salvar e carregar mudou a jornada no passo %d" % guard
+		r = copy
+		match r.step:
+			RunState.Step.ROUTE:
+				if r.routes.size() != (1 if r.is_boss_stage() else 2):
+					return "caminhos errados na partida %d" % r.stage
+				r.choose_route(r.routes.size() - 1)
+				r.report_result(true)
+			RunState.Step.CARD_REWARD:
+				if r.offers.size() != 3:
+					return "ofereceu %d cartas" % r.offers.size()
+				r.take_card(0)
+			RunState.Step.AMULET_REWARD:
+				r.take_amulet(0)
+	if r.step != RunState.Step.WON or r.wins != 9 or r.amulets.size() != 2:
+		return "passo %d, %d vitórias, %d amuletos" % [r.step, r.wins, r.amulets.size()]
+	if r.deck.size() != RunState.START_DECK.size() + 8:
+		return "baralho com %d cartas" % r.deck.size()
+	return ""
+
+
+func _test_run_loss_and_shop() -> String:
+	var r := RunState.create(3, 1)
+	r.chips = 200
+	var size: int = r.deck.size()
+	if not r.buy_card(0) or r.deck.size() != size + 1 or not r.heal() or not r.remove_card("long_aim"):
+		return "loja não funcionou"
+	r.chips = 0
+	if r.buy_card(0) or r.heal() or r.remove_card("long_aim"):
+		return "comprou sem fichas"
+	r.lives = 2
+	for i: int in 2:
+		r.choose_route(0)
+		r.report_result(false)
+	return "" if r.step == RunState.Step.LOST else "não acabou sem vidas"
+
+
+## Bots jogam a jornada inteira com cartas: nenhuma partida pode travar.
+func _test_card_bot_matches() -> String:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 21
+	var played_ids: Dictionary = {}
+	var start: int = Time.get_ticks_msec()
+	for o: Dictionary in Opponents.ALL:
+		var r := RunState.create(1, 7)
+		r.stage = int(o["act"]) * 3 + int(o["level"])
+		r.deck = CardLibrary.all_ids()
+		r.current_opponent = o["id"]
+		var players := _two_players()
+		var s := MatchState.create(players, r.balls_per_group())
+		r.setup_match(s, 9)
+		var shots: int = 0
+		while not s.is_over() and shots < 150:
+			shots += 1
+			CardSystem.begin_turn(s)
+			for id: String in CardSystem.bot_play(s, 2, rng):
+				played_ids[id] = true
+			var c := BotPlayer.choose_shot(s.clone(), 1, rng)
+			var shot := CardSystem.resolve_intent(s, c["angle"], c["power"], Vector2.ZERO)
+			PhysicsStep.strike(s.balls, shot["angle"], shot["power"], shot["spin"])
+			var events := PhysicsStep.simulate_to_rest(s.balls, C.MAX_SIM_TICKS, CardSystem.shot_params(s))
+			for b: SimBall in s.balls:
+				if not b.pocketed and (absf(b.pos.x) > C.HALF_L + 0.06 or absf(b.pos.y) > C.HALF_W + 0.06):
+					return "bola %d fora da mesa contra %s" % [b.id, o["name"]]
+			Rules.resolve_shot(s, events)
+		if not s.is_over():
+			return "partida contra %s não terminou" % o["name"]
+	print("  %d partidas com cartas em %d ms, %d cartas diferentes usadas" % [Opponents.ALL.size(), Time.get_ticks_msec() - start, played_ids.size()])
+	if played_ids.size() < CardLibrary.all_ids().size() - 2:
+		return "bots só usaram %s" % [played_ids.keys()]
 	return ""

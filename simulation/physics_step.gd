@@ -15,8 +15,11 @@ extends RefCounted
 ##   {"type": "collision", "a": id, "b": id, "speed": velocidade de aproximação}
 ##   {"type": "cushion", "ball": id, "speed": velocidade contra a tabela}
 ##   {"type": "pocket", "ball": id, "pocket": índice}
+## Cartas podem gerar outros (ex.: {"type": "explosion", "x", "y", "speed"}).
 
 const C = preload("res://simulation/constants.gd")
+
+static var _default_params := ShotParams.new()
 
 
 ## Velocidade da branca (m/s) para uma força de 0 a 1. A curva dá mais controle
@@ -62,29 +65,31 @@ static func any_moving(balls: Array[SimBall]) -> bool:
 
 
 ## Avança um tick (1/TICK_HZ s). Retorna true se ainda há bola em movimento.
-static func tick(balls: Array[SimBall], events: Array[Dictionary]) -> bool:
+## `params` traz os ajustes das cartas (null = física normal).
+static func tick(balls: Array[SimBall], events: Array[Dictionary], params: ShotParams = null) -> bool:
+	var p: ShotParams = params if params != null else _default_params
 	for _s: int in C.SUBSTEPS:
-		_substep(balls, events)
+		_substep(balls, events, p)
 	return any_moving(balls)
 
 
 ## Simula até todas pararem (ou até o limite). Usado pelo bot, testes e servidor.
-static func simulate_to_rest(balls: Array[SimBall], max_ticks: int = C.MAX_SIM_TICKS) -> Array[Dictionary]:
+static func simulate_to_rest(balls: Array[SimBall], max_ticks: int = C.MAX_SIM_TICKS, params: ShotParams = null) -> Array[Dictionary]:
 	var events: Array[Dictionary] = []
 	for _t: int in max_ticks:
-		if not tick(balls, events):
+		if not tick(balls, events, params):
 			break
 	return events
 
 
-static func _substep(balls: Array[SimBall], events: Array[Dictionary]) -> void:
+static func _substep(balls: Array[SimBall], events: Array[Dictionary], params: ShotParams) -> void:
 	var dt: float = C.SUB_DT
 	# 1) Movimento + atrito
 	for b: SimBall in balls:
 		if not b.is_moving():
 			continue
 		b.pos += b.vel * dt
-		_apply_friction(b, dt)
+		_apply_friction(b, dt, params.friction_scale)
 
 	# 2) Colisões bola-bola
 	var n: int = balls.size()
@@ -115,22 +120,24 @@ static func _substep(balls: Array[SimBall], events: Array[Dictionary]) -> void:
 				a.vel -= normal * impulse
 				b.vel += normal * impulse
 				events.append({"type": "collision", "a": a.id, "b": b.id, "speed": approach})
+				for hook: Callable in params.on_collision:
+					hook.call(balls, a, b, events)
 
 	# 3) Tabelas, pontas das caçapas e caçapas
 	for b: SimBall in balls:
 		if not b.is_moving():
 			continue
-		_collide_cushions(b, events)
+		_collide_cushions(b, events, params)
 		_collide_jaws(b)
-		_check_pockets(b, events)
+		_check_pockets(b, events, params)
 
 
 ## Atrito do pano: deslizando, freia forte e "pega" giro até rolar;
 ## rolando, perde pouca velocidade.
-static func _apply_friction(b: SimBall, dt: float) -> void:
+static func _apply_friction(b: SimBall, dt: float, scale: float) -> void:
 	var slip: Vector2 = b.vel - b.spin
 	var slip_len: float = slip.length()
-	var dv: float = C.SLIDE_DECEL * dt
+	var dv: float = C.SLIDE_DECEL * scale * dt
 	if slip_len > 0.0005:
 		# A força de atrito freia a bola (dv) e aumenta o giro (2.5 * dv):
 		# o deslize cai 3.5 * dv por passo, até virar rolamento puro.
@@ -144,7 +151,7 @@ static func _apply_friction(b: SimBall, dt: float) -> void:
 	else:
 		b.spin = b.vel
 		var speed: float = b.vel.length()
-		var new_speed: float = speed - (C.ROLLING_DECEL + C.LINEAR_DAMPING * speed) * dt
+		var new_speed: float = speed - (C.ROLLING_DECEL + C.LINEAR_DAMPING * speed) * scale * dt
 		if new_speed < C.STOP_SPEED:
 			b.stop()
 			return
@@ -156,12 +163,13 @@ static func _apply_friction(b: SimBall, dt: float) -> void:
 		b.stop()
 
 
-static func _collide_cushions(b: SimBall, events: Array[Dictionary]) -> void:
+static func _collide_cushions(b: SimBall, events: Array[Dictionary], params: ShotParams) -> void:
 	var r: float = C.BALL_RADIUS
 	var impact: float = 0.0
 	# Tabelas compridas (y = ±HALF_W), com abertura no meio e nos cantos
 	var ax: float = absf(b.pos.x)
-	if ax > C.SIDE_MOUTH and ax < C.HALF_L - C.CORNER_MOUTH:
+	# (caçapa fechada por carta vira tabela)
+	if (ax > C.SIDE_MOUTH and ax < C.HALF_L - C.CORNER_MOUTH) or _mouth_blocked(b.pos, params):
 		if b.pos.y > C.HALF_W - r and b.vel.y > 0.0:
 			b.pos.y = C.HALF_W - r
 			impact = maxf(impact, _bounce(b, Vector2(0, 1)))
@@ -169,7 +177,7 @@ static func _collide_cushions(b: SimBall, events: Array[Dictionary]) -> void:
 			b.pos.y = -C.HALF_W + r
 			impact = maxf(impact, _bounce(b, Vector2(0, -1)))
 	# Tabelas curtas (x = ±HALF_L)
-	if absf(b.pos.y) < C.HALF_W - C.CORNER_MOUTH:
+	if absf(b.pos.y) < C.HALF_W - C.CORNER_MOUTH or (ax > C.HALF_L - C.CORNER_MOUTH and _mouth_blocked(b.pos, params)):
 		if b.pos.x > C.HALF_L - r and b.vel.x > 0.0:
 			b.pos.x = C.HALF_L - r
 			impact = maxf(impact, _bounce(b, Vector2(1, 0)))
@@ -178,6 +186,18 @@ static func _collide_cushions(b: SimBall, events: Array[Dictionary]) -> void:
 			impact = maxf(impact, _bounce(b, Vector2(-1, 0)))
 	if impact > 0.0:
 		events.append({"type": "cushion", "ball": b.id, "speed": impact})
+
+
+## A bola está na boca de uma caçapa fechada?
+static func _mouth_blocked(pos: Vector2, params: ShotParams) -> bool:
+	if params.blocked_pockets.is_empty():
+		return false
+	var col: int = 1
+	if absf(pos.x) >= C.HALF_L - C.CORNER_MOUTH:
+		col = 2 if pos.x > 0.0 else 0
+	elif absf(pos.x) > C.SIDE_MOUTH:
+		return false
+	return params.is_blocked(col + (3 if pos.y > 0.0 else 0))
 
 
 ## Rebate a bola numa tabela. `n` aponta da bola para a tabela.
@@ -213,14 +233,16 @@ static func _collide_jaws(b: SimBall) -> void:
 		_bounce(b, -normal)
 
 
-static func _check_pockets(b: SimBall, events: Array[Dictionary]) -> void:
+static func _check_pockets(b: SimBall, events: Array[Dictionary], params: ShotParams) -> void:
 	var pockets: Array[Vector2] = SimTable.pockets()
 	var out_of_table: bool = absf(b.pos.x) > C.HALF_L + C.BALL_RADIUS or absf(b.pos.y) > C.HALF_W + C.BALL_RADIUS
 	var best: int = -1
 	var best_dist: float = INF
 	for i: int in pockets.size():
+		if params.is_blocked(i):
+			continue
 		var d: float = b.pos.distance_to(pockets[i])
-		if d < SimTable.pocket_capture(i) or out_of_table:
+		if d < SimTable.pocket_capture(i) * params.capture_scale or out_of_table:
 			if d < best_dist:
 				best_dist = d
 				best = i

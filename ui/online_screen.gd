@@ -39,7 +39,7 @@ var _code: String = ""
 
 
 func _ready() -> void:
-	set_anchors_preset(Control.PRESET_FULL_RECT)
+	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	visible = false
 	_entry = _build_entry()
@@ -117,6 +117,7 @@ func _build_entry() -> Control:
 		foot.add_child(UiKit.paint(UiKit.button("Colar", _paste, Vector2(120, 60)), UiKit.BLUE))
 	_enter = UiKit.primary(UiKit.button("Entrar", _join, Vector2(0, 60)))
 	_enter.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_enter.add_theme_color_override("font_disabled_color", UiKit.SOFT)
 	foot.add_child(_enter)
 	return w["dim"]
 
@@ -126,7 +127,7 @@ func _type(t: String) -> void:
 	for i: int in _boxes.size():
 		_boxes[i].text = _typed[i] if i < _typed.length() else ""
 	_enter.disabled = _typed.length() < NetConfig.CODE_LENGTH
-	_enter.modulate.a = 0.5 if _enter.disabled else 1.0
+	_enter.modulate.a = 0.7 if _enter.disabled else 1.0
 
 
 func _paste() -> void:

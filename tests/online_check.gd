@@ -68,6 +68,7 @@ func _go() -> void:
 			online.server.set_size(int(_args["size"]))
 		await _wait(0.8)
 		await _save("room")
+		print("ROOM")
 		hud.online_screen.start_requested.emit()
 	else:
 		while not FileAccess.file_exists(_args["file"]):

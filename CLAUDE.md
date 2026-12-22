@@ -42,10 +42,12 @@ res://
     effects/       # um script por tipo de efeito
     data/          # um .tres por carta
   net/
-    protocol.gd    # tipos de mensagem e (de)serialização
-    client.gd
-    server.gd
-    rooms.gd       # salas, códigos e convites
+    net_protocol.gd   # tipos de mensagem, (de)serialização do estado e leitura segura
+    match_server.gd   # quem manda na partida: valida, simula e avisa todos (código puro)
+    room_client.gd    # conexão WebSocket com a sala, volta sozinha se cair
+    online_session.gd # junta os dois: é o que o main.gd usa
+    net_config.gd     # endereço do servidor, código e link de convite
+  server/relay/    # servidor de salas (Cloudflare Workers, JavaScript); veja o README de lá
   run/             # jornada roguelike: estado, adversários e amuletos (código puro)
   bots/
     bot_player.gd
@@ -83,6 +85,15 @@ Toda mensagem que chega do cliente é **validada no servidor**: se é a vez daqu
 
 - **Juntou câmera e cartas:** com `_picking >= 0` (escolha de caçapa) a vista de cima manda; `_aim_top` é a vista de cima na sua vez, onde dá para jogar cartas, mas não mirar.
 
+## Online (como está hoje)
+
+- **Quem cria a sala roda o `MatchServer`** no próprio aparelho; o servidor de salas só entrega as mensagens e carimba quem mandou. É grátis e serve para jogar com amigos, mas não impede trapaça de quem criou a sala. O `MatchServer` é puro: dá para rodar num servidor Godot headless depois, sem mexer nas regras.
+- O dono da sala também é um cliente: no `main.gd` tudo passa por `_online.send` e pelas mensagens "start", "turn", "aim", "card", "shot" e "result", iguais para todos. Use `_is_local(i)` para saber se quem joga está neste aparelho.
+- A mão dos outros nunca é enviada (vai só a quantidade). Mudou mensagem, regra ou física: suba `NetProtocol.VERSION`.
+- O endereço fica em `project.godot` → `network/room_server` (vazio = online desligado).
+- Testes: `tests/net_tests.gd` (sem rede, dentro do run_tests) e `tests/online_check.gd` (jogos de verdade pelo servidor local). Para rodar os testes em partes: `-- --only=online` ou `-- --skip=online`.
+- O jogo online não pausa: o menu de pausa abre, mas a partida segue.
+
 ## Salas e convites
 
 - Código de sala com 4 a 5 caracteres, sem os ambíguos (0/O, 1/I).
@@ -113,8 +124,8 @@ O bot escolhe a melhor combinação de bola e caçapa, calcula o ângulo e a for
 
 - [x] **Fase 1 — Tacada local** (v0.1.0): mesa 3D simples, física 2D, mira por mouse/touch, bolas encaçapando.
 - [x] **Fase 2 — Regras** (v0.1.0, simplificadas): turnos, faltas, bola branca, vitória (sinuca de bola 8 como base).
-- [ ] **Fase 3 — Online x1:** servidor headless, salas com código, partida entre PC e celular.
-- [ ] **Fase 4 — Bots:** modo solo e bot ocupando vaga na sala.
+- [ ] **Fase 3 — Online x1:** salas com código e partida com cartas prontas; falta colocar o servidor de salas no ar e testar entre redes diferentes.
+- [x] **Fase 4 — Bots:** modo solo e bot ocupando vaga na sala.
 - [x] **Fase 5 — Cartas** (feita antes do online, a pedido do dono): 13 cartas, mão na HUD e modo Jornada.
 - [ ] **Fase 6 — 2v2, visual e progressão.**
 - [ ] **Fase 7 — Builds automáticos:** GitHub Actions exportando Windows, Linux, Android e Web.

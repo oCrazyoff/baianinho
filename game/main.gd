@@ -46,6 +46,13 @@ var _shake: float = 0.0
 var _spin: Vector2 = Vector2.ZERO
 var _human_striking: bool = false
 var _first_person: bool = false # câmera da tacada em 1ª pessoa
+## Na sua vez: vendo a mesa de cima (só olha, não mira nem taca).
+var _aim_top: bool = false
+## Olhar para cima/baixo na primeira pessoa (radianos, + = para cima).
+var _look_pitch: float = 0.0
+## Inclinação do taco (radianos). Alta e com força, a branca pula.
+var _elevation: float = 0.0
+var _elev_slider: ElevationSlider
 var _characters: Array[ChibiCharacter] = []
 var _lobby_characters: Array[ChibiCharacter] = []
 var _lobby_timer: float = 2.5
@@ -90,6 +97,19 @@ func _ready() -> void:
 	_aim.aim_changed.connect(_on_aim_changed)
 	_aim.power_changed.connect(_on_power_changed)
 	_aim.shot_requested.connect(_on_shot_requested)
+	_aim.look_moved.connect(_on_look_moved)
+	# Ângulo do taco: camada própria, à esquerda da barra de força (por baixo da HUD)
+	var elev_layer := CanvasLayer.new()
+	add_child(elev_layer)
+	_elev_slider = ElevationSlider.new()
+	_elev_slider.set_anchors_preset(Control.PRESET_CENTER_RIGHT)
+	_elev_slider.offset_left = -172
+	_elev_slider.offset_right = -112
+	_elev_slider.offset_top = -200
+	_elev_slider.offset_bottom = 160
+	_elev_slider.visible = false
+	_elev_slider.elevation_changed.connect(_on_elevation_changed)
+	elev_layer.add_child(_elev_slider)
 	_hud = Hud.new()
 	_hud.profile = profile
 	_hud.audio = _audio
@@ -194,6 +214,7 @@ func _set_map(id: String) -> void:
 
 
 func _process(delta: float) -> void:
+	_elev_slider.visible = phase == Phase.AIMING and not _aim_top and _first_person
 	if phase == Phase.AIMING:
 		_update_aim_effects(delta)
 	if _is_watching() and watch_mode == "free":
@@ -293,6 +314,9 @@ func _set_camera_lobby() -> void:
 ## branca por cima dele. O seu personagem fica escondido enquanto a câmera está
 ## no lugar, para a cabeça não tapar a mira.
 func _set_camera_shot(cue_pos: Vector2, angle: float) -> void:
+	if _aim_top and phase == Phase.AIMING:
+		_set_camera_top()
+		return
 	# Primeira pessoa: os olhos ficam em cima da linha do taco, olhando a bola por cima dele
 	var dir := Vector3(cos(angle), 0.0, sin(angle))
 	var ball: Vector3 = TableView.to_world(cue_pos)
@@ -304,8 +328,16 @@ func _set_camera_shot(cue_pos: Vector2, angle: float) -> void:
 		_first_person = false
 		_room.set_lamps_visible(true)
 		return
-	var pos: Vector3 = ball - dir * SHOT_CAM_BACK + Vector3(0, SHOT_CAM_UP, 0)
-	_cam_target = _look_transform(pos, ball + dir * 0.7)
+	# Taco inclinado (bola na tabela ou pulo): os olhos sobem para ficar acima do
+	# taco, senão o cabo passa no meio da tela
+	var slope: float = _table.cue_slope(cue_pos, angle)
+	var up: float = maxf(SHOT_CAM_UP, C.BALL_RADIUS + slope * SHOT_CAM_BACK + 0.16)
+	var pos: Vector3 = ball - dir * SHOT_CAM_BACK + Vector3(0, up, 0)
+	var look: Vector3 = ball + dir * 0.7
+	# Olhar mais para cima ou para baixo
+	var base_pitch: float = atan2(look.y - pos.y, (look - pos).length())
+	look.y = pos.y + tan(clampf(base_pitch + _look_pitch, -1.2, 0.5)) * Vector2(look.x - pos.x, look.z - pos.z).length()
+	_cam_target = _look_transform(pos, look)
 	_first_person = true
 	_room.set_lamps_visible(true)
 
@@ -338,6 +370,16 @@ func _apply_watch_camera() -> void:
 
 
 func _toggle_view() -> void:
+	if phase == Phase.AIMING:
+		# Na sua vez: de cima só se olha a mesa (e o traçado); mirar e tacar é em 1ª pessoa
+		_aim_top = not _aim_top
+		_aim.enabled = not _aim_top
+		_hud.set_power_interactive(not _aim_top)
+		_audio.play("click", 0.6)
+		_cam_speed = 5.0
+		_set_camera_shot(state.ball(0).pos, _aim.angle)
+		_update_help()
+		return
 	if not _is_watching():
 		return
 	watch_mode = "free" if watch_mode == "top" else "top"
@@ -347,13 +389,15 @@ func _toggle_view() -> void:
 
 
 func _update_help() -> void:
-	if phase == Phase.AIMING:
-		_hud.set_help("Arraste para os lados para mirar (Shift = fino) • Arraste para baixo ou puxe a barra e solte para tacar")
+	if phase == Phase.AIMING and _aim_top:
+		_hud.set_help("Vendo a mesa de cima • V ou o botão de câmera volta para a mira")
+	elif phase == Phase.AIMING:
+		_hud.set_help("Arraste para os lados para mirar • Para cima olha mais alto ou mais baixo (roda do mouse também) • Para baixo ou a barra dá força • A barra azul inclina o taco")
 	elif watch_mode == "free":
 		_hud.set_help("Arraste para andar em volta da mesa • Roda do mouse aproxima • V ou o botão de câmera vê de cima")
 	else:
 		_hud.set_help("Vendo de cima • V ou o botão de câmera para andar em volta da mesa")
-	_hud.set_view_button_visible(_is_watching())
+	_hud.set_view_button_visible(_is_watching() or phase == Phase.AIMING)
 
 
 # --- personagens -----------------------------------------------------------------
@@ -832,7 +876,7 @@ func _update_aim_effects(delta: float) -> void:
 	if _preview == null and _guide_dirty:
 		_guide_dirty = false
 		var power: float = _aim.power if _aim.power > 0.05 else 0.55
-		_preview = ShotPreview.new(state, _aim.angle + _sway, power, _spin, int(_flags["guide"]))
+		_preview = ShotPreview.new(state, _aim.angle + _sway, power, _spin, int(_flags["guide"]), _elevation)
 	if _preview != null and _preview.advance(GUIDE_BUDGET_USEC):
 		_table.show_guide(_preview.result())
 		_preview = null
@@ -950,6 +994,24 @@ func _on_aim_changed(angle: float) -> void:
 		_set_camera_shot(cue_pos, angle)
 
 
+func _on_look_moved(amount: float) -> void:
+	if phase != Phase.AIMING or _aim_top:
+		return
+	_look_pitch = clampf(_look_pitch + amount, -0.4, 0.18)
+	_cam_speed = 18.0
+	_set_camera_shot(state.ball(0).pos, _aim.angle)
+
+
+func _on_elevation_changed(elevation: float) -> void:
+	if phase != Phase.AIMING:
+		return
+	_elevation = elevation
+	_table.cue_elevation = elevation
+	_show_my_cue()
+	_cam_speed = 18.0
+	_set_camera_shot(state.ball(0).pos, _aim.angle)
+
+
 func _on_power_changed(power: float) -> void:
 	_hud.set_power(power)
 	if phase == Phase.AIMING:
@@ -973,6 +1035,7 @@ func _on_shot_requested(angle: float, power: float) -> void:
 ## começa) e acompanha um pouquinho antes de sumir.
 func _shoot(angle: float, power: float) -> void:
 	_human_striking = phase == Phase.AIMING
+	_aim_top = false
 	var hands: bool = _human_striking
 	phase = Phase.STRIKING
 	_aim.enabled = false
@@ -996,8 +1059,11 @@ func _shoot(angle: float, power: float) -> void:
 	_sounded_events = 0
 	# As cartas podem mudar a tacada (taco invertido) e a física (gelo, caçapas...)
 	_params = CardSystem.shot_params(state)
-	var shot: Dictionary = CardSystem.resolve_intent(state, angle, power, _spin)
-	PhysicsStep.strike(state.balls, shot["angle"], shot["power"], shot["spin"])
+	var elevation: float = _elevation if _human_striking else 0.0
+	var shot: Dictionary = CardSystem.resolve_intent(state, angle, power, _spin, elevation)
+	PhysicsStep.strike(state.balls, shot["angle"], shot["power"], shot["spin"], float(shot["elevation"]))
+	_elevation = 0.0
+	_elev_slider.value = 0.0
 	_fx.chalk_puff(TableView.to_world(cue_pos), power)
 	_audio.play("cue", 0.35 + power * 0.65)
 	_shake = maxf(_shake, 0.001 + power * power * 0.006)
@@ -1036,6 +1102,7 @@ func _follow_through(cue_pos: Vector2, angle: float, power: float, hands: bool) 
 		await get_tree().create_timer(0.1, false).timeout
 		if phase == Phase.ROLLING:
 			_update_cue(Vector2.ZERO, 0.0, 0.0, false)
+			_table.cue_elevation = 0.0
 
 
 func _physics_process(_delta: float) -> void:
@@ -1074,6 +1141,10 @@ func _play_event_sounds() -> void:
 			"pocket":
 				_audio.play("pocket", 0.9)
 				_shake = maxf(_shake, 0.0025)
+				played += 1
+			"land":
+				# Branca caindo no pano depois do pulo
+				_audio.play("cushion", float(e.get("speed", 1.0)) / 2.0)
 				played += 1
 			"explosion":
 				_audio.play("boom", 0.9)

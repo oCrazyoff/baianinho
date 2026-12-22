@@ -32,6 +32,8 @@ var cue_length: float = CUE_LENGTH
 var cue_stick: Node3D
 ## Onde o taco bate na branca (-1..1): x = lado, y = altura. Só visual.
 var cue_spin: Vector2 = Vector2.ZERO
+## Inclinação do taco escolhida pelo jogador (radianos).
+var cue_elevation: float = 0.0
 
 var _balls: Dictionary = {} # id -> MeshInstance3D
 var _shadows: Dictionary = {} # id -> MeshInstance3D (sombra de contato)
@@ -340,7 +342,7 @@ func update_cue(cue_pos: Vector2, angle: float, power: float, show: bool, reach:
 	# Bola longe da borda: o taco ganha um prolongador para alcançar as mãos de quem joga
 	cue_length = maxf(CUE_LENGTH, reach)
 	var dir := Vector3(cos(angle), 0.0, sin(angle))
-	var back: Vector3 = (-dir + Vector3(0, _cue_slope(cue_pos, angle), 0)).normalized()
+	var back: Vector3 = (-dir + Vector3(0, cue_slope(cue_pos, angle), 0)).normalized()
 	var x_axis: Vector3 = Vector3.UP.cross(back).normalized()
 	var z_axis: Vector3 = x_axis.cross(back).normalized()
 	var pull: float = 0.012 + power * 0.25
@@ -382,7 +384,7 @@ func sync_balls(balls: Array[SimBall], dt: float = 0.0) -> void:
 			if dist > 0.00001 and dist < 0.5:
 				var axis2: Vector3 = Vector3.UP.cross(Vector3(delta.x, 0, delta.y)).normalized()
 				mi.basis = (Basis(axis2, dist / C.BALL_RADIUS) * mi.basis).orthonormalized()
-		mi.position = to_world(b.pos)
+		mi.position = to_world(b.pos, C.BALL_RADIUS + b.z)
 		_last_pos[b.id] = b.pos
 
 
@@ -453,6 +455,12 @@ func reset_balls() -> void:
 
 ## Inclinação do taco: o normal é quase deitado, mas perto da tabela ele sobe
 ## o suficiente para passar por cima da borda (nunca atravessa a madeira).
+## Inclinação do taco (subida por metro): o mínimo para passar por cima da
+## tabela, ou mais, se o jogador inclinou o taco (`cue_elevation`).
+func cue_slope(cue_pos: Vector2, angle: float) -> float:
+	return maxf(_cue_slope(cue_pos, angle), tan(cue_elevation))
+
+
 func _cue_slope(cue_pos: Vector2, angle: float) -> float:
 	var back := Vector2.from_angle(angle + PI)
 	var s_frame: float = INF
@@ -586,7 +594,7 @@ func hide_guide() -> void:
 
 ## Desenha o traçado do ShotPreview.
 func show_guide(trace: Dictionary) -> void:
-	var n: int = _dash_path(trace["cue"], Color(1, 1, 1, 0.95), 0)
+	var n: int = _dash_path(trace["cue"], Color(1, 1, 1, 0.95), 0, trace.get("cue_z", PackedFloat32Array()))
 	n = _dash_path(trace["target"], Color(1.0, 0.82, 0.3, 0.95), n)
 	_guide.multimesh.visible_instance_count = n
 	_guide_ring.visible = trace["hit"] != null
@@ -595,7 +603,8 @@ func show_guide(trace: Dictionary) -> void:
 
 
 ## Tracinhos ao longo do caminho, a partir da instância `n`. Devolve a próxima livre.
-func _dash_path(path: PackedVector2Array, color: Color, n: int) -> int:
+## `heights` (opcional): altura da bola em cada ponto, para o tracejado subir no pulo.
+func _dash_path(path: PackedVector2Array, color: Color, n: int, heights: PackedFloat32Array = PackedFloat32Array()) -> int:
 	const DASH: float = 0.034
 	const GAP: float = 0.022
 	var mm: MultiMesh = _guide.multimesh
@@ -606,9 +615,14 @@ func _dash_path(path: PackedVector2Array, color: Color, n: int) -> int:
 		var seg: Vector2 = path[i] - a
 		var len_seg: float = seg.length()
 		while len_seg > 0.0 and walked + len_seg >= next_at and n < mm.instance_count:
-			var p: Vector2 = a + seg * ((next_at - walked) / len_seg)
+			var f: float = (next_at - walked) / len_seg
+			var p: Vector2 = a + seg * f
+			var h: float = 0.0
+			if heights.size() == path.size():
+				h = lerpf(heights[i - 1], heights[i], f)
 			var basis := Basis(Vector3.UP, -seg.angle()).scaled_local(Vector3(DASH, 1.0, 0.008))
-			mm.set_instance_transform(n, Transform3D(basis, to_world(p, 0.004)))
+			# No ar o tracinho fica na altura do centro da bola (dá para ver o arco do pulo)
+			mm.set_instance_transform(n, Transform3D(basis, to_world(p, 0.004 if h <= 0.0 else C.BALL_RADIUS + h)))
 			# Vai sumindo com a distância
 			mm.set_instance_color(n, Color(color, color.a * clampf(1.15 - next_at / 3.5, 0.25, 1.0)))
 			n += 1

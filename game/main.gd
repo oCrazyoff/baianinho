@@ -461,6 +461,8 @@ func _build_match_characters() -> void:
 		var ch := ChibiCharacter.new(_player_looks[i])
 		ch.idle_anim = idles[i % idles.size()]
 		ch.carry_cue = true
+		ch.table_rect = Rect2(-TABLE_EDGE_X - 0.02, -TABLE_EDGE_Z - 0.02, (TABLE_EDGE_X + 0.02) * 2.0, (TABLE_EDGE_Z + 0.02) * 2.0)
+		ch.table_hand_y = TableView.FRAME_H + 0.045
 		add_child(ch)
 		ch.arrived.connect(_on_character_arrived.bind(ch))
 		_characters.append(ch)

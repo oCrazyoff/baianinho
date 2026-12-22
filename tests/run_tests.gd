@@ -49,6 +49,14 @@ func _initialize() -> void:
 	_run("jornada completa, salvando a cada passo", _test_run_full)
 	_run("jornada: loja e derrota", _test_run_loss_and_shop)
 	_run("bots jogam a jornada toda com cartas", _test_card_bot_matches)
+	_run("online: sala, lugares e versão", NetTests.room)
+	_run("online: a física sai igual nos dois lados", NetTests.same_physics)
+	_run("online: a mão do outro fica escondida", NetTests.hidden_cards)
+	_run("online: mensagens erradas não valem", NetTests.bad_messages)
+	_run("online: cartas contra o inimigo", NetTests.cards_online)
+	_run("online: partidas inteiras e revanche", NetTests.full_matches)
+	_run("online: quedas e desistências", NetTests.disconnects)
+	_run("online: código e link de convite", NetTests.codes)
 
 	var summary := "%d passaram, %d falharam" % [_passed, _failed]
 	_log.append(summary)
@@ -60,6 +68,12 @@ func _initialize() -> void:
 
 
 func _run(name: String, test: Callable) -> void:
+	# `-- --only=texto` ou `-- --skip=texto` roda só uma parte (para dividir em dois processos)
+	for arg: String in OS.get_cmdline_user_args():
+		if arg.begins_with("--only=") and not name.contains(arg.trim_prefix("--only=")):
+			return
+		if arg.begins_with("--skip=") and name.contains(arg.trim_prefix("--skip=")):
+			return
 	var err: String = test.call()
 	if err == "":
 		_passed += 1

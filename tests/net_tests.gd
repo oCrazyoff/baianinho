@@ -1,0 +1,228 @@
+class_name NetTests
+extends RefCounted
+## Testes do online sem rede: um MatchServer e jogadores de mentira, com as mensagens
+## passando pelo mesmo texto JSON que iria pela internet.
+
+const C = preload("res://simulation/constants.gd")
+
+
+class Table:
+	var server: MatchServer
+	var inbox: Dictionary = {} # assento -> mensagens recebidas
+
+	func _init(people: int, cards: bool = true, level: int = 9) -> void:
+		server = MatchServer.new(func(seat: int, m: Dictionary) -> void:
+			if not inbox.has(seat):
+				inbox[seat] = []
+			inbox[seat].append(NetProtocol.decode(NetProtocol.encode(m))), 5)
+		server.cards_on = cards
+		for i: int in people:
+			hello(i + 1, level)
+
+	func hello(seat: int, level: int = 9) -> void:
+		say(seat, {"type": "hello", "v": NetProtocol.VERSION, "name": "Ana", "level": level, "character": seat})
+
+	func say(seat: int, m: Dictionary) -> void:
+		server.handle(seat, NetProtocol.decode(NetProtocol.encode(m)))
+
+	func last(seat: int, type: String) -> Dictionary:
+		var list: Array = inbox.get(seat, [])
+		for i: int in range(list.size() - 1, -1, -1):
+			if list[i]["type"] == type:
+				return list[i]
+		return {}
+
+	## Anda até sair da etapa atual (ou acabar o tempo).
+	func run_until(step: int, seconds: float = 60.0) -> bool:
+		for i: int in int(seconds * C.TICK_HZ):
+			if server.step == step:
+				return true
+			server.tick()
+		return server.step == step
+
+	func shoot(seat: int, angle: float, power: float) -> void:
+		var m: Dictionary = NetProtocol.pack_shot(angle, power, Vector2(0.1, -0.2), 0.0)
+		m["type"] = "shot"
+		say(seat, m)
+
+
+static func room() -> String:
+	var t := Table.new(2)
+	var r: Dictionary = t.last(2, "room")
+	if int(r["you"]) != 1 or r["players"][1]["name"] != "Ana 2" or r["host"]:
+		return "sala errada: %s" % r
+	t.hello(3)
+	if t.server.slots != [1, 2, 3, 0]:
+		return "o terceiro não virou 2v2: %s" % [t.server.slots]
+	if t.server.set_size(2):
+		return "deixou voltar para 1v1 com 3 pessoas"
+	t.server.swap_slots(1, 2)
+	t.hello(4)
+	t.hello(5)
+	if t.server.slots != [1, 3, 2, 4] or t.last(5, "refused").get("reason") != "room_full":
+		return "lugares errados: %s" % [t.server.slots]
+	t.server.remove(2)
+	t.server.remove(4)
+	if not t.server.set_size(2) or t.server.slots != [1, 3]:
+		return "não voltou para 1v1: %s" % [t.server.slots]
+	t.say(6, {"type": "hello", "v": 0})
+	return "" if t.last(6, "refused").get("reason") == "version" else "aceitou versão diferente"
+
+
+## O que chega pela rede dá a mesma física, bola por bola.
+static func same_physics() -> String:
+	var t := Table.new(2)
+	t.server.start()
+	var mine := MatchState.new()
+	NetProtocol.apply_state(mine, t.last(2, "turn")["state"])
+	t.shoot(1, 0.013, 0.97)
+	if t.server.step != MatchServer.Step.ROLLING:
+		return "a tacada não valeu"
+	var real: Dictionary = NetProtocol.read_shot(t.last(2, "shot")["real"])
+	var params := CardSystem.shot_params(mine)
+	PhysicsStep.strike(mine.balls, real["angle"], real["power"], real["spin"], real["elevation"])
+	PhysicsStep.simulate_to_rest(mine.balls, C.MAX_SIM_TICKS, params)
+	t.run_until(MatchServer.Step.PAUSE)
+	for b: SimBall in t.server.state.balls:
+		if b.id != 0 and mine.ball(b.id).pos != b.pos:
+			return "bola %d parou em lugar diferente" % b.id
+	return ""
+
+
+static func hidden_cards() -> String:
+	var t := Table.new(2)
+	t.server.start()
+	var s := MatchState.new()
+	NetProtocol.apply_state(s, t.last(2, "turn")["state"])
+	if CardSystem.hand(s, 0) != (["", "", ""] as Array[String]):
+		return "deu para ver a mão do outro"
+	if CardSystem.hand(s, 1) != CardSystem.hand(t.server.state, 1) or "" in CardSystem.hand(s, 1):
+		return "a minha mão veio errada"
+	return ""
+
+
+## Mensagens fora da vez, erradas ou malucas não mudam a partida.
+static func bad_messages() -> String:
+	var t := Table.new(2)
+	t.server.start()
+	var before: String = NetProtocol.encode(NetProtocol.pack_state(t.server.state, 0))
+	t.shoot(2, 0.0, 1.0)
+	t.shoot(1, 0.0, 0.001)
+	t.say(7, {"type": "shot", "a": 0, "p": 1})
+	t.say(1, {"type": "shot", "p": "muito", "a": [], "sx": {}})
+	t.say(1, {"type": 5})
+	t.say(1, {})
+	var cards: Array[String] = CardSystem.hand(t.server.state, 0)
+	for m: Dictionary in [{"index": 99, "id": "x"}, {"index": -1}, {"index": 0, "id": "outra"}, {"index": "0", "id": cards[0]}]:
+		m["type"] = "play_card"
+		t.say(1, m)
+	t.server.state.card_slots[0]["chalk"] = 0
+	t.server.state.card_slots[1]["chalk"] = 0
+	t.say(1, {"type": "play_card", "index": 0, "id": cards[0]})
+	t.server.state.card_slots[0]["chalk"] = 2
+	t.server.state.card_slots[1]["chalk"] = 1
+	if NetProtocol.encode(NetProtocol.pack_state(t.server.state, 0)) != before:
+		return "a partida mudou"
+	var wild: Dictionary = NetProtocol.read_shot({"a": 1e300, "p": 50, "sx": 9, "sy": 9, "e": -4})
+	if float(wild["power"]) != 1.0 or (wild["spin"] as Vector2).length() > 1.001 or float(wild["elevation"]) != 0.0 or not is_finite(float(wild["angle"])):
+		return "não limitou a tacada: %s" % wild
+	return ""
+
+
+## Atrapalhar o inimigo na vez dele: o efeito entra na tacada que o servidor roda.
+static func cards_online() -> String:
+	var t := Table.new(2)
+	t.server.start()
+	var hand: Array[String] = ["blocked_pocket", "inverted_cue"]
+	t.server.state.card_slots[1]["hand"] = hand
+	t.server.state.card_slots[1]["chalk"] = 5
+	t.say(2, {"type": "play_card", "index": 0, "id": "blocked_pocket", "pocket": 4})
+	t.say(2, {"type": "play_card", "index": 0, "id": "inverted_cue"})
+	var c: Dictionary = t.last(1, "card")
+	if c.get("id") != "inverted_cue" or int(c["target"]) != 0:
+		return "a carta não chegou no outro: %s" % c
+	var s := MatchState.new()
+	NetProtocol.apply_state(s, c["state"], false)
+	if CardSystem.shot_params(s).blocked_pockets != ([4] as Array[int]) or not CardSystem.aim_flags(s, 0).has("inverted"):
+		return "os efeitos não chegaram"
+	t.shoot(1, 0.0, 0.9)
+	var shot: Dictionary = t.last(1, "shot")
+	if absf(float(shot["real"]["p"]) - 0.18) > 0.001 or absf(float(shot["p"]) - 0.9) > 0.001:
+		return "o taco invertido não valeu: %s" % shot
+	return ""
+
+
+## Partidas inteiras até o fim, com revanche e a saída trocando de lado.
+static func full_matches() -> String:
+	for people: int in [2, 3]:
+		var t := Table.new(people)
+		var rng := RandomNumberGenerator.new()
+		rng.seed = people
+		t.server.start()
+		for game: int in 2:
+			var shots: int = 0
+			while t.server.step != MatchServer.Step.OVER:
+				shots += 1
+				if shots > 200:
+					return "não terminou com %d pessoas" % people
+				if t.server.step == MatchServer.Step.HUMAN:
+					var seat: int = t.server.slots[t.server.state.turn_index]
+					var s: Dictionary = BotPlayer.choose_shot(t.server.state.clone(), 1, rng)
+					t.shoot(seat, s["angle"], s["power"])
+				t.server.tick()
+				while t.server.step in [MatchServer.Step.ROLLING, MatchServer.Step.PAUSE, MatchServer.Step.BOT]:
+					t.server.tick()
+			for seat: int in range(1, people + 1):
+				if not t.last(seat, "result")["result"]["game_over"]:
+					return "o fim não chegou para o assento %d" % seat
+			if game == 0:
+				t.say(1, {"type": "rematch"})
+				if t.server.step != MatchServer.Step.OVER:
+					return "revanche sem o outro querer"
+				for seat: int in range(2, people + 1):
+					t.say(seat, {"type": "rematch"})
+				if t.server.step == MatchServer.Step.OVER or t.server.state.turn_index != 1:
+					return "a revanche não começou com o outro lado"
+	return ""
+
+
+static func disconnects() -> String:
+	# Caiu na vez: um bot taca por ele e, se voltar, recebe tudo de novo
+	var t := Table.new(2)
+	t.server.start()
+	t.server.set_online(1, false)
+	if not t.run_until(MatchServer.Step.ROLLING, 30.0):
+		return "ninguém tacou no lugar de quem caiu"
+	t.inbox[1] = []
+	t.hello(1)
+	if t.last(1, "start").is_empty():
+		return "quem voltou não recebeu a partida"
+	# Sumiu de vez: o outro ganha
+	t.server.set_online(1, false)
+	if not t.run_until(MatchServer.Step.OVER, 400.0) or int(t.last(2, "result")["result"]["winner_side"]) != 1:
+		return "sumir não deu a vitória para o outro"
+	t.say(2, {"type": "rematch"})
+	if t.server.step != MatchServer.Step.LOBBY:
+		return "não voltou para a sala"
+	# Saiu no 1v1: acaba na hora. No 2v2, um bot assume
+	t = Table.new(2)
+	t.server.start()
+	t.say(1, {"type": "leave"})
+	if t.server.step != MatchServer.Step.OVER:
+		return "sair não acabou a partida"
+	t = Table.new(4)
+	t.server.start()
+	t.say(1, {"type": "leave"})
+	if t.server.step != MatchServer.Step.BOT or not t.run_until(MatchServer.Step.ROLLING, 30.0):
+		return "no 2v2 o bot não assumiu"
+	return ""
+
+
+static func codes() -> String:
+	for ok: String in ["abcde", " ABCDE ", "https://ocrazyoff.github.io/baianinho/?sala=ABCDE", "https://x/?sala=abcde&y=1"]:
+		if NetConfig.clean_code(ok) != "ABCDE":
+			return "não leu '%s'" % ok
+	for bad: String in ["", "ABCD", "ABCD0", "ABCDEF", "https://x/"]:
+		if NetConfig.clean_code(bad) != "":
+			return "aceitou '%s'" % bad
+	return ""

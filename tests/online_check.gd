@@ -1,0 +1,151 @@
+extends SceneTree
+## Ferramenta de desenvolvimento: joga online de verdade, com um ou mais jogos abertos
+## conversando pelo servidor de salas (`npx wrangler dev --port 8799` em server/relay).
+##   Godot --path . --script res://tests/online_check.gd -- --server=ws://127.0.0.1:8799 --role=host --people=2 --file=C:/x/sala.txt
+##   (os outros com --role=guest). Opções: --shots=6, --cards, --drop (cai e volta), --quit-early
+## Quem é host grava o código em --file. Cada jogo taca com um bot pela tela de verdade
+## e imprime a mesa depois de cada resultado, para comparar os dois lados.
+
+var _main: Node
+var _args: Dictionary = {}
+var _results: int = 0
+
+
+func _initialize() -> void:
+	for a: String in OS.get_cmdline_user_args():
+		var kv: PackedStringArray = a.trim_prefix("--").split("=", true, 1)
+		_args[kv[0]] = kv[1] if kv.size() > 1 else "1"
+	_go()
+
+
+func _wait(seconds: float) -> void:
+	await create_timer(seconds).timeout
+
+
+func _save(shot: String) -> void:
+	if DisplayServer.get_name() == "headless":
+		return
+	await process_frame
+	root.get_viewport().get_texture().get_image().save_png("user://online_%s_%s.png" % [_args["role"], shot])
+
+
+func _go() -> void:
+	PlayerProfile.persist = false
+	RunState.persist = false
+	_main = (load("res://game/main.tscn") as PackedScene).instantiate()
+	root.add_child(_main)
+	await _wait(1.0)
+	var host: bool = _args["role"] == "host"
+	var people: int = int(_args.get("people", "2"))
+	var profile: PlayerProfile = _main.get("profile")
+	profile.name = "Dono" if host else "Amigo"
+	profile.level = 6
+	profile.character = 0 if host else 3
+	var hud: Hud = _main.get("_hud")
+	var online: OnlineSession = _main.get("_online")
+	online.message.connect(func(d: Dictionary) -> void:
+		if d["type"] == "result":
+			_results += 1
+			var balls: String = ""
+			for b: Array in d["state"]["balls"]:
+				balls += "%d:%.4f,%.4f,%d " % [int(b[0]), b[1], b[2], int(b[3])]
+			print("RESULT %d %s | %s" % [_results, d["result"]["message"], balls])
+		elif d["type"] == "card":
+			print("CARD %s de %d" % [d["id"], int(d["player"])]))
+	hud.call("_open_online")
+	await _wait(0.4)
+	await _save("entry")
+	if host:
+		hud.online_screen.create_requested.emit()
+		while online.room_code() == "":
+			await process_frame
+		var f := FileAccess.open(_args["file"], FileAccess.WRITE)
+		f.store_string(online.room_code())
+		f.close()
+		while online.server.humans() < people:
+			await process_frame
+		if _args.has("size"):
+			online.server.set_size(int(_args["size"]))
+		await _wait(0.8)
+		await _save("room")
+		hud.online_screen.start_requested.emit()
+	else:
+		while not FileAccess.file_exists(_args["file"]):
+			await _wait(0.2)
+		await _wait(0.3)
+		hud.online_screen.join_requested.emit(FileAccess.get_file_as_string(_args["file"]))
+	while _main.get("_mode") != "online":
+		await process_frame
+	_watch_drift()
+	await _play(online, int(_args.get("shots", "6")))
+	print("FIM ", _main.get("phase"))
+	online.leave()
+	await _wait(0.5)
+	quit()
+
+
+## Quanto a tacada desta tela ficou longe do resultado oficial (em mm).
+func _watch_drift() -> void:
+	var seen: Dictionary = {}
+	var before: int = 0
+	while true:
+		await process_frame
+		var state: MatchState = _main.get("state")
+		if int(_main.get("phase")) == 4:
+			seen.clear()
+			for b: SimBall in state.balls:
+				if not b.pocketed:
+					seen[b.id] = b.pos
+		elif not seen.is_empty() and _results > before:
+			before = _results
+			var worst: float = 0.0
+			for id: int in seen:
+				if id != 0 and not state.ball(id).pocketed:
+					worst = maxf(worst, state.ball(id).pos.distance_to(seen[id]))
+			seen.clear()
+			print("DRIFT %.2f mm" % (worst * 1000.0))
+
+
+func _play(online: OnlineSession, shots: int) -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 7 if _args["role"] == "host" else 8
+	var n: int = 0
+	var dropped: bool = false
+	while _results < shots and _main.get("_mode") == "online" and int(_main.get("phase")) != 6:
+		await process_frame
+		var state: MatchState = _main.get("state")
+		var phase: int = _main.get("phase")
+		if phase == 2 and n % 4 == 0:
+			await _wait(1.0)
+			await _save("watch%d" % n)
+			n += 1
+		if _args.has("cards") and phase in [1, 2, 4, 5]:
+			for i: int in CardSystem.hand(state, _main.get("_me")).size():
+				if CardSystem.why_not(state, _main.get("_me"), i) == "":
+					_main.call("_on_card_play", i, 1)
+					await _wait(0.4)
+					break
+		if _args.has("drop") and not dropped and _results >= 2:
+			dropped = true
+			print("CAIU")
+			var client: RoomClient = online.get("_client")
+			client.get("_socket").close(3000)
+		if phase != 1 or float(_main.get("_shot_wait")) >= 0.0:
+			continue
+		n += 1
+		await _wait(1.6)
+		if int(_main.get("phase")) != 1:
+			continue
+		var s: Dictionary = BotPlayer.choose_shot(state.clone(), 2, rng)
+		var aim: AimController = _main.get("_aim")
+		aim.call("_set_angle", s["angle"])
+		await _wait(0.5)
+		aim.set_external_power(s["power"])
+		await _save("aim%d" % n)
+		await _wait(0.4)
+		aim.release_power()
+		await _wait(0.3)
+	while _results < shots and online.is_active() and int(_main.get("phase")) != 6:
+		await process_frame
+	await _wait(2.5)
+	await _save("end")

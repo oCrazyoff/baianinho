@@ -33,6 +33,10 @@ common/auto_focus_strategy=1
 joypads/ignore_joypad_on_unfocused_application=true
 pointing/emulate_mouse_from_touch=true
 
+[network]
+
+room_server=""
+
 [physics]
 
 common/physics_ticks_per_second=120

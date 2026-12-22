@@ -87,7 +87,9 @@ export class Room extends DurableObject {
   }
 
   async webSocketClose(ws, code) {
-    await this.core.disconnect(wrap(ws), code === 1000);
+    const peer = wrap(ws);
+    peer.close(1000, "bye"); // completa a despedida
+    await this.core.disconnect(peer, code === 1000);
   }
 
   async webSocketError(ws) {

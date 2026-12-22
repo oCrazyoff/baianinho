@@ -1,0 +1,133 @@
+class_name OnlineSession
+extends Node
+## Junta a conexão (RoomClient) com quem roda a partida (MatchServer, só no aparelho de
+## quem criou a sala). Para o jogo tanto faz de que lado ele está: manda com `send` e
+## recebe por `message`, inclusive as próprias tacadas.
+
+signal message(data: Dictionary)
+## A internet caiu (true) ou voltou (false).
+signal trouble(lost: bool)
+## Acabou, com o motivo já escrito para a pessoa.
+signal ended(text: String)
+
+const REASONS: Dictionary = {
+	"room_not_found": "Não achei essa sala. Confira o código.",
+	"room_full": "Essa sala já está cheia.",
+	"in_match": "A partida dessa sala já começou.",
+	"version": "As versões do jogo são diferentes. Atualizem os dois para jogar juntos.",
+	"host_left": "Quem criou a sala saiu.",
+	"offline": "Não deu para conectar. Confira a internet e tente de novo.",
+	"replaced": "Você entrou nesta sala em outro lugar.",
+}
+
+var server: MatchServer # só para quem criou a sala
+var _client := RoomClient.new()
+var _hello: Dictionary = {}
+var _loopback: Array[Dictionary] = []
+var _entered: bool = false
+
+
+func _ready() -> void:
+	process_mode = Node.PROCESS_MODE_ALWAYS
+	add_child(_client)
+	_client.joined.connect(_on_joined)
+	_client.peer_changed.connect(_on_peer_changed)
+	_client.message.connect(_on_message)
+	_client.dropped.connect(func() -> void: trouble.emit(true))
+	_client.closed.connect(func(reason: String) -> void: _end(reason))
+
+
+func is_active() -> bool:
+	return _client.is_active()
+
+
+func room_code() -> String:
+	return _client.code
+
+
+## Cria uma sala ou, com `code`, entra na de alguém.
+func open(profile: PlayerProfile, code: String = "") -> void:
+	leave()
+	_hello = {"type": "hello", "v": NetProtocol.VERSION, "name": profile.name, "level": profile.level, "character": profile.character}
+	if code == "":
+		server = MatchServer.new(_deliver, int(Time.get_unix_time_from_system() * 1000.0))
+		server.map = profile.map
+		server.cards_on = profile.cards_on
+		_client.create_room()
+	else:
+		_client.join_room(code)
+
+
+func send(data: Dictionary) -> void:
+	if server != null:
+		server.handle(1, NetProtocol.decode(NetProtocol.encode(data)))
+	else:
+		_client.send(data)
+
+
+func leave() -> void:
+	if server != null and _entered:
+		server.remove(1) # no 1v1, os outros ainda recebem o fim da partida
+	_client.leave()
+	_clear()
+
+
+func _clear() -> void:
+	server = null
+	_entered = false
+	_loopback.clear()
+
+
+func _end(reason: String) -> void:
+	_client.leave()
+	_clear()
+	ended.emit(REASONS.get(reason, "A conexão com a sala acabou."))
+
+
+## Mensagem do MatchServer para um assento.
+func _deliver(seat: int, data: Dictionary) -> void:
+	if seat == 1:
+		_loopback.append(NetProtocol.decode(NetProtocol.encode(data)))
+	else:
+		_client.send(data, seat)
+
+
+func _on_joined(seat: int, _code: String, peers: Array[int]) -> void:
+	var back: bool = _entered
+	_entered = true
+	if server == null:
+		send(_hello) # na volta, isso também pede a partida inteira de novo
+	elif not back:
+		send(_hello)
+	else:
+		for other: int in server.seats.keys():
+			server.set_online(other, other == seat or other in peers)
+		server.sync_all()
+	if back:
+		trouble.emit(false)
+
+
+func _on_peer_changed(seat: int, online: bool, left: bool) -> void:
+	if server == null:
+		return
+	if left:
+		server.remove(seat)
+	elif not online:
+		server.set_online(seat, false)
+	# Quem chega se apresenta com "hello"
+
+
+func _on_message(from: int, data: Dictionary) -> void:
+	if server != null:
+		server.handle(from, data)
+	elif NetProtocol.text(data, "type") == "refused":
+		_end(NetProtocol.text(data, "reason"))
+	else:
+		message.emit(data)
+
+
+func _physics_process(_delta: float) -> void:
+	if server != null and _entered:
+		server.tick()
+	while not _loopback.is_empty():
+		message.emit(_loopback.pop_front())

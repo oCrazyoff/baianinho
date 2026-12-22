@@ -1,7 +1,8 @@
 extends Node3D
 ## Cena principal: liga simulação, regras, bot, salão 3D, personagens, input, som e HUD.
-## A partida roda localmente (sem rede ainda). O fluxo é o mesmo que o servidor
-## vai usar: intenção de tacada -> simulação -> regras -> próximo turno.
+## No aparelho a partida segue: intenção de tacada -> simulação -> regras -> próximo turno.
+## No online quem decide é o MatchServer: aqui só se manda a intenção e se mostra o que
+## ele respondeu (veja a parte "online" no fim do arquivo).
 ##
 ## Câmeras:
 ##  - Sua vez: câmera da tacada, atrás do taco e centralizada (só mãos, taco e branca).
@@ -74,6 +75,23 @@ var _preview: ShotPreview = null # traçado sendo calculado
 var _picking: int = -1 # carta esperando você escolher a caçapa (índice na mão)
 var _bot_plan: int = 0 # muda quando o bot precisa repensar a tacada
 
+# Online
+const AIM_SEND_EVERY: float = 0.12 # de quanto em quanto tempo os outros veem a sua mira
+const SHOT_ECHO_LIMIT: float = 4.0
+var _online: OnlineSession
+var _me: int = 0 # sua posição na partida
+var _inbox: Array[Dictionary] = [] # mensagens esperando a tela alcançar
+var _inbox_wait: float = 0.0
+var _remote_aim: Dictionary = {}
+var _remote_power: float = 0.0
+var _aim_wait: float = 0.0
+var _aim_sent: Dictionary = {}
+var _shot_wait: float = -1.0 # tacada mandada, esperando a resposta (-1 = nenhuma)
+var _net_shot: Dictionary = {} # a tacada de verdade, já com as cartas
+var _net_params: ShotParams
+var _net_game: int = -1
+var _rewarded_game: int = -1
+
 # Câmera livre (andar em volta da mesa)
 var _orbit_yaw: float = 0.6
 var _orbit_pitch: float = 0.45
@@ -121,7 +139,7 @@ func _ready() -> void:
 	_hud.menu_requested.connect(_on_pause)
 	_aim.sensitivity = profile.aim_sensitivity
 	_hud.settings_changed.connect(func() -> void: _aim.sensitivity = profile.aim_sensitivity)
-	_hud.pause_changed.connect(func(paused: bool) -> void: get_tree().paused = paused)
+	_hud.pause_changed.connect(func(paused: bool) -> void: get_tree().paused = paused and _mode != "online")
 	_hud.view_toggle_requested.connect(_toggle_view)
 	_hud.power_drag.connect(func(p: float) -> void: _aim.set_external_power(p))
 	_hud.power_release.connect(func(_p: float) -> void: _aim.release_power())
@@ -141,6 +159,7 @@ func _ready() -> void:
 	_back_to_menu()
 	_cam_smoothed = _cam_target
 	_camera.transform = _cam_target
+	_setup_online()
 
 
 func _build_world() -> void:
@@ -219,6 +238,8 @@ func _set_map(id: String) -> void:
 
 func _process(delta: float) -> void:
 	_elev_slider.visible = phase == Phase.AIMING and not _aim_top and _first_person and _picking < 0
+	if _mode == "online":
+		_update_online(delta)
 	if phase == Phase.AIMING:
 		_update_aim_effects(delta)
 	if _is_watching() and watch_mode == "free" and _picking < 0:
@@ -378,7 +399,7 @@ func _apply_watch_camera() -> void:
 
 
 func _toggle_view() -> void:
-	if _picking >= 0:
+	if _picking >= 0 or _shot_wait >= 0.0:
 		return
 	if phase == Phase.AIMING:
 		# Na sua vez: de cima só se olha a mesa (e o traçado); mirar e tacar é em 1ª pessoa
@@ -644,6 +665,9 @@ func _update_cue(cue_pos: Vector2, angle: float, power: float, show: bool, _hand
 # --- fluxo da partida ------------------------------------------------------------
 
 func _start_match(mode: String, difficulty: int) -> void:
+	if mode == "online":
+		_ask_rematch()
+		return
 	_mode = mode
 	_run = null
 	var me: String = profile.name
@@ -688,11 +712,16 @@ func _start_match(mode: String, difficulty: int) -> void:
 
 ## Começa a partida que está em `state`, com os visuais de `_player_looks`.
 func _launch_match() -> void:
+	_set_up_table(Phase.AIMING)
+	_begin_turn()
+
+
+func _set_up_table(first_phase: int) -> void:
 	_audio.set_music("match")
 	_rng.seed = Time.get_ticks_usec()
 	_match_time = 0.0
 	_look_pitch = 0.0
-	phase = Phase.AIMING
+	phase = first_phase
 	_clear_characters(_lobby_characters)
 	_build_match_characters()
 	_table.reset_balls()
@@ -700,8 +729,7 @@ func _launch_match() -> void:
 	_hud.show_game()
 	_hud.set_cards_enabled(CardSystem.enabled(state))
 	_hud.set_sides([_player_looks[0], _player_looks[1]], [_side_label(0), _side_label(1)])
-	_hud.set_scores(0, 0)
-	_begin_turn()
+	_hud.set_scores(_score(0), _score(1))
 
 
 # --- jornada ---------------------------------------------------------------------
@@ -742,7 +770,9 @@ func _leave_run() -> void:
 
 
 func _on_game_over_closed() -> void:
-	if _mode == "run":
+	if _mode == "online":
+		_leave_online()
+	elif _mode == "run":
 		var summary: String = ""
 		if _run.is_over():
 			RunState.delete_saved()
@@ -760,6 +790,9 @@ func _on_pause() -> void:
 		_back_to_menu()
 		return
 	var asked: MatchState = state
+	if _mode == "online":
+		_hud.confirm("Sair agora é desistir da partida. Quer sair mesmo?", "Sair", _leave_online)
+		return
 	if _mode != "run":
 		_hud.confirm("Sair agora perde esta partida. Quer sair mesmo?", "Sair", func() -> void:
 			if state == asked:
@@ -833,13 +866,20 @@ func _refresh_hud() -> void:
 
 ## Quem está olhando a tela: você ou, com dois no mesmo aparelho, quem está na vez.
 func _viewer() -> int:
+	if _mode == "online":
+		return _me
 	return state.turn_index if _mode == "local_2p" else 0
+
+
+## É gente jogando neste aparelho (e não um bot ou alguém pela internet)?
+func _is_local(i: int) -> bool:
+	return i == _me if _mode == "online" else not bool(state.players[i]["is_bot"])
 
 
 func _player_name(i: int) -> String:
 	if i < 0:
 		return "todos"
-	return "você" if i == 0 and _mode != "local_2p" else String(state.players[i]["name"])
+	return "você" if i == _viewer() and _mode != "local_2p" else String(state.players[i]["name"])
 
 
 ## Bolas que faltam, cartas na mão e giz de cada lado do placar.
@@ -885,7 +925,7 @@ func _refresh_cards() -> void:
 	_params = CardSystem.shot_params(state)
 	_table.show_shot_params(_params)
 	_table.set_cue_flipped(_flags.has("inverted"))
-	_hud.set_one_eye(_flags.has("one_eye") and not bool(state.current_player()["is_bot"]), 1.0 if state.shot_count % 2 == 0 else -1.0)
+	_hud.set_one_eye(_flags.has("one_eye") and _is_local(state.turn_index), 1.0 if state.shot_count % 2 == 0 else -1.0)
 	_guide_dirty = true
 	_preview = null # as cartas mudaram: o traçado antigo não vale mais
 
@@ -901,6 +941,9 @@ func _on_card_play(index: int, pocket: int = -1) -> void:
 	var target: int = CardSystem.target_player(state, me, card)
 	if card.effect.needs_pocket() and pocket < 0:
 		_open_pocket_picker(index, card, target)
+		return
+	if _mode == "online":
+		_online.send({"type": "play_card", "index": index, "id": card.id, "pocket": pocket})
 		return
 	if CardSystem.play(state, me, index, pocket) == "":
 		return
@@ -940,7 +983,7 @@ func _on_pocket_picked(pocket: int) -> void:
 	_picking = -1
 	_hud.close_pocket_picker()
 	if phase == Phase.AIMING:
-		_aim.enabled = not _aim_top
+		_aim.enabled = not _aim_top and _shot_wait < 0.0
 		_cam_speed = 6.0
 		_set_camera_shot(state.ball(0).pos, _aim.angle)
 	elif _is_watching():
@@ -994,6 +1037,11 @@ func _begin_turn() -> void:
 		if not played.is_empty():
 			_audio.play("card", 0.9)
 			_hud.announce_cards("%s usou" % p["name"], played)
+	_show_turn()
+
+
+## Prepara a tela para a vez que está em `state`.
+func _show_turn() -> void:
 	_sway = 0.0
 	# Toda vez começa em primeira pessoa e com o taco deitado
 	_aim_top = false
@@ -1016,7 +1064,7 @@ func _begin_turn() -> void:
 	_aim.angle = angle
 	_spin = Vector2.ZERO
 	_table.cue_spin = Vector2.ZERO
-	if bool(p["is_bot"]):
+	if not _is_local(state.turn_index):
 		phase = Phase.BOT_THINKING
 		_aim.enabled = false
 		_hud.set_power_interactive(false)
@@ -1024,7 +1072,10 @@ func _begin_turn() -> void:
 		_cam_speed = 4.0
 		_apply_watch_camera()
 		_update_help()
-		_plan_bot_shot()
+		if _mode == "online":
+			_watch_player(angle)
+		else:
+			_plan_bot_shot()
 	else:
 		phase = Phase.AIMING
 		_place_characters(angle, true)
@@ -1146,7 +1197,11 @@ func _on_spin_changed(spin: Vector2) -> void:
 
 
 func _on_shot_requested(angle: float, power: float) -> void:
-	if phase == Phase.AIMING:
+	if phase != Phase.AIMING:
+		return
+	if _mode == "online":
+		_send_shot(angle + _sway, power)
+	else:
 		_shoot(angle + _sway, power)
 
 
@@ -1177,9 +1232,12 @@ func _shoot(angle: float, power: float) -> void:
 	_events.clear()
 	_sounded_events = 0
 	# As cartas podem mudar a tacada (taco invertido) e a física (gelo, caçapas...)
-	_params = CardSystem.shot_params(state)
-	var elevation: float = _elevation if _human_striking else 0.0
-	var shot: Dictionary = CardSystem.resolve_intent(state, angle, power, _spin, elevation)
+	var shot: Dictionary = _net_shot
+	if _mode == "online":
+		_params = _net_params
+	else:
+		_params = CardSystem.shot_params(state)
+		shot = CardSystem.resolve_intent(state, angle, power, _spin, _elevation if _human_striking else 0.0)
 	PhysicsStep.strike(state.balls, shot["angle"], shot["power"], shot["spin"], float(shot["elevation"]))
 	_elevation = 0.0
 	_elev_slider.value = 0.0
@@ -1297,38 +1355,15 @@ func _play_event_fx(e: Dictionary) -> void:
 
 
 func _finish_shot() -> void:
+	if _mode == "online":
+		phase = Phase.REACTING # o resultado vem do servidor
+		return
 	var shooter: int = state.turn_index
 	var shooter_side: int = state.current_side()
 	var result: Dictionary = Rules.resolve_shot(state, _events)
-	var reacted: bool = _react_to_shot(shooter, shooter_side, result)
-	_table.sync_balls(state.balls)
-	_hud.set_scores(_score(0), _score(1))
+	var reacted: bool = _show_result(shooter, shooter_side, result)
 	if result["game_over"]:
-		phase = Phase.GAME_OVER
-		_on_pocket_picked(-1)
-		_update_cue(Vector2.ZERO, 0.0, 0.0, false)
-		var winner_side: int = int(result["winner_side"])
-		var winner: String = _side_label(winner_side)
-		var won: bool = winner_side == 0 and _mode != "local_2p"
-		_audio.play("win" if (won or _mode == "local_2p") else "foul", 1.0, 0.0)
-		var reward: String = _give_rewards(won)
-		_hud.set_message("")
-		_hud.set_hand_visible(false)
-		_hud.show_game_over("%s\n%s venceu!\nPlacar: %d a %d\n%s" % [result["message"], winner, _score(0), _score(1), reward], _mode != "run")
-		_update_help()
 		return
-	if result["foul"]:
-		_audio.play("foul", 0.7, 0.0)
-	var message: String = result["message"]
-	var drawn: int = int(result.get("cards_drawn", 0))
-	if drawn > 0:
-		_audio.play("card_draw", 0.8)
-		if not bool(state.players[shooter]["is_bot"]):
-			var who: String = String(state.players[shooter]["name"]) if _mode == "local_2p" else "Você"
-			_hud.announce_cards("%s ganhou" % who, CardSystem.hand(state, shooter).slice(-drawn))
-	elif int(result["own_pocketed"]) > 0 and not result["foul"] and CardSystem.enabled(state) and not bool(state.players[shooter]["is_bot"]):
-		message += "  Mão cheia: nenhuma carta nova"
-	_hud.set_message(message)
 	if not reacted and _picking < 0:
 		_begin_turn()
 		return
@@ -1341,6 +1376,40 @@ func _finish_shot() -> void:
 		await _next_frame()
 	if phase == Phase.REACTING:
 		_begin_turn()
+
+
+## Mostra o resultado da tacada (ou o fim da partida). Devolve true se os personagens reagiram.
+func _show_result(shooter: int, shooter_side: int, result: Dictionary) -> bool:
+	var reacted: bool = _react_to_shot(shooter, shooter_side, result)
+	_table.sync_balls(state.balls)
+	_hud.set_scores(_score(0), _score(1))
+	if result["game_over"]:
+		phase = Phase.GAME_OVER
+		_on_pocket_picked(-1)
+		_update_cue(Vector2.ZERO, 0.0, 0.0, false)
+		var winner_side: int = int(result["winner_side"])
+		var winner: String = _side_label(winner_side)
+		var won: bool = _mode != "local_2p" and winner_side == int(state.players[_viewer()]["side"])
+		_audio.play("win" if (won or _mode == "local_2p") else "foul", 1.0, 0.0)
+		var reward: String = _give_rewards(won)
+		_hud.set_message("")
+		_hud.set_hand_visible(false)
+		_hud.show_game_over("%s\n%s venceu!\nPlacar: %d a %d\n%s" % [result["message"], winner, _score(0), _score(1), reward], _mode != "run")
+		_update_help()
+		return reacted
+	if result["foul"]:
+		_audio.play("foul", 0.7, 0.0)
+	var message: String = result["message"]
+	var drawn: int = int(result.get("cards_drawn", 0))
+	if drawn > 0:
+		_audio.play("card_draw", 0.8)
+		if _is_local(shooter):
+			var who: String = String(state.players[shooter]["name"]) if _mode == "local_2p" else "Você"
+			_hud.announce_cards("%s ganhou" % who, CardSystem.hand(state, shooter).slice(-drawn))
+	elif int(result["own_pocketed"]) > 0 and not result["foul"] and CardSystem.enabled(state) and _is_local(shooter):
+		message += "  Mão cheia: nenhuma carta nova"
+	_hud.set_message(message)
+	return reacted
 
 
 ## Personagens reagem ao resultado da tacada. Devolve true se alguém reagiu.
@@ -1379,6 +1448,10 @@ func _react_to_shot(shooter: int, shooter_side: int, result: Dictionary) -> bool
 func _give_rewards(won: bool) -> String:
 	if _mode == "local_2p":
 		return ""
+	if _mode == "online":
+		if _rewarded_game == _net_game:
+			return "" # voltou depois do fim: esta já foi paga
+		_rewarded_game = _net_game
 	if _mode == "run":
 		var act: int = _run.act()
 		var gain: Dictionary = _run.report_result(won)
@@ -1405,3 +1478,282 @@ func _reward_text(coins: int, xp: int) -> String:
 	for line: String in news:
 		text += "\n" + line
 	return text
+
+
+# --- online ------------------------------------------------------------------------------
+# O MatchServer (no aparelho de quem criou a sala) manda "start", "turn", "aim", "card",
+# "shot" e "result". A tela anima a tacada com a mesma física e, no "result", fica
+# exatamente como ele disse. O que chega cedo demais espera em `_inbox`.
+
+func _setup_online() -> void:
+	_online = OnlineSession.new()
+	add_child(_online)
+	_online.message.connect(_on_online_message)
+	_online.trouble.connect(func(lost: bool) -> void:
+		_hud.toast("A internet caiu. Tentando voltar..." if lost else "Conectado de novo!"))
+	_online.ended.connect(_on_online_ended)
+	var screen: OnlineScreen = _hud.online_screen
+	screen.create_requested.connect(_open_online.bind(""))
+	screen.join_requested.connect(_open_online)
+	screen.leave_requested.connect(func() -> void:
+		_online.leave()
+		screen.open())
+	screen.start_requested.connect(func() -> void: _online.server.start())
+	screen.size_requested.connect(func(n: int) -> void:
+		if not _online.server.set_size(n):
+			_hud.toast("Tem gente demais na sala para 1 contra 1")
+			_online.server.sync_all())
+	screen.swap_requested.connect(func(a: int, b: int) -> void: _online.server.swap_slots(a, b))
+	screen.options_changed.connect(func(map: String, cards: bool, difficulty: int) -> void:
+		_online.server.set_options(map, cards, difficulty))
+	# Abriu o jogo por um link de convite: entra direto
+	var code: String = NetConfig.invited_code()
+	if code != "" and NetConfig.server_url() != "":
+		_open_online(code)
+
+
+func _open_online(code: String) -> void:
+	_rewarded_game = -1
+	_online.open(profile, code)
+	_hud.online_screen.show_waiting("Criando a sala..." if code == "" else "Entrando na sala %s..." % code)
+
+
+func _leave_online() -> void:
+	_online.leave()
+	_end_online()
+	_back_to_menu()
+
+
+func _end_online() -> void:
+	_mode = ""
+	_inbox.clear()
+	_shot_wait = -1.0
+
+
+func _on_online_ended(text: String) -> void:
+	if _mode != "online":
+		_hud.online_screen.open(text)
+		return
+	# O fim da partida pode ter chegado junto: mostra antes de sair
+	for d: Dictionary in _inbox:
+		if d["type"] == "result" and d["result"]["game_over"]:
+			_inbox.clear()
+			_apply_result(d)
+			break
+	if phase == Phase.GAME_OVER:
+		_hud.toast(text)
+		return
+	_end_online()
+	_back_to_menu()
+	_hud.toast(text)
+
+
+func _ask_rematch() -> void:
+	if _online.is_active():
+		_hud.toast("Pedido de revanche enviado!")
+		_online.send({"type": "rematch"})
+	else:
+		_leave_online()
+		_hud.toast("A sala acabou")
+
+
+func _on_online_message(d: Dictionary) -> void:
+	match NetProtocol.text(d, "type"):
+		"room":
+			if _mode == "online":
+				_end_online()
+				_back_to_menu()
+			_hud.online_screen.show_room(d, _online.room_code())
+		"note":
+			_hud.toast(NetProtocol.text(d, "text", 120))
+		"start":
+			_inbox.clear()
+			_start_online(d)
+		_:
+			if _mode == "online":
+				_inbox.append(d)
+
+
+func _start_online(d: Dictionary) -> void:
+	_mode = "online"
+	_run = null
+	_me = maxi(int(d["you"]), 0)
+	_net_game = int(d["game"])
+	_shot_wait = -1.0
+	_inbox_wait = 0.0
+	_human_striking = false
+	var players: Array[Dictionary] = []
+	_player_looks.clear()
+	for i: int in (d["players"] as Array).size():
+		var p: Dictionary = d["players"][i]
+		players.append({"name": p["name"], "side": i % 2, "is_bot": int(p["seat"]) == 0, "difficulty": 0})
+		_player_looks.append(CharacterPresets.get_look(int(p["character"])))
+	if _picking >= 0:
+		_on_pocket_picked(-1)
+	state = MatchState.create(players)
+	NetProtocol.apply_state(state, d["state"])
+	_set_map(MapCatalog.get_map(d["map"])["id"])
+	_hud.set_rematch_mode("online")
+	_set_up_table(Phase.REACTING)
+	_aim.enabled = false
+	_hud.set_power_interactive(false)
+	_hud.set_spin_visible(false)
+	_update_cue(Vector2.ZERO, 0.0, 0.0, false)
+	_cam_speed = 4.0
+	_apply_watch_camera()
+	_refresh_hud()
+
+
+func _update_online(delta: float) -> void:
+	_read_inbox(delta)
+	if phase == Phase.BOT_THINKING:
+		_follow_remote_aim(delta)
+	if _shot_wait >= 0.0:
+		_shot_wait += delta
+		if _shot_wait > SHOT_ECHO_LIMIT:
+			_shot_wait = 0.0
+			_online.send({"type": "sync"}) # a tacada se perdeu no caminho
+	elif phase == Phase.AIMING:
+		_aim_wait -= delta
+		if _aim_wait <= 0.0:
+			var now: Dictionary = NetProtocol.pack_shot(_aim.angle + _sway, _aim.power, _spin, _elevation)
+			if now != _aim_sent:
+				_aim_sent = now.duplicate()
+				_aim_wait = AIM_SEND_EVERY
+				now["type"] = "aim"
+				_online.send(now)
+
+
+func _read_inbox(delta: float) -> void:
+	while not _inbox.is_empty():
+		var d: Dictionary = _inbox[0]
+		var type: String = d["type"]
+		if type in ["result", "turn", "shot"] and phase in [Phase.STRIKING, Phase.ROLLING]:
+			# A bola ainda está rolando nesta tela. Se demorar demais, pula para o resultado
+			_inbox_wait += delta
+			if _inbox_wait < 5.0:
+				return
+			phase = Phase.REACTING
+		_inbox_wait = 0.0
+		_inbox.pop_front()
+		match type:
+			"turn":
+				_apply_turn(d)
+			"aim":
+				_apply_aim(d)
+			"card":
+				_apply_card(d)
+			"shot":
+				_apply_shot(d)
+			"result":
+				_apply_result(d)
+
+
+func _apply_turn(d: Dictionary) -> void:
+	if _picking >= 0:
+		_on_pocket_picked(-1)
+	_shot_wait = -1.0
+	_aim_sent = {}
+	NetProtocol.apply_state(state, d["state"])
+	_table.sync_balls(state.balls)
+	var played: Array[String] = NetProtocol.strings(d["played"])
+	if not played.is_empty():
+		_audio.play("card", 0.9)
+		_hud.announce_cards("%s usou" % state.current_player()["name"], played)
+	_show_turn()
+
+
+## Outra pessoa (ou um bot) vai tacar: o personagem vai até a bola e segue a mira dela.
+func _watch_player(angle: float) -> void:
+	_remote_aim = {"angle": angle, "power": 0.0, "spin": Vector2.ZERO, "elevation": 0.0}
+	_remote_power = 0.0
+	_hud.set_power(0.0)
+	_place_characters(angle, true)
+	_update_cue(state.ball(0).pos, angle, 0.0, true)
+
+
+func _apply_aim(d: Dictionary) -> void:
+	if phase == Phase.AIMING and d.get("bot", false):
+		# Demorou demais ou caiu na sua vez: um bot taca por você
+		_hud.toast("Tempo esgotado: um bot vai tacar por você")
+		_shot_wait = -1.0
+		phase = Phase.BOT_THINKING
+		_aim.enabled = false
+		_aim_top = false
+		_hud.set_power_interactive(false)
+		_hud.set_spin_visible(false)
+		_table.hide_guide()
+		_cam_speed = 4.0
+		_apply_watch_camera()
+		_update_help()
+	if phase == Phase.BOT_THINKING:
+		_remote_aim = NetProtocol.read_shot(d)
+
+
+func _follow_remote_aim(delta: float) -> void:
+	var k: float = 1.0 - exp(-delta * 9.0)
+	_aim.angle = lerp_angle(_aim.angle, _remote_aim["angle"], k)
+	_remote_power = lerpf(_remote_power, _remote_aim["power"], k)
+	_table.cue_elevation = lerpf(_table.cue_elevation, _remote_aim["elevation"], k)
+	_table.cue_spin = _remote_aim["spin"]
+	_update_cue(state.ball(0).pos, _aim.angle, _remote_power, true)
+	_hud.set_power(_remote_power)
+
+
+func _apply_card(d: Dictionary) -> void:
+	NetProtocol.apply_state(state, d["state"], false)
+	var card: CardData = CardLibrary.get_card(NetProtocol.text(d, "id"))
+	if card != null:
+		var who: int = int(d["player"])
+		var target: String = _player_name(int(d["target"]))
+		_audio.play("card", 0.9)
+		if who == _me:
+			_hud.set_message("%s em %s!" % [card.title, target] if card.is_attack() else "%s!" % card.title)
+		else:
+			var ids: Array[String] = [card.id]
+			_hud.announce_cards("%s usou" % state.players[who]["name"], ids)
+	if phase in [Phase.STRIKING, Phase.ROLLING, Phase.REACTING]:
+		_refresh_hand() # a tacada que está rolando não muda mais
+	elif phase != Phase.GAME_OVER:
+		_refresh_cards()
+
+
+func _send_shot(angle: float, power: float) -> void:
+	var d: Dictionary = NetProtocol.pack_shot(angle, power, _spin, _elevation)
+	d["type"] = "shot"
+	_online.send(d)
+	_shot_wait = 0.0
+	_aim.enabled = false
+	_hud.set_power_interactive(false)
+	_aim.power = power # o taco fica puxado até a resposta chegar
+	_on_power_changed(power)
+
+
+func _apply_shot(d: Dictionary) -> void:
+	_shot_wait = -1.0
+	if phase not in [Phase.AIMING, Phase.BOT_THINKING]:
+		return # entrou no meio: o resultado põe tudo no lugar
+	_net_shot = NetProtocol.read_shot(d["real"])
+	_net_params = CardSystem.shot_params(state)
+	var shot: Dictionary = NetProtocol.read_shot(d)
+	_aim.angle = shot["angle"]
+	_table.cue_elevation = shot["elevation"]
+	_shoot(shot["angle"], shot["power"])
+
+
+func _apply_result(d: Dictionary) -> void:
+	if phase == Phase.GAME_OVER:
+		return
+	_shot_wait = -1.0
+	var shooter: int = int(d["shooter"])
+	NetProtocol.apply_state(state, d["state"])
+	var result: Dictionary = NetProtocol.read_result(d["result"])
+	if result["game_over"]:
+		_aim.enabled = false
+		_hud.set_power_interactive(false)
+		_hud.set_spin_visible(false)
+		_hud.set_one_eye(false)
+	phase = Phase.REACTING
+	_show_result(shooter, int(state.players[shooter]["side"]), result)
+	if not result["game_over"]:
+		_refresh_hand()

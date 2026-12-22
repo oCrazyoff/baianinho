@@ -84,6 +84,8 @@ var _one_eye_tween: Tween
 var _one_eye_closed: bool = false
 var _one_eye_amount: float = 0.0 # 0 = aberto, 1 = fechado
 
+## Salas online com amigos.
+var online_screen: OnlineScreen
 ## Telas da jornada entre as partidas.
 var run_screen: RunScreen
 var _collection: CardGrid
@@ -128,6 +130,9 @@ func _ready() -> void:
 	run_screen = RunScreen.new()
 	run_screen.audio = audio
 	_root.add_child(run_screen)
+	online_screen = OnlineScreen.new()
+	online_screen.profile = profile
+	_root.add_child(online_screen)
 	_collection = CardGrid.new()
 	_root.add_child(_collection)
 	_pause = _build_pause()
@@ -347,7 +352,7 @@ func _build_lobby() -> Control:
 		menu.add_child(UiKit.paint(UiKit.button("Sair", func() -> void: get_tree().quit(), Vector2(360, 56)), UiKit.GRAY))
 
 	# Convite para o online
-	var banner := UiKit.button("Desafie seus amigos!  ›", func() -> void: toast("Online chega na próxima fase!"), Vector2(300, 60))
+	var banner := UiKit.button("Desafie seus amigos!  ›", _open_online, Vector2(300, 60))
 	banner.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
 	banner.offset_left = 28
 	banner.offset_top = -88
@@ -384,6 +389,14 @@ func _open_modes() -> void:
 	_modes.visible = true
 
 
+func _open_online() -> void:
+	if NetConfig.server_url() == "":
+		toast("O servidor do online ainda não está no ar")
+		return
+	_modes.visible = false
+	online_screen.open()
+
+
 func _open_collection() -> void:
 	_collection.open("Coleção de cartas", "Suba de nível para liberar mais", CardLibrary.all_ids(), profile.level)
 
@@ -411,6 +424,7 @@ func _build_modes() -> Control:
 	_run_note.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	box.add_child(_run_note)
 
+	box.add_child(UiKit.paint(UiKit.button("Jogar online com amigos", _open_online, Vector2(0, 60)), UiKit.BLUE))
 	box.add_child(UiKit.label("Partida rápida", 22, UiKit.YELLOW))
 	var cards := HBoxContainer.new()
 	cards.add_theme_constant_override("separation", 12)
@@ -1023,6 +1037,8 @@ func _unhandled_input(event: InputEvent) -> void:
 		pocket_picked.emit(-1)
 	elif _game.visible and not _game_over.visible:
 		set_paused(not _pause.visible)
+	elif online_screen.visible:
+		online_screen.go_back()
 	elif _room.visible:
 		_room.visible = false
 		_modes.visible = true
@@ -1078,7 +1094,13 @@ func show_menu() -> void:
 	_modes.visible = false
 
 
+## Que partida o botão "Revanche" pede de novo.
+func set_rematch_mode(mode: String) -> void:
+	_room_mode = mode
+
+
 func show_game() -> void:
+	online_screen.close()
 	_picker.close()
 	set_paused(false)
 	_room.visible = false

@@ -72,9 +72,7 @@ func set_online(seat: int, online: bool) -> void:
 	s["away"] = 0.0
 	if in_match() and step != Step.OVER:
 		_all({"type": "note", "text": "%s voltou!" % s["name"] if online else "%s perdeu a conexão" % s["name"]})
-	if online:
-		_sync(seat)
-	elif step == Step.LOBBY:
+	if step == Step.LOBBY:
 		_send_room()
 
 
@@ -200,7 +198,7 @@ func _send_room() -> void:
 
 func _send_start(seat: int) -> void:
 	var me: int = slots.find(seat)
-	out.call(seat, {"type": "start", "you": me, "players": _roster(), "map": map, "state": NetProtocol.pack_state(state, me)})
+	out.call(seat, {"type": "start", "game": _games, "you": me, "players": _roster(), "map": map, "state": NetProtocol.pack_state(state, me)})
 
 
 ## Alguém voltou (ou perdeu mensagens): manda tudo de novo.
@@ -265,9 +263,8 @@ func _hello(seat: int, d: Dictionary) -> void:
 		out.call(seat, {"type": "refused", "reason": "version"})
 		return
 	if seats.has(seat):
-		seats[seat]["online"] = true
-		seats[seat]["away"] = 0.0
-		_sync(seat)
+		set_online(seat, true)
+		_sync(seat) # voltou: recebe tudo de novo
 		return
 	if in_match():
 		out.call(seat, {"type": "refused", "reason": "in_match"})
@@ -338,7 +335,9 @@ func _vote(seat: int) -> void:
 	for s: int in seats:
 		if bool(seats[s]["online"]) and not s in _votes:
 			waiting += 1
-	if waiting == 0:
+	if waiting == 0 and slots.size() == 2 and 0 in slots:
+		to_lobby() # o outro foi embora: volta para a sala, para chamar mais alguém
+	elif waiting == 0:
 		start()
 	else:
 		_all({"type": "note", "text": "%s quer revanche!" % seats[seat]["name"]}, seat)

@@ -24,7 +24,6 @@ var code: String = ""
 var _socket: WebSocketPeer
 var _token: String = ""
 var _active: bool = false
-var _was_open: bool = false
 var _connect_time: float = 0.0
 var _silence: float = 0.0
 var _ping: float = 0.0
@@ -100,7 +99,6 @@ func _open() -> void:
 	url += "/create?token=%s" % _token if code == "" else "/join?code=%s&token=%s" % [code, _token]
 	_socket = WebSocketPeer.new()
 	_socket.inbound_buffer_size = 1 << 18
-	_was_open = false
 	_connect_time = 0.0
 	_silence = 0.0
 	_ping = 0.0
@@ -130,7 +128,7 @@ func _process(delta: float) -> void:
 			if _connect_time > CONNECT_LIMIT:
 				_connection_lost()
 		WebSocketPeer.STATE_OPEN:
-			_was_open = true
+			_connect_time = 0.0
 			_silence += delta
 			_ping += delta
 			if _ping > PING_EVERY:
@@ -139,6 +137,10 @@ func _process(delta: float) -> void:
 			_read()
 			if _socket != null and _silence > PONG_LIMIT:
 				_connection_lost()
+		WebSocketPeer.STATE_CLOSING:
+			_connect_time += delta
+			if _connect_time > CONNECT_LIMIT:
+				_connection_lost() # o outro lado nem se despediu
 		WebSocketPeer.STATE_CLOSED:
 			_read()
 			if _active and _socket != null:

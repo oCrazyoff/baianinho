@@ -831,7 +831,7 @@ func _begin_turn() -> void:
 		var played: Array[String] = CardSystem.bot_play(state, int(p["difficulty"]), _rng)
 		if not played.is_empty():
 			_audio.play("card", 0.9)
-			_hud.announce_cards(p["name"], played)
+			_hud.announce_cards("%s usou" % p["name"], played)
 	_sway = 0.0
 	_refresh_hud()
 	_hud.set_hand_visible(not bool(p["is_bot"]))
@@ -1100,7 +1100,10 @@ func _finish_shot() -> void:
 	if drawn > 0:
 		_audio.play("card_draw", 0.8)
 		if not bool(state.players[shooter]["is_bot"]):
-			message += "  +%d carta%s" % [drawn, "" if drawn == 1 else "s"]
+			var who: String = String(state.players[shooter]["name"]) if _mode == "local_2p" else "Você"
+			_hud.announce_cards("%s ganhou" % who, CardSystem.hand(state, shooter).slice(-drawn))
+	elif int(result["own_pocketed"]) > 0 and not result["foul"] and CardSystem.enabled(state) and not bool(state.players[shooter]["is_bot"]):
+		message += "  Mão cheia: nenhuma carta nova"
 	_hud.set_message(message)
 	if not reacted:
 		_begin_turn()
@@ -1153,9 +1156,18 @@ func _give_rewards(won: bool) -> String:
 		var gain: Dictionary = _run.report_result(won)
 		_run.save()
 		if won:
-			return "+%d fichas  •  %s" % [gain["chips"], _reward_text(20 + act * 10, 40 + act * 10)]
-		return "Você perdeu 1 vida (restam %d)\n%s" % [_run.lives, _reward_text(5, 15)]
-	return _reward_text(50 if won else 10, 60 if won else 25)
+			return "+%d fichas  •  %s" % [gain["chips"], _reward_text(20 + act * 10, 40 + act * 10)] + ("" if _run.is_over() else "\nAgora escolha sua carta nova!")
+		return "Você perdeu 1 vida (restam %d)\n%s" % [_run.lives, _reward_text(5, 15)] + "\nVença para ganhar uma carta"
+	return _reward_text(50 if won else 10, 60 if won else 25) + _next_card_text()
+
+
+## Lembra quando vem a próxima carta por nível ("" se já tem todas).
+func _next_card_text() -> String:
+	for id: String in CardLibrary.all_ids():
+		var c: CardData = CardLibrary.get_card(id)
+		if c.unlock_level > profile.level:
+			return "\nPróxima carta: %s, no nível %d" % [c.title, c.unlock_level]
+	return ""
 
 
 func _reward_text(coins: int, xp: int) -> String:

@@ -15,6 +15,7 @@ O projeto segue [versionamento semântico](https://semver.org/lang/pt-BR/) e fic
 - **Níveis liberam cartas**, com uma tela de coleção no lobby.
 - **Lado a lado:** 2 jogadores no mesmo aparelho.
 - Sons de carta, fichas e explosão (Kenney, CC0).
+- A carta que você ganha aparece grande na tela, a regra fica escrita em cima da mão e o fim da partida diz quando vem a próxima. O lobby mostra a versão do jogo.
 
 ### Mudou
 - A física calcula duas vezes mais rápido, com o mesmo resultado: bots pensam mais rápido e o jogo pesa menos no celular.

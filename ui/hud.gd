@@ -267,6 +267,16 @@ func _build_lobby() -> Control:
 	coins.offset_right = -24
 	coins.offset_top = 22
 	root.add_child(coins)
+	# Versão, para saber em qual você está jogando
+	var version := UiKit.label("v%s" % ProjectSettings.get_setting("application/config/version", ""), 15, UiKit.SOFT)
+	version.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
+	version.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+	version.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	version.offset_left = -24
+	version.offset_right = -24
+	version.offset_top = -20
+	version.offset_bottom = -20
+	root.add_child(version)
 	var crow := HBoxContainer.new()
 	crow.add_theme_constant_override("separation", 10)
 	coins.add_child(crow)
@@ -389,7 +399,7 @@ func refresh_modes() -> void:
 	if has_run:
 		_run_note.text = "Ato %d, partida %d de %d  •  %d vidas  •  %d fichas" % [saved.act() + 1, saved.stage + 1, saved.total_stages(), saved.lives, saved.chips]
 	else:
-		_run_note.text = "Vença 9 partidas curtas em 3 lugares, ganhe cartas e derrote os chefes"
+		_run_note.text = "Vença 9 partidas curtas em 3 lugares, derrote os chefes e ganhe 1 carta a cada vitória"
 	for i: int in _map_buttons.size():
 		var m: Dictionary = MapCatalog.MAPS[i]
 		var open: bool = profile.has_map(m["id"])
@@ -428,8 +438,8 @@ func _mode_card(icon: String, title: String, desc: String, cb: Callable, soon: b
 	box.alignment = BoxContainer.ALIGNMENT_CENTER
 	box.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	b.add_child(box)
-	var ic := GameIcon.new(icon, GameIcon.GOLD if icon == "trophy" else GameIcon.WHITE)
-	ic.custom_minimum_size = Vector2(56, 56)
+	var ic := GameIcon.new(icon, GameIcon.GOLD if icon in ["trophy", "pass"] else GameIcon.WHITE)
+	ic.custom_minimum_size = Vector2(70, 70)
 	ic.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	ic.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	box.add_child(ic)
@@ -840,8 +850,8 @@ func set_effects(list: Array[Dictionary]) -> void:
 	_hand.set_effects(list)
 
 
-func announce_cards(who: String, ids: Array[String]) -> void:
-	_hand.announce(who, ids)
+func announce_cards(headline: String, ids: Array[String]) -> void:
+	_hand.announce(headline, ids)
 
 
 ## Nome embaixo do retrato (com quantas cartas e giz a pessoa tem).
@@ -869,5 +879,3 @@ func set_one_eye(v: bool, side: float = 1.0) -> void:
 func _set_one_eye_amount(x: float) -> void:
 	_one_eye_amount = x
 	(_one_eye.material as ShaderMaterial).set_shader_parameter("closed", x)
-
-

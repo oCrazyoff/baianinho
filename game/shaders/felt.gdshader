@@ -2,6 +2,8 @@ shader_type spatial;
 // Pano da mesa: verde com fiapos bem finos (feltro), um pouco aveludado nas bordas.
 
 uniform vec3 color : source_color = vec3(0.05, 0.42, 0.28);
+// 0 = pano normal, 1 = mesa de gelo
+uniform float ice : hint_range(0.0, 1.0) = 0.0;
 
 varying vec3 wpos;
 
@@ -20,10 +22,13 @@ void vertex() {
 void fragment() {
 	float n = noise(wpos.xz * 220.0) * 0.5 + noise(wpos.xz * 35.0) * 0.5;
 	vec3 c = color * (0.9 + 0.16 * n);
-	ALBEDO = c;
-	ROUGHNESS = 0.95;
-	SPECULAR = 0.15;
+	// Gelo: camada azul clara com rachaduras finas e brilho
+	float crack = abs(noise(wpos.xz * 9.0) - noise(wpos.zx * 13.0 + 7.0));
+	vec3 frozen = mix(vec3(0.95, 0.98, 1.0), mix(color, vec3(0.5, 0.78, 0.95), 0.72) + 0.08 * n, smoothstep(0.0, 0.035, crack));
+	ALBEDO = mix(c, frozen, ice);
+	ROUGHNESS = mix(0.95, 0.12, ice);
+	SPECULAR = mix(0.15, 0.6, ice);
 	// Brilho aveludado de tecido
-	RIM = 0.35;
+	RIM = 0.35 * (1.0 - ice);
 	RIM_TINT = 0.6;
 }

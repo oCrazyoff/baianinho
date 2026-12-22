@@ -12,6 +12,8 @@ normalizados para o jogo; os originais estão nos links abaixo.
 | `sfx/win.ogg` (torcida na vitória) | crowd cheering pool ball 8 | u_9ym3jyt99n (Pixabay) | Pixabay Content License |
 | `sfx/cushion_1..3.ogg`, `sfx/click.ogg`, `sfx/turn.ogg`, `music/jazz_lounge.ogg`, `music/crowd_ambience.ogg` | [Pool And Billiards SFX Pack](https://papapleygames.itch.io/pool-and-billiards) | Suraj Kispotta (papapleygames) | CC0 — `LICENSE_pool_billiards_sfx.txt` |
 | `sfx/foul.ogg` (bong_001) | [Interface Sounds](https://opengameart.org/content/interface-sounds) | Kenney (kenney.nl) | CC0 — `LICENSE_kenney_interface_sounds.txt` |
+| `sfx/card_1..2.ogg`, `sfx/card_draw_1..2.ogg`, `sfx/chips.ogg` (cartas e fichas) | [Casino Audio](https://opengameart.org/content/54-casino-sound-effects-cards-dice-chips) | Kenney (kenney.nl) | CC0 — `LICENSE_kenney_casino_audio.txt` |
+| `sfx/boom.ogg` (explosionCrunch_000, carta Bola Explosiva) | [Sci-Fi Sounds](https://opengameart.org/content/sci-fi-sounds) | Kenney (kenney.nl) | CC0 |
 
 A Pixabay Content License permite uso comercial, sem pagar e sem pedir crédito (só não pode
 revender o som sozinho). O crédito fica aqui por gentileza.

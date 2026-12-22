@@ -18,6 +18,10 @@ const SFX_FILES: Dictionary = {
 	"turn": 0,
 	"foul": 0,
 	"win": 0,
+	"card": 2,
+	"card_draw": 2,
+	"chips": 0,
+	"boom": 0,
 }
 
 var _sfx: Dictionary = {} # nome -> Array[AudioStream]

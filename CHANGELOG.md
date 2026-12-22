@@ -8,6 +8,18 @@ O projeto segue [versionamento semântico](https://semver.org/lang/pt-BR/) e fic
 
 ## [Não lançado]
 
+### Adicionado
+- **Cartas (13):** a cada vez você ganha giz e gasta em cartas que ajudam (Mira Longa, Tacada Dupla, Bola Explosiva, Caçapas Gulosas, Juiz Comprado, Giz Extra, Carta na Manga), atrapalham o inimigo (Taco Invertido, Fechou um Olho, Mão Tremendo, Caçapa Fechada, Mão Leve) ou mudam a mesa toda (Mesa de Gelo). Encaçapar bola sua dá carta nova. Os bots também jogam cartas.
+- **Jornada (modo roguelike):** 9 partidas curtas em 3 atos, com 3 vidas. Antes de cada partida você escolhe o adversário e pode gastar fichas no balcão; quem ganha escolhe 1 de 3 cartas, e cada chefe derrotado dá um amuleto. São 15 adversários, vários com uma mania própria. O progresso fica salvo.
+- **Mapas novos:** Praia, Chalé e Salão Futurista, liberados por nível ou comprados com moedas.
+- **Níveis liberam cartas**, com uma tela de coleção no lobby.
+- **Lado a lado:** 2 jogadores no mesmo aparelho.
+- Sons de carta, fichas e explosão (Kenney, CC0).
+
+### Mudou
+- As partidas rápidas podem ser jogadas com ou sem cartas.
+- Sair no meio de uma partida da Jornada custa 1 vida (o jogo avisa antes).
+
 ## [0.7.0] - 2026-12-19
 
 ### Mudou

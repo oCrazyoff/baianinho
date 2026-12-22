@@ -46,9 +46,11 @@ res://
     client.gd
     server.gd
     rooms.gd       # salas, códigos e convites
+  run/             # jornada roguelike: estado, adversários e amuletos (código puro)
   bots/
     bot_player.gd
   game/            # cenas 3D, câmera, mira, animação da partida
+    maps/          # cenários e catálogo de mapas
   ui/              # menus, lobby, HUD, mão de cartas
   assets/          # modelos .glb, texturas e sons (via Git LFS)
   profile/         # perfil local do jogador (nome, nível, moedas, personagem)
@@ -67,6 +69,15 @@ Mensagens em JSON com um campo `type`. Os principais tipos são:
 - `play_card {card_id, target?}`, `error {reason}`
 
 Toda mensagem que chega do cliente é **validada no servidor**: se é a vez daquele jogador, se ele tem a carta, se os valores estão dentro dos limites.
+
+## Cartas, Jornada e mapas
+
+- **Carta nova:** crie um `.tres` em `cards/data/` (id, título, descrição, custo, raridade, `unlock_level`, efeito); a `CardLibrary` lê a pasta sozinha. Se nenhum script de `cards/effects/` servir, crie outro herdando de `CardEffect` e sobrescreva só os ganchos necessários. Desenhe o ícone em `ui/card_icon.gd`.
+- **Partida com cartas:** `CardSystem` (puro, sem nós) cuida de mão, giz, modificadores ativos e das cartas do bot. Tudo mora em `MatchState.card_slots` e `modifiers`. Sem `CardSystem.setup`, a partida é a sinuca normal. O efeito na física passa por `ShotParams`.
+- **Embaralhar e sortear** usa `state.card_rng` (com seed), nunca `randf()`, para o servidor poder repetir.
+- **Jornada:** `run/run_state.gd` é o estado (3 atos de 3 partidas, vidas, fichas, loja, prêmios), salvo em `user://run.json`. Adversários em `run/opponents.gd` e amuletos em `run/amulets.gd`. A tela é `ui/run_screen.gd`.
+- **Mapas:** `game/maps/map_catalog.gd` lista nome, nível, preço, pano, luz e névoa. Cada cenário herda de `RoomView` e sobrescreve `_build`.
+- **Telas:** `ui/ui_kit.gd` tem os botões, painéis e textos comuns. `tests/screenshot.gd` abre o jogo e salva um print de cada tela em `user://`, sem mexer no progresso salvo.
 
 ## Salas e convites
 
@@ -100,7 +111,7 @@ O bot escolhe a melhor combinação de bola e caçapa, calcula o ângulo e a for
 - [x] **Fase 2 — Regras** (v0.1.0, simplificadas): turnos, faltas, bola branca, vitória (sinuca de bola 8 como base).
 - [ ] **Fase 3 — Online x1:** servidor headless, salas com código, partida entre PC e celular.
 - [ ] **Fase 4 — Bots:** modo solo e bot ocupando vaga na sala.
-- [ ] **Fase 5 — Cartas:** sistema de efeitos, mão de cartas na HUD, 5 cartas iniciais.
+- [x] **Fase 5 — Cartas** (feita antes do online, a pedido do dono): 13 cartas, mão na HUD e modo Jornada.
 - [ ] **Fase 6 — 2v2, visual e progressão.**
 - [ ] **Fase 7 — Builds automáticos:** GitHub Actions exportando Windows, Linux, Android e Web.
 

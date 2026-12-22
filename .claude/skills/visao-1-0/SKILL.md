@@ -54,4 +54,4 @@ Antes de começar, abra a imagem com a ferramenta de leitura e compare o que vai
 
 ## Estado atual
 
-Veja o `CHANGELOG.md` para saber o que já foi feito. Na v0.2.0 já existem: salão roxo, mesa de madeira, 4 personagens chibi feitos com primitivas (placeholder, trocar por `.glb`), lobby, modos de jogo, personalização básica, placar com retratos, barra de força e câmera por cima do ombro.
+Veja o `CHANGELOG.md` para saber o que já foi feito. Depois da v0.7.0 entraram cartas, Jornada e os mapas Praia, Chalé e Salão Futurista. Na v0.2.0 já existem: salão roxo, mesa de madeira, 4 personagens chibi feitos com primitivas (placeholder, trocar por `.glb`), lobby, modos de jogo, personalização básica, placar com retratos, barra de força e câmera por cima do ombro.

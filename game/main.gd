@@ -80,9 +80,11 @@ func _ready() -> void:
 	_fx = TableFX.new()
 	add_child(_fx)
 	_audio = GameAudio.new()
+	_audio.process_mode = Node.PROCESS_MODE_ALWAYS # a música segue na pausa
 	add_child(_audio)
 	_audio.set_volume("Music", profile.music_volume)
 	_audio.set_volume("SFX", profile.sfx_volume)
+	_audio.set_volume("UI", profile.ui_volume)
 	_aim = AimController.new()
 	add_child(_aim)
 	_aim.aim_changed.connect(_on_aim_changed)
@@ -94,6 +96,9 @@ func _ready() -> void:
 	add_child(_hud)
 	_hud.start_requested.connect(_start_match)
 	_hud.menu_requested.connect(_on_pause)
+	_aim.sensitivity = profile.aim_sensitivity
+	_hud.settings_changed.connect(func() -> void: _aim.sensitivity = profile.aim_sensitivity)
+	_hud.pause_changed.connect(func(paused: bool) -> void: get_tree().paused = paused)
 	_hud.view_toggle_requested.connect(_toggle_view)
 	_hud.power_drag.connect(func(p: float) -> void: _aim.set_external_power(p))
 	_hud.power_release.connect(func(_p: float) -> void: _aim.release_power())
@@ -401,7 +406,7 @@ func _build_lobby_characters() -> void:
 	for i: int in CharacterPresets.PRESETS.size():
 		if i != profile.character:
 			others.append(i)
-	var spots: Array[Vector3] = [Vector3(0.45, RoomView.FLOOR_Y, 2.15), Vector3(-0.2, RoomView.FLOOR_Y, 1.55), Vector3(-0.8, RoomView.FLOOR_Y, 1.05), Vector3(1.85, RoomView.FLOOR_Y, 1.75)]
+	var spots: Array[Vector3] = [Vector3(-0.35, RoomView.FLOOR_Y, 2.15), Vector3(-1.35, RoomView.FLOOR_Y, 1.45), Vector3(0.35, RoomView.FLOOR_Y, 1.05), Vector3(-0.75, RoomView.FLOOR_Y, 0.95)]
 	var looks: Array[Dictionary] = [profile.look()]
 	for i: int in others:
 		looks.append(CharacterPresets.get_look(i))
@@ -629,12 +634,17 @@ func _on_game_over_closed() -> void:
 		_back_to_menu()
 
 
-## Botão de pausa: sair no meio de uma partida da jornada conta como derrota.
+## "Sair da partida" no menu de pausa: sair no meio de uma partida da jornada conta como derrota.
 func _on_pause() -> void:
-	if _mode != "run" or phase == Phase.GAME_OVER:
+	if phase == Phase.GAME_OVER:
 		_back_to_menu()
 		return
 	var asked: MatchState = state
+	if _mode != "run":
+		_hud.confirm("Sair agora perde esta partida. Quer sair mesmo?", "Sair", func() -> void:
+			if state == asked:
+				_back_to_menu())
+		return
 	_hud.confirm("Sair agora conta como derrota e custa 1 vida. Quer sair mesmo?", "Sair", func() -> void:
 		if state != asked or phase in [Phase.GAME_OVER, Phase.MENU]:
 			return
@@ -693,17 +703,28 @@ func _refresh_hud() -> void:
 	if open_table:
 		_hud.set_groups("Mesa aberta: a primeira bola encaçapada define o grupo")
 	else:
-		var parts: PackedStringArray = []
-		for side: int in 2:
-			parts.append("%s: %s" % [_side_label(side), MatchState.group_name(state.side_groups[side])])
-		_hud.set_groups("   •   ".join(parts))
+		_hud.set_groups("")
 	_refresh_cards()
 
 
 # --- cartas na partida -------------------------------------------------------------
 
+## Linha embaixo de cada nome: grupo, cartas na mão e giz.
+func _refresh_side_info() -> void:
+	for side: int in 2:
+		var parts: PackedStringArray = []
+		if state.side_groups[side] != MatchState.Group.NONE:
+			parts.append(MatchState.group_name(state.side_groups[side]))
+		if state.players.size() == 2 and CardSystem.enabled(state):
+			var count: int = CardSystem.hand(state, side).size()
+			parts.append("%d carta%s" % [count, "" if count == 1 else "s"])
+			parts.append("%d giz" % CardSystem.chalk(state, side))
+		_hud.set_side_info(side, " • ".join(parts))
+
+
 ## Atualiza a mão, os efeitos ativos e o que eles mudam na mesa e na tela.
 func _refresh_cards() -> void:
+	_refresh_side_info()
 	if not CardSystem.enabled(state):
 		_params = ShotParams.new()
 		_flags = {}
@@ -717,9 +738,6 @@ func _refresh_cards() -> void:
 		for i: int in CardSystem.hand(state, me).size():
 			reasons.append(CardSystem.why_not(state, me, i))
 		_hud.set_hand(CardSystem.hand(state, me), CardSystem.chalk(state, me), CardSystem.MAX_CHALK, reasons)
-	if state.players.size() == 2:
-		for i: int in 2:
-			_hud.set_side_name(i, "%s  •  %d %s  •  %d giz" % [state.players[i]["name"], CardSystem.hand(state, i).size(), "carta" if CardSystem.hand(state, i).size() == 1 else "cartas", CardSystem.chalk(state, i)])
 	var effects: Array[Dictionary] = []
 	for m: Dictionary in state.modifiers:
 		var who: int = int(m["player"])
@@ -772,6 +790,13 @@ func _update_aim_effects(delta: float) -> void:
 	if _preview != null and _preview.advance(GUIDE_BUDGET_USEC):
 		_table.show_guide(_preview.result())
 		_preview = null
+
+
+## Próximo quadro com o jogo andando (na pausa, espera).
+func _next_frame() -> void:
+	await get_tree().process_frame
+	while get_tree().paused:
+		await get_tree().process_frame
 
 
 ## Taco do jogador na mira atual, com a tremedeira se tiver.
@@ -835,15 +860,15 @@ func _begin_turn() -> void:
 
 func _run_bot_turn() -> void:
 	var cue_pos: Vector2 = state.ball(0).pos
-	await get_tree().create_timer(0.2).timeout
+	await get_tree().create_timer(0.2, false).timeout
 	if phase != Phase.BOT_THINKING:
 		return
 	# Espera o bot chegar andando no lugar da tacada
 	while _shooter() != null and _shooter().is_walking():
-		await get_tree().process_frame
+		await _next_frame()
 		if phase != Phase.BOT_THINKING:
 			return
-	await get_tree().create_timer(0.3).timeout
+	await get_tree().create_timer(0.3, false).timeout
 	if phase != Phase.BOT_THINKING:
 		return
 	var shot: Dictionary = _bot_shot
@@ -855,7 +880,7 @@ func _run_bot_turn() -> void:
 		t += get_process_delta_time() / 0.55
 		var a: float = lerp_angle(from_angle, to_angle, ease(minf(t, 1.0), -2.0))
 		_update_cue(cue_pos, a, 0.0, true, false)
-		await get_tree().process_frame
+		await _next_frame()
 		if phase != Phase.BOT_THINKING:
 			return
 	t = 0.0
@@ -864,7 +889,7 @@ func _run_bot_turn() -> void:
 		var pw: float = float(shot["power"]) * ease(minf(t, 1.0), 0.6)
 		_update_cue(cue_pos, to_angle, pw, true, false)
 		_hud.set_power(pw)
-		await get_tree().process_frame
+		await _next_frame()
 		if phase != Phase.BOT_THINKING:
 			return
 	_aim.angle = to_angle
@@ -918,7 +943,7 @@ func _shoot(angle: float, power: float) -> void:
 		var pw: float = power * (1.0 - t * t)
 		_update_cue(cue_pos, angle, pw, true, hands)
 		_hud.set_power(pw)
-		await get_tree().process_frame
+		await _next_frame()
 		if phase != Phase.STRIKING:
 			return
 	_events.clear()
@@ -936,7 +961,7 @@ func _shoot(angle: float, power: float) -> void:
 	_hud.set_one_eye(false)
 	if _human_striking:
 		# Fica um instante atrás do taco vendo a branca sair, depois sobe
-		get_tree().create_timer(0.5).timeout.connect(func() -> void:
+		get_tree().create_timer(0.5, false).timeout.connect(func() -> void:
 			if phase == Phase.ROLLING:
 				_cam_speed = 2.6
 				_apply_watch_camera()
@@ -953,10 +978,10 @@ func _follow_through(cue_pos: Vector2, angle: float, power: float, hands: bool) 
 		var ball_ahead: float = (state.ball(0).pos - cue_pos).dot(dir)
 		var limit: float = (-ball_ahead + 0.004 - 0.012) / 0.25
 		_update_cue(cue_pos, angle, maxf(reach * ease(t, 0.5), limit), true, hands)
-		await get_tree().process_frame
+		await _next_frame()
 		if phase != Phase.ROLLING:
 			return
-	await get_tree().create_timer(0.3).timeout
+	await get_tree().create_timer(0.3, false).timeout
 	if phase == Phase.ROLLING:
 		_update_cue(Vector2.ZERO, 0.0, 0.0, false)
 		var ch: ChibiCharacter = _shooter()
@@ -1046,7 +1071,7 @@ func _finish_shot() -> void:
 		var reward: String = _give_rewards(won)
 		_hud.set_message("")
 		_hud.set_hand_visible(false)
-		_hud.show_game_over("%s\n%s venceu!\n%s" % [result["message"], winner, reward], "Continuar" if _mode == "run" else "Voltar ao lobby")
+		_hud.show_game_over("%s\n%s venceu!\nPlacar: %d a %d\n%s" % [result["message"], winner, _score(0), _score(1), reward], _mode != "run")
 		_update_help()
 		return
 	if result["foul"]:
@@ -1066,7 +1091,7 @@ func _finish_shot() -> void:
 		return
 	# Dá um tempinho para ver a reação antes da próxima vez
 	phase = Phase.REACTING
-	await get_tree().create_timer(1.1).timeout
+	await get_tree().create_timer(1.1, false).timeout
 	if phase == Phase.REACTING:
 		_begin_turn()
 

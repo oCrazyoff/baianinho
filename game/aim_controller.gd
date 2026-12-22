@@ -27,6 +27,7 @@ var enabled: bool = false:
 		if not v:
 			_cancel()
 var angle: float = 0.0
+var sensitivity: float = 1.0 # ajuste do jogador (Configurações)
 var power: float = 0.0
 
 enum Drag { NONE, UNDECIDED, ROTATE, POWER }
@@ -56,7 +57,7 @@ func _unhandled_input(event: InputEvent) -> void:
 			_drag = Drag.POWER if _drag_total.y > absf(_drag_total.x) else Drag.ROTATE
 		if _drag == Drag.ROTATE:
 			var k: float = 0.25 if Input.is_key_pressed(KEY_SHIFT) else 1.0
-			_set_angle(angle + rel.x * ROTATE_SENSITIVITY * k)
+			_set_angle(angle + rel.x * ROTATE_SENSITIVITY * sensitivity * k)
 		elif _drag == Drag.POWER:
 			_set_power(clampf(_drag_total.y / FULL_POWER_PIXELS, 0.0, 1.0))
 	elif event is InputEventKey and event.pressed:

@@ -42,6 +42,12 @@ func _ready() -> void:
 	_viewport.add_child(_char)
 
 
+## Corpo inteiro gira devagar, para ver o personagem de todos os lados.
+func _process(delta: float) -> void:
+	if _full_body and is_visible_in_tree():
+		_char.rotate_y(delta * 0.6)
+
+
 func set_look(look: Dictionary) -> void:
 	if _char == null:
 		await ready

@@ -16,8 +16,16 @@ O projeto segue [versionamento semântico](https://semver.org/lang/pt-BR/) e fic
 - **Lado a lado:** 2 jogadores no mesmo aparelho.
 - Sons de carta, fichas e explosão (Kenney, CC0).
 - A carta que você ganha aparece grande na tela, a regra fica escrita em cima da mão e o fim da partida diz quando vem a próxima. O lobby mostra a versão do jogo.
+- **Ilustrações das 13 cartas**, enviadas pelo dono do projeto.
+- **Sala de Jogo** antes da partida rápida: quem vai jogar, foto do lugar, dificuldade e cartas.
+- **Menu de pausa** (Continuar, Configurações, Sair da partida), também com Esc. O jogo para de verdade enquanto ele está aberto.
+- **Revanche** no fim da partida rápida, com o placar final.
+- Configurações: volume dos botões, sensibilidade da mira e "Restaurar padrão".
 
 ### Mudou
+- **Interface nova, seguindo o guia de design:** cores, fontes Montserrat e Inter, botões que crescem com o mouse em cima, tela inicial, placar numa barra só, janelas, cartas, Jornada e balcão.
+- Comprar um mapa pergunta antes de gastar as moedas.
+- Sair de uma partida rápida pede confirmação.
 - A física calcula duas vezes mais rápido, com o mesmo resultado: bots pensam mais rápido e o jogo pesa menos no celular.
 - As partidas rápidas podem ser jogadas com ou sem cartas.
 - Sair no meio de uma partida da Jornada custa 1 vida (o jogo avisa antes).

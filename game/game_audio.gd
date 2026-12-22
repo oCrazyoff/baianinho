@@ -1,6 +1,6 @@
 class_name GameAudio
 extends Node
-## Sons gravados (CC0 e Pixabay) e música de fundo. Volumes nos barramentos "Music" e "SFX".
+## Sons gravados (CC0 e Pixabay) e música de fundo. Volumes nos barramentos "Music", "SFX" e "UI" (botões).
 ## Créditos e licenças em assets/audio/CREDITS.md.
 
 const POOL_SIZE: int = 12
@@ -75,7 +75,7 @@ func _load_sfx() -> void:
 # --- barramentos e volume -------------------------------------------------------
 
 func _setup_buses() -> void:
-	for bus_name: String in ["Music", "SFX"]:
+	for bus_name: String in ["Music", "SFX", "UI"]:
 		if AudioServer.get_bus_index(bus_name) < 0:
 			AudioServer.add_bus()
 			var idx: int = AudioServer.bus_count - 1
@@ -134,6 +134,7 @@ func play(sfx_name: String, strength: float = 1.0, pitch_jitter: float = 0.06) -
 	var p := _pool[_next]
 	_next = (_next + 1) % _pool.size()
 	p.stream = list[idx]
+	p.bus = "UI" if sfx_name == "click" else "SFX"
 	# Curva perceptiva: batidas fracas ficam baixas de verdade
 	p.volume_db = linear_to_db(s * s * 0.7 + s * 0.3)
 	p.pitch_scale = (0.92 + 0.08 * s) * (1.0 + _rng.randf_range(-pitch_jitter, pitch_jitter))

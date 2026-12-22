@@ -78,14 +78,14 @@ func _ready() -> void:
 	add_child(_hint)
 
 	_effects = VBoxContainer.new()
-	_effects.position = Vector2(24, 104)
+	_effects.position = Vector2(24, 124)
 	_effects.add_theme_constant_override("separation", 6)
 	_effects.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_effects)
 
 
 func _unhandled_key_input(event: InputEvent) -> void:
-	if not is_visible_in_tree() or not event.is_pressed() or event.is_echo():
+	if not is_visible_in_tree() or get_tree().paused or not event.is_pressed() or event.is_echo():
 		return
 	var key: int = (event as InputEventKey).keycode
 	if key >= KEY_1 and key <= KEY_5 and key - KEY_1 < _views.size():
@@ -194,7 +194,7 @@ func set_effects(list: Array[Dictionary]) -> void:
 		row.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		row.add_theme_constant_override("separation", 8)
 		p.add_child(row)
-		row.add_child(CardIcon.new(c.id, 32))
+		row.add_child(CardView.art_view(c.id, 34))
 		row.add_child(UiKit.label("%s: %s" % [c.title, e["who"]], 16))
 		_effects.add_child(p)
 
@@ -228,7 +228,7 @@ func announce(headline: String, card_ids: Array[String]) -> void:
 		v.focus_mode = Control.FOCUS_NONE
 		row.add_child(v)
 	box.reset_size()
-	box.position = -box.size * 0.5 + Vector2(0, 85) # abaixo das mensagens do topo
+	box.position = -box.size * 0.5 + Vector2(0, 45) # abaixo das mensagens do topo
 	_banner.scale = Vector2.ONE * 0.4
 	_banner.modulate.a = 0.0
 	_banner_tween = create_tween()
@@ -263,15 +263,15 @@ class _ChalkMeter extends Control:
 		queue_redraw()
 
 	func _draw() -> void:
-		var font: Font = get_theme_default_font()
+		var font: Font = UiKit.text_font(700)
 		var c := Vector2(40, 34)
-		draw_circle(c, 33, Color(0.05, 0.05, 0.12, 0.95))
-		draw_circle(c, 29, Color(0.25, 0.58, 0.98))
+		draw_circle(c, 33, UiKit.OUTLINE)
+		draw_circle(c, 29, UiKit.BLUE)
 		var w: float = font.get_string_size(str(_value), HORIZONTAL_ALIGNMENT_LEFT, -1, 40).x
 		draw_string(font, c + Vector2(-w * 0.5, 14), str(_value), HORIZONTAL_ALIGNMENT_LEFT, -1, 40, Color.WHITE)
 		for i: int in _max:
 			var p := Vector2(40 + (i - (_max - 1) * 0.5) * 14.0, 76)
-			draw_circle(p, 5.5, Color(0.05, 0.05, 0.12))
+			draw_circle(p, 5.5, UiKit.OUTLINE)
 			draw_circle(p, 4.0, Color(0.45, 0.75, 1.0) if i < _value else Color(0.3, 0.28, 0.42))
 		var tw: float = font.get_string_size("Giz", HORIZONTAL_ALIGNMENT_LEFT, -1, 16).x
 		draw_string_outline(font, Vector2(40 - tw * 0.5, 98), "Giz", HORIZONTAL_ALIGNMENT_LEFT, -1, 16, 5, Color(0.05, 0.03, 0.1))

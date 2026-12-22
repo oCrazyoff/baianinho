@@ -3,10 +3,10 @@ extends Button
 ## Uma carta na tela. `width` define o tamanho de tudo. Com `with_text`, mostra a
 ## descrição (prêmios, coleção); sem, só ícone e nome (na mão, durante a partida).
 
-const HELP := Color(0.16, 0.52, 0.6)
-const ATTACK := Color(0.68, 0.2, 0.4)
-const TABLE := Color(0.4, 0.3, 0.78)
-const RARITY: Array[Color] = [Color(0.8, 0.8, 0.88), Color(0.4, 0.75, 1.0), Color(1.0, 0.72, 0.2)]
+const HELP := UiKit.BLUE
+const ATTACK := Color("c9303f") # vermelho do guia, mais fechado para o texto branco
+const TABLE := UiKit.PURPLE
+const RARITY: Array[Color] = [Color("d3d2e0"), Color("8fb4ff"), UiKit.WARNING]
 
 var card: CardData
 var _width: float
@@ -24,6 +24,31 @@ func _init(card_id: String, width: float = 200.0, with_text: bool = true, locked
 	size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	focus_mode = Control.FOCUS_ALL
 	clip_contents = false
+
+
+## Ilustração (fundo transparente) de uma carta ou amuleto, em assets/cards/<id>.png ou
+## assets/amulets/<id>.png. null se ainda não existe: aí vale o ícone do CardIcon.
+static func art_for(id: String) -> Texture2D:
+	for folder: String in ["cards", "amulets"]:
+		var path: String = "res://assets/%s/%s.png" % [folder, id]
+		if ResourceLoader.exists(path):
+			return load(path) as Texture2D
+	return null
+
+
+## O desenho inteiro da carta ou do amuleto, para pôr em qualquer lugar: ilustração ou, sem ela, o ícone.
+static func art_view(id: String, side: float) -> Control:
+	var picture: Texture2D = art_for(id)
+	if picture == null:
+		return CardIcon.new(id, side)
+	var r := TextureRect.new()
+	r.texture = picture
+	r.custom_minimum_size = Vector2(side, side)
+	r.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	r.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	r.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	r.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	return r
 
 
 static func type_color(c: CardData) -> Color:
@@ -57,26 +82,35 @@ func _ready() -> void:
 	# Janela do desenho
 	var art := PanelContainer.new()
 	var asb := StyleBoxFlat.new()
-	asb.bg_color = base.darkened(0.55)
+	asb.bg_color = base.darkened(0.55 if art_for(card.id) == null else 0.72) # escuro para os brilhos do desenho
 	asb.set_corner_radius_all(int(_width * 0.06))
+	asb.set_content_margin_all(_width * 0.02)
 	art.add_theme_stylebox_override("panel", asb)
 	art.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	art.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	box.add_child(art)
-	var icon := CardIcon.new(card.id, _width * (0.42 if _with_text else 0.5))
-	icon.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-	icon.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	if _locked:
-		icon.modulate = Color(0.35, 0.32, 0.45)
-	art.add_child(icon)
+	var picture: Texture2D = art_for(card.id)
+	if picture != null:
+		var shown := art_view(card.id, 0.0)
+		if _locked:
+			shown.modulate = Color(0.35, 0.32, 0.45)
+		art.add_child(shown)
+	else:
+		var icon := CardIcon.new(card.id, _width * (0.42 if _with_text else 0.5))
+		icon.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+		icon.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		if _locked:
+			icon.modulate = Color(0.35, 0.32, 0.45)
+		art.add_child(icon)
 	var title := _text(card.title, _width * (0.105 if _with_text else 0.14), Color.WHITE)
+	title.add_theme_font_override("font", UiKit.font(700))
 	box.add_child(title)
 	if _with_text:
 		var desc := _text("Chega no nível %d" % card.unlock_level if _locked else card.description, _width * 0.078, Color(0.95, 0.93, 0.98))
 		desc.custom_minimum_size.y = _width * 0.42
 		desc.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 		box.add_child(desc)
-		var foot := _text("%s • %s" % [card.target_name(), card.rarity_name()], _width * 0.07, edge)
+		var foot := _text("%s • %s" % [card.target_name(), card.rarity_name()], _width * 0.07, Color("85849a") if _locked else UiKit.TEXT)
 		box.add_child(foot)
 	if not _locked:
 		add_child(_CostBadge.new(card.cost, _width * 0.27))
@@ -122,9 +156,9 @@ class _CostBadge extends Control:
 
 	func _draw() -> void:
 		var c: Vector2 = size * 0.5
-		draw_circle(c, size.x * 0.5, Color(0.05, 0.05, 0.12))
-		draw_circle(c, size.x * 0.44, Color(0.25, 0.58, 0.98))
-		var font: Font = get_theme_default_font()
+		draw_circle(c, size.x * 0.5, UiKit.OUTLINE)
+		draw_circle(c, size.x * 0.44, UiKit.BLUE)
+		var font: Font = UiKit.text_font(700)
 		var fs: int = int(size.x * 0.66)
 		var w: float = font.get_string_size(str(_cost), HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
 		draw_string(font, c + Vector2(-w * 0.5, fs * 0.36), str(_cost), HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color.WHITE)

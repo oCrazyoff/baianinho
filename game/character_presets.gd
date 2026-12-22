@@ -22,3 +22,12 @@ const PRESETS: Array[Dictionary] = [
 
 static func get_look(index: int, _top_color: int = -1) -> Dictionary:
 	return PRESETS[clampi(index, 0, PRESETS.size() - 1)].duplicate()
+
+
+## Os outros personagens, na ordem em que entram como adversários e parceiros.
+static func others(mine: int) -> Array[int]:
+	var out: Array[int] = []
+	for i: int in PRESETS.size():
+		if i != mine:
+			out.append(i)
+	return out

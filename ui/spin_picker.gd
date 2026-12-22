@@ -58,7 +58,7 @@ func _radius() -> float:
 func _draw() -> void:
 	var c: Vector2 = size * 0.5
 	var r: float = _radius()
-	draw_circle(c, r + 4.0, Color(0.08, 0.06, 0.14, 0.85), true, -1.0, true)
+	draw_circle(c, r + 4.0, UiKit.PANEL_DARK, true, -1.0, true)
 	# Bola branca com sombreado de esfera: borda mais escura e luz vindo de cima à esquerda
 	draw_circle(c, r, Color(0.72, 0.71, 0.7), true, -1.0, true)
 	var light: Vector2 = Vector2(-0.3, -0.35) * r

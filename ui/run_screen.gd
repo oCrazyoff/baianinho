@@ -8,7 +8,7 @@ signal lobby_requested
 signal new_run_requested
 signal changed
 
-const RED := Color(1.0, 0.36, 0.42)
+const RED := UiKit.ERROR
 
 var run: RunState
 var audio: GameAudio
@@ -132,7 +132,7 @@ func _opponent_card(index: int) -> Control:
 	var o: Dictionary = Opponents.get_opponent(run.routes[index])
 	var quirk: Dictionary = Opponents.TRAITS[o["trait"]]
 	var level: int = int(o["level"])
-	var accent: Color = [Color(0.45, 0.8, 0.6), UiKit.ORANGE, RED][level]
+	var accent: Color = [UiKit.SUCCESS, UiKit.ORANGE, RED][level]
 	var p := UiKit.panel(UiKit.PANEL, 18, 18)
 	(p.get_theme_stylebox("panel") as StyleBoxFlat).border_color = accent
 	p.size_flags_vertical = Control.SIZE_SHRINK_CENTER
@@ -160,7 +160,7 @@ func _opponent_card(index: int) -> Control:
 		prize = "Prêmio: fichas, carta e amuleto"
 	elif level == 2:
 		prize = "Vença para terminar a jornada!"
-	box.add_child(UiKit.label(prize, 16, Color(0.7, 0.95, 0.75)))
+	box.add_child(UiKit.label(prize, 16, Color("86efac")))
 	var play := UiKit.primary(UiKit.button("Jogar", func() -> void:
 		_sound("click", 0.6)
 		play_requested.emit(index), Vector2(290, 58)))
@@ -223,7 +223,7 @@ func _counter() -> Control:
 func _footer() -> Control:
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 12)
-	row.add_child(UiKit.button("Meu baralho (%d)" % run.deck.size(), func() -> void: _open_deck(false), Vector2(220, 50)))
+	row.add_child(UiKit.paint(UiKit.button("Meu baralho (%d)" % run.deck.size(), func() -> void: _open_deck(false), Vector2(220, 50)), UiKit.BLUE))
 	for id: String in run.amulets:
 		var a: Dictionary = Amulets.get_amulet(id)
 		var chip := UiKit.panel(UiKit.PANEL_DARK, 12, 6)
@@ -232,13 +232,13 @@ func _footer() -> Control:
 		r.add_theme_constant_override("separation", 6)
 		r.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		chip.add_child(r)
-		r.add_child(CardIcon.new(id, 34))
+		r.add_child(CardView.art_view(id, 36))
 		r.add_child(UiKit.label(a["title"], 16))
 		row.add_child(chip)
 	var gap := Control.new()
 	gap.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	row.add_child(gap)
-	row.add_child(UiKit.button("Salvar e sair", func() -> void: lobby_requested.emit(), Vector2(190, 50)))
+	row.add_child(UiKit.paint(UiKit.button("Salvar e sair", func() -> void: lobby_requested.emit(), Vector2(190, 50)), UiKit.GRAY))
 	return row
 
 
@@ -271,7 +271,7 @@ func _build_card_reward() -> void:
 	var skip := UiKit.button("Não quero nenhuma (+%d fichas)" % RunState.SKIP_CHIPS, func() -> void:
 		run.take_card(-1)
 		_done("chips"), Vector2(360, 52))
-	skip.alignment = HORIZONTAL_ALIGNMENT_CENTER
+	UiKit.paint(skip, UiKit.GRAY)
 	skip.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	box.add_child(skip)
 
@@ -292,7 +292,7 @@ func _build_amulets() -> void:
 		col.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		col.add_theme_constant_override("separation", 12)
 		b.add_child(col)
-		var icon := CardIcon.new(a["id"], 110)
+		var icon := CardView.art_view(a["id"], 130)
 		icon.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 		col.add_child(icon)
 		var t := UiKit.label(a["title"], 25, UiKit.YELLOW)
@@ -312,7 +312,7 @@ func _build_end() -> void:
 	info.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	box.add_child(info)
 	if summary != "":
-		var s := UiKit.label(summary, 22, Color(0.7, 0.95, 0.75))
+		var s := UiKit.label(summary, 22, Color("86efac"))
 		s.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		box.add_child(s)
 	var row := _row(box)
@@ -320,7 +320,7 @@ func _build_end() -> void:
 	again.alignment = HORIZONTAL_ALIGNMENT_CENTER
 	row.add_child(again)
 	var back := UiKit.button("Voltar ao lobby", func() -> void: lobby_requested.emit(), Vector2(240, 62))
-	back.alignment = HORIZONTAL_ALIGNMENT_CENTER
+	UiKit.paint(back, UiKit.GRAY)
 	row.add_child(back)
 
 
@@ -354,17 +354,17 @@ class _Track extends Control:
 		var y: float = size.y * 0.5
 		var step: float = minf((size.x - 60.0) / (n - 1), 62.0)
 		var x0: float = (size.x - step * (n - 1)) * 0.5
-		draw_line(Vector2(x0, y), Vector2(x0 + step * (n - 1), y), Color(0.09, 0.07, 0.17), 8)
+		draw_line(Vector2(x0, y), Vector2(x0 + step * (n - 1), y), UiKit.OUTLINE, 8)
 		for i: int in n:
 			var c := Vector2(x0 + step * i, y)
 			var boss: bool = i % RunState.STAGES_PER_ACT == RunState.STAGES_PER_ACT - 1
 			var r: float = 17.0 if boss else 11.0
-			var col := Color(0.35, 0.32, 0.48)
+			var col := UiKit.GRAY
 			if i < stage or finished:
-				col = Color(0.4, 0.8, 0.55)
+				col = UiKit.SUCCESS
 			elif i == stage:
 				col = UiKit.ORANGE
-			draw_circle(c, r + 4.0, Color(0.09, 0.07, 0.17))
+			draw_circle(c, r + 4.0, UiKit.OUTLINE)
 			draw_circle(c, r, col)
 			if boss:
 				# Coroa do chefe

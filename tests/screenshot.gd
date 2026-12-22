@@ -43,7 +43,18 @@ func _go() -> void:
 	_hud.call("_open_modes")
 	await _wait(0.3)
 	await _save("modes")
-	_hud.get("_modes").visible = false
+	_hud.call("_open_room", "2v2_bots")
+	await _wait(0.5)
+	await _save("room")
+	_hud.get("_room").visible = false
+	_hud.call("_open_customize")
+	await _wait(0.4)
+	await _save("customize")
+	_hud.get("_custom").visible = false
+	_hud.call("_open_settings")
+	await _wait(0.2)
+	await _save("settings")
+	_hud.get("_settings").visible = false
 	_hud.call("_open_collection")
 	await _wait(0.3)
 	await _save("collection")
@@ -84,6 +95,11 @@ func _go() -> void:
 	_hud.get("_hand").call("_on_card_pressed", 1)
 	await _wait(0.4)
 	await _save("match_card_info")
+	_hud.call("set_paused", true)
+	await _wait(0.4)
+	await _save("pause")
+	print("pausado: ", paused)
+	_hud.call("set_paused", false)
 	for i: int in 4:
 		_main.call("_on_card_play", 0)
 		(_main.get("state") as MatchState).card_slots[0]["chalk"] = 5
@@ -144,7 +160,7 @@ func _go() -> void:
 	await _wait(2.6)
 	await _save("card_won")
 	print("mão depois da bola: ", CardSystem.hand(w, 0).size())
-	_hud.call("show_game_over", "Encaçapou a 8!\nJogador venceu!\n" + String(_main.call("_give_rewards", true)))
+	_hud.call("show_game_over", "Encaçapou a 8!\nJogador venceu!\nPlacar: 7 a 3\n" + String(_main.call("_give_rewards", true)), true)
 	await _wait(0.4)
 	await _save("game_over")
 	quit()

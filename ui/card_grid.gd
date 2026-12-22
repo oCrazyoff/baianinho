@@ -34,8 +34,7 @@ func _ready() -> void:
 	_note = UiKit.label("", 17, UiKit.SOFT)
 	_note.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	head.add_child(_note)
-	var back := UiKit.button("Voltar", close, Vector2(130, 48))
-	back.alignment = HORIZONTAL_ALIGNMENT_CENTER
+	var back := UiKit.paint(UiKit.button("Voltar", close, Vector2(140, 50)), UiKit.GRAY)
 	head.add_child(back)
 	var scroll := ScrollContainer.new()
 	scroll.custom_minimum_size = Vector2(1080, 520)
@@ -46,7 +45,7 @@ func _ready() -> void:
 		pad.add_theme_constant_override("margin_" + side, 16)
 	scroll.add_child(pad)
 	_grid = GridContainer.new()
-	_grid.columns = 6
+	_grid.columns = 5
 	_grid.add_theme_constant_override("h_separation", 16)
 	_grid.add_theme_constant_override("v_separation", 20)
 	pad.add_child(_grid)
@@ -58,7 +57,7 @@ func open(title: String, note: String, ids: Array[String], level: int = 999) -> 
 	_note.text = note
 	UiKit.clear(_grid)
 	for id: String in ids:
-		var v := CardView.new(id, 158, true, CardLibrary.get_card(id).unlock_level > level)
+		var v := CardView.new(id, 194, true, CardLibrary.get_card(id).unlock_level > level)
 		v.mouse_filter = Control.MOUSE_FILTER_PASS # deixa arrastar para rolar no toque
 		v.pressed.connect(func() -> void: card_chosen.emit(id))
 		_grid.add_child(v)

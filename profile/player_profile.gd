@@ -15,6 +15,8 @@ var character: int = 0
 var top_color: int = -1
 var music_volume: float = 0.7
 var sfx_volume: float = 0.9
+var ui_volume: float = 0.9
+var aim_sensitivity: float = 1.0
 var cards_on: bool = true
 ## Último mapa escolhido nas partidas rápidas.
 var map: String = "neon"
@@ -34,6 +36,8 @@ static func load_or_create() -> PlayerProfile:
 		p.top_color = cfg.get_value("player", "top_color", p.top_color)
 		p.music_volume = cfg.get_value("settings", "music_volume", p.music_volume)
 		p.sfx_volume = cfg.get_value("settings", "sfx_volume", p.sfx_volume)
+		p.ui_volume = cfg.get_value("settings", "ui_volume", p.ui_volume)
+		p.aim_sensitivity = cfg.get_value("settings", "aim_sensitivity", p.aim_sensitivity)
 		p.cards_on = cfg.get_value("settings", "cards_on", p.cards_on)
 		p.map = cfg.get_value("player", "map", p.map)
 		p.bought_maps.assign(cfg.get_value("player", "bought_maps", []))
@@ -53,6 +57,8 @@ func save() -> void:
 	cfg.set_value("player", "top_color", top_color)
 	cfg.set_value("settings", "music_volume", music_volume)
 	cfg.set_value("settings", "sfx_volume", sfx_volume)
+	cfg.set_value("settings", "ui_volume", ui_volume)
+	cfg.set_value("settings", "aim_sensitivity", aim_sensitivity)
 	cfg.set_value("settings", "cards_on", cards_on)
 	cfg.set_value("player", "map", map)
 	cfg.set_value("player", "bought_maps", bought_maps)

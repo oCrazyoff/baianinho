@@ -1741,12 +1741,26 @@ func _apply_shot(d: Dictionary) -> void:
 	_shoot(shot["angle"], shot["power"])
 
 
+## Quanto a física desta tela ficou longe do resultado oficial (aparece no console).
+func _log_drift(shown: Dictionary) -> void:
+	var worst: float = 0.0
+	for b: SimBall in state.balls:
+		if shown.has(b.id) and not b.pocketed:
+			worst = maxf(worst, b.pos.distance_to(shown[b.id]))
+	print("online: esta tela ficou a %.2f mm do resultado" % (worst * 1000.0))
+
+
 func _apply_result(d: Dictionary) -> void:
 	if phase == Phase.GAME_OVER:
 		return
 	_shot_wait = -1.0
 	var shooter: int = int(d["shooter"])
+	var shown: Dictionary = {}
+	for b: SimBall in state.balls:
+		if b.id != 0 and not b.pocketed:
+			shown[b.id] = b.pos
 	NetProtocol.apply_state(state, d["state"])
+	_log_drift(shown)
 	var result: Dictionary = NetProtocol.read_result(d["result"])
 	if result["game_over"]:
 		_aim.enabled = false

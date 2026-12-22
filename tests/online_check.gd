@@ -77,34 +77,11 @@ func _go() -> void:
 		hud.online_screen.join_requested.emit(FileAccess.get_file_as_string(_args["file"]))
 	while _main.get("_mode") != "online":
 		await process_frame
-	_watch_drift()
 	await _play(online, int(_args.get("shots", "6")))
 	print("FIM ", _main.get("phase"))
 	online.leave()
 	await _wait(0.5)
 	quit()
-
-
-## Quanto a tacada desta tela ficou longe do resultado oficial (em mm).
-func _watch_drift() -> void:
-	var seen: Dictionary = {}
-	var before: int = 0
-	while true:
-		await process_frame
-		var state: MatchState = _main.get("state")
-		if int(_main.get("phase")) == 4:
-			seen.clear()
-			for b: SimBall in state.balls:
-				if not b.pocketed:
-					seen[b.id] = b.pos
-		elif not seen.is_empty() and _results > before:
-			before = _results
-			var worst: float = 0.0
-			for id: int in seen:
-				if id != 0 and not state.ball(id).pocketed:
-					worst = maxf(worst, state.ball(id).pos.distance_to(seen[id]))
-			seen.clear()
-			print("DRIFT %.2f mm" % (worst * 1000.0))
 
 
 func _play(online: OnlineSession, shots: int) -> void:

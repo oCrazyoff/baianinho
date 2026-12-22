@@ -321,7 +321,7 @@ func _hide_blocking_characters(cam: Transform3D) -> void:
 			var along: float = rel.dot(ahead)
 			var side: float = absf(rel.cross(ahead))
 			# A própria pessoa, quem está colado na câmera e quem está no cone da visão perto dela
-			hide = i == state.turn_index or rel.length() < 0.8 or (along > 0.0 and along < 1.6 and side < 0.25 + along * 0.45)
+			hide = i == state.turn_index or rel.length() < 1.1 or (along > -0.2 and along < 2.0 and side < 0.7 + maxf(along, 0.0) * 0.6)
 		ch.visible = not hide
 
 
@@ -481,7 +481,7 @@ func _spectator_spot(i: int) -> Vector3:
 func _too_close_to_shot(spot: Vector3, shooter_pos: Vector3, angle: float) -> bool:
 	var back := Vector3(-cos(angle), 0.0, -sin(angle))
 	var flat := Vector3(spot.x, shooter_pos.y, spot.z)
-	return flat.distance_to(shooter_pos) < 1.3 or flat.distance_to(shooter_pos + back * 0.8) < 1.2
+	return flat.distance_to(shooter_pos) < 1.6 or flat.distance_to(shooter_pos + back * 0.8) < 1.5
 
 
 func _is_shooter(i: int) -> bool:
@@ -1004,10 +1004,13 @@ func _follow_through(cue_pos: Vector2, angle: float, power: float, hands: bool) 
 			return
 	await get_tree().create_timer(0.3).timeout
 	if phase == Phase.ROLLING:
-		_update_cue(Vector2.ZERO, 0.0, 0.0, false)
+		# Primeiro o personagem levanta e pega o próprio taco; só então o taco da mesa some
 		var ch: ChibiCharacter = _shooter()
 		if ch != null:
 			ch.pose = "idle"
+		await get_tree().create_timer(0.1).timeout
+		if phase == Phase.ROLLING:
+			_update_cue(Vector2.ZERO, 0.0, 0.0, false)
 
 
 func _physics_process(_delta: float) -> void:

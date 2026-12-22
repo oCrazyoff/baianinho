@@ -19,6 +19,13 @@ O projeto segue [versionamento semântico](https://semver.org/lang/pt-BR/) e fic
 
 ### Mudou
 - A física calcula duas vezes mais rápido, com o mesmo resultado: bots pensam mais rápido e o jogo pesa menos no celular.
+- **Mesa nova:** as caçapas agora são buracos de verdade recortados no pano e na madeira, com parede de borracha escura, boca de couro e as tabelas abrindo em funil. A bola cai, quica no fundo e some. A tampa da Caçapa Fechada ficou fina, no nível da madeira.
+- **Sons novos** gravados de sinuca de verdade (Freesound, CC0): tacada, 6 batidas de bola diferentes, tabela e caçapa.
+- Ícones da interface no padrão Material (cheios e arredondados), com um olho no lugar da câmera de cinema.
+- A câmera só vai para a primeira pessoa quando o seu personagem chega no lugar da tacada; até lá ela acompanha a chegada.
+- Ninguém fica parado perto de quem vai tacar, e quem estiver na frente da sua visão some enquanto você mira.
+- Pose de tacada mais aberta: os braços não entram mais na mesa e as mãos ficam sempre acima da madeira.
+- No fim da tacada o personagem levanta e pega o próprio taco antes do taco da mesa sumir.
 - As partidas rápidas podem ser jogadas com ou sem cartas.
 - Sair no meio de uma partida da Jornada custa 1 vida (o jogo avisa antes).
 

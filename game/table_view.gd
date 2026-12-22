@@ -391,7 +391,13 @@ func _drop_into_pocket(id: int, mi: MeshInstance3D, pocket: Vector2) -> void:
 	var tw := create_tween()
 	var center: Vector3 = to_world(pocket)
 	tw.tween_property(mi, "position", Vector3(center.x, C.BALL_RADIUS * 0.6, center.z), 0.09)
-	tw.tween_property(mi, "position", Vector3(center.x, -C.BALL_RADIUS * 2.5, center.z), 0.16).set_ease(Tween.EASE_IN).set_trans(Tween.TRANS_QUAD)
+	# Cai no buraco com gravidade, quica no fundo e some lá embaixo
+	var floor_y: float = -0.045 + C.BALL_RADIUS
+	tw.tween_property(mi, "position", Vector3(center.x, floor_y, center.z), 0.15).set_ease(Tween.EASE_IN).set_trans(Tween.TRANS_QUAD)
+	tw.tween_property(mi, "position:y", floor_y + 0.012, 0.06).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_QUAD)
+	tw.tween_property(mi, "position:y", floor_y, 0.06).set_ease(Tween.EASE_IN).set_trans(Tween.TRANS_QUAD)
+	tw.tween_interval(0.25)
+	tw.tween_property(mi, "position:y", -C.BALL_RADIUS * 4.0, 0.3).set_ease(Tween.EASE_IN)
 	tw.tween_callback(func() -> void:
 		mi.visible = false
 		_dropping.erase(id))
@@ -486,10 +492,11 @@ func _build_card_props() -> void:
 		var lid := Node3D.new()
 		lid.position = Vector3(pockets[i].x, 0.0, pockets[i].y)
 		add_child(lid)
-		var r: float = SimTable.pocket_capture(i) * 0.98
-		_cyl(r, r, FRAME_H + 0.012, Vector3(0, (FRAME_H + 0.012) * 0.5, 0), lid_mat, 24, lid)
+		var r: float = maxf(SimTable.pocket_capture(i) * 0.98, pocket_hole_radius(i) + 0.008)
+		# Tampa fina por cima do buraco (não é um copo: fica no nível da madeira)
+		_cyl(r, r, 0.012, Vector3(0, FRAME_H, 0), lid_mat, 28, lid)
 		for a: float in [PI * 0.25, -PI * 0.25]:
-			var bar := _box(Vector3(r * 1.5, 0.008, 0.014), Vector3(0, FRAME_H + 0.014, 0), red, lid)
+			var bar := _box(Vector3(r * 1.5, 0.006, 0.014), Vector3(0, FRAME_H + 0.008, 0), red, lid)
 			bar.rotation.y = a
 		lid.visible = false
 		_lids.append(lid)

@@ -20,6 +20,16 @@ func can_play(_state: MatchState, _player: int) -> bool:
 	return true
 
 
+## Dá para jogar fora da sua vez? As que atrapalham o inimigo, sim.
+func can_react() -> bool:
+	return target == Target.ENEMY
+
+
+## Quem joga precisa escolher uma caçapa?
+func needs_pocket() -> bool:
+	return false
+
+
 ## Efeito na hora de jogar.
 func on_play(_state: MatchState, _player: int) -> void:
 	pass

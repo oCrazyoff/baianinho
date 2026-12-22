@@ -32,6 +32,8 @@ func _initialize() -> void:
 	_run("curva de força tem inversa", _test_power_curve)
 	_run("todas as cartas e adversários carregam", _test_cards_load)
 	_run("cartas: vez, giz e duração", _test_card_rules)
+	_run("cartas contra o inimigo valem na vez dele", _test_card_react)
+	_run("Caçapa Fechada fecha a caçapa escolhida", _test_card_pocket_choice)
 	_run("carta Mira Longa liga o tracejado", _test_card_guide)
 	_run("tracejado mostra a tacada de verdade", _test_shot_preview)
 	_run("carta Taco Invertido troca a força do inimigo", _test_card_inverted)
@@ -399,6 +401,53 @@ func _test_card_rules() -> String:
 	Rules.resolve_shot(s, [{"type": "collision", "a": 0, "b": 1}])
 	if CardSystem.aim_flags(s, 1).has("one_eye"):
 		return "efeito não acabou"
+	return ""
+
+
+func _test_card_react() -> String:
+	var s := _card_match(["one_eye", "long_aim", "shaky_hand"])
+	s.turn_index = 1
+	if CardSystem.play(s, 0, 1) != "":
+		return "usou carta de ajuda na vez do inimigo"
+	if not CardSystem.can_react(s, 0) or CardSystem.play(s, 0, 0) != "one_eye":
+		return "não deixou atrapalhar na vez do inimigo"
+	if not CardSystem.aim_flags(s, 1).has("one_eye"):
+		return "não pegou a tacada que ele está preparando"
+	# Bolas rolando: vale para a próxima tacada dele, não para esta
+	s.shot_running = true
+	if CardSystem.play(s, 0, 1) != "shaky_hand":
+		return "não deixou jogar com as bolas rolando"
+	Rules.resolve_shot(s, [{"type": "collision", "a": 0, "b": 1}])
+	if CardSystem.aim_flags(s, 1).has("one_eye") or not CardSystem.aim_flags(s, 1).has("shaky"):
+		return "duração errada: %s" % [CardSystem.aim_flags(s, 1)]
+	Rules.resolve_shot(s, [{"type": "collision", "a": 0, "b": 1}])
+	Rules.resolve_shot(s, [{"type": "collision", "a": 0, "b": 1}])
+	if CardSystem.aim_flags(s, 1).has("shaky"):
+		return "efeito não acabou depois da tacada dele"
+	# 2v2: na vez do B2, a carta do A1 pega o B2; na vez do A2, também (é o próximo)
+	var four: Array[Dictionary] = []
+	for i: int in 4:
+		four.append({"name": str(i), "side": i % 2, "is_bot": false, "difficulty": 0})
+	var m := MatchState.create(four)
+	for turn: int in [2, 3]:
+		m.turn_index = turn
+		if CardSystem.next_enemy(m, 0) != 3:
+			return "2v2 na vez do %d acertou o %d" % [turn, CardSystem.next_enemy(m, 0)]
+	return ""
+
+
+func _test_card_pocket_choice() -> String:
+	for pocket: int in SimTable.pockets().size():
+		var s := _card_match(["blocked_pocket"])
+		if CardSystem.play(s, 0, 0, 6) != "" or CardSystem.hand(s, 0).size() != 1:
+			return "aceitou uma caçapa que não existe"
+		CardSystem.play(s, 0, 0, pocket)
+		if not CardSystem.shot_params(s).blocked_pockets.is_empty():
+			return "fechou a caçapa para quem jogou a carta"
+		Rules.resolve_shot(s, [{"type": "collision", "a": 0, "b": 1}])
+		CardSystem.begin_turn(s)
+		if CardSystem.shot_params(s).blocked_pockets != [pocket]:
+			return "escolheu %d, fechou %s" % [pocket, CardSystem.shot_params(s).blocked_pockets]
 	return ""
 
 

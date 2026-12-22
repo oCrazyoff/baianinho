@@ -14,6 +14,7 @@ const G := MatchState.Group
 
 
 static func resolve_shot(state: MatchState, events: Array[Dictionary]) -> Dictionary:
+	state.shot_running = false
 	var side: int = state.current_side()
 	var shooter: int = state.turn_index
 	var group_before: int = state.side_groups[side]

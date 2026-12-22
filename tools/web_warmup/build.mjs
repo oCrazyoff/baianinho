@@ -1,0 +1,132 @@
+// Roda depois de exportar a versão Web: abre o jogo num Chrome sem tela, anota todos os
+// shaders que a Godot compila até o lobby e deixa a lista na pasta, com o warmup.js.
+//   node tools/web_warmup/build.mjs build/web
+// Precisa do Node 22 ou mais novo e de um Chrome ou Edge (variável CHROME para escolher).
+import { spawn } from 'node:child_process';
+import { createReadStream, copyFileSync, existsSync, mkdtempSync, readFileSync, statSync, writeFileSync } from 'node:fs';
+import { createServer } from 'node:http';
+import { tmpdir } from 'node:os';
+import { dirname, extname, join, normalize } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const LIMIT_MS = 180_000;
+const QUIET_MS = 8_000; // sem shader novo por este tempo = o lobby já apareceu
+const MIN_PROGRAMS = 40;
+const dir = process.argv[2];
+const here = dirname(fileURLToPath(import.meta.url));
+const sleep = (ms) => new Promise((done) => setTimeout(done, ms));
+const fail = (text) => { console.error('warmup:', text); process.exit(1); };
+if (!dir || !existsSync(join(dir, 'index.html'))) fail('passe a pasta da versão Web exportada');
+
+// --- captura ---------------------------------------------------------------------------
+const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.wasm': 'application/wasm', '.json': 'application/json', '.png': 'image/png' };
+const server = createServer((request, response) => {
+	const file = join(dir, normalize(new URL(request.url, 'http://x').pathname));
+	if (!existsSync(file) || !statSync(file).isFile()) return response.writeHead(404).end();
+	response.writeHead(200, { 'content-type': TYPES[extname(file)] ?? 'application/octet-stream' });
+	createReadStream(file).pipe(response);
+});
+await new Promise((done) => server.listen(0, '127.0.0.1', done));
+
+function recorder() {
+	const proto = WebGL2RenderingContext.prototype;
+	const shaders = new Map(), info = new Map();
+	window.__programs = [];
+	const get = (p) => info.get(p) ?? info.set(p, { attributes: [], feedback: null }).get(p);
+	const watch = (name, seen) => {
+		const original = proto[name];
+		proto[name] = function (...args) {
+			const result = original.apply(this, args);
+			seen(args, result);
+			return result;
+		};
+	};
+	watch('createShader', ([type], shader) => shaders.set(shader, { type }));
+	watch('shaderSource', ([shader, source]) => { shaders.get(shader).source = source; });
+	watch('attachShader', ([program, shader]) => {
+		const { type, source } = shaders.get(shader);
+		get(program)[type === proto.VERTEX_SHADER ? 'vertex' : 'fragment'] = source;
+	});
+	watch('bindAttribLocation', ([program, index, name]) => get(program).attributes.push([index, name]));
+	watch('transformFeedbackVaryings', ([program, names, mode]) => { get(program).feedback = [names, mode]; });
+	watch('linkProgram', ([program]) => window.__programs.push(get(program)));
+}
+
+const chrome = [process.env.CHROME, '/usr/bin/google-chrome', '/usr/bin/chromium',
+	'C:/Program Files/Google/Chrome/Application/chrome.exe', 'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe',
+].find((path) => path && existsSync(path));
+if (!chrome) fail('não achei Chrome nem Edge');
+const browser = spawn(chrome, ['--headless=new', '--remote-debugging-pipe', `--user-data-dir=${mkdtempSync(join(tmpdir(), 'warmup-'))}`,
+	'--no-first-run', '--no-sandbox', '--mute-audio', '--window-size=1280,720', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', 'about:blank'],
+{ stdio: ['ignore', 'ignore', 'ignore', 'pipe', 'pipe'] });
+const replies = new Map();
+let next = 0, buffer = '';
+browser.stdio[4].on('data', (chunk) => {
+	buffer += chunk;
+	const parts = buffer.split('\0');
+	buffer = parts.pop();
+	for (const part of parts) {
+		const message = JSON.parse(part);
+		if (message.error) fail(message.error.message);
+		replies.get(message.id)?.(message.result);
+	}
+});
+const call = (method, params = {}, sessionId) => new Promise((done) => {
+	replies.set(++next, done);
+	browser.stdio[3].write(JSON.stringify({ id: next, method, params, sessionId }) + '\0');
+});
+const { targetId } = await call('Target.createTarget', { url: 'about:blank' });
+const { sessionId } = await call('Target.attachToTarget', { targetId, flatten: true });
+const evaluate = async (expression) => (await call('Runtime.evaluate', { expression, returnByValue: true }, sessionId)).result.value;
+await call('Page.enable', {}, sessionId);
+await call('Page.addScriptToEvaluateOnNewDocument', { source: `(${recorder})()` }, sessionId);
+const start = Date.now();
+await call('Page.navigate', { url: `http://127.0.0.1:${server.address().port}/index.html` }, sessionId);
+let count = 0, changed = Date.now();
+while (count < MIN_PROGRAMS || Date.now() - changed < QUIET_MS) {
+	if (Date.now() - start > LIMIT_MS) fail(`demorou demais (${count} shaders)`);
+	await sleep(500);
+	const now = await evaluate('window.__programs?.length ?? 0');
+	if (now !== count) {
+		count = now;
+		changed = Date.now();
+	}
+}
+const recorded = JSON.parse(await evaluate('JSON.stringify(window.__programs.filter((p) => p.vertex && p.fragment))'));
+await call('Browser.close');
+server.close();
+
+// --- arquivos --------------------------------------------------------------------------
+// Os shaders são quase iguais entre si: cada linha vai uma vez só e eles viram listas de números
+const lineIds = new Map(), sourceIds = new Map(), sources = [];
+const lineId = (line) => lineIds.get(line) ?? lineIds.set(line, lineIds.size).get(line);
+const sourceId = (source) => {
+	if (!sourceIds.has(source)) {
+		sourceIds.set(source, sources.length);
+		sources.push(source.split('\n').map(lineId));
+	}
+	return sourceIds.get(source);
+};
+const programs = recorded.map((p) => ({ ...p, vertex: sourceId(p.vertex), fragment: sourceId(p.fragment) }));
+
+const engine = readFileSync(join(dir, 'index.js'), 'utf8');
+const list = /getEmscriptenSupportedExtensions=\w+=>\{var supportedExtensions=(\[[^\]]*\])/.exec(engine);
+if (!list) fail('a lista de extensões mudou de lugar no index.js');
+const extensions = JSON.parse(list[1]).filter((name) => !name.includes('lose_context') && !name.includes('debug'));
+for (const [, name] of engine.matchAll(/getExtension\("(\w+)"\)/g)) if (!extensions.includes(name)) extensions.push(name);
+writeFileSync(join(dir, 'shaders.json'), JSON.stringify({ lines: [...lineIds.keys()], sources, programs, extensions }));
+copyFileSync(join(here, 'warmup.js'), join(dir, 'warmup.js'));
+
+let html = readFileSync(join(dir, 'index.html'), 'utf8');
+const swap = (from, to) => {
+	if (html.split(from).length !== 2) fail(`não achei "${from}" no index.html`);
+	html = html.replace(from, () => to);
+};
+if (!html.includes('warmup.js')) {
+	swap('<script src="index.js"></script>', '<script src="index.js"></script>\n\t\t<script src="warmup.js"></script>');
+	swap('engine.startGame({', 'warmUpShaders(GODOT_CONFIG, statusProgress).then(() => engine.startGame({');
+	swap('\t\t}).then(() => {\n\t\t\tsetStatusMode(\'hidden\');', '\t\t})).then(() => {\n\t\t\tsetStatusMode(\'hidden\');');
+	writeFileSync(join(dir, 'index.html'), html);
+}
+console.log(`warmup: ${programs.length} shaders em ${((Date.now() - start) / 1000).toFixed(0)} s`);
+process.exit(0);

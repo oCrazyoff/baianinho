@@ -6,6 +6,11 @@ O projeto segue [versionamento semântico](https://semver.org/lang/pt-BR/) e fic
 - **0.MINOR.0**: funcionalidade nova (uma fase do roadmap, um sistema novo).
 - **0.x.PATCH**: correção ou ajuste pequeno.
 
+## [Não lançado]
+
+### Corrigido
+- **Primeira visita ao site:** o jogo abre em menos da metade do tempo, com barra de progresso, em vez de deixar a página travada. A falta de som que isso causava também foi resolvida. Vale para Chrome, Edge e outros navegadores com a mesma base.
+
 ## [0.8.0] - 2026-12-22
 
 ### Adicionado

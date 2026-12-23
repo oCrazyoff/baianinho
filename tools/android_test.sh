@@ -9,6 +9,7 @@
 #   final     final em dupla do Ato 2: cena, Mesa dos Campeões, troféu e poder novo
 #   ato3      instala por cima da anterior com o Ato 2 vencido: os quatro confrontos do Ato 3, o final e a loja
 #   entrada   com o 3D ligado, mede a travada ao entrar no pátio do Ato 3, comparando com a arena e o boteco
+#   fundo     com o 3D sempre ligado: a vitória contra o Kurosawa e o começo da final em dupla, três vezes cada
 # Uso: android_test.sh <parte> <app.apk> [app da versão anterior.apk]. Prints e registros em $OUT.
 # Os toques procuram o botão pelo texto, em spy.txt (tests/android_spy.gd). Tela de celular 20:9.
 set -uo pipefail
@@ -128,7 +129,7 @@ talk_on() { # espera a conversa ou a cena, que demoram no primeiro 3D
 }
 has_text() { [ -n "$(where "$1")" ] || bad "$2: não vi \"$1\""; }
 find_scrolled() { # rola a lista da loja até o item aparecer inteiro
-	local n; for n in 1 2 3 4 5 6 7 8; do [ -n "$(where "$1")" ] && return 0; adb shell input swipe 1150 560 1150 260 800; sleep 2; done
+	local n; for n in $(seq 12); do [ -n "$(where "$1")" ] && return 0; adb shell input swipe 1150 480 1150 330 800; sleep 2; done
 	bad "não achei na loja: $1"; return 1
 }
 fight() { # fight confronto nome mesa mapa [segundos jogando de verdade antes da cena montada]
@@ -462,9 +463,29 @@ entrada)
 	seed_profile 11 3
 	adb shell rm -f $DATA/rapido
 	for step in 4 8 0; do
-		start_app; stage "entrada_$step" 300; adb shell am force-stop $PKG
+		adb shell am force-stop $PKG; start_app; stage "entrada_$step" 400
 	done
 	scene_photos
+	;;
+fundo)
+	burst() { # burst nome : seis fotos seguidas, sem mexer no 3D
+		local k; for k in 1 2 3 4 5 6; do adb exec-out screencap -p > "$OUT/$1_$k.png"; sleep 2; done; say "fotos $1 | $(spy | head -1)"
+	}
+	for n in 1 2 3; do
+		for step in 11 7; do
+			adb shell am force-stop $PKG
+			seed_profile $step 3
+			[ $step = 11 ] && sed -i "s/^story_acts_done=.*/story_acts_done=2/" "$OUT/antes.cfg" && adb shell "cat > $DATA/profile.cfg" < "$OUT/antes.cfg"
+			adb shell rm -f $DATA/rapido $DATA/show3d $DATA/cena.log
+			start_app; press Jogar; press Solo; press "Continuar história"; sleep 8
+			press Jogar; talk_on; press Pular
+			wait_state fase 1 300 || bad "a partida não começou: $step, vez $n"
+			burst "g${n}_${step}_comeco"
+			[ $step = 7 ] && continue
+			stage final 150; wait_state fase 6 200 || bad "a partida não acabou: $step, vez $n"
+			burst "g${n}_${step}_vitoria"
+		done
+	done
 	;;
 esac
 alive "fim"

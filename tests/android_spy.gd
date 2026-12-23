@@ -343,28 +343,38 @@ func _stage_talks(hud: Object, profile: PlayerProfile) -> void:
 				await _pause(0.3)
 
 
-## Mede a travada ao entrar num confronto da história: duas vezes seguidas, a primeira carrega tudo.
+## Mede quanto o jogo fica parado no caminho de verdade: abrir o mapa da história, tocar em Jogar e
+## começar a partida. Duas vezes seguidas; a primeira carrega tudo.
 func _stage_entry(main: Node, hud: Object, fight: int) -> void:
-	var box: Object = hud.get("dialogue")
+	var profile: Object = main.get("profile")
+	profile.set("story_step", fight)
+	profile.set("story_intros", 9)
+	profile.set("story_acts_done", fight / 4)
+	profile.set("story_outros", 9)
 	for turn: int in 2:
 		await _pause(3.0)
-		var before: PackedFloat32Array = await _frames(3.0)
-		main.set("_mode", "story")
+		var began: int = Time.get_ticks_usec()
+		var before: PackedFloat32Array = await _frames(4.0, began)
+		began = Time.get_ticks_usec()
+		main.call("_open_story")
+		var map: PackedFloat32Array = await _frames(8.0, began)
+		await _photo("entrada_%d_%d_mapa" % [fight, turn + 1])
+		began = Time.get_ticks_usec()
 		main.call("_talk_story", fight)
-		var talk: PackedFloat32Array = await _frames(5.0)
+		var talk: PackedFloat32Array = await _frames(8.0, began)
 		await _photo("entrada_%d_%d_conversa" % [fight, turn + 1])
-		box.call("skip_all")
-		var enter: PackedFloat32Array = await _frames(8.0)
+		began = Time.get_ticks_usec()
+		(hud.get("dialogue") as Object).call("skip_all")
+		var enter: PackedFloat32Array = await _frames(10.0, began)
 		await _photo("entrada_%d_%d_mesa" % [fight, turn + 1])
-		_note("entrada %d, vez %d, mapa %s | antes: %s | conversa: %s | partida: %s" % [fight, turn + 1, main.get("_map_id"),
-			_worst(before), _worst(talk), _worst(enter)])
+		_note("entrada %d, vez %d, %s | menu: %s | abrir o mapa: %s | tocar em Jogar: %s | partida: %s" % [fight, turn + 1,
+			main.get("_map_id"), _worst(before), _worst(map), _worst(talk), _worst(enter)])
 		main.call("_back_to_menu")
 
 
-## Quanto durou cada quadro, em ms, por `seconds`.
-func _frames(seconds: float) -> PackedFloat32Array:
+## Quanto durou cada quadro, em ms, por `seconds`; o primeiro conta desde `began`, antes da chamada.
+func _frames(seconds: float, began: int) -> PackedFloat32Array:
 	var out: PackedFloat32Array = []
-	var began: int = Time.get_ticks_usec()
 	var last: int = began
 	while last - began < seconds * 1000000.0:
 		await get_tree().process_frame

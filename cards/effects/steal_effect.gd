@@ -24,7 +24,7 @@ func can_play(state: MatchState, player: int, victim: int = -1) -> bool:
 func on_play(state: MatchState, player: int, victim: int = -1) -> void:
 	state.card_slots[player]["stealing"] = victim
 	if bool(state.players[player]["is_bot"]):
-		CardSystem.steal(state, player)
+		(state.last_play["taken"] as Array).append(CardSystem.steal(state, player))
 
 
 func bot_value(_state: MatchState, _player: int) -> float:

@@ -9,13 +9,24 @@ extends RefCounted
 ##   place {cx, cy} (a branca, depois de uma falta)   play_card {index, id, pocket, enemy, balls}   power   rematch
 ## De quem roda a partida para os jogadores:
 ##   refused {reason}   room {...}   start {..., rolling} (rolling: a "shot" vem em seguida)   turn {state, played, attacks}   aim {...}   place {cx, cy}
-##   card {player, id, target, how, extra, state} (id pode ser de um poder)   shot {player, a, p, real, cx, cy}   result {result, shooter, state}
+##   card {play, state} (play: como MatchState.last_play; vazio = não valeu)   stole {player, from, id}   shot {player, a, p, real, cx, cy}   result {result, shooter, state}
 ##   note {text}   beat (sinal de vida, se passou uns segundos sem mandar nada)
 
 ## Suba quando mudar mensagem, regra ou física: versões diferentes não jogam juntas.
-const VERSION: int = 7
+const VERSION: int = 8
 
 const C = preload("res://simulation/constants.gd")
+
+
+## A jogada de carta que chegou, conferida: {} se não der para mostrar.
+static func read_play(d: Dictionary, players: int) -> Dictionary:
+	var by: int = integer(d, "by")
+	var to: int = integer(d, "to")
+	if CardLibrary.get_card(text(d, "id")) == null or by < 0 or by >= players or to >= players:
+		return {}
+	var known := func(id: Variant) -> bool: return CardLibrary.get_card(str(id)) != null
+	return {"id": text(d, "id"), "by": by, "to": to, "on": integer(d, "on"), "how": text(d, "how"), "hit": d.get("hit", true) != false,
+		"taken": strings(list(d, "taken").filter(known)), "extra": strings(list(d, "extra").filter(known)), "extra_on": ints(list(d, "extra_on"))}
 
 
 static func encode(d: Dictionary) -> String:

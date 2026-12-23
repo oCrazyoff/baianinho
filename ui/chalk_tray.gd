@@ -15,6 +15,8 @@ var preview: int = 0:
 var _value: int = 0
 var _max: int = 5
 var _time: float = 0.0
+var _bump: float = 0.0 # mudou agora: os cubos pulam (ganhou) ou piscam em vermelho (perdeu)
+var _changed: Vector2i = Vector2i.ZERO # cubos que mudaram: do primeiro até antes do segundo
 
 
 func _init() -> void:
@@ -25,6 +27,9 @@ func _init() -> void:
 
 
 func set_value(value: int, max_value: int) -> void:
+	if value != _value:
+		_bump = 1.0 if value > _value else -1.0
+		_changed = Vector2i(mini(value, _value), maxi(value, _value))
 	_value = value
 	_max = max_value
 	queue_redraw()
@@ -32,6 +37,9 @@ func set_value(value: int, max_value: int) -> void:
 
 func _process(delta: float) -> void:
 	# Só redesenha enquanto pisca
+	if _bump != 0.0:
+		_bump = move_toward(_bump, 0.0, delta * 2.2)
+		queue_redraw()
 	if preview > 0 and is_visible_in_tree():
 		_time += delta
 		queue_redraw()
@@ -52,4 +60,10 @@ func _draw() -> void:
 	for i: int in _max:
 		var spends: bool = not short and i < _value and i >= _value - preview
 		var lift: float = 3.0 * pulse if spends else 0.0
-		ChalkIcon.paint(self, Rect2(12 + i * (CUBE + 3.0), 31 - lift, CUBE, CUBE), i < _value, "", pulse if spends else 0.0)
+		var now: bool = i >= _changed.x and i < _changed.y
+		if now and _bump > 0.0:
+			lift += sin(_bump * PI) * 9.0
+		var area := Rect2(12 + i * (CUBE + 3.0), 31 - lift, CUBE, CUBE)
+		ChalkIcon.paint(self, area, i < _value, "", pulse if spends else maxf(_bump, 0.0) if now else 0.0)
+		if now and _bump < 0.0:
+			draw_style_box(UiKit.flat(Color(UiKit.ERROR, -_bump * 0.6), 6), area)

@@ -19,6 +19,8 @@ signal settings_changed
 ## Abrir a jornada; `restart` joga fora a que estava salva.
 signal run_requested(restart: bool)
 signal story_requested
+## O aviso de uma jogada de carta apareceu na tela.
+signal play_shown(play: Dictionary)
 signal card_play_requested(index: int)
 ## Caçapa escolhida na mesa (-1 = desistiu).
 signal pocket_picked(pocket: int)
@@ -81,7 +83,9 @@ var _groups_label: Label
 var _message_box: PanelContainer
 var _turn_banner: TurnBanner
 var sync_overlay: SyncOverlay
-var _cards_waiting: Array = [] # anúncios de cartas que esperam a faixa ou o anterior sair: [[título, ids]]
+var _play_notice: PlayNotice
+var flights: CardFlights
+var _cards_waiting: Array[Callable] = [] # avisos de cartas que esperam a faixa ou o anterior sair
 var _message_label: Label
 var _message_tween: Tween
 var _help_box: PanelContainer
@@ -1182,6 +1186,12 @@ func _build_game() -> Control:
 	_hand.process_mode = Node.PROCESS_MODE_PAUSABLE
 	_hand.play_requested.connect(func(i: int) -> void: card_play_requested.emit(i))
 	root.add_child(_hand)
+	_play_notice = PlayNotice.new()
+	_play_notice.finished.connect(_show_waiting_cards)
+	_play_notice.opened.connect(func(play: Dictionary) -> void: play_shown.emit(play))
+	root.add_child(_play_notice)
+	flights = CardFlights.new()
+	root.add_child(flights)
 	_turn_banner = TurnBanner.new()
 	_turn_banner.finished.connect(_show_waiting_cards)
 	_hand.announced.connect(_show_waiting_cards)
@@ -1567,17 +1577,21 @@ func set_turn(text: String, note: String, mine: bool) -> void:
 ## Mudou quem joga: faixa no meio da tela, com o rosto do placar daquele lado.
 func show_turn_banner(title: String, note: String, side: int, mine: bool) -> void:
 	_hand.clear_banner()
+	var unread: Dictionary = _play_notice.interrupt()
+	if not unread.is_empty():
+		_cards_waiting.push_front(_play_notice.open.bind(unread["play"], unread["players"], unread["me"]))
 	_turn_banner.open(title, note, _portraits[side].face_texture(), UiKit.ORANGE if side == 0 else UiKit.BLUE.lightened(0.2), mine)
 
 
 func _show_waiting_cards() -> void:
 	if not _cards_waiting.is_empty():
-		var next: Array = _cards_waiting.pop_front()
-		_hand.announce(next[0], next[1])
+		(_cards_waiting.pop_front() as Callable).call()
 
 
 func _clear_banners() -> void:
-	_cards_waiting = []
+	_cards_waiting.clear()
+	_play_notice.interrupt()
+	flights.clear()
 	_turn_banner.close()
 	_hand.clear_banner()
 
@@ -1695,10 +1709,41 @@ func set_effects(list: Array[Dictionary]) -> void:
 
 
 func announce_cards(headline: String, ids: Array[String]) -> void:
-	if (_turn_banner.visible or _hand.is_announcing()) and not ids.is_empty():
-		_cards_waiting.append([headline, ids])
-		return
-	_hand.announce(headline, ids)
+	if not ids.is_empty():
+		_announce(_hand.announce.bind(headline, ids))
+
+
+## A sua mão, como está na tela (as regras podem já ter mudado).
+func hand_ids() -> Array[String]:
+	return _hand.ids()
+
+
+## Vão roubar esta carta da sua mão: devolve onde ela está, e a mão não a solta como jogada.
+func take_card(id: String) -> Vector2:
+	return _hand.take(id)
+
+
+## De onde sai o poder do jogador deste aparelho.
+func power_spot() -> Vector2:
+	return _power_meter.get_global_rect().get_center()
+
+
+## O rosto do placar deste lado.
+func face_spot(side: int) -> Vector2:
+	return _portraits[side].get_global_rect().get_center()
+
+
+## Quem usou qual carta em quem, e no que deu (ver `PlayNotice`).
+func announce_play(play: Dictionary, players: Array[Dictionary], me: int) -> void:
+	_announce(_play_notice.open.bind(play, players, me))
+
+
+## Um aviso de cartas por vez, e nenhum por cima da faixa da vez.
+func _announce(show_it: Callable) -> void:
+	if _turn_banner.visible or _hand.is_announcing() or _play_notice.visible:
+		_cards_waiting.append(show_it)
+	else:
+		show_it.call()
 
 
 ## A sua barra de poder ("" = sem poder nesta partida).

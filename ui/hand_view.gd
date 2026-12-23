@@ -38,6 +38,8 @@ var _banner: Control
 var _banner_tween: Tween
 var _views: Array[CardView] = []
 var _ids: Array[String] = []
+var _taken: Array[String] = [] # roubadas: saem na mão do ladrão, e não voando para a mesa
+var _had: Array[String] = [] # etiquetas de efeito que já estavam na tela
 var _reasons: Array[String] = []
 var _hover: int = -1 # carta levantada agora
 var _selected: int = -1 # escolhida por toque ou teclado
@@ -181,15 +183,31 @@ func _match_views(ids: Array[String]) -> void:
 			arriving += 1
 		now.append(view)
 	for v: CardView in old:
-		if old.size() == 1:
+		if v.card.id in _taken:
+			v.queue_free()
+		elif old.size() == 1:
 			_fly_away(v)
 		else:
 			v.queue_free()
+	_taken.clear()
 	_views = now
 	_ids = ids.duplicate()
 	_selected = -1
 	_hover = -1
 	_press = -1
+
+
+func ids() -> Array[String]:
+	return _ids
+
+
+## Onde está a carta que vão roubar. Ela some da mão sem voar para a mesa.
+func take(id: String) -> Vector2:
+	var i: int = _ids.find(id)
+	if i < 0 or not _shown or not _open:
+		return Vector2(size.x * 0.5, size.y - 70.0)
+	_taken.append(id)
+	return Vector2(size.x * 0.5 + (i - (_ids.size() - 1) * 0.5) * STEP, size.y - 70.0)
 
 
 ## Carta que saiu da mão: sobe, cresce e some.
@@ -354,12 +372,16 @@ func effect_rects() -> Array[Rect2]:
 	return out
 
 
-## `list`: [{"id", "who"}], uma etiqueta para cada efeito ativo.
+## `list`: [{"id", "who", "bad"}], uma etiqueta para cada efeito ativo. `bad`: está atrapalhando
+## você, e a etiqueta fica vermelha.
 func set_effects(list: Array[Dictionary]) -> void:
 	UiKit.clear(_effects)
+	var had: Array[String] = _had.duplicate()
+	_had.clear()
 	for e: Dictionary in list:
 		var c: CardData = CardLibrary.get_card(e["id"])
-		var p := UiKit.panel(UiKit.PANEL_DARK, 12, 6)
+		var bad: bool = e.get("bad", false)
+		var p := UiKit.panel(Color("5a1a24f0") if bad else UiKit.PANEL_DARK, 12, 6)
 		var sb := p.get_theme_stylebox("panel") as StyleBoxFlat
 		sb.border_color = CardView.type_color(c)
 		sb.set_border_width_all(0)
@@ -379,8 +401,14 @@ func set_effects(list: Array[Dictionary]) -> void:
 		texts.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		row.add_child(texts)
 		texts.add_child(UiKit.label(c.title, 16))
-		texts.add_child(UiKit.label("em %s" % e["who"], 13, UiKit.MUTED))
+		texts.add_child(UiKit.label("em %s" % e["who"], 15 if bad else 13, UiKit.TEXT if bad else UiKit.MUTED))
 		_effects.add_child(p)
+		var key: String = "%s|%s" % [e["id"], e["who"]]
+		_had.append(key)
+		if not key in had: # efeito novo: a etiqueta dá um pulo
+			p.scale = Vector2.ONE * 0.3
+			p.pivot_offset = Vector2(0, 26)
+			p.create_tween().tween_property(p, "scale", Vector2.ONE, 0.45).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_ELASTIC)
 
 
 ## Anúncio grande de cartas, com um título ("Fulano usou", "Você ganhou").

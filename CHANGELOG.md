@@ -6,6 +6,15 @@ O projeto segue [versionamento semântico](https://semver.org/lang/pt-BR/) e fic
 - **0.MINOR.0**: funcionalidade nova (uma fase do roadmap, um sistema novo).
 - **0.x.PATCH**: correção ou ajuste pequeno.
 
+## [Não lançado]
+
+### Adicionado
+- **Tacada de ouro:** quando a bola 8 cai antes da hora, a mesa vota entre acabar a partida (a vitória fica com o outro lado) e tentar a tacada de ouro. Nela todos jogam a mesma jogada, só com a branca e a 8, no mesmo lugar e com a mesma mira inicial, e vence quem encaçapar. Empatou, todos votam de novo. No 2 contra 2 contam os acertos da dupla. Vale nos modos Normal e Caótico, também no online.
+
+### Mudado
+- No Caótico a 8 que cai antes da hora não volta mais como falta: agora vai para a votação.
+- **Mais tempo para atrapalhar:** quem tem carta contra o bot agora tem 6 segundos para usar antes da tacada dele (eram 2,8).
+
 ## [0.12.0] - 2026-12-23
 
 ### Adicionado

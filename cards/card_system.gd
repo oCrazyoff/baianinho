@@ -255,11 +255,6 @@ const CHARGE_STREAK: int = 5 # a mais por erro seguido, até 3
 const CHARGE_BEHIND: float = 0.3 # a mais por bola que você tem a mais que o inimigo
 
 
-## A 8 que cai antes da hora volta para a mesa, em vez de acabar com a partida?
-static func forgives_eight(state: MatchState) -> bool:
-	return enabled(state) and bool(state.pace.get("eight_returns", false))
-
-
 static func has_power(state: MatchState) -> bool:
 	return enabled(state) and bool(state.pace["power"])
 

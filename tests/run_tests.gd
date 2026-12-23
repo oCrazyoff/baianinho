@@ -24,7 +24,11 @@ func _initialize() -> void:
 	_run("falta dá a branca na mão, sempre em lugar válido", _test_cue_in_hand)
 	_run("arrastar a branca por cima das bolas contorna sem pulos", _test_place_slides)
 	_run("primeira bola encaçapada define o grupo", _test_group_assignment)
-	_run("8 antes da hora perde", _test_early_eight_loses)
+	_run("8 antes da hora abre a votação; com falta na hora certa perde", _test_early_eight)
+	_run("tacada de ouro: votos, mesma jogada para todos, empate e vitória", GoldenTests.flow)
+	_run("tacada de ouro: a jogada sorteada dá para acertar, mas não de graça", GoldenTests.fair)
+	_run("online: tacada de ouro do começo ao fim", GoldenTests.online)
+	_run("online: quem some não trava a votação", GoldenTests.online_away)
 	_run("bot difícil encaçapa tacada simples", _test_bot_easy_shot)
 	_run("2v2 alterna os lados A1 B1 A2 B2", _test_2v2_turn_order)
 	_run("partida bot x bot chega ao fim", _test_bot_match_ends)
@@ -307,7 +311,7 @@ func _test_group_assignment() -> String:
 	return ""
 
 
-func _test_early_eight_loses() -> String:
+func _test_early_eight() -> String:
 	var s := MatchState.create(_two_players())
 	s.is_break = false
 	s.side_groups = [MatchState.Group.SOLIDS, MatchState.Group.STRIPES]
@@ -317,9 +321,15 @@ func _test_early_eight_loses() -> String:
 		{"type": "pocket", "ball": 8, "pocket": 2},
 	]
 	var r := Rules.resolve_shot(s, events)
-	if not r["game_over"] or s.winner_side != 1:
-		return "lado 1 devia vencer"
-	return ""
+	if r["game_over"] or r["golden"] != "start" or not GoldenShot.voting(s) or s.golden["loser"] != 0:
+		return "devia abrir a votação: %s" % r
+	s = MatchState.create(_two_players())
+	s.is_break = false
+	s.side_groups = [MatchState.Group.SOLIDS, MatchState.Group.STRIPES]
+	for b: SimBall in s.balls:
+		b.pocketed = b.id in [0, 1, 2, 3, 4, 5, 6, 7, 8]
+	r = Rules.resolve_shot(s, [{"type": "collision", "a": 0, "b": 8}, {"type": "pocket", "ball": 8, "pocket": 2}, {"type": "pocket", "ball": 0, "pocket": 1}] as Array[Dictionary])
+	return "" if r["game_over"] and s.winner_side == 1 else "a 8 com a branca devia perder"
 
 
 func _test_bot_easy_shot() -> String:
@@ -879,6 +889,12 @@ func _test_card_bot_matches() -> String:
 				if not b.pocketed and (absf(b.pos.x) > C.HALF_L + 0.06 or absf(b.pos.y) > C.HALF_W + 0.06):
 					return "bola %d fora da mesa contra %s" % [b.id, o["name"]]
 			Rules.resolve_shot(s, events)
+			if GoldenShot.voting(s):
+				for i: int in 2:
+					GoldenShot.vote(s, i, GoldenShot.bot_vote(s, i, rng))
+				GoldenShot.close_vote(s, rng)
+			if GoldenShot.shooting(s):
+				GoldenShot.place(s)
 		if not s.is_over():
 			return "partida contra %s não terminou" % o["name"]
 	print("  %d partidas com cartas em %d ms, %d cartas diferentes usadas, %d para atrapalhar" % [Opponents.ALL.size(), Time.get_ticks_msec() - start, played_ids.size(), attacks])

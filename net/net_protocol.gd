@@ -6,14 +6,16 @@ extends RefCounted
 ## Do jogador para quem roda a partida:
 ##   hello {v, name, level, character, power}   sync   leave
 ##   aim {a, p, e, sx, sy}   shot {a, p, e, sx, sy, cx?, cy?}
+##   golden_vote {gold} (a 8 caiu antes da hora: acabar ou tacada de ouro)
 ##   place {cx, cy} (a branca, depois de uma falta)   play_card {index, id, pocket, enemy, balls}   power   rematch
 ## De quem roda a partida para os jogadores:
 ##   refused {reason}   room {...}   start {..., rolling} (rolling: a "shot" vem em seguida)   turn {state, played, attacks}   aim {...}   place {cx, cy}
 ##   card {player, id, target, how, extra, state} (id pode ser de um poder)   shot {player, a, p, real, cx, cy}   result {result, shooter, state}
+##   golden {state} (votação da tacada de ouro, a cada voto)
 ##   note {text}   beat (sinal de vida, se passou uns segundos sem mandar nada)
 
 ## Suba quando mudar mensagem, regra ou física: versões diferentes não jogam juntas.
-const VERSION: int = 7
+const VERSION: int = 8
 
 const C = preload("res://simulation/constants.gd")
 
@@ -113,6 +115,7 @@ static func pack_state(state: MatchState, viewer: int) -> Dictionary:
 		specials.append([id, state.specials[id]])
 	return {
 		"specials": specials,
+		"golden": GoldenShot.pack(state),
 		"balls": balls,
 		"turn": state.turn_index,
 		"groups": state.side_groups.duplicate(),
@@ -149,6 +152,7 @@ static func apply_state(state: MatchState, d: Dictionary, with_balls: bool = tru
 		state.modifiers.append({"card": text(m, "card"), "player": integer(m, "player"), "shots": integer(m, "shots"), "data": data})
 	if not with_balls:
 		return
+	state.golden = GoldenShot.unpack(dict(d, "golden"))
 	state.specials.clear()
 	for v: Array in list(d, "specials"):
 		state.specials[int(v[0])] = String(v[1])
@@ -180,4 +184,5 @@ static func read_result(d: Dictionary) -> Dictionary:
 		"gold": integer(d, "gold"),
 		"frozen": bool(d.get("frozen", false)),
 		"rewind": bool(d.get("rewind", false)),
+		"golden": text(d, "golden"),
 	}

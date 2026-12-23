@@ -98,12 +98,12 @@ static func info(state: MatchState, id: int, side: int) -> Dictionary:
 	var mine: int = state.side_groups[side]
 	if id == 8:
 		out["group"] = "Última bola"
-		if mine != MatchState.Group.NONE and state.remaining_in_group(mine) == 0:
+		if GoldenShot.shooting(state):
+			out["text"] = "Tacada de ouro: encaçape sem derrubar a branca."
+		elif mine != MatchState.Group.NONE and state.remaining_in_group(mine) == 0:
 			out["text"] = "Só falta ela: encaçape para vencer."
-		elif CardSystem.forgives_eight(state):
-			out["text"] = "Fica para o fim. Se cair antes da hora, é falta e ela volta para a mesa."
 		else:
-			out["text"] = "Fica para o fim. Quem derruba antes da hora perde a partida."
+			out["text"] = "Fica para o fim. Se cair antes da hora, todos votam: acabar a partida ou tentar a tacada de ouro."
 		return out
 	var group: int = MatchState.group_of(id)
 	out["group"] = "Lisa" if group == MatchState.Group.SOLIDS else "Listrada"

@@ -95,6 +95,7 @@ var _power_picker: PowerPicker
 var _power_meter: PowerMeter
 var _side_charges: Array[ProgressBar] = []
 var steal_picker: StealPicker
+var golden_vote: GoldenVote
 ## Colocar a branca depois da falta.
 var placer: CuePlacer
 var _power_bar: PowerBar
@@ -168,6 +169,8 @@ func _ready() -> void:
 	steal_picker = StealPicker.new()
 	steal_picker.process_mode = Node.PROCESS_MODE_PAUSABLE
 	_root.add_child(steal_picker)
+	golden_vote = GoldenVote.new()
+	_root.add_child(golden_vote)
 	_modes = _build_modes()
 	_root.add_child(_modes)
 	_solo = _build_solo()
@@ -1437,6 +1440,7 @@ func show_menu() -> void:
 	_enemy_picker.close()
 	_ball_picker.close()
 	steal_picker.close()
+	golden_vote.close()
 	placer.close()
 	set_paused(false)
 	_room.visible = false
@@ -1460,6 +1464,7 @@ func show_game() -> void:
 	_enemy_picker.close()
 	_ball_picker.close()
 	steal_picker.close()
+	golden_vote.close()
 	placer.close()
 	set_paused(false)
 	_room.visible = false
@@ -1649,6 +1654,7 @@ func show_run(run: RunState, summary: String = "") -> void:
 	_enemy_picker.close()
 	_ball_picker.close()
 	steal_picker.close()
+	golden_vote.close()
 	placer.close()
 	set_paused(false)
 	_room.visible = false

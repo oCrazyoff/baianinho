@@ -8,7 +8,7 @@ extends RefCounted
 ## Cada pessoa tem um assento (1 = quem criou). `slots` diz quem joga em cada posição,
 ## na ordem dos turnos (A1, B1, A2, B2); 0 = bot. Quem cai é jogado por um bot até voltar.
 
-enum Step { LOBBY, HUMAN, BOT, ROLLING, PAUSE, OVER }
+enum Step { LOBBY, HUMAN, BOT, ROLLING, PAUSE, OVER, VOTE }
 
 const C = preload("res://simulation/constants.gd")
 const TURN_TIME: float = 75.0 # depois disso um bot taca no lugar
@@ -16,9 +16,12 @@ const TURN_WARNING: float = 15.0
 const OFFLINE_WAIT: float = 12.0 # quem caiu na própria vez tem esse tempo para voltar
 const OFFLINE_LIMIT: float = 85.0 # no 1v1, sumir por tanto tempo é desistir
 const BOT_WALK: float = 2.0 # para o personagem chegar até a bola na tela
-const BOT_REACT: float = 2.8 # a mais, se alguém tiver carta contra o bot
+const BOT_REACT: float = 6.0 # a mais, se alguém tiver carta contra o bot
 const BOT_PULL: float = 0.7
 const STEAL_TIME: float = 15.0 # para escolher a carta da Mão Leve; depois disso o jogo sorteia
+const VOTE_TIME: float = 25.0 # quem não vota até aqui fica com a tacada de ouro
+const BOT_VOTE: float = 1.8
+const VOTE_SHOW: float = 1.6 # para ler os votos antes de seguir
 const SETTLE: float = 0.35 # a tela dos outros está um tiquinho atrás
 const RESULT_PAUSE: float = 1.3
 const RESULT_PAUSE_LONG: float = 2.2
@@ -217,6 +220,8 @@ func _sync(seat: int) -> void:
 		out.call(seat, _result_message(seat, {"game_over": true, "winner_side": state.winner_side, "message": "Fim de jogo"}, state.turn_index))
 	elif step in [Step.HUMAN, Step.BOT]:
 		_send_turn(seat, [])
+	elif step == Step.VOTE:
+		_send_golden(seat)
 
 
 ## Bolas rolando: manda a mesa de antes e a tacada, para a pessoa ver a jogada inteira.
@@ -284,6 +289,9 @@ func handle(seat: int, d: Dictionary) -> void:
 		"steal":
 			if NetProtocol.text(d, "id") != "":
 				_steal(me, NetProtocol.text(d, "id"))
+		"golden_vote":
+			if step == Step.VOTE and GoldenShot.vote(state, me, bool(d.get("gold") if d.get("gold") is bool else true)):
+				_send_golden()
 		"rematch":
 			_vote(seat)
 
@@ -463,6 +471,8 @@ func tick(dt: float = C.TICK_DT) -> void:
 		Step.PAUSE:
 			if _time > _wait:
 				_begin_turn()
+		Step.VOTE:
+			_tick_vote(dt)
 
 
 ## Conta quanto tempo cada um está fora. true = a partida acabou por isso.
@@ -511,7 +521,53 @@ func _is_away(player: int) -> bool:
 	return slots[player] == 0 or not bool(seats[slots[player]]["online"])
 
 
+# A 8 caiu antes da hora: todos votam entre acabar e a tacada de ouro (GoldenShot).
+
+func _start_vote() -> void:
+	step = Step.VOTE
+	_time = 0.0
+	_still = 0.0
+	_send_golden()
+
+
+func _tick_vote(dt: float) -> void:
+	if GoldenShot.all_voted(state):
+		_still += dt
+		if _still > VOTE_SHOW:
+			_close_vote()
+		return
+	var changed: bool = false
+	for i: int in slots.size():
+		if slots[i] == 0:
+			changed = _time > BOT_VOTE + i * 0.4 and GoldenShot.vote(state, i, GoldenShot.bot_vote(state, i, _rng)) or changed
+		elif _time > VOTE_TIME or float(seats[slots[i]]["away"]) > OFFLINE_WAIT:
+			changed = GoldenShot.vote(state, i, true) or changed
+	if changed:
+		_send_golden()
+
+
+func _close_vote() -> void:
+	var result: Dictionary = GoldenShot.close_vote(state, _rng)
+	if result.is_empty():
+		_begin_turn()
+		return
+	step = Step.OVER
+	for seat: int in seats:
+		out.call(seat, _result_message(seat, result, state.turn_index))
+
+
+func _send_golden(only: int = 0) -> void:
+	for seat: int in seats:
+		if only in [0, seat]:
+			out.call(seat, {"type": "golden", "state": NetProtocol.pack_state(state, slots.find(seat))})
+
+
 func _begin_turn() -> void:
+	if GoldenShot.voting(state):
+		_start_vote()
+		return
+	if GoldenShot.shooting(state):
+		GoldenShot.place(state)
 	CardSystem.begin_turn(state)
 	var me: int = state.turn_index
 	var played: Array[String] = []

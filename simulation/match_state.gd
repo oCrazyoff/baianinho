@@ -32,6 +32,8 @@ var before_shot: Array[Array] = []
 ## A última carta ou poder usado, para a tela contar o que houve:
 ## {"id", "by", "on", "how": "" | "blocked" | "reflected", "extra": ids soltos pelo Baralho Maluco}
 var last_play: Dictionary = {}
+## Tacada de ouro: a 8 caiu antes da hora (veja GoldenShot). {} = partida normal.
+var golden: Dictionary = {}
 ## A vez atual já começou (já ganhou o giz)?
 var turn_started: bool = false
 ## As bolas estão rolando? Carta jogada agora contra quem tacou vale para a próxima tacada dele.
@@ -65,6 +67,7 @@ func clone() -> MatchState:
 	s.card_slots = card_slots.duplicate(true)
 	s.pace = pace
 	s.specials = specials.duplicate()
+	s.golden = golden.duplicate(true)
 	s.before_shot = before_shot.duplicate()
 	s.modifiers = modifiers.duplicate(true)
 	s.turn_started = turn_started
@@ -126,6 +129,8 @@ func remaining_in_group(g: int) -> int:
 
 ## Ids das bolas que o lado `side` (o da vez, se não disser) pode acertar primeiro.
 func legal_targets(side: int = -1) -> Array[int]:
+	if GoldenShot.shooting(self):
+		return [8]
 	var out: Array[int] = []
 	var g: int = side_groups[side if side >= 0 else current_side()]
 	if g == Group.NONE:

@@ -2,7 +2,7 @@ extends SceneTree
 ## Ferramenta de desenvolvimento: joga online de verdade, com um ou mais jogos abertos
 ## conversando pelo servidor de salas (`npx wrangler dev --port 8799` em server/relay).
 ##   Godot --path . --script res://tests/online_check.gd -- --server=ws://127.0.0.1:8799 --role=host --people=2 --file=C:/x/sala.txt
-##   (os outros com --role=guest). Opções: --shots=6, --cards, --power=whirlpool (usa esse poder em toda vez), --name=, --customize, --hold=5, --foul, --drop (cai e volta), --outfit=hat:straw_hat,skin:void, --normal (sem cartas), --steal (todos com a Mão Leve), --slow=16 (mira por muito tempo), --freeze=6 (trava uns segundos na vez do outro, como um celular guardado), --limit (servidor no limite do dia)
+##   (os outros com --role=guest). Opções: --shots=6, --cards, --power=whirlpool (usa esse poder em toda vez), --name=, --customize, --hold=5, --foul, --drop (cai e volta), --outfit=hat:straw_hat,skin:void, --normal (sem cartas), --eight (a 8 cai antes da hora e vira tacada de ouro), --steal (todos com a Mão Leve), --slow=16 (mira por muito tempo), --freeze=6 (trava uns segundos na vez do outro, como um celular guardado), --limit (servidor no limite do dia)
 ## Quem é host grava o código em --file. Cada jogo taca com um bot pela tela de verdade
 ## e imprime a mesa depois de cada resultado, para comparar os dois lados. No fim diz quantas
 ## tacadas a tela mostrou rolando: tem de ser igual ao número de resultados.
@@ -138,6 +138,18 @@ func _go() -> void:
 			await _save("room2")
 		print("ROOM")
 		hud.online_screen.start_requested.emit()
+		if _args.has("eight"):
+			var s: MatchState = online.server.state
+			s.is_break = false
+			s.side_groups = [1, 2]
+			s.turn_index = 0
+			for b: SimBall in s.balls:
+				b.pocketed = b.id not in [0, 1, 8, 9]
+			s.ball(1).pos = Vector2(-0.6, 0.3)
+			s.ball(9).pos = Vector2(-0.6, -0.3)
+			s.ball(8).pos = SimTable.pocket_aim_point(2)
+			s.ball(0).pos = Vector2(0.5, 0.0)
+			online.server.call("_begin_turn")
 		if _args.has("steal"):
 			for slot: Dictionary in online.server.state.card_slots:
 				slot["hand"][0] = "light_fingers"
@@ -170,6 +182,14 @@ func _play(online: OnlineSession, shots: int) -> void:
 		await process_frame
 		var state: MatchState = _main.get("state")
 		var phase: int = _main.get("phase")
+		if phase == 7: # votação da tacada de ouro
+			var panel: GoldenVote = (_main.get("_hud") as Hud).golden_vote
+			if panel.get("_can_vote"):
+				await _wait(1.0)
+				await _save("%svote%d" % [_args.get("name", ""), _results])
+				print("VOTEI ", state.golden["votes"])
+				panel.call("_vote", true)
+			continue
 		if phase == 2 and n % 4 == 0:
 			await _wait(1.0)
 			await _save("%swatch%d" % [_args.get("name", ""), n])
@@ -235,6 +255,8 @@ func _play(online: OnlineSession, shots: int) -> void:
 			await _wait(0.3)
 			slow -= 0.3
 		var s: Dictionary = BotPlayer.choose_shot(state.clone(), 2, rng)
+		if _args.has("eight") and state.golden.is_empty():
+			s = {"angle": (state.ball(8).pos - state.ball(0).pos).angle(), "power": 0.4}
 		if _args.has("foul") and not fouled: # primeira tacada fraca, sem acertar nada
 			fouled = true
 			s = {"angle": PI * 0.5, "power": 0.06}

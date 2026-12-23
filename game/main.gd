@@ -10,9 +10,9 @@ extends Node3D
 
 const C = preload("res://simulation/constants.gd")
 
-enum Phase { MENU, AIMING, BOT_THINKING, STRIKING, ROLLING, REACTING, GAME_OVER }
+enum Phase { MENU, AIMING, BOT_THINKING, STRIKING, ROLLING, REACTING, GAME_OVER, VOTING }
 
-const REACT_TIME: float = 2.8 # tempo para atrapalhar o bot antes da tacada dele, se você tiver carta e giz
+const REACT_TIME: float = 6.0 # tempo para atrapalhar o bot antes da tacada dele, se você tiver carta e giz
 const GUIDE_BUDGET_USEC: int = 4000 # tempo por quadro para calcular o tracejado
 const TABLE_EDGE_X: float = C.HALF_L + 0.19
 const TABLE_EDGE_Z: float = C.HALF_W + 0.19
@@ -192,6 +192,7 @@ func _ready() -> void:
 		_hud.online_screen.refresh_power()
 		_online.update_profile(profile))
 	_hud.steal_picker.chosen.connect(_on_steal_chosen)
+	_hud.golden_vote.voted.connect(_on_golden_voted)
 	_hud.placer.moved.connect(func(at: Vector2) -> void: _move_cue_ball(_table_point(at)))
 	_hud.placer.nudged.connect(func(by: Vector2) -> void: _move_cue_ball(state.ball(0).pos + by))
 	_hud.placer.confirmed.connect(_finish_placing)
@@ -323,7 +324,7 @@ func _process(delta: float) -> void:
 		_hud.placer.set_ball(_camera.unproject_position(TableView.to_world(state.ball(0).pos)))
 	if phase == Phase.MENU:
 		_update_lobby_life(delta)
-	if phase in [Phase.AIMING, Phase.BOT_THINKING, Phase.STRIKING, Phase.ROLLING, Phase.REACTING]:
+	if phase in [Phase.AIMING, Phase.BOT_THINKING, Phase.STRIKING, Phase.ROLLING, Phase.REACTING, Phase.VOTING]:
 		_match_time += delta
 		_hud.set_timer(_match_time)
 
@@ -375,7 +376,7 @@ func _is_my_turn() -> bool:
 
 ## Você está assistindo (não é sua tacada)?
 func _is_watching() -> bool:
-	return phase in [Phase.BOT_THINKING, Phase.ROLLING, Phase.REACTING, Phase.GAME_OVER] or (phase == Phase.STRIKING and not _human_striking)
+	return phase in [Phase.BOT_THINKING, Phase.ROLLING, Phase.REACTING, Phase.GAME_OVER, Phase.VOTING] or (phase == Phase.STRIKING and not _human_striking)
 
 
 func _look_transform(pos: Vector3, target: Vector3) -> Transform3D:
@@ -985,9 +986,13 @@ func _side_label(side: int) -> String:
 
 
 func _score(side: int) -> int:
+	if GoldenShot.shooting(state):
+		return GoldenShot.hits(state)[side]
 	var g: int = state.side_groups[side]
 	if g == MatchState.Group.NONE:
 		return 0
+	if not state.golden.is_empty(): # na disputa as outras bolas saem da mesa
+		return state.per_group - (state.golden["left"] as Array).filter(func(id: int) -> bool: return MatchState.group_of(id) == g).size()
 	return state.per_group - state.remaining_in_group(g)
 
 
@@ -998,6 +1003,8 @@ func _refresh_hud() -> void:
 	var note: String = MatchState.group_name(group)
 	if _placing:
 		note = "Falta! Coloque a branca onde quiser" if mine or _mode == "local_2p" else "Colocando a branca"
+	elif GoldenShot.shooting(state):
+		note = "Tacada de ouro: encaçape a 8"
 	elif group == MatchState.Group.NONE:
 		note = "Mesa aberta: a primeira bola define o grupo"
 	elif state.remaining_in_group(group) == 0:
@@ -1039,7 +1046,7 @@ func _refresh_side_info() -> void:
 		var ids: Array[int] = []
 		var left: Array[int] = []
 		var g: int = state.side_groups[side]
-		if g != MatchState.Group.NONE:
+		if g != MatchState.Group.NONE and state.golden.is_empty():
 			for i: int in state.per_group:
 				var id: int = (1 if g == MatchState.Group.SOLIDS else 9) + i
 				ids.append(id)
@@ -1479,6 +1486,12 @@ func _show_my_cue() -> void:
 
 
 func _begin_turn() -> void:
+	if GoldenShot.voting(state):
+		_open_vote()
+		_run_local_vote()
+		return
+	if GoldenShot.shooting(state):
+		GoldenShot.place(state)
 	var played: Array[String] = []
 	CardSystem.begin_turn(state)
 	var p: Dictionary = state.current_player()
@@ -1492,6 +1505,116 @@ func _begin_turn() -> void:
 	_show_turn(played, attacks)
 
 
+# --- tacada de ouro -----------------------------------------------------------------------
+# A 8 caiu antes da hora: a mesa vota (GoldenShot). No online quem conta os votos é o
+# MatchServer; aqui, _run_local_vote.
+
+func _open_vote() -> void:
+	phase = Phase.VOTING
+	_announced_turn = -1
+	_shot_wait = -1.0
+	_placing = false
+	_aim_top = false
+	_aim.enabled = false
+	if _picking >= 0:
+		_on_pocket_picked(-1)
+	_hud.set_power_interactive(false)
+	_hud.set_spin_visible(false)
+	_hud.set_cards_enabled(false)
+	_table.hide_guide()
+	_update_cue(Vector2.ZERO, 0.0, 0.0, false)
+	_place_characters(0.0, true)
+	for ch: ChibiCharacter in _characters:
+		ch.set_power_level(0.0)
+	_show_table_changes()
+	_refresh_hud()
+	_hud.set_message("") # o painel já diz
+	_hud.set_turn("Votação", "Acabar ou tacada de ouro?", false)
+	_cam_speed = 4.0
+	_apply_watch_camera()
+	_update_help()
+	_audio.play("my_turn", 0.8, 0.0)
+	var players: Array[Dictionary] = []
+	for i: int in state.players.size():
+		players.append({"name": "Você" if i == _viewer() and _mode != "local_2p" else String(state.players[i]["name"]), "look": _player_looks[i]})
+	var again: bool = int(state.golden["round"]) > 1
+	_hud.golden_vote.open("Empate na tacada de ouro!" if again else "A 8 caiu antes da hora!",
+		_vote_note(),
+		players, MatchServer.VOTE_TIME if _mode == "online" else -1.0)
+	_show_votes()
+
+
+func _vote_note() -> String:
+	var side: int = 1 - int(state.golden["loser"])
+	var names: PackedStringArray = []
+	for p: Dictionary in state.players:
+		if int(p["side"]) == side:
+			names.append(p["name"])
+	if _mode != "local_2p" and int(state.players[_viewer()]["side"]) == side:
+		return "Se a partida acabar agora, a vitória é %s" % ("sua" if names.size() == 1 else "da sua dupla")
+	return "Se a partida acabar agora, a vitória é de %s" % " e ".join(names)
+
+
+## Quem vota agora neste aparelho (-1 = ninguém).
+func _next_voter() -> int:
+	for i: int in state.players.size():
+		if _is_local(i) and int(state.golden["votes"][i]) < 0:
+			return i
+	return -1
+
+
+func _show_votes() -> void:
+	var i: int = _next_voter()
+	var ask: String = "" if i < 0 else "%s, o que você quer?" % state.players[i]["name"] if _mode == "local_2p" else "O que você quer?"
+	_hud.golden_vote.set_votes(state.golden["votes"], ask)
+
+
+func _on_golden_voted(gold: bool) -> void:
+	if phase != Phase.VOTING:
+		return
+	_audio.play("click", 0.8)
+	if _mode == "online":
+		_online.send({"type": "golden_vote", "gold": gold})
+		return
+	GoldenShot.vote(state, _next_voter(), gold)
+	_show_votes()
+
+
+## Sem internet: os bots votam sozinhos e, com todos os votos, a partida segue.
+func _run_local_vote() -> void:
+	var asked: MatchState = state
+	var time: float = 0.0
+	var counted: float = 0.0
+	while counted < MatchServer.VOTE_SHOW:
+		await _next_frame()
+		if state != asked or phase != Phase.VOTING:
+			return
+		time += get_process_delta_time()
+		if GoldenShot.all_voted(state):
+			counted += get_process_delta_time()
+			continue
+		for i: int in state.players.size():
+			if bool(state.players[i]["is_bot"]) and time > MatchServer.BOT_VOTE + i * 0.4 and GoldenShot.vote(state, i, GoldenShot.bot_vote(state, i, _rng)):
+				_show_votes()
+	var result: Dictionary = GoldenShot.close_vote(state, _rng)
+	if result.is_empty():
+		_begin_turn()
+	else:
+		_show_result(state.turn_index, state.current_side(), result)
+
+
+func _apply_golden(d: Dictionary) -> void:
+	if phase == Phase.GAME_OVER:
+		return
+	NetProtocol.apply_state(state, d["state"])
+	if not GoldenShot.voting(state):
+		return
+	if phase == Phase.VOTING:
+		_show_votes()
+	else:
+		_open_vote()
+
+
 ## Dificuldade dos bots desta partida.
 func _bot_level() -> int:
 	for p: Dictionary in state.players:
@@ -1503,6 +1626,7 @@ func _bot_level() -> int:
 ## Prepara a tela para a vez que está em `state`. `played`: cartas que o bot jogou ao começar;
 ## `attacks`: as que os bots do outro time jogaram contra ele, [{"player", "id"}].
 func _show_turn(played: Array[String] = [], attacks: Array = []) -> void:
+	_hud.golden_vote.close()
 	_sway = 0.0
 	# Toda vez começa em primeira pessoa e com o taco deitado
 	_aim_top = false
@@ -1561,6 +1685,8 @@ func _announce_turn() -> bool:
 	var note: String = ""
 	if _placing:
 		note = "Falta! Coloque a branca onde quiser" if _is_local(i) else "Falta! Vai colocar a branca"
+	elif GoldenShot.shooting(state):
+		note = "Tacada de ouro: a mesma jogada para todos"
 	elif _mode != "local_2p" and not mine:
 		note = "Sua dupla" if i % 2 == _viewer() % 2 else "Adversário"
 	_hud.show_turn_banner("SUA VEZ!" if mine else "VEZ DE %s" % String(state.players[i]["name"]).to_upper(), note, i % 2, _is_local(i))
@@ -1911,6 +2037,7 @@ func _show_result(shooter: int, shooter_side: int, result: Dictionary) -> bool:
 	_table.sync_balls(state.balls)
 	_table.set_specials(state.specials)
 	_hud.set_scores(_score(0), _score(1))
+	_hud.golden_vote.close()
 	if result["game_over"]:
 		phase = Phase.GAME_OVER
 		_placing = false
@@ -1965,6 +2092,9 @@ func _react_to_shot(shooter: int, shooter_side: int, result: Dictionary) -> bool
 				_characters[i].react(["Idle_No", "Hit_Knockback"].pick_random())
 		return true
 	var me: ChibiCharacter = _characters[shooter]
+	if result.get("golden", "") in ["hit", "miss"]:
+		me.react("Jump" if result["golden"] == "hit" else "Idle_No")
+		return true
 	if result["foul"]:
 		me.react(["Idle_No", "Hit_Chest"].pick_random())
 		for i: int in _characters.size():
@@ -2228,7 +2358,7 @@ func _read_inbox(delta: float) -> void:
 	while not _inbox.is_empty():
 		var d: Dictionary = _inbox[0]
 		var type: String = d["type"]
-		if type in ["result", "turn", "shot", "start"] and phase in [Phase.STRIKING, Phase.ROLLING]:
+		if type in ["result", "turn", "shot", "start", "golden"] and phase in [Phase.STRIKING, Phase.ROLLING]:
 			# A bola ainda está rolando nesta tela. Se demorar demais, pula para o resultado
 			_inbox_wait += delta
 			if _inbox_wait < 12.0:
@@ -2249,6 +2379,8 @@ func _read_inbox(delta: float) -> void:
 				_apply_card(d)
 			"shot":
 				_apply_shot(d)
+			"golden":
+				_apply_golden(d)
 			"result":
 				_apply_result(d)
 

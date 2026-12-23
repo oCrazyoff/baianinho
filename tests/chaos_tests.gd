@@ -337,7 +337,7 @@ static func always_stops() -> String:
 	return ""
 
 
-## No caótico a 8 antes da hora é falta e ela volta; no normal acaba com a partida.
+## A 8 antes da hora abre a votação nos dois modos, e as cartas saem de cena.
 static func early_eight() -> String:
 	for chaos: bool in [true, false]:
 		var s := _match([])
@@ -346,7 +346,7 @@ static func early_eight() -> String:
 		s.side_groups = [1, 2]
 		s.ball(8).pocketed = true
 		var r: Dictionary = Rules.resolve_shot(s, [{"type": "collision", "a": 0, "b": 1}, {"type": "pocket", "ball": 8, "pocket": 0}])
-		if s.is_over() == chaos or r["foul"] != chaos or s.ball(8).pocketed == chaos:
+		if s.is_over() or r["golden"] != "start" or not GoldenShot.voting(s) or CardSystem.enabled(s):
 			return "caótico %s: %s" % [chaos, r]
 	return ""
 
@@ -365,7 +365,7 @@ static func ball_info() -> String:
 	var theirs: Dictionary = BallBalloon.info(s, 12, 0)
 	if theirs["mine"] or theirs["group"] != "Listrada" or theirs["special"] != "" or not BallBalloon.info(s, 12, 1)["mine"]:
 		return "listrada: %s" % theirs
-	if not String(BallBalloon.info(s, 8, 0)["text"]).contains("volta"):
+	if not String(BallBalloon.info(s, 8, 0)["text"]).contains("votam"):
 		return "8 no caótico"
 	for b: SimBall in s.balls:
 		b.pocketed = MatchState.group_of(b.id) == 1

@@ -9,8 +9,8 @@ extends RefCounted
 ##  - Falta = branca encaçapada, não acertar nada ou acertar primeiro uma bola errada.
 ##  - Na falta, a vez passa e quem joga em seguida coloca a branca onde quiser
 ##    (`MatchState.cue_free`). Se ela caiu, começa no head spot.
-##  - 8 encaçapada na saída volta para o foot spot. Antes da hora, perde a partida; no ritmo
-##    caótico é só falta, e ela volta também.
+##  - 8 encaçapada na saída volta para o foot spot. Antes da hora, a mesa vota entre acabar a
+##    partida e a tacada de ouro (GoldenShot). Na hora certa, mas com falta, perde.
 
 const G := MatchState.Group
 
@@ -39,6 +39,9 @@ static func resolve_shot(state: MatchState, events: Array[Dictionary]) -> Dictio
 	for i: int in range(state.balls.size() - 1, -1, -1):
 		if state.balls[i].id >= SimConstants.EXTRA_CUE:
 			state.balls.remove_at(i)
+
+	if GoldenShot.shooting(state):
+		return GoldenShot.finish_shot(state, pocketed)
 
 	# Quantas bolas do grupo havia na mesa antes da tacada
 	var group_cleared_before := false
@@ -87,22 +90,20 @@ static func resolve_shot(state: MatchState, events: Array[Dictionary]) -> Dictio
 			eight.pocketed = false
 			eight.pos = SimTable.free_spot(state.balls, SimTable.foot_spot(), 8)
 			pocketed.erase(8)
-		elif not group_cleared_before and CardSystem.forgives_eight(state):
-			# No ritmo caótico quase sempre é uma carta que derruba a 8: custa a vez, não a partida
-			var eight := state.ball(8)
-			eight.pocketed = false
-			eight.pos = SimTable.free_spot(state.balls, SimTable.foot_spot(), 8)
-			pocketed.erase(8)
-			foul = true
-			reason = "A 8 caiu antes da hora e voltou"
+		elif not group_cleared_before and not CardSystem.can_rewind(state):
+			GoldenShot.start(state, side)
 			result["foul"] = true
-			result["reason"] = reason
-		elif not (foul or group_before == G.NONE or not group_cleared_before) or not CardSystem.can_rewind(state):
-			var wins: bool = not foul and group_before != G.NONE and group_cleared_before
+			result["golden"] = "start"
+			result["message"] = "A 8 caiu antes da hora!"
+			state.is_break = false
+			state.shot_count += 1
+			return result
+		elif not foul and group_cleared_before or not CardSystem.can_rewind(state):
+			var wins: bool = not foul
 			state.winner_side = side if wins else 1 - side
 			result["game_over"] = true
 			result["winner_side"] = state.winner_side
-			result["message"] = "Encaçapou a 8!" if wins else "A 8 caiu antes da hora!"
+			result["message"] = "Encaçapou a 8!" if wins else "A 8 caiu com falta!"
 			state.is_break = false
 			state.shot_count += 1
 			return result

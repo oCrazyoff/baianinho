@@ -47,6 +47,7 @@ func _initialize() -> void:
 	_run("roubar, comprar e ganhar cartas", _test_card_draws)
 	_run("clonar a partida não mistura as cartas", _test_clone_isolated)
 	_run("mesas menores têm os grupos certos", _test_small_racks)
+	_run("tudo liberado até a 1.0, e a trava ainda funciona", _test_unlocks)
 	_run("jornada completa, salvando a cada passo", _test_run_full)
 	_run("jornada: loja e derrota", _test_run_loss_and_shop)
 	_run("bots jogam a jornada toda com cartas", _test_card_bot_matches)
@@ -94,6 +95,19 @@ func _two_players() -> Array[Dictionary]:
 		{"name": "A", "side": 0, "is_bot": false, "difficulty": 0},
 		{"name": "B", "side": 1, "is_bot": false, "difficulty": 0},
 	]
+
+
+func _test_unlocks() -> String:
+	var p := PlayerProfile.new()
+	if not Unlocks.all_open or CardLibrary.unlocked_ids(1).size() != CardLibrary.all_ids().size():
+		return "tem carta trancada"
+	for m: Dictionary in MapCatalog.MAPS:
+		if not p.has_map(m["id"]):
+			return "mapa trancado: %s" % m["name"]
+	Unlocks.all_open = false
+	var locked: bool = not p.has_map("future") and CardLibrary.unlocked_ids(1).size() < CardLibrary.all_ids().size()
+	Unlocks.all_open = true
+	return "" if locked else "a trava da 1.0 deixou de funcionar"
 
 
 func _test_cue_in_hand() -> String:

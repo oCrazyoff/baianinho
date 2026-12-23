@@ -415,7 +415,9 @@ func _open_online() -> void:
 
 
 func _open_collection() -> void:
-	_collection.open("Coleção de cartas", "Suba de nível para liberar mais", CardLibrary.all_ids(), profile.level)
+	var open: bool = Unlocks.all_open
+	_collection.open("Coleção de cartas", "Todas liberadas até a versão 1.0" if open else "Suba de nível para liberar mais",
+		CardLibrary.all_ids(), 999 if open else profile.level)
 
 
 func _open_customize() -> void:
@@ -993,8 +995,12 @@ func _build_side_box(side: int) -> Control:
 	extras.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	extras.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	extras.alignment = BoxContainer.ALIGNMENT_END
-	var icon := GameIcon.new("cards", UiKit.SOFT)
-	icon.custom_minimum_size = Vector2(18, 18)
+	var icon := TextureRect.new()
+	icon.texture = preload("res://assets/ui/cards.svg")
+	icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	icon.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	icon.custom_minimum_size = Vector2(24, 24)
 	icon.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	extras.add_child(icon)
 	var cards := UiKit.label("0", 15)

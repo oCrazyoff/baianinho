@@ -82,6 +82,7 @@ Toda mensagem que chega do cliente é **validada no servidor**: se é a vez daqu
 - **Mão na tela** (`ui/hand_view.gd`): o mouse em cima mostra o balão e um clique joga; no toque são dois. A área de clique usa o lugar de repouso das cartas, para elas não fugirem do mouse.
 - **Embaralhar e sortear** usa `state.card_rng` (com seed), nunca `randf()`, para o servidor poder repetir.
 - **Jornada:** `run/run_state.gd` é o estado (3 atos de 3 partidas, vidas, fichas, loja, prêmios), salvo em `user://run.json`. Adversários em `run/opponents.gd` e amuletos em `run/amulets.gd`. A tela é `ui/run_screen.gd`.
+- **Desbloqueios:** `Unlocks.all_open` (`profile/unlocks.gd`) deixa mapas e cartas liberados para todos até a 1.0, a pedido do dono. Na 1.0, trocar para `false`. Tudo que travar por nível ou moeda precisa olhar essa chave.
 - **Mapas:** `game/maps/map_catalog.gd` lista nome, nível, preço, pano, luz e névoa. Cada cenário herda de `RoomView` e sobrescreve `_build`.
 - **Telas:** `ui/ui_kit.gd` tem os botões, painéis e textos comuns. `tests/screenshot.gd` abre o jogo e salva um print de cada tela em `user://`, sem mexer no progresso salvo.
 

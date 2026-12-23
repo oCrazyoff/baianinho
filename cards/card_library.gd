@@ -40,7 +40,7 @@ static func all_ids() -> Array[String]:
 static func unlocked_ids(level: int) -> Array[String]:
 	var out: Array[String] = []
 	for id: String in all_ids():
-		if get_card(id).unlock_level <= level:
+		if Unlocks.all_open or get_card(id).unlock_level <= level:
 			out.append(id)
 	return out
 

@@ -6,6 +6,12 @@ O projeto segue [versionamento semântico](https://semver.org/lang/pt-BR/) e fic
 - **0.MINOR.0**: funcionalidade nova (uma fase do roadmap, um sistema novo).
 - **0.x.PATCH**: correção ou ajuste pequeno.
 
+## [0.9.2] - 2026-12-22
+
+### Mudou
+- **Tudo liberado até a 1.0:** todos os mapas e cartas ficam abertos para qualquer nível, sem gastar moedas, para testar.
+- **Ícone de cartas** do placar: agora são duas cartas de baralho coloridas, em vez do desenho cinza.
+
 ## [0.9.1] - 2026-12-22
 
 ### Corrigido

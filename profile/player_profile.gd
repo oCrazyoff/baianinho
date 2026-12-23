@@ -85,6 +85,8 @@ func add_rewards(p_coins: int, p_xp: int) -> PackedStringArray:
 		level += 1
 	if level > old_level:
 		news.append("Subiu para o nível %d!" % level)
+		if Unlocks.all_open:
+			return news
 		for id: String in CardLibrary.unlocked_ids(level):
 			if CardLibrary.get_card(id).unlock_level > old_level:
 				news.append("Carta nova: %s" % CardLibrary.get_card(id).title)
@@ -95,7 +97,7 @@ func add_rewards(p_coins: int, p_xp: int) -> PackedStringArray:
 
 
 func has_map(id: String) -> bool:
-	return level >= int(MapCatalog.get_map(id)["level"]) or id in bought_maps
+	return Unlocks.all_open or level >= int(MapCatalog.get_map(id)["level"]) or id in bought_maps
 
 
 func buy_map(id: String) -> bool:

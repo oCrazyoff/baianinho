@@ -1634,6 +1634,8 @@ func _give_rewards(won: bool) -> String:
 
 ## Lembra quando vem a próxima carta por nível ("" se já tem todas).
 func _next_card_text() -> String:
+	if Unlocks.all_open:
+		return ""
 	for id: String in CardLibrary.all_ids():
 		var c: CardData = CardLibrary.get_card(id)
 		if c.unlock_level > profile.level:

@@ -8,7 +8,6 @@ const FILES: Dictionary = {
 	"crown": "crown.svg",
 	"coins": "monetization_on.svg",
 	"chat": "chat.svg",
-	"cards": "style.svg",
 	"camera": "visibility.svg",
 	"down": "keyboard_arrow_down.svg",
 	"up": "keyboard_arrow_up.svg",

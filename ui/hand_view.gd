@@ -66,7 +66,11 @@ func _ready() -> void:
 	hint_row.add_theme_constant_override("separation", 8)
 	hint_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_hint.add_child(hint_row)
-	var hint_icon := GameIcon.new("cards", UiKit.YELLOW)
+	var hint_icon := TextureRect.new()
+	hint_icon.texture = preload("res://assets/ui/cards.svg")
+	hint_icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	hint_icon.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	hint_icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	hint_icon.custom_minimum_size = Vector2(20, 20)
 	hint_row.add_child(hint_icon)
 	_hint_label = UiKit.label("", 15)

@@ -8,6 +8,8 @@ O projeto segue [versionamento semântico](https://semver.org/lang/pt-BR/) e fic
 
 ## [Não lançado]
 
+## [0.19.0] - 2026-12-23
+
 ### Mudado
 - **Balão do poder:** passar o mouse no botão do poder abre um balão pequeno, no estilo do balão das cartas, com o desenho, o nome e o que ele faz. Fica ao lado do botão e nunca em cima da branca. Antes era uma faixa enorme por cima do botão e da mesa.
 - As outras dicas do mouse ganharam o mesmo estilo e não atravessam mais a tela.

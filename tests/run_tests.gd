@@ -96,6 +96,8 @@ func _initialize() -> void:
 	_run("online: branca na mão depois da falta", NetTests.cue_in_hand)
 	_run("online: escolher em qual inimigo a carta cai", NetTests.choose_enemy)
 	_run("online: aviso do limite do dia", NetTests.daily_limit)
+	_run("online: qual versão é mais nova", NetTests.version_compare)
+	_run("online: a sala volta depois de atualizar", NetTests.room_ticket)
 
 	var summary := "%d passaram, %d falharam" % [_passed, _failed]
 	_log.append(summary)

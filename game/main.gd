@@ -99,6 +99,8 @@ const SHOT_WAIT_NOTICE: float = 1.5 # a tacada foi e nada: mostra o carregando
 const TABLE_WAIT_NOTICE: float = 4.0 # entre uma vez e outra o normal são até 2,5 s
 const CATCH_UP_AFTER: float = 1.0 # resultado esperando há tanto tempo: a bola rola mais rápido
 const CATCH_UP_SPEED: int = 3
+var _updates: UpdateCheck
+var _update_ready: bool = false # baixou tudo: recarrega assim que puder
 var _online: OnlineSession
 var _me: int = 0 # sua posição na partida
 var _inbox: Array[Dictionary] = [] # mensagens esperando a tela alcançar
@@ -323,6 +325,7 @@ func _process(delta: float) -> void:
 		_update_pocket_points()
 	if _placing:
 		_hud.placer.set_ball(_camera.unproject_position(TableView.to_world(state.ball(0).pos)))
+	_watch_update(delta)
 	if phase == Phase.MENU:
 		_update_lobby_life(delta)
 	if phase in [Phase.AIMING, Phase.BOT_THINKING, Phase.STRIKING, Phase.ROLLING, Phase.REACTING, Phase.VOTING]:
@@ -2283,10 +2286,49 @@ func _setup_online() -> void:
 	screen.swap_requested.connect(func(a: int, b: int) -> void: _online.server.swap_slots(a, b))
 	screen.options_changed.connect(func(map: String, cards: bool, difficulty: int) -> void:
 		_online.server.set_options(map, cards, difficulty))
+	_setup_update()
+	# Acabou de atualizar com uma sala aberta: volta para ela
+	var room: Dictionary = UpdateCheck.room_to_resume()
+	if not room.is_empty() and NetConfig.server_url() != "":
+		_hud.online_screen.asked_name = true
+		_online.resume(profile, room)
+		_hud.online_screen.show_waiting("Voltando para a sala %s..." % NetProtocol.text(room, "code"))
+		return
 	# Abriu o jogo por um link de convite: entra direto
 	var code: String = NetConfig.invited_code()
 	if code != "" and NetConfig.server_url() != "":
 		_open_online(code)
+
+
+# --- versão nova ---------------------------------------------------------------------------
+
+func _setup_update() -> void:
+	_updates = UpdateCheck.new()
+	add_child(_updates)
+	var notice: UpdateNotice = _hud.update_notice
+	_updates.found.connect(notice.set_version)
+	_updates.failed.connect(notice.show_error)
+	_updates.ready_to_restart.connect(func() -> void: _update_ready = true)
+	notice.update_requested.connect(func() -> void:
+		if OS.has_feature("web"):
+			notice.set_busy(true)
+		else:
+			notice.later() # o endereço de baixar abre fora do jogo
+		_updates.update())
+
+
+## O aviso só aparece no menu e na sala. Se a partida começar enquanto baixa, a troca espera.
+func _watch_update(delta: float) -> void:
+	var here: bool = phase == Phase.MENU and _hud.on_menu()
+	if here and not _updates.watching:
+		_updates.check_now()
+	_updates.watching = here
+	var room: Dictionary = _online.ticket()
+	_hud.update_notice.refresh(here, not room.is_empty(), _updates.progress(), delta)
+	if here and _update_ready:
+		_update_ready = false
+		profile.save()
+		_updates.restart(room)
 
 
 func _open_online(code: String) -> void:

@@ -6,6 +6,19 @@ O projeto segue [versionamento semântico](https://semver.org/lang/pt-BR/) e fic
 - **0.MINOR.0**: funcionalidade nova (uma fase do roadmap, um sistema novo).
 - **0.x.PATCH**: correção ou ajuste pequeno.
 
+## [0.10.0] - 2026-12-23
+
+### Adicionado
+- **Ritmo Caótico**, que já vem marcado: todo mundo compra uma carta por vez, acertando ou não, e ganha mais giz. Na partida rápida e na sala online dá para escolher Sem cartas, Normal ou Caótico.
+- **20 cartas novas**, 8 delas lendárias: Reciclagem, Turbo, Escudo de Giz, Bola Chiclete, Soluço, Imposto do Giz, Ímã, Mesa Torta, Segunda Chance, Espelho, Troca-Troca, Bola Fantasma, Baralho Maluco, Volta dos Mortos, Parar o Tempo, Troca de Destino, Buraco Negro, Meteoro, Chuva de Brancas e Caçapa Gigante. Lendária só vem por sorte, e a chance é pequena.
+- **Barra de poder** (Caótico): enche mais rápido para quem erra muito ou tem mais bolas na mesa. São 6 poderes para escolher: Mão de Mestre, Redemoinho, Corte do Samurai, Maldição, Assalto e Fogo do Inferno. Por enquanto todos estão liberados, com ícones provisórios.
+- **Bolas especiais** (Caótico): a dourada dá 2 cartas, a bomba explode e a de gelo congela a mesa.
+- **Jogar** agora pergunta se é solo ou online.
+
+### Mudou
+- **A 8 antes da hora** (Caótico): volta para a mesa e conta como falta, em vez de acabar com a partida. No Normal e sem cartas, continua perdendo.
+- **Online:** quem joga junto precisa estar na versão nova.
+
 ## [0.9.5] - 2026-12-23
 
 ### Corrigido

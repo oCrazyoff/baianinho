@@ -488,7 +488,7 @@ func _build_modes() -> Control:
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 16)
 	box.add_child(row)
-	row.add_child(_way_card("trophy", "Solo", "Modo história, Jornada\ne partidas contra bots", _open_solo, true))
+	row.add_child(_way_card("trophy", "Solo", "Modo história, Jornada\ne partidas contra bots" if Story.released else "Jornada e partidas\ncontra bots", _open_solo, true))
 	row.add_child(_way_card("duo", "Online", "Com amigos,\npor código de sala", _open_online, false))
 	var back := UiKit.paint(UiKit.button("Voltar", _close_menus, Vector2(170, 52)), UiKit.GRAY)
 	back.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
@@ -523,9 +523,11 @@ func _build_solo() -> Control:
 	var box: VBoxContainer = w["box"]
 	box.add_child(UiKit.title_chip("Solo", true))
 	_story_button = UiKit.primary(UiKit.button("Modo história", func() -> void: story_requested.emit(), Vector2(0, 96)))
+	_story_button.visible = Story.released
 	box.add_child(_story_button)
 	_story_note = UiKit.label("", 17, UiKit.SOFT)
 	_story_note.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_story_note.visible = Story.released
 	box.add_child(_story_note)
 
 	var run_row := HBoxContainer.new()

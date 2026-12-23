@@ -14,6 +14,10 @@ extends RefCounted
 
 const YOU := "you"
 
+## Escondido do menu até os personagens e cenários ficarem prontos (pedido do dono, 23/12/2026).
+## Para mostrar, troque para `true`.
+static var released: bool = false
+
 const PEOPLE: Dictionary = {
 	"beto": {"name": "Beto \"Do Caixa\"", "about": "Garçom e caixa, avental manchado, sempre com a caneta atrás da orelha.", "look": 3, "voice": 1.0},
 	"cleide": {"name": "Dona Cleide", "about": "Freguesa antiga, óculos pendurado no cordão, copo de guaraná.", "look": 4, "voice": 1.25},

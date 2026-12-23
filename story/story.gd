@@ -52,7 +52,7 @@ const PEOPLE: Dictionary = {
 	"kenji": {"name": "Kenji \"Fio Curto\"", "about": "Aprendiz apressado, faixa desalinhada, carrega uma lâmina fina.", "look": 3, "outfit": {"head": "male-f", "hair": "black", "shirt": "f2f2ee", "legs": "f2f2ee", "hat": "hachimaki", "top": "gi", "body": "thin_blade"}, "voice": 1.3},
 	"aoi": {"name": "Aoi do Corvo", "about": "Duelista silenciosa, capa escura, gira o cabo antes da tacada.", "look": 6, "outfit": {"hair": "black", "shirt": "2b2b33", "legs": "2b2b33", "top": "crow_cape"}, "voice": 1.1},
 	"ryuji": {"name": "Ryuji \"Sem Bainha\"", "about": "Veterano excêntrico, usa óculos escuros na chuva.", "look": 3, "outfit": {"head": "male-e", "hair": "white", "shirt": "8a4fe0", "legs": "2b2b33", "face": "sunglasses", "top": "haori", "hand": "umbrella"}, "voice": 0.85},
-	"kurosawa": {"name": "Mestre Kurosawa da Mesa", "about": "Mestre do clã, postura imóvel, espada longa no lugar do taco.", "look": 3, "outfit": {"hair": "gray", "shirt": "2b2b33", "legs": "8a8f9c", "hat": "topknot", "top": "kamishimo"}, "voice": 0.65},
+	"kurosawa": {"name": "Mestre Kurosawa da Mesa", "short": "Kurosawa", "about": "Mestre do clã, postura imóvel, espada longa no lugar do taco.", "look": 3, "outfit": {"hair": "gray", "shirt": "2b2b33", "legs": "8a8f9c", "hat": "topknot", "top": "kamishimo"}, "voice": 0.65},
 	"malakor": {"name": "Malakor, o Cobrador", "about": "Demônio de chifres curtos e terno rasgado, conta fichas de alma.", "look": 3, "voice": 0.7},
 	"vespera": {"name": "Vespera das Cinzas", "about": "Figura encapuzada com chamas nos ombros, fala calma.", "look": 10, "voice": 0.9},
 	"goroth": {"name": "Goroth, o Bigorna", "about": "Colosso couraçado, ombros largos, ri grave.", "look": 11, "voice": 0.5},
@@ -339,9 +339,9 @@ static func title_of(index: int) -> String:
 	return " e ".join(names)
 
 
-## O nome sem o apelido nem o título, para caber no placar.
+## O nome sem o apelido nem o título, para caber no placar ("short" quando o corte não basta).
 static func short_name(id: String) -> String:
-	return String(PEOPLE[id]["name"]).get_slice(" \"", 0).get_slice(",", 0)
+	return String(PEOPLE[id].get("short", PEOPLE[id]["name"])).get_slice(" \"", 0).get_slice(",", 0)
 
 
 ## Jogadores da partida na ordem de jogar, com o visual de cada um em `looks`.

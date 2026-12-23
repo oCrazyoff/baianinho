@@ -9,7 +9,7 @@ uniform float cracks : hint_range(0.0, 1.0) = 1.0;
 
 // Desenho das mesas da loja (game/table_skins.gd), sempre discreto para as bolas e as cartas se
 // lerem por cima. 0 liso, 1 xadrez, 2 flores, 3 raios, 4 gasto, 5 grade, 6 linhas de torneio,
-// 7 acolchoado, 8 estrelas.
+// 7 acolchoado, 8 estrelas, 9 tatame, 10 penas, 11 ondas, 12 jardim zen com brasão.
 uniform int pattern = 0;
 uniform vec3 ink : source_color = vec3(1.0);
 uniform float amount : hint_range(0.0, 1.0) = 0.0;
@@ -72,6 +72,56 @@ float drawing(vec2 p) {
 		float small = star((fract(q) - 0.5) * 0.3, 0.022);
 		float far = step(0.32, length(p));
 		return max(1.0 - smoothstep(-w, w, min(big, ring)), (1.0 - smoothstep(-w, w, small)) * far * 0.7);
+	} else if (pattern == 9) {
+		// Esteiras deitadas, com a borda de tecido e a palha trançada bem de leve
+		vec2 q = p / vec2(0.62, 0.31);
+		q.x += mod(floor(q.y), 2.0) * 0.5;
+		vec2 g = (0.5 - abs(fract(q) - 0.5)) * vec2(0.62, 0.31);
+		float edge = 1.0 - smoothstep(0.011 - w, 0.011 + w, g.y);
+		float seam = 1.0 - smoothstep(0.002, 0.002 + w, g.x);
+		float straw = (0.5 + 0.5 * sin(p.x * 420.0)) * 0.22 * (1.0 - smoothstep(0.004, 0.012, w));
+		return max(max(edge, seam * 0.8), straw);
+	} else if (pattern == 10) {
+		// Penas soltas, cada uma virada para um lado: contorno, haste no meio e barbas
+		vec2 q = p / 0.21;
+		q.x += mod(floor(q.y), 2.0) * 0.5;
+		float turn = (hash(floor(q)) - 0.5) * 2.6 + 0.6;
+		vec2 c = (fract(q) - 0.5) * 0.21;
+		c = vec2(c.x * cos(turn) - c.y * sin(turn), c.x * sin(turn) + c.y * cos(turn));
+		float t = clamp((c.x + 0.075) / 0.15, 0.0, 1.0);
+		float body = abs(c.y) - 0.021 * sqrt(t) * sqrt(1.0 - t) * 2.0 * mix(0.7, 1.0, t);
+		float fill = 1.0 - smoothstep(-w, w, body);
+		float shaft = 1.0 - smoothstep(0.0012, 0.0012 + w, abs(c.y));
+		float barbs = 0.5 + 0.5 * sin((c.x - abs(c.y) * 1.4) * 520.0);
+		return fill * mix(0.45 + 0.25 * barbs, 1.0, shaft) * step(abs(c.x), 0.075);
+	} else if (pattern == 11) {
+		// Escamas de onda japonesas: leques sobrepostos, os de perto por cima. Mais fracas no
+		// meio, onde as bolas ficam
+		float r = 0.15;
+		float line = 0.0;
+		float row = floor(p.y / (r * 0.5));
+		for (int k = 0; k < 3; k++) {
+			float y = row + float(k);
+			float x = (floor(p.x / (r * 2.0) - mod(y, 2.0) * 0.5) + 0.5 + mod(y, 2.0) * 0.5) * r * 2.0;
+			float d = length(p - vec2(x, y * r * 0.5));
+			if (d < r) {
+				float ring = abs(fract(d / r * 3.0 + 0.5) - 0.5) * r / 3.0;
+				line = 1.0 - smoothstep(0.002, 0.002 + w, ring);
+			}
+		}
+		return line * mix(0.35, 1.0, smoothstep(0.25, 0.95, length(p / vec2(1.2, 0.6))));
+	} else if (pattern == 12) {
+		// Areia riscada em volta do brasão do clã
+		float d = length(p);
+		float a = atan(p.y, p.x);
+		float ring = abs(d - 0.15) - 0.006;
+		float petals = d - (0.075 + 0.035 * cos(a * 3.0));
+		float hole = 0.022 - d;
+		float crest = 1.0 - smoothstep(-w, w, min(ring, max(petals, hole)));
+		float reach = min(d, length(max(abs(p) - vec2(0.55, 0.0), 0.0)) + 0.17);
+		float groove = abs(fract(reach / 0.045) - 0.5) * 0.045;
+		float sand = (1.0 - smoothstep(0.002, 0.002 + w, groove)) * step(0.19, d);
+		return max(crest, sand * 0.13);
 	}
 	return 0.0;
 }

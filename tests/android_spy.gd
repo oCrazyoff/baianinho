@@ -169,6 +169,7 @@ func _stage(main: Node, scene: String) -> void:
 	s.card_slots[1]["hand"] = theirs
 	s.card_slots[0]["chalk"] = 5 if scene == "lendarias" else 1
 	if scene == "lendarias":
+		s.modifiers.clear() # sem Espelho nem Escudo do bot: a escolha da Mão Leve tem de abrir
 		main.call("_refresh_cards")
 		await _pause(2.0)
 		_note("pronta lendarias")

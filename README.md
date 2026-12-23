@@ -1,4 +1,4 @@
-# Baianinho (nome provisório)
+# Taco Torto: Sinuca Roguelike
 
 Sinuca 3D roguelike com cartas que mudam as regras. PC, celular e Web jogando juntos.
 

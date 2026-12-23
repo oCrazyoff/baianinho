@@ -9,6 +9,8 @@ O projeto segue [versionamento semântico](https://semver.org/lang/pt-BR/) e fic
 ## [0.11.0] - 2026-12-23
 
 ### Adicionado
+- **Nome e logo novos: Taco Torto, Sinuca Roguelike.** Aparecem no menu, no ícone, no título da janela e na tela de carregamento, que deixou de ser a padrão da Godot. O progresso salvo continua valendo.
+- **Ilustrações dos 6 poderes** no lugar dos ícones provisórios.
 - **Personalizar o personagem:** abas de Roupas e Acessórios. Dá para usar a cabeça de outro personagem, pintar a camisa e a calça (10 cores), pôr chapéu de palha, boné ou chifres, barriga ou pano no ombro, anéis de luz e a skin do Vazio. Os amigos veem a sua roupa no online.
 - Base dos personagens montáveis: as peças se prendem nos ossos dos bonecos, então as animações e a tacada continuam iguais. É a mesma base dos adversários da história.
 

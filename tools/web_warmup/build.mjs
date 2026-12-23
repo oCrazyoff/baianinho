@@ -133,6 +133,13 @@ const swap = (from, to) => {
 	html = html.replace(from, () => to);
 };
 if (!html.includes('warmup.js')) {
+	// Tela de carregamento com a logo do jogo no lugar da padrão da Godot
+	copyFileSync(join(here, '../../assets/ui/logo.png'), join(dir, 'logo.png'));
+	if (statSync(join(dir, 'logo.png')).size < 10_000) fail('a logo não veio do Git LFS');
+	swap('<html lang="en">', '<html lang="pt-BR">');
+	swap('</head>', `	<style>\n${readFileSync(join(here, 'loading.css'), 'utf8')}\t\t</style>\n\t</head>`);
+	swap('src="index.png"', 'src="logo.png"');
+	swap('<progress id="status-progress"></progress>', '<progress id="status-progress"></progress>\n\t\t\t<div id="status-text">Carregando...</div>');
 	swap('<script src="index.js"></script>', '<script src="keepalive.js"></script>\n\t\t<script src="index.js"></script>\n\t\t<script src="warmup.js"></script>');
 	swap('engine.startGame({', 'warmUpShaders(GODOT_CONFIG, statusProgress).then(() => engine.startGame({');
 	swap('\t\t}).then(() => {\n\t\t\tsetStatusMode(\'hidden\');', '\t\t})).then(() => {\n\t\t\tsetStatusMode(\'hidden\');');

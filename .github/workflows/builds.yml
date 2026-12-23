@@ -56,9 +56,9 @@ jobs:
           touch build/.gdignore # senão a Godot importa a versão Web e a coloca dentro das outras
           ./godot --headless --export-release "Web" build/web/index.html
           node tools/web_warmup/build.mjs build/web
-          ./godot --headless --export-release "Windows" build/windows/Baianinho.exe
-          ./godot --headless --export-release "Linux" build/linux/Baianinho.x86_64
-          name=Baianinho-${GITHUB_REF_NAME//\//-}
+          ./godot --headless --export-release "Windows" build/windows/TacoTorto.exe
+          ./godot --headless --export-release "Linux" build/linux/TacoTorto.x86_64
+          name=TacoTorto-${GITHUB_REF_NAME//\//-}
           (cd build/web && zip -qr "../../dist/${name}-web.zip" .)
           (cd build/windows && zip -qr "../../dist/${name}-windows.zip" .)
           (cd build/linux && zip -qr "../../dist/${name}-linux.zip" .)

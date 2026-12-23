@@ -10,9 +10,7 @@ window.warmUpShaders = async function (config, progress) {
 	const LIMIT_MS = 60000;
 	// Só o Chromium guarda os programas de um contexto para o outro. Nos demais seria trabalho em dobro.
 	if (!/Chrom(e|ium)\//.test(navigator.userAgent)) return;
-	const label = document.createElement('div');
-	label.textContent = 'Preparando o salão... Só demora assim na primeira vez.';
-	label.style.cssText = 'position:absolute;left:0;right:0;bottom:4%;text-align:center;color:#fff;font:600 18px sans-serif;padding:0 16px';
+	const label = document.getElementById('status-text');
 	try {
 		const canvas = document.createElement('canvas');
 		const gl = canvas.getContext('webgl2');
@@ -54,7 +52,7 @@ window.warmUpShaders = async function (config, progress) {
 			});
 			progress.value = programs.length - waiting.length;
 			// Nas próximas visitas está tudo guardado e termina antes de o aviso aparecer
-			if (performance.now() - start > 1500 && !label.isConnected) progress.parentElement.append(label);
+			if (performance.now() - start > 1500) label.textContent = 'Preparando o salão... Só demora assim na primeira vez.';
 			await new Promise((done) => setTimeout(done, 50));
 		}
 		const lose = gl.getExtension('WEBGL_lose_context');
@@ -62,7 +60,7 @@ window.warmUpShaders = async function (config, progress) {
 	} catch (error) {
 		console.warn('Preparo dos shaders pulado:', error);
 	} finally {
-		label.remove();
+		label.textContent = 'Carregando...';
 		progress.removeAttribute('value');
 		progress.removeAttribute('max');
 	}

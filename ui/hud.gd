@@ -1772,27 +1772,12 @@ func _set_one_eye_amount(x: float) -> void:
 	(_one_eye.material as ShaderMaterial).set_shader_parameter("closed", x)
 
 
-## Marca do jogo: nome (o do projeto) inclinado, com contorno grosso, coroa em
-## cima e o subtítulo laranja. Trocou o nome do projeto, trocou aqui.
-class _Logo extends Control:
+## Marca do jogo.
+class _Logo extends TextureRect:
 	func _init() -> void:
-		custom_minimum_size = Vector2(360, 150)
+		texture = preload("res://assets/ui/logo.png")
+		custom_minimum_size = Vector2(360, 256)
+		expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 		mouse_filter = Control.MOUSE_FILTER_IGNORE
-
-	func _draw() -> void:
-		var title: String = String(ProjectSettings.get_setting("application/config/name", "")).to_upper()
-		draw_set_transform(size * 0.5, deg_to_rad(-4.0))
-		GameIcon.draw_icon(self, "crown", Rect2(-34, -88, 68, 68), GameIcon.GOLD)
-		_line(title, 900, 60, 26.0, Color.WHITE)
-		_line("SINUCA E CARTAS", 900, 30, 62.0, UiKit.ORANGE)
-		draw_set_transform(Vector2.ZERO)
-
-	func _line(text: String, weight: int, max_size: int, y: float, color: Color) -> void:
-		var f: Font = UiKit.font(weight)
-		var fs: int = max_size
-		while fs > 12 and f.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x > size.x - 16.0:
-			fs -= 1
-		var pos := Vector2(-f.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x * 0.5, y)
-		draw_string_outline(f, pos + Vector2(0, 5), text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, 18, UiKit.OUTLINE)
-		draw_string_outline(f, pos, text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, 16, UiKit.OUTLINE)
-		draw_string(f, pos, text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, color)

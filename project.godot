@@ -10,11 +10,19 @@ config_version=5
 
 [application]
 
-config/name="Baianinho"
+config/name="Taco Torto"
+config/description="Sinuca Roguelike"
 config/version="0.11.0"
 run/main_scene="res://game/main.tscn"
 config/features=PackedStringArray("4.8", "GL Compatibility")
-config/icon="res://icon.svg"
+config/icon="res://icon.png"
+; O progresso dos jogadores mora na pasta com o nome antigo do jogo. Não mude, senão todo mundo perde o que salvou.
+config/use_custom_user_dir=true
+config/custom_user_dir_name="godot/app_userdata/Baianinho"
+config/custom_user_dir_name.windows="Godot/app_userdata/Baianinho"
+config/custom_user_dir_name.macos="Godot/app_userdata/Baianinho"
+boot_splash/bg_color=Color(0.082, 0.043, 0.149, 1)
+boot_splash/image="res://assets/ui/splash.png"
 
 [display]
 

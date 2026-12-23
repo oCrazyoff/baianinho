@@ -6,6 +6,9 @@ extends RefCounted
 ## Ato: {"name", "place", "map" (id do MapCatalog, provisório até o cenário existir), "color",
 ##       "scene", "mood", "cue": descrições para quem for fazer o cenário e o taco,
 ##       "best_card": a melhor raridade que sai nas partidas do ato (as cartas melhoram conforme você avança),
+##       "outro": falas (com cenas) contadas uma vez, depois da festa do ato e do poder novo,
+##       "epics": quantas cópias de cada épica entram no baralho (1), "legendary": chance de cada carta
+##       comprada ser lendária (a do `CardPace.STORY`),
 ##       "fights": confrontos na ordem; o último é o do chefe}.
 ## Confronto: {"rivals": 1 ou 2 ids de PEOPLE (2 = partida em dupla), "partner" (só na dupla),
 ##       "difficulty", "balls": bolas de cada grupo, "power": poder que ele usa e que você ganha,
@@ -21,7 +24,7 @@ extends RefCounted
 const YOU := "you"
 
 ## Quantos atos já dá para jogar. O seguinte aparece no mapa como "Em breve".
-const OPEN_ACTS: int = 2
+const OPEN_ACTS: int = 3
 
 ## Cenas desenhadas (cutscenes): `assets/story/scenes/<id>.png`, 16:9. "act" e "at": sem o desenho,
 ## aparece o mapa daquele ato (0 = o primeiro) de perto, nesse ponto. Opcionais: "from" e "to",
@@ -38,6 +41,13 @@ const SCENES: Dictionary = {
 	"final_faceoff": {"act": 1, "at": Vector2(0.68, 0.33), "floor": 0.875, "from": Vector3(0.3, 0.5, 1.12), "to": Vector3(0.7, 0.5, 1.12)},
 	"trophy": {"act": 1, "at": Vector2(0.68, 0.25), "floor": 0.875, "from": Vector3(0.5, 0.3, 1.25), "to": Vector3(0.5, 0.5, 1.0)},
 	"invite": {"act": 1, "at": Vector2(0.38, 0.36), "floor": 0.875, "from": Vector3(0.35, 0.5, 1.0), "to": Vector3(0.68, 0.7, 1.2)},
+	"neon_gate": {"act": 2, "at": Vector2(0.16, 0.8), "floor": 0.875, "from": Vector3(0.5, 0.5, 1.0), "to": Vector3(0.53, 0.55, 1.3)},
+	"crow_roof": {"act": 2, "at": Vector2(0.5, 0.5), "floor": 0.875, "from": Vector3(0.5, 0.3, 1.4), "to": Vector3(0.55, 0.5, 1.0)},
+	"rain_shades": {"act": 2, "at": Vector2(0.6, 0.4), "floor": 0.875, "from": Vector3(0.35, 0.5, 1.12), "to": Vector3(0.6, 0.5, 1.15)},
+	"two_cushions": {"act": 2, "at": Vector2(0.75, 0.3), "floor": 0.875, "from": Vector3(0.35, 0.65, 1.3), "to": Vector3(0.68, 0.5, 1.3)},
+	"reverence": {"act": 2, "at": Vector2(0.75, 0.3), "floor": 0.875, "from": Vector3(0.4, 0.5, 1.0), "to": Vector3(0.52, 0.5, 1.18)},
+	"tell_ze": {"act": 0, "at": Vector2(0.42, 0.45), "floor": 0.875, "from": Vector3(0.55, 0.4, 1.25), "to": Vector3(0.5, 0.5, 1.0)},
+	"rift": {"act": 0, "at": Vector2(0.72, 0.36), "floor": 0.875, "from": Vector3(0.5, 0.5, 1.0), "to": Vector3(0.55, 0.45, 1.22)},
 }
 
 const PEOPLE: Dictionary = {
@@ -50,10 +60,10 @@ const PEOPLE: Dictionary = {
 	"tony": {"name": "Tony \"Chalk\" Russo", "about": "Veterano de salão, jaqueta de couro. Vira seu parceiro no fim.", "look": 12, "outfit": {"hair": "black", "shirt": "8b5a2b", "legs": "2b2b33", "top": "jacket", "hand": "chalk"}, "voice": 0.8},
 	"rex": {"name": "Rex Sterling", "about": "Metade da dupla campeã nacional: uniforme idêntico, sorriso de comercial.", "look": 5, "outfit": {"shirt": "f2f2ee", "legs": "1f3a8a", "top": "jersey_r"}, "voice": 0.95},
 	"mitch": {"name": "Mitch Sterling", "about": "A outra metade da dupla campeã nacional.", "look": 5, "outfit": {"shirt": "f2f2ee", "legs": "1f3a8a", "top": "jersey_m"}, "voice": 0.9},
-	"kenji": {"name": "Kenji \"Fio Curto\"", "about": "Aprendiz apressado, faixa desalinhada, carrega uma lâmina fina.", "look": 9, "voice": 1.3},
-	"aoi": {"name": "Aoi do Corvo", "about": "Duelista silenciosa, capa escura, gira o cabo antes da tacada.", "look": 6, "voice": 1.1},
-	"ryuji": {"name": "Ryuji \"Sem Bainha\"", "about": "Veterano excêntrico, usa óculos escuros na chuva.", "look": 7, "voice": 0.85},
-	"kurosawa": {"name": "Mestre Kurosawa da Mesa", "about": "Mestre do clã, postura imóvel, espada longa no lugar do taco.", "look": 12, "voice": 0.65},
+	"kenji": {"name": "Kenji \"Fio Curto\"", "about": "Aprendiz apressado, faixa desalinhada, carrega uma lâmina fina.", "look": 3, "outfit": {"head": "male-d", "hair": "black", "shirt": "3b6fe2", "legs": "1f3a8a", "hat": "hachimaki", "top": "denim_jacket", "body": "thin_blade"}, "voice": 1.3},
+	"aoi": {"name": "Aoi do Corvo", "about": "Duelista silenciosa, capa escura, gira o cabo antes da tacada.", "look": 8, "outfit": {"hair": "black", "shirt": "2b2b33", "legs": "2b2b33", "top": "crow_cape"}, "voice": 1.1},
+	"ryuji": {"name": "Ryuji \"Sem Bainha\"", "about": "Veterano excêntrico, usa óculos escuros na chuva.", "look": 3, "outfit": {"head": "male-e", "hair": "gray", "shirt": "8a4fe0", "legs": "2b2b33", "face": "round_shades", "top": "haori", "hand": "umbrella"}, "voice": 0.85},
+	"kurosawa": {"name": "Mestre Kurosawa da Mesa", "short": "Kurosawa", "about": "Mestre do clã, postura imóvel, espada longa no lugar do taco.", "look": 3, "outfit": {"hair": "white", "shirt": "2b2b33", "legs": "2b2b33", "hat": "topknot", "top": "kamishimo"}, "voice": 0.65},
 	"malakor": {"name": "Malakor, o Cobrador", "about": "Demônio de chifres curtos e terno rasgado, conta fichas de alma.", "look": 3, "voice": 0.7},
 	"vespera": {"name": "Vespera das Cinzas", "about": "Figura encapuzada com chamas nos ombros, fala calma.", "look": 10, "voice": 0.9},
 	"goroth": {"name": "Goroth, o Bigorna", "about": "Colosso couraçado, ombros largos, ri grave.", "look": 11, "voice": 0.5},
@@ -172,23 +182,74 @@ const ACTS: Array[Dictionary] = [
 		],
 	},
 	{
-		"name": "Neo-Tóquio", "place": "Os Espadachins", "map": "neon", "color": Color("c2307f"), "best_card": CardData.Rarity.LEGENDARY,
+		"name": "Neo-Tóquio", "place": "Os Espadachins", "map": "temple", "color": Color("c2307f"), "best_card": CardData.Rarity.LEGENDARY,
 		"scene": "Pátio de templo sob chuva fina e letreiros neon refletindo no pano escuro; mesas baixas cercadas por lâminas cravadas no chão.",
-		"mood": "Absurdo estilizado, quase paródia séria de anime: todo mundo age como se sinuca de espada fosse normal.",
+		"mood": "Absurdo estilizado, quase paródia séria de anime: todo mundo age como se sinuca de espada fosse normal.", "known": "Neo-Tóquio inteira",
 		"cue": "Katana-taco de aço escovado com guarda simples; giz branco de alta densidade.",
+		"zoom": 0.75, "epics": 2, "legendary": 0.05,
+		"spots": [Vector2(0.251, 0.857), Vector2(0.423, 0.701), Vector2(0.576, 0.562), Vector2(0.734, 0.356), Vector2(0.602, 0.238)],
+		"intro": [
+			["", "O cartão preto só tinha um desenho. O taxista não perguntou nada.", "neon_gate"],
+			["", "Chuva fina, neon, e um portão que não aparece no mapa."],
+			["", "Aqui, sinuca se joga com espada. E ninguém acha isso estranho."],
+		],
+		# O final: de volta ao boteco e a fenda. Para trocar o final, troque só isto
+		"outro": [
+			["", "Um avião, dois ônibus e a mesma esquina de sempre.", "tell_ze"],
+			["ze", "E aí? Perdeu?"],
+			[YOU, "Ganhei. E tem um mestre que te esperou trinta anos."],
+			["ze", "O Kurosawa? Ele... guardou o meu lugar?"],
+			[YOU, "Mandou a espada. Disse que a almofada ainda é sua."],
+			["ze", "Beto, larga esse caixa. Juninho, pega os tacos. Hoje este bar não fecha."],
+			["", "Quando a última luz se apagou, uma bola continuou rolando.", "rift"],
+			["", "Sozinha. Na direção de uma fenda que não estava ali."],
+		],
 		"fights": [
 			{"rivals": ["kenji"], "difficulty": 1, "balls": 4,
-				"before": [["kenji", "Vimos seu campeonato na TV. Você parece digno do primeiro corte."], [YOU, "Beleza."]],
-				"after": [["kenji", "A lâmina não mentiu... próximo."]]},
+				"before": [
+					["kenji", "Vimos seu campeonato na TV. O mestre mandou a caixa. Eu era contra."],
+					[YOU, "Por quê?"],
+					["kenji", "Porque o primeiro corte é sempre meu."],
+				],
+				"after": [
+					["kenji", "A lâmina não mentiu... Sobe. A Aoi já está te olhando faz tempo."],
+				],
+				"lose": [["kenji", "Cortou torto. Arruma o pulso e volta."]]},
 			{"rivals": ["aoi"], "difficulty": 1, "balls": 5,
-				"before": [["aoi", "Poucos atravessam o mar só pra errar aqui."], [YOU, "Vamos ver."]],
-				"after": [["aoi", "Silêncio limpo. Suba."]]},
+				"before": [
+					["", "No telhado, uma dúzia de corvos. Nenhum faz barulho.", "crow_roof"],
+					["aoi", "Poucos atravessam o mar só pra errar aqui."],
+					[YOU, "Vamos ver."],
+				],
+				"after": [
+					["aoi", "Silêncio limpo. O mestre espera alguém do Brasil há trinta anos."],
+					[YOU, "Espera quem?"],
+					["aoi", "Pergunte a ele."],
+				],
+				"lose": [["aoi", "Barulho demais. De novo."]]},
 			{"rivals": ["ryuji"], "difficulty": 1, "balls": 5,
-				"before": [["ryuji", "O torneio inteiro gritou seu nome. Mostre se aguenta o peso."], [YOU, "Pode mandar."]],
-				"after": [["ryuji", "Não sobrou nem o reflexo."]]},
-			{"rivals": ["kurosawa"], "difficulty": 2, "balls": 7, "power": "samurai_cut",
-				"before": [["kurosawa", "Você venceu o aço. Agora veja onde o chão se abre."], [YOU, "Estou pronto."]],
-				"after": [["kurosawa", "A fenda se abriu... e o cheiro de enxofre subiu."]]},
+				"before": [
+					["ryuji", "O torneio inteiro gritou seu nome. Mostre se aguenta o peso.", "rain_shades"],
+					[YOU, "Óculos escuros? De noite? Na chuva?"],
+					["ryuji", "O neon me dá dor de cabeça. Joga."],
+				],
+				"after": [
+					["ryuji", "Não sobrou nem o reflexo. Pode entrar. E tira o sapato."],
+				],
+				"lose": [["ryuji", "Nem precisei tirar os óculos."]]},
+			{"rivals": ["kurosawa"], "difficulty": 1, "balls": 7, "power": "samurai_cut",
+				"before": [
+					["", "Uma mesa e duas almofadas. Uma delas está vazia há trinta anos.", "two_cushions"],
+					["kurosawa", "Esperei um brasileiro numa final. Ele nunca apareceu."],
+					[YOU, "Seu Zé."],
+					["kurosawa", "Então foi ele quem mandou você. Sente. Vamos terminar aquela partida."],
+				],
+				"after": [
+					["kurosawa", "Trinta anos de espera, e perco para um taco torto. Valeu cada dia.", "reverence"],
+					["kurosawa", "Leve minha espada para ele. Diga que a almofada ainda é dele."],
+					["kurosawa", "E cuidado com o chão. Quando o aço se cala, alguém lá embaixo escuta."],
+				],
+				"lose": [["kurosawa", "Você joga com pressa. Eu tenho trinta anos de paciência."]]},
 		],
 	},
 	{
@@ -310,15 +371,21 @@ static func owner_of(id: String) -> int:
 	return -1
 
 
-## As cartas que saem no confronto `index`, uma de cada: até a raridade do ato (`best_card`).
+## As cartas que saem no confronto `index`: uma de cada, até a raridade do ato (`best_card`), e mais
+## cópias das épicas nos atos que pedem (`epics`).
 static func deck(index: int, level: int) -> Array[String]:
 	var best: int = act_of(index)["best_card"]
-	return CardLibrary.unlocked_ids(level).filter(func(id: String) -> bool: return CardLibrary.get_card(id).rarity <= best)
+	var out: Array[String] = CardLibrary.unlocked_ids(level).filter(func(id: String) -> bool: return CardLibrary.get_card(id).rarity <= best)
+	var epics: Array[String] = out.filter(func(id: String) -> bool: return CardLibrary.get_card(id).rarity == CardData.Rarity.EPIC)
+	for i: int in int(act_of(index).get("epics", 1)) - 1:
+		out.append_array(epics)
+	return out
 
 
 ## O ritmo do confronto: a sorte de vir uma lendária só existe nos atos que têm lendárias.
 static func pace(index: int) -> Dictionary:
 	var out: Dictionary = CardPace.STORY.duplicate()
+	out["legendary"] = act_of(index).get("legendary", out["legendary"])
 	if int(act_of(index)["best_card"]) < CardData.Rarity.LEGENDARY:
 		out["legendary"] = 0.0
 	return out
@@ -336,7 +403,9 @@ static func hand_for(index: int, kept: Array[String], level: int) -> Array[Strin
 	var pool: Array[String] = deck(index, level).filter(func(id: String) -> bool: return not id in kept)
 	pool.shuffle()
 	while out.size() < START_HAND and not pool.is_empty():
-		out.append(pool.pop_back())
+		var id: String = pool.pop_back()
+		if not id in out:
+			out.append(id)
 	return out
 
 
@@ -361,9 +430,9 @@ static func title_of(index: int) -> String:
 	return " e ".join(names)
 
 
-## O nome sem o apelido nem o título, para caber no placar.
+## O nome sem o apelido nem o título, para caber no placar ("short" quando o corte não basta).
 static func short_name(id: String) -> String:
-	return String(PEOPLE[id]["name"]).get_slice(" \"", 0).get_slice(",", 0)
+	return String(PEOPLE[id].get("short", PEOPLE[id]["name"])).get_slice(" \"", 0).get_slice(",", 0)
 
 
 ## Jogadores da partida na ordem de jogar, com o visual de cada um em `looks`.

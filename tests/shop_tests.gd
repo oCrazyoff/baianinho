@@ -76,11 +76,11 @@ static func rival_cues() -> String:
 
 
 static func rival_tables() -> String:
-	for i: int in Story.playable():
+	for i: int in Story.first_of(3): # o Ato 3 já tem as mesas, mesmo fechado
 		var table: Dictionary = ShopCatalog.find(Story.table_of(i))
 		if table.is_empty() or not table["owner"] in Story.fight(i)["rivals"]:
 			return "o confronto %d não é na mesa do adversário: %s" % [i, Story.table_of(i)]
-	return "" if Story.table_of(Story.playable() - 1) == "table_rex" else "a final não é na Mesa dos Campeões"
+	return "" if Story.table_of(Story.first_of(2) - 1) == "table_rex" else "a final não é na Mesa dos Campeões"
 
 
 static func online() -> String:

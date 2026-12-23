@@ -107,7 +107,7 @@ func _go() -> void:
 	_expect(_profile.story_step == 0, "perder andou no mapa")
 	for i: int in Story.playable():
 		_map.call("_pick", i)
-		await _fight(0, ["beto", "cleide", "juninho", "ze", "kyle", "brenda", "tony", "sterling"][i])
+		await _fight(0, ["beto", "cleide", "juninho", "ze", "kyle", "brenda", "tony", "sterling", "kenji", "aoi", "ryuji", "kurosawa"][i])
 		_expect(_profile.story_step == i + 1, "vencer o confronto %d não andou" % i)
 		_expect(_map.visible, "não voltou para o mapa")
 		await _wait(0.6)
@@ -125,6 +125,11 @@ func _go() -> void:
 		if i + 1 < Story.playable():
 			await _talk("chegada_%d" % (int(Story.locate(i + 1)["act"]) + 1))
 			await _save("mapa_ato_%d" % (int(Story.locate(i + 1)["act"]) + 1))
+		elif Story.act_of(i).has("outro"):
+			await _wait(0.3)
+			_expect(_profile.story_outros == int(Story.locate(i)["act"]) + 1, "o fecho do ato não foi contado")
+			await _talk("fecho")
+			await _wait(0.8)
 	await _save("em_breve")
 	_main.call("_back_to_menu")
 	_expect(_table_skin() == "table_kyle", "no menu não voltou a sua mesa")

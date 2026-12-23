@@ -24,4 +24,12 @@ const SKINS: Dictionary = {
 		"wood": [Color(0.32, 0.12, 0.07), Color(0.19, 0.06, 0.035)], "dark": [Color(0.11, 0.07, 0.06), Color(0.06, 0.04, 0.035)], "trim": Color(0.9, 0.65, 0.25)},
 	"table_rex": {"felt": Color(0.035, 0.08, 0.3), "pattern": 8, "ink": Color(1.0, 0.78, 0.25), "amount": 0.5,
 		"wood": [Color(0.75, 0.75, 0.78), Color(0.63, 0.64, 0.7)], "dark": [Color(0.05, 0.09, 0.3), Color(0.03, 0.05, 0.2)], "trim": Color(1.0, 0.76, 0.25)},
+	"table_kenji": {"felt": Color(0.17, 0.19, 0.06), "pattern": 9, "ink": Color(0.03, 0.05, 0.03), "amount": 0.7,
+		"wood": [Color(0.78, 0.64, 0.36), Color(0.6, 0.45, 0.22)], "dark": [Color(0.42, 0.05, 0.06), Color(0.27, 0.03, 0.04)], "trim": Color(0.9, 0.2, 0.2)},
+	"table_aoi": {"felt": Color(0.085, 0.1, 0.15), "pattern": 10, "ink": Color(0.5, 0.4, 0.85), "amount": 0.4,
+		"wood": [Color(0.36, 0.33, 0.46), Color(0.25, 0.22, 0.34)], "dark": [Color(0.1, 0.085, 0.14), Color(0.05, 0.045, 0.08)], "trim": Color(0.78, 0.76, 0.9)},
+	"table_ryuji": {"felt": Color(0.085, 0.045, 0.23), "pattern": 11, "ink": Color(0.85, 0.8, 1.0), "amount": 0.3,
+		"wood": [Color(0.42, 0.24, 0.72), Color(0.29, 0.15, 0.54)], "dark": [Color(0.09, 0.08, 0.12), Color(0.05, 0.045, 0.07)], "trim": Color(1.0, 0.78, 0.3)},
+	"table_kurosawa": {"felt": Color(0.13, 0.135, 0.15), "pattern": 12, "ink": Color(0.95, 0.88, 0.7), "amount": 0.42,
+		"wood": [Color(0.38, 0.05, 0.05), Color(0.22, 0.025, 0.03)], "dark": [Color(0.06, 0.06, 0.07), Color(0.03, 0.03, 0.035)], "trim": Color(0.95, 0.74, 0.3)},
 }

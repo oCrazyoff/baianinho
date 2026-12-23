@@ -101,6 +101,7 @@ var _power_meter: PowerMeter
 var _side_charges: Array[ProgressBar] = []
 var steal_picker: StealPicker
 var golden_vote: GoldenVote
+var update_notice: UpdateNotice
 ## Colocar a branca depois da falta.
 var placer: CuePlacer
 var _power_bar: PowerBar
@@ -218,6 +219,8 @@ func _ready() -> void:
 	_root.add_child(_pause)
 	_settings = _build_settings()
 	_root.add_child(_settings)
+	update_notice = UpdateNotice.new()
+	_root.add_child(update_notice)
 	_toast = UiKit.label("", 22)
 	_toast.set_anchors_preset(Control.PRESET_CENTER_TOP)
 	_toast.grow_horizontal = Control.GROW_DIRECTION_BOTH
@@ -314,6 +317,11 @@ func toast(text: String) -> void:
 	_toast.modulate.a = 1.0
 	_toast_tween.tween_interval(1.6)
 	_toast_tween.tween_property(_toast, "modulate:a", 0.0, 0.5)
+
+## A pessoa está no menu ou na sala, e não no meio da Jornada, da história ou de uma partida?
+func on_menu() -> bool:
+	return _lobby.visible
+
 
 ## Pergunta com dois botões. `yes` só roda se a pessoa confirmar.
 func confirm(question: String, yes_text: String, yes: Callable, no_text: String = "Continuar jogando") -> void:
@@ -1422,6 +1430,8 @@ func _unhandled_input(event: InputEvent) -> void:
 		_settings.visible = false
 	elif dialogue.visible:
 		dialogue.skip_all()
+	elif update_notice.visible:
+		update_notice.later()
 	elif _asking != null:
 		return
 	elif _picker.visible:

@@ -58,6 +58,15 @@ func join_room(p_code: String) -> void:
 	_begin(p_code)
 
 
+## Volta para uma sala em que eu já estava, com a mesma senha: o servidor devolve o lugar.
+func resume(p_code: String, p_token: String) -> void:
+	_begin(p_code, p_token)
+
+
+func token() -> String:
+	return _token
+
+
 func is_active() -> bool:
 	return _active
 
@@ -139,10 +148,10 @@ func _reset() -> void:
 	code = ""
 
 
-func _begin(p_code: String) -> void:
+func _begin(p_code: String, p_token: String = "") -> void:
 	leave()
 	code = p_code
-	_token = Crypto.new().generate_random_bytes(16).hex_encode()
+	_token = p_token if p_token != "" else Crypto.new().generate_random_bytes(16).hex_encode()
 	_active = true
 	back_at = 0
 	_retry_step = RETRY_FIRST

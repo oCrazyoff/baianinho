@@ -126,6 +126,7 @@ for (const [, name] of engine.matchAll(/getExtension\("(\w+)"\)/g)) if (!extensi
 writeFileSync(join(dir, 'shaders.json'), JSON.stringify({ lines: [...lineIds.keys()], sources, programs, extensions }));
 copyFileSync(join(here, 'warmup.js'), join(dir, 'warmup.js'));
 copyFileSync(join(here, 'keepalive.js'), join(dir, 'keepalive.js'));
+copyFileSync(join(here, 'update.js'), join(dir, 'update.js'));
 
 let html = readFileSync(join(dir, 'index.html'), 'utf8');
 const swap = (from, to) => {
@@ -150,10 +151,19 @@ if (!html.includes('warmup.js')) {
 	swap('</head>', `	<style>\n${readFileSync(join(here, 'loading.css'), 'utf8')}\t\t</style>\n\t</head>`);
 	swap('src="index.png"', 'src="logo.png"');
 	swap('<progress id="status-progress"></progress>', '<progress id="status-progress"></progress>\n\t\t\t<div id="status-text">Carregando...</div>');
-	swap('<script src="index.js"></script>', '<script src="keepalive.js"></script>\n\t\t<script src="index.js"></script>\n\t\t<script src="warmup.js"></script>');
+	swap('<script src="index.js"></script>', '<script src="keepalive.js"></script>\n\t\t<script src="update.js"></script>\n\t\t<script src="index.js"></script>\n\t\t<script src="warmup.js"></script>');
 	swap('engine.startGame({', 'warmUpShaders(GODOT_CONFIG, statusProgress).then(() => engine.startGame({');
 	swap('\t\t}).then(() => {\n\t\t\tsetStatusMode(\'hidden\');', '\t\t})).then(() => {\n\t\t\tsetStatusMode(\'hidden\');');
 	writeFileSync(join(dir, 'index.html'), html);
 }
+// Versão publicada, para o aviso de atualização (net/update_check.gd). "files" é o que o navegador
+// confere antes de recarregar; as músicas quase não mudam e ficam de fora.
+const read = (file, pattern) => pattern.exec(readFileSync(join(here, '../..', file), 'utf8'))?.[1] ?? fail(`não achei a versão em ${file}`);
+writeFileSync(join(dir, 'version.json'), JSON.stringify({
+	version: read('project.godot', /^config\/version="([\d.]+)"/m),
+	protocol: Number(read('net/net_protocol.gd', /const VERSION: int = (\d+)/)),
+	apk: '',
+	files: readdirSync(dir).filter((f) => f !== 'version.json' && statSync(join(dir, f)).isFile()),
+}));
 console.log(`warmup: ${programs.length} shaders em ${((Date.now() - start) / 1000).toFixed(0)} s`);
 process.exit(0);

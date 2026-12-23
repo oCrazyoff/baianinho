@@ -205,9 +205,13 @@ jobs:
           if ls baixado/android/*.apk > /dev/null 2>&1; then
             cp baixado/android/*.apk dist/
             cp baixado/android/*.apk baixado/site/TacoTorto.apk
-            apk=TacoTorto.apk
+            apk=https://ocrazyoff.github.io/baianinho/TacoTorto.apk # o mesmo de NetConfig.APP_DOWNLOAD
           fi
-          tools/app_version.sh json "$apk" | tee baixado/site/version.json
+          # O build.mjs já deixa o version.json no site; aqui só entra o endereço do app
+          file=baixado/site/version.json
+          [ -f "$file" ] || tools/app_version.sh json > "$file"
+          jq --arg apk "$apk" '.apk = $apk' "$file" > version.tmp && mv version.tmp "$file"
+          head -c 300 "$file"
 
       - name: Guardar versão Web para o Pages
         uses: actions/upload-pages-artifact@v3

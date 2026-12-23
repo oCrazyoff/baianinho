@@ -8,6 +8,11 @@ O projeto segue [versionamento semântico](https://semver.org/lang/pt-BR/) e fic
 
 ## [Não lançado]
 
+### Mudado
+- **Cartas lendárias com formato próprio:** coroa com joia em cima, pontas dos lados e embaixo, borda que troca de cor, raios girando atrás e um reflexo que passa pela carta. Vale na mão, na escolha, na carta jogada e na coleção.
+- **Mão cheia agora rende giz:** encaçapar bola sua com 5 cartas na mão dá 1 de giz por carta que não coube, com aviso na tela. Antes não vinha nada. Vale para todos, inclusive os bots.
+- **Mesa Torta mais justa:** a mesa volta ao plano, na sua frente, assim que a primeira bola cai, e a carta acaba ali (ou depois de 2 tacadas). A branca quase não escorrega mais para as caçapas, e a 8 que cair na hora errada só volta para a mesa: ninguém perde por ela nem abre votação.
+
 ### Corrigido
 - **Aviso de versão nova no navegador:** ele não aparecia, porque o jogo falhava ao ler a versão publicada no site.
 

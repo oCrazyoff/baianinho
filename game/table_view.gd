@@ -70,6 +70,7 @@ var _specials: Dictionary = {} # id -> tipo, como em MatchState.specials
 var _halos: Dictionary = {} # id -> MeshInstance3D (anel no pano)
 var _hole: MeshInstance3D
 var _tilt: MeshInstance3D
+var _level_tween: Tween # a mesa voltando ao plano
 var _ice_tween: Tween
 var _ice: float = 0.0
 
@@ -690,6 +691,10 @@ func show_shot_params(params: ShotParams) -> void:
 	_hole.visible = params.hole.is_finite()
 	if _hole.visible:
 		_hole.position = Vector3(params.hole.x, 0.0014, params.hole.y)
+	if _level_tween:
+		_level_tween.kill()
+		_level_tween = null
+	_quad_material(_tilt).set_shader_parameter("shown", 1.0)
 	_tilt.visible = params.tilt != Vector2.ZERO
 	if _tilt.visible:
 		_quad_material(_tilt).set_shader_parameter("direction", params.tilt.normalized())
@@ -705,6 +710,22 @@ func show_shot_params(params: ShotParams) -> void:
 			_felt_mat.set_shader_parameter("ice", v)
 			_cushion_mat.set_shader_parameter("ice", v * 0.7), _ice, ice, 0.6)
 		_ice = ice
+
+
+## A primeira bola caiu com a Mesa Torta: setas e sombra somem piscando e a mesa fica reta.
+## Devolve true só na hora em que começa.
+func level_out(params: ShotParams) -> bool:
+	if params.tilt != Vector2.ZERO or not _tilt.visible or _level_tween != null:
+		return false
+	var mat: ShaderMaterial = _quad_material(_tilt)
+	_level_tween = create_tween()
+	for step: Vector3 in [Vector3(1.0, 0.25, 0.15), Vector3(0.25, 1.0, 0.15), Vector3(1.0, 0.0, 0.5)]: # de, até, segundos
+		_level_tween.tween_method(func(v: float) -> void: mat.set_shader_parameter("shown", v), step.x, step.y, step.z)
+	_level_tween.tween_callback(func() -> void:
+		_tilt.visible = false
+		for m: ShaderMaterial in [_felt_mat, _cushion_mat]:
+			m.set_shader_parameter("cracks", 1.0))
+	return true
 
 
 ## Taco invertido: o cabo fica na frente.

@@ -320,7 +320,7 @@ static func _check_pockets(b: SimBall, events: Array[Dictionary], params: ShotPa
 		b.pocketed = true
 		b.stop()
 		b.pos = params.hole
-		events.append({"type": "pocket", "ball": b.id, "pocket": SimTable.pockets().size()})
+		_drop(b, SimTable.pockets().size(), events, params)
 		return
 	# Caçapa aumentada (carta, poder, amuleto) é só para as coloridas: a branca cai no tamanho
 	# normal. Bola parada nem chega aqui, então ninguém é engolido sem ter sido tocado.
@@ -344,4 +344,11 @@ static func _check_pockets(b: SimBall, events: Array[Dictionary], params: ShotPa
 		b.pocketed = true
 		b.stop()
 		b.pos = pockets[best]
-		events.append({"type": "pocket", "ball": b.id, "pocket": best})
+		_drop(b, best, events, params)
+
+
+static func _drop(b: SimBall, pocket: int, events: Array[Dictionary], params: ShotParams) -> void:
+	events.append({"type": "pocket", "ball": b.id, "pocket": pocket})
+	if b.id < C.EXTRA_CUE:
+		for hook: Callable in params.on_pocket:
+			hook.call(b)

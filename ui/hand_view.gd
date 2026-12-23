@@ -243,7 +243,7 @@ func _layout() -> void:
 	_handle.icon = GameIcon.texture("down" if _open else "up")
 	_handle.reset_size()
 	_handle.position = Vector2(size.x * 0.5 + (half + SIDE_GAP if _open else -_handle.size.x * 0.5), size.y - _handle.size.y - 12.0)
-	_hint_label.text = "Mão cheia: use uma carta para poder ganhar outra" if _views.size() >= CardSystem.MAX_HAND else "Encaçape uma bola sua, sem falta, e ganhe 1 carta"
+	_hint_label.text = "Mão cheia: encaçape uma bola sua, sem falta, e ganhe giz" if _views.size() >= CardSystem.MAX_HAND else "Encaçape uma bola sua, sem falta, e ganhe 1 carta"
 
 
 ## Carta embaixo do ponto (coordenadas desta tela), ou -1. Usa o lugar de repouso das
@@ -412,9 +412,9 @@ func set_effects(list: Array[Dictionary]) -> void:
 
 
 ## Anúncio grande de cartas, com um título ("Fulano usou", "Você ganhou").
-## Pode chamar de novo antes de acabar.
-func announce(headline: String, card_ids: Array[String]) -> void:
-	if card_ids.is_empty():
+## `chalk` é o giz ganho no lugar das cartas que não couberam. Pode chamar de novo antes de acabar.
+func announce(headline: String, card_ids: Array[String], chalk: int = 0) -> void:
+	if card_ids.is_empty() and chalk <= 0:
 		return
 	clear_banner()
 	_banner = Control.new()
@@ -441,6 +441,18 @@ func announce(headline: String, card_ids: Array[String]) -> void:
 		v.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		v.focus_mode = Control.FOCUS_NONE
 		row.add_child(v)
+	if chalk > 0:
+		var gift := UiKit.panel(UiKit.PANEL_DARK, 14, 12)
+		gift.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		gift.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		var stack := VBoxContainer.new()
+		stack.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		gift.add_child(stack)
+		var cube := ChalkIcon.new(84.0, "+%d" % chalk)
+		cube.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+		stack.add_child(cube)
+		stack.add_child(UiKit.label("Mão cheia: giz no lugar da carta", 18))
+		row.add_child(gift)
 	box.reset_size()
 	box.position = -box.size * 0.5 + Vector2(0, -12) # entre as mensagens do topo e a mão
 	_banner.scale = Vector2.ONE * 0.4
@@ -448,7 +460,7 @@ func announce(headline: String, card_ids: Array[String]) -> void:
 	_banner_tween = create_tween()
 	_banner_tween.tween_property(_banner, "scale", Vector2.ONE, 0.28).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_BACK)
 	_banner_tween.parallel().tween_property(_banner, "modulate:a", 1.0, 0.15)
-	_banner_tween.tween_interval(1.5 + 0.5 * (card_ids.size() - 1))
+	_banner_tween.tween_interval(1.5 + 0.5 * maxi(card_ids.size() - 1, 0))
 	_banner_tween.tween_property(_banner, "modulate:a", 0.0, 0.3)
 	_banner_tween.tween_callback(func() -> void:
 		clear_banner()

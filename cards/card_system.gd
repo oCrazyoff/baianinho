@@ -5,7 +5,8 @@ extends RefCounted
 ##
 ## Como funciona:
 ##  - Cada jogador tem um baralho, uma mão e giz (a "energia" das cartas).
-##  - Começo da vez: giz (e cartas) conforme `state.pace` (CardPace). Encaçapou bola sua: +1 carta por bola.
+##  - Começo da vez: giz (e cartas) conforme `state.pace` (CardPace). Encaçapou bola sua: +1 carta por bola
+##    (com a mão cheia, giz no lugar de cada carta que não coube).
 ##  - Na sua vez, dá para jogar quantas cartas o giz deixar, antes da tacada.
 ##  - Cartas que atrapalham só valem enquanto alguém do outro time joga, com o giz que você
 ##    guardou: pegam a tacada que ele está preparando ou, com as bolas rolando, a próxima.
@@ -14,6 +15,7 @@ extends RefCounted
 
 const MAX_HAND: int = 5
 const MAX_CHALK: int = 5
+const CHALK_FOR_CARD: int = 1 ## giz por carta ganha na tacada que não coube na mão
 
 
 # --- preparação ------------------------------------------------------------------
@@ -474,6 +476,14 @@ static func can_rewind(state: MatchState) -> bool:
 	return false
 
 
+## Um efeito desta tacada impede de perder pela 8? (Mesa Torta)
+static func saves_eight(state: MatchState) -> bool:
+	for m: Dictionary in active_for(state, state.turn_index):
+		if _effect(m).saves_eight():
+			return true
+	return false
+
+
 static func aim_flags(state: MatchState, player: int) -> Dictionary:
 	var out: Dictionary = {}
 	if enabled(state) and int(state.card_slots[player]["perks"].get("guide", 0)) > 0:
@@ -512,7 +522,13 @@ static func after_shot(state: MatchState, shooter: int, result: Dictionary) -> v
 	if result.get("frozen", false):
 		add_modifier(state, "ice_table", -1, 2)
 	if not result["foul"]:
-		result["cards_drawn"] = draw(state, shooter, int(result.get("own_pocketed", 0)) + int(result.get("gold", 0)))
+		var won: int = int(result.get("own_pocketed", 0)) + int(result.get("gold", 0))
+		var drawn: int = draw(state, shooter, won)
+		result["cards_drawn"] = drawn
+		if drawn < won and hand(state, shooter).size() >= MAX_HAND:
+			var before: int = chalk(state, shooter)
+			add_chalk(state, shooter, (won - drawn) * CHALK_FOR_CARD)
+			result["chalk_gained"] = chalk(state, shooter) - before
 	if has_power(state) and not result.get("rewind", false):
 		_charge_after(state, shooter, result)
 	if not result["continue_turn"]:

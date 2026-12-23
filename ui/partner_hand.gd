@@ -78,6 +78,11 @@ func _mini(i: int) -> Control:
 	var sb := UiKit.flat(CardView.type_color(card), 8)
 	sb.set_content_margin_all(3)
 	p.add_theme_stylebox_override("panel", sb)
+	if CardLibrary.is_legendary(card.id):
+		var empty := StyleBoxEmpty.new()
+		empty.set_content_margin_all(3)
+		p.add_theme_stylebox_override("panel", empty)
+		p.add_child(LegendaryFrame.new(CardView.type_color(card), true, 3.0))
 	p.add_child(CardView.art_view(card.id, CARD - 6.0))
 	p.mouse_filter = Control.MOUSE_FILTER_STOP
 	p.mouse_entered.connect(_pick.bind(i))

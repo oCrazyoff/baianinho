@@ -1912,9 +1912,9 @@ func set_effects(list: Array[Dictionary]) -> void:
 	_hand.set_effects(list)
 
 
-func announce_cards(headline: String, ids: Array[String]) -> void:
-	if not ids.is_empty():
-		_announce(_hand.announce.bind(headline, ids))
+func announce_cards(headline: String, ids: Array[String], chalk: int = 0) -> void:
+	if not ids.is_empty() or chalk > 0:
+		_announce(_hand.announce.bind(headline, ids, chalk))
 
 
 ## A sua mão, como está na tela (as regras podem já ter mudado).

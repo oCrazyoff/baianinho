@@ -1,5 +1,5 @@
 extends SceneTree
-## A conversa da história com cada adversário do Ato 1, como aparece no jogo (retrato 3D
+## A conversa da história com cada adversário (padrão: Ato 1; ou os ids depois de --), como aparece no jogo (retrato 3D
 ## em cima da caixa de fala). Sem --headless. Prints em user://story_dialogue_<id>.png
 
 func _initialize() -> void:
@@ -14,13 +14,16 @@ func _go() -> void:
 	var layer := CanvasLayer.new()
 	layer.layer = 50
 	root.add_child(layer)
-	for id: String in ["beto", "cleide", "juninho", "ze"]:
+	var who: Array = Array(OS.get_cmdline_user_args()).filter(func(a: String) -> bool: return not a.begins_with("--"))
+	var ids: Array = who if not who.is_empty() else ["beto", "cleide", "juninho", "ze"]
+	for id: String in ids:
 		var box := DialogueBox.new()
 		layer.add_child(box)
 		var line: String = ""
-		for f: Dictionary in Story.ACTS[0]["fights"]:
-			if id in f["rivals"]:
-				line = f["before"][0][1]
+		for act: Dictionary in Story.ACTS:
+			for f: Dictionary in act["fights"]:
+				if id in f["rivals"] and line == "":
+					line = f["before"][0][1] if f["before"][0][0] == id else f["before"][0][1]
 		box.open([[id, line]], id, main.get("profile"))
 		box.call("_advance") # fala inteira de uma vez
 		await create_timer(1.0).timeout
@@ -29,8 +32,13 @@ func _go() -> void:
 		box.queue_free()
 	# Na mesa: vista larga e o adversário tacando (prints story_mesa_<id> e story_tacada_<id>)
 	main.get("_hud").set("visible", false)
-	for index: int in 4:
+	var total: int = 0
+	for act: Dictionary in Story.ACTS:
+		total += (act["fights"] as Array).size()
+	for index: int in total:
 		var id: String = Story.fight(index)["rivals"][0]
+		if not id in ids:
+			continue
 		main.set("_story_fight", index)
 		main.call("_start_story_match")
 		await create_timer(3.0).timeout

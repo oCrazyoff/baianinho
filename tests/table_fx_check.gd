@@ -1,7 +1,7 @@
 extends SceneTree
 ## Ferramenta de desenvolvimento: os efeitos que mudam a mesa (torta, gelo, buraco, caçapas),
 ## sozinhos e juntos, de cima e na mira. Salva user://fx_*.png.
-##   Godot --path . --fixed-fps 20 --script res://tests/table_fx_check.gd [-- --map=boteco]
+##   Godot --path . --fixed-fps 20 --script res://tests/table_fx_check.gd [-- --map=boteco] [--mesa=juninho]
 
 const COMBOS: Dictionary = {
 	"torta": ["tilted_table"],
@@ -35,13 +35,17 @@ func _go() -> void:
 	PlayerProfile.persist = false
 	RunState.persist = false
 	var map: String = "neon"
+	var table: String = ""
 	for a: String in OS.get_cmdline_user_args():
 		if a.begins_with("--map="):
 			map = a.trim_prefix("--map=")
+		elif a.begins_with("--mesa="): # mesa da loja
+			table = "table_" + a.trim_prefix("--mesa=")
 	_main = (load("res://game/main.tscn") as PackedScene).instantiate()
 	root.add_child(_main)
 	await _wait(0.5)
 	_main.get("profile").set("map", map)
+	_main.get("profile").set("outfit", {"table": table} if table != "" else {})
 	_main.call("_start_match", "vs_bot", 1)
 	_state = _main.get("state")
 	_state.is_break = false
@@ -61,10 +65,10 @@ func _go() -> void:
 				_state.modifiers[-1]["data"] = {"pocket": 1, "chosen": true}
 		_main.call("_refresh_cards")
 		await _wait(1.5)
-		await _shot("%s_%s" % [map, combo])
+		await _shot("%s_%s" % [map + table.trim_prefix("table"), combo])
 		_main.call("_toggle_view")
 		await _wait(1.2)
-		await _shot("%s_%s_cima" % [map, combo])
+		await _shot("%s_%s_cima" % [map + table.trim_prefix("table"), combo])
 		_main.call("_toggle_view")
 		await _wait(1.0)
 	quit()

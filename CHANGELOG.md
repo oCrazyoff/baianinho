@@ -9,10 +9,19 @@ O projeto segue [versionamento semântico](https://semver.org/lang/pt-BR/) e fic
 ## [Não lançado]
 
 ### Adicionado
+- **Loja.** Vencer um adversário na história libera os itens dele, comprados com as moedas do jogo: 9 tacos (um de cada adversário), 8 mesas e as roupas e acessórios característicos. Tudo é só enfeite. Dá para ver o item girando em 3D antes de comprar, o jogo pergunta antes de gastar, e o que ainda não abriu mostra o cadeado e quem vencer.
+- **Cada adversário joga com o próprio taco**, o mesmo que depois aparece na loja. O seu taco aparece para todo mundo no online.
+- **Taco e mesa no Personalizar**, com o que você já comprou. A mesa comprada vale nas suas partidas; no online, vale a de quem criou a sala.
 - **Modo história, Ato 2: Liga EUA.** Depois do Seu Zé, você viaja para a arena e enfrenta Kyle Vance, Brenda Cole e Tony "Chalk" Russo. O Tony vira seu parceiro na final em dupla contra os Irmãos Sterling, que vale o poder **Assalto**. O "Em breve" agora é o Ato 3.
 - **Cenário novo, a Arena da Liga EUA:** arquibancada com torcida, telões, grades, câmeras de TV, bandeiras e a treliça de holofotes em cima da mesa. Por enquanto só na história.
+- **Adversários do Ato 2 com cara própria:** Kyle Vance (fone no pescoço, óculos escuros e celular), Brenda Cole (óculos e caderno), Tony "Chalk" Russo (jaqueta de couro e giz) e os irmãos Rex e Mitch Sterling, de uniforme igual: o Rex tem R no peito, 1 nas costas e a braçadeira de capitão; o Mitch, M e 2.
+- Peças novas na personalização: celular, caderno, giz, fone no pescoço, jaqueta de couro e os dois uniformes.
+
+### Corrigido
+- A cor da camisa não pinta mais a pele das mãos e dos braços quando o tom da pele parece o da roupa, nem quando o personagem usa a cabeça de outro modelo.
 
 ### Mudado
+- As peças que são a marca de um adversário (caneta na orelha, avental, óculos no cordão, copo de guaraná, boné virado, pano no ombro e regata) agora se compram na loja. Quem já estava usando uma delas fica com ela.
 - **Os poderes agora se ganham na história.** Todo mundo começa com a Mão de Mestre; cada chefe vencido libera o poder dele (Seu Zé, o Redemoinho). Os bloqueados aparecem com cadeado e dizem quem vencer. No online também: cada um usa os que já ganhou. Quem já venceu o Seu Zé continua com o Redemoinho.
 - **Mão de Mestre** mostra a tacada inteira: o caminho da branca com as tabelas, o das bolas em que ela bate e o das que caem, até tudo parar. São fitas contínuas, dourada para a branca e da cor de cada bola, com um anel onde cada uma para. A carta Mira Longa continua com o tracejado curto, até logo depois da primeira batida.
 - **Imposto do Giz, Mão Leve e Volta dos Mortos** agora são jogadas na sua vez, e não na do adversário. Na vez dele ficam só as cartas que atrapalham a tacada dele. O Escudo de Giz e o Espelho continuam valendo contra elas.

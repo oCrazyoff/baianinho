@@ -1,7 +1,7 @@
 extends SceneTree
 ## Ferramenta de desenvolvimento: a loja de verdade, tocando nos botões, e os tacos e mesas na
 ## partida. Salva user://shop_*.png. Sem --headless.
-##   Godot --path . --script res://tests/shop_check.gd [-- --only=loja|tacos|mesas] [--map=boteco] [--mesa=ze,rex]
+##   Godot --path . --script res://tests/shop_check.gd [-- --only=loja|tacos|mesas] [--map=boteco] [--mesa=ze,rex] [--passo=8]
 
 var _main: Node
 var _hud: Hud
@@ -61,7 +61,7 @@ func _go() -> void:
 
 func _shop() -> void:
 	var shop: ShopScreen = _hud.shop
-	_profile.story_step = 3
+	_profile.story_step = int(_arg("passo", "3")) # confrontos já vencidos
 	_profile.coins = 430
 	_hud.refresh_profile()
 	await _save("lobby")
@@ -69,6 +69,11 @@ func _shop() -> void:
 		_hud.open_shop(i)
 		await _photos()
 		await _save("aba_%d" % i)
+		var bar: ScrollContainer = shop.get("_scroll")
+		bar.scroll_vertical = 9999
+		await process_frame
+		if bar.scroll_vertical > 0:
+			await _save("aba_%d_fim" % i)
 	shop.call("_select", ShopCatalog.find("table_ze"))
 	await _wait(0.3)
 	await _save("trancado")

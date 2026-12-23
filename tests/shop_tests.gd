@@ -21,6 +21,14 @@ static func catalog() -> String:
 		for who: String in Story.fight(i)["rivals"]:
 			if not ShopCatalog.on_display().any(func(it: Dictionary) -> bool: return it["owner"] == who):
 				return "%s não tem nada na loja" % who
+	# Vencer cada confronto abre exatamente os itens de quem estava nele
+	var p := PlayerProfile.new()
+	for i: int in Story.playable():
+		var had: Array[String] = p.new_items()
+		p.win_story(i)
+		for it: Dictionary in ShopCatalog.on_display():
+			if (it["id"] in p.new_items() and not it["id"] in had) != (it["owner"] in Story.fight(i)["rivals"]):
+				return "%s abriu na hora errada (confronto %d)" % [it["id"], i]
 	for it: Dictionary in ShopCatalog.on_display():
 		if ShopCatalog.fight_of(it["owner"]) >= Story.playable():
 			return "%s é de um ato fechado" % it["id"]

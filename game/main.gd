@@ -797,12 +797,13 @@ func _start_match(mode: String, difficulty: int) -> void:
 	state = MatchState.create(players)
 	state.one_screen = _mode == "local_2p"
 	if profile.cards_on:
-		# Partida rápida: todo mundo joga com uma cópia de cada carta liberada
+		# Partida rápida: todo mundo joga com uma cópia de cada carta liberada, e os bots com
+		# um dos poderes que você já tem
 		var decks: Array = []
 		var perks: Array = []
 		for i: int in players.size():
 			decks.append(CardLibrary.unlocked_ids(profile.level))
-			perks.append({"power": profile.power if i == 0 else CardLibrary.power_ids().pick_random()})
+			perks.append({"power": profile.power if i == 0 else profile.powers().pick_random()})
 		CardSystem.setup(state, decks, perks, Time.get_ticks_usec())
 	_set_map(profile.map)
 	_launch_match()

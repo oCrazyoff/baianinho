@@ -192,6 +192,23 @@ static func power_of(index: int) -> String:
 	return fight(index).get("power", CardLibrary.FIRST_POWER)
 
 
+## Os poderes de quem já venceu `step` confrontos: o primeiro, de todos, e os dos chefes vencidos.
+static func powers_at(step: int) -> Array[String]:
+	var out: Array[String] = [CardLibrary.FIRST_POWER]
+	for i: int in mini(step, total()):
+		if fight(i).has("power"):
+			out.append(fight(i)["power"])
+	return out
+
+
+## Quem vencer para ganhar o poder `id` (-1 = ninguém: é o primeiro).
+static func owner_of(id: String) -> int:
+	for i: int in total():
+		if fight(i).get("power", "") == id:
+			return i
+	return -1
+
+
 static func look_of(id: String, player_character: int) -> Dictionary:
 	var p: Dictionary = PEOPLE[id]
 	# Quem já tem roupa própria é sempre igual (para ser reconhecido na hora)

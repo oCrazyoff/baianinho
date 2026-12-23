@@ -986,6 +986,11 @@ static func sanitize(o: Variant) -> Dictionary:
 		var v: String = str(d.get(slot, ""))
 		if v != "" and v in OUTFIT_SLOTS[slot]:
 			out[slot] = v
+	# Taco e mesa da loja viajam com a roupa: todos na sala veem
+	if str(d.get("cue", "")) != "" and CueModels.SKINS.has(str(d["cue"])):
+		out["cue"] = str(d["cue"])
+	if TableSkins.SKINS.has(str(d.get("table", ""))):
+		out["table"] = str(d["table"])
 	return out
 
 

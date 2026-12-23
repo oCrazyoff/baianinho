@@ -69,4 +69,5 @@ func set_look(look: Dictionary) -> void:
 	if _char == null:
 		await ready
 	_char.look = look
+	_char.carry_cue = _full_body and not _still and (look.get("outfit", {}) as Dictionary).has("cue")
 	_char.rebuild()

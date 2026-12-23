@@ -128,6 +128,8 @@ var online_screen: OnlineScreen
 ## Telas da jornada entre as partidas.
 var run_screen: RunScreen
 var _collection: CardGrid
+var shop: ShopScreen
+var _shop_badge: Control
 ## Mapa da história e as conversas dela.
 var story_map: StoryMap
 var dialogue: DialogueBox
@@ -205,6 +207,14 @@ func _ready() -> void:
 	_root.add_child(online_screen)
 	online_screen.customize_requested.connect(_open_customize)
 	_root.move_child(_custom, -1) # também abre por cima da sala online
+	shop = ShopScreen.new()
+	shop.profile = profile
+	shop.audio = audio
+	_root.add_child(shop) # por cima do Personalizar, de onde também se abre
+	shop.changed.connect(_profile_updated)
+	shop.story_requested.connect(func() -> void:
+		_custom.visible = false
+		story_requested.emit())
 	_collection = CardGrid.new()
 	_root.add_child(_collection)
 	_power_picker = PowerPicker.new()
@@ -415,7 +425,7 @@ func _notification(what: int) -> void:
 
 
 func _something_open() -> bool:
-	for c: Control in [_settings, _modes, _solo, _room, _custom, online_screen, _collection, run_screen, story_map, dialogue, _pause, update_notice]:
+	for c: Control in [_settings, _modes, _solo, _room, _custom, shop, online_screen, _collection, run_screen, story_map, dialogue, _pause, update_notice]:
 		if c.visible:
 			return true
 	return _asking != null or _power_picker.is_open()
@@ -499,7 +509,14 @@ func _build_lobby() -> Control:
 		var b := UiKit.paint(UiKit.button(item[0], item[1], Vector2(174, 56)), UiKit.BLUE)
 		pair.add_child(b)
 	menu.add_child(UiKit.paint(UiKit.button("Configurações", _open_settings, Vector2(360, 56)), UiKit.BLUE))
-	menu.add_child(UiKit.paint(UiKit.button("Loja", _soon, Vector2(360, 56)), UiKit.PURPLE))
+	var shop_button := UiKit.paint(UiKit.button("Loja", open_shop, Vector2(360, 56)), UiKit.PURPLE)
+	menu.add_child(shop_button)
+	_shop_badge = UiKit.badge("")
+	_shop_badge.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT)
+	_shop_badge.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+	_shop_badge.offset_top = -8
+	_shop_badge.offset_right = 6
+	shop_button.add_child(_shop_badge)
 	if OS.get_name() != "Web":
 		menu.add_child(UiKit.paint(UiKit.button("Sair", func() -> void: get_tree().quit(), Vector2(360, 56)), UiKit.GRAY))
 
@@ -547,6 +564,11 @@ func _open_online() -> void:
 		return
 	_close_menus()
 	online_screen.open()
+
+
+func open_shop(tab: int = -1) -> void:
+	shop.story_allowed = not online_screen.visible
+	shop.open(tab)
 
 
 func _open_collection() -> void:
@@ -960,13 +982,15 @@ func _build_customize() -> Control:
 	row.add_child(page_body)
 	row.add_child(page_clothes)
 	row.add_child(page_acc)
-	var pages: Array[Control] = [page_char, page_body, page_clothes, page_acc]
+	var page_gear := _build_gear_page()
+	row.add_child(page_gear)
+	var pages: Array[Control] = [page_char, page_body, page_clothes, page_acc, page_gear]
 	var tabs := HBoxContainer.new()
 	tabs.add_theme_constant_override("separation", 8)
 	box.add_child(tabs)
 	var tab_buttons: Array[Button] = []
 	for i: int in pages.size():
-		var t: String = ["Personagem", "Corpo", "Roupas", "Acessórios"][i]
+		var t: String = ["Personagem", "Corpo", "Roupas", "Acessórios", "Taco e mesa"][i]
 		var tb := UiKit.button(t, func() -> void:
 			for j: int in pages.size():
 				pages[j].visible = j == i
@@ -979,7 +1003,7 @@ func _build_customize() -> Control:
 		UiKit.paint(tab_buttons[j], UiKit.GRAY)
 		pages[j].visible = false
 	tabs.add_child(UiKit.label("Em breve:", 17, UiKit.SOFT))
-	for t: String in ["Mesas e tacos", "Ambientes"]:
+	for t: String in ["Ambientes"]:
 		var soon := UiKit.button(t, _soon, Vector2(132, 44))
 		soon.add_theme_font_size_override("font_size", 17)
 		soon.modulate.a = 0.65
@@ -1049,20 +1073,45 @@ func _build_accessories_page() -> Control:
 	page.add_theme_constant_override("separation", 8)
 	page.custom_minimum_size = Vector2(600, 0)
 	for slot: String in CharacterKit.OUTFIT_SLOTS:
-		var row := HBoxContainer.new()
-		row.add_theme_constant_override("separation", 10)
-		page.add_child(row)
-		var title := UiKit.label(CharacterKit.SLOT_TITLES[slot], 20, UiKit.YELLOW)
-		title.custom_minimum_size = Vector2(110, 0)
-		row.add_child(title)
-		row.add_child(UiKit.paint(UiKit.button("‹", func() -> void: _cycle_slot(slot, -1), Vector2(54, 46)), UiKit.BLUE))
-		var name := UiKit.label("", 19)
-		name.custom_minimum_size = Vector2(230, 0)
-		name.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		row.add_child(name)
-		row.add_child(UiKit.paint(UiKit.button("›", func() -> void: _cycle_slot(slot, 1), Vector2(54, 46)), UiKit.BLUE))
-		_slot_labels[slot] = name
+		page.add_child(_slot_row(slot, CharacterKit.SLOT_TITLES[slot]))
+	(page.get_child(0) as Control).add_child(_shop_link("Mais peças na loja", 1))
 	return page
+
+
+## Aba Taco e mesa: o que já foi comprado na loja.
+func _build_gear_page() -> Control:
+	var page := VBoxContainer.new()
+	page.add_theme_constant_override("separation", 14)
+	page.custom_minimum_size = Vector2(600, 0)
+	page.add_child(_slot_row("cue", "Taco"))
+	page.add_child(_slot_row("table", "Mesa"))
+	page.add_child(UiKit.text("A mesa vale nas suas partidas. No online, vale a de quem criou a sala.", 17, 560, UiKit.SOFT))
+	page.add_child(_shop_link("Mais tacos e mesas na loja", 0))
+	return page
+
+
+func _shop_link(text: String, tab: int) -> Button:
+	var b := UiKit.paint(UiKit.button(text, func() -> void: open_shop(tab), Vector2(0, 46)), UiKit.PURPLE)
+	b.add_theme_font_size_override("font_size", 16)
+	b.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	return b
+
+
+## Seletor ‹ nome › de um lugar.
+func _slot_row(slot: String, title_text: String) -> Control:
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 10)
+	var title := UiKit.label(title_text, 20, UiKit.YELLOW)
+	title.custom_minimum_size = Vector2(110, 0)
+	row.add_child(title)
+	row.add_child(UiKit.paint(UiKit.button("‹", func() -> void: _cycle_slot(slot, -1), Vector2(54, 46)), UiKit.BLUE))
+	var name := UiKit.label("", 19)
+	name.custom_minimum_size = Vector2(230, 0)
+	name.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	row.add_child(name)
+	row.add_child(UiKit.paint(UiKit.button("›", func() -> void: _cycle_slot(slot, 1), Vector2(54, 46)), UiKit.BLUE))
+	_slot_labels[slot] = name
+	return row
 
 
 ## Um botão de roupa: com texto ("Original") ou só a cor (amostra).
@@ -1092,8 +1141,12 @@ func _cycle_head(step: int) -> void:
 
 
 func _cycle_slot(slot: String, step: int) -> void:
-	var values: Array = CharacterKit.OUTFIT_SLOTS[slot]
-	var i: int = values.find(str(profile.outfit.get(slot, "")))
+	# Só passa pelo que é livre ou já foi comprado
+	var values: Array = [""]
+	for id: String in {"cue": CueModels.SKINS.keys(), "table": TableSkins.SKINS.keys()}.get(slot, CharacterKit.OUTFIT_SLOTS.get(slot, [])):
+		if id != "" and profile.owns(id):
+			values.append(id)
+	var i: int = maxi(values.find(str(profile.outfit.get(slot, ""))), 0)
 	_set_outfit(slot, values[wrapi(i + step, 0, values.size())])
 
 
@@ -1114,7 +1167,9 @@ func _refresh_outfit_buttons() -> void:
 		else:
 			UiKit.paint(b, UiKit.ORANGE if chosen else UiKit.GRAY)
 	for slot: String in _slot_labels:
-		(_slot_labels[slot] as Label).text = CharacterKit.SLOT_NAMES[str(profile.outfit.get(slot, ""))]
+		var worn: String = str(profile.outfit.get(slot, ""))
+		var plain: String = {"cue": "Taco comum", "table": "A do lugar"}.get(slot, "Nada")
+		(_slot_labels[slot] as Label).text = plain if worn == "" else CharacterKit.SLOT_NAMES.get(worn, ShopCatalog.find(worn).get("name", ""))
 	if _head_label != null:
 		var head: String = str(profile.outfit.get("head", ""))
 		var name: String = "Original"
@@ -1158,6 +1213,8 @@ func refresh_profile() -> void:
 	_xp_bar.max_value = profile.xp_to_next()
 	_xp_bar.value = profile.xp
 	_coins_label.text = str(profile.coins)
+	var fresh: int = profile.new_items().size()
+	UiKit.set_badge(_shop_badge, "%d novidade%s" % [fresh, "" if fresh == 1 else "s"] if fresh > 0 else "")
 
 
 # --- partida -------------------------------------------------------------------
@@ -1517,6 +1574,8 @@ func _unhandled_input(event: InputEvent) -> void:
 		set_paused(not _pause.visible)
 	elif story_map.visible:
 		story_map.lobby_requested.emit()
+	elif shop.visible:
+		shop.close()
 	elif _custom.visible:
 		_close_customize()
 	elif online_screen.visible:

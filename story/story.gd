@@ -211,10 +211,15 @@ static func owner_of(id: String) -> int:
 
 static func look_of(id: String, player_character: int) -> Dictionary:
 	var p: Dictionary = PEOPLE[id]
+	# Cada um joga com o próprio taco, o mesmo que depois aparece na loja
+	var outfit: Dictionary = (p.get("outfit", {}) as Dictionary).duplicate()
+	outfit["cue"] = ShopCatalog.cue_of(id)
 	# Quem já tem roupa própria é sempre igual (para ser reconhecido na hora)
 	if p.has("outfit"):
-		return CharacterKit.look_for(int(p["look"]), p["outfit"])
-	return CharacterPresets.rival_look(int(p["look"]), player_character)
+		return CharacterKit.look_for(int(p["look"]), outfit)
+	var l: Dictionary = CharacterPresets.rival_look(int(p["look"]), player_character)
+	l["outfit"] = CharacterKit.sanitize(outfit)
+	return l
 
 
 ## Nome(s) de quem se enfrenta.

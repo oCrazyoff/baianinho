@@ -4,20 +4,29 @@ extends RefCounted
 ## basta pôr um .tres na pasta.
 
 const DIR := "res://cards/data/"
+## Poderes da barra: mesmos efeitos das cartas, mas não entram em baralho nenhum.
+const POWER_DIR := "res://cards/powers/"
+## O poder com que todo mundo começa.
+const FIRST_POWER := "master_hand"
 
 static var _cards: Dictionary = {} # id -> CardData
+static var _powers: Array[String] = []
 
 
 static func _load() -> void:
 	if not _cards.is_empty():
 		return
-	var files: PackedStringArray = ResourceLoader.list_directory(DIR)
-	files.sort()
-	for f: String in files:
-		if f.ends_with(".tres"):
-			var c := load(DIR + f) as CardData
-			if c != null and c.effect != null:
-				_cards[c.id] = c
+	for dir: String in [DIR, POWER_DIR]:
+		var files: PackedStringArray = ResourceLoader.list_directory(dir)
+		files.sort()
+		for f: String in files:
+			if f.ends_with(".tres"):
+				var c := load(dir + f) as CardData
+				if c != null and c.effect != null:
+					_cards[c.id] = c
+					if dir == POWER_DIR:
+						_powers.append(c.id)
+	_powers.sort_custom(func(a: String, b: String) -> bool: return _cards[a].unlock_level < _cards[b].unlock_level)
 
 
 static func get_card(id: String) -> CardData:
@@ -29,7 +38,9 @@ static func get_card(id: String) -> CardData:
 static func all_ids() -> Array[String]:
 	_load()
 	var out: Array[String] = []
-	out.assign(_cards.keys())
+	for id: String in _cards:
+		if not id in _powers:
+			out.append(id)
 	out.sort_custom(func(a: String, b: String) -> bool:
 		var la: int = _cards[a].unlock_level
 		var lb: int = _cards[b].unlock_level
@@ -37,9 +48,32 @@ static func all_ids() -> Array[String]:
 	return out
 
 
+static func is_power(id: String) -> bool:
+	_load()
+	return id in _powers
+
+
+## Os poderes, do primeiro ao último.
+static func power_ids() -> Array[String]:
+	_load()
+	return _powers.duplicate()
+
+
+static func legendary_ids() -> Array[String]:
+	return all_ids().filter(func(id: String) -> bool: return is_legendary(id))
+
+
+static func is_legendary(id: String) -> bool:
+	return get_card(id).rarity == CardData.Rarity.LEGENDARY
+
+
+## Cartas que entram em baralho e em prêmio. As lendárias ficam de fora: só saem na sorte,
+## ao comprar carta (`CardPace` "legendary").
 static func unlocked_ids(level: int) -> Array[String]:
 	var out: Array[String] = []
 	for id: String in all_ids():
+		if is_legendary(id):
+			continue
 		if Unlocks.all_open or get_card(id).unlock_level <= level:
 			out.append(id)
 	return out
@@ -71,6 +105,4 @@ static func _weight(id: String, luck: float) -> float:
 			return 0.5 + luck * 0.6
 		CardData.Rarity.EPIC:
 			return 0.18 + luck * 0.7
-		CardData.Rarity.LEGENDARY:
-			return 0.04 + luck * 0.25
 	return 1.0

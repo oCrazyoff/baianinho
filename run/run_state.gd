@@ -107,10 +107,14 @@ func choose_route(index: int) -> bool:
 
 ## Liga as cartas, os amuletos e a mania do adversário na partida.
 ## O jogador é o 0 e o adversário é o 1.
-func setup_match(state: MatchState, seed_value: int) -> void:
+func setup_match(state: MatchState, seed_value: int, power: String = CardLibrary.FIRST_POWER) -> void:
 	var opp: Dictionary = Opponents.get_opponent(current_opponent)
 	var quirk: Dictionary = Opponents.TRAITS[opp["trait"]]
-	CardSystem.setup(state, [deck, opp["deck"]], [Amulets.total_perks(amulets), quirk.get("perks", {})], seed_value)
+	var mine: Dictionary = Amulets.total_perks(amulets)
+	mine["power"] = power
+	var theirs: Dictionary = (quirk.get("perks", {}) as Dictionary).duplicate()
+	theirs["power"] = opp.get("power", CardLibrary.FIRST_POWER)
+	CardSystem.setup(state, [deck, opp["deck"]], [mine, theirs], seed_value)
 	if quirk.has("table_card"):
 		CardSystem.add_modifier(state, quirk["table_card"], -1, -1)
 	if quirk.has("player_card"):
@@ -186,7 +190,7 @@ func _next_stage() -> void:
 # --- balcão (loja entre as partidas) --------------------------------------------------
 
 static func card_price(id: String) -> int:
-	return [20, 32, 45, 70][CardLibrary.get_card(id).rarity]
+	return [20, 32, 45][CardLibrary.get_card(id).rarity]
 
 
 func buy_card(index: int) -> bool:

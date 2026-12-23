@@ -40,8 +40,43 @@ func needs_pocket() -> bool:
 	return false
 
 
+## Quantas bolas quem joga precisa escolher na mesa.
+func needs_balls() -> int:
+	return 0
+
+
+## Estas bolas servem?
+func balls_ok(_state: MatchState, _balls: Array[int]) -> bool:
+	return true
+
+
+## A escolha do bot (ou de quem não escolheu).
+func pick_balls(_state: MatchState, _player: int) -> Array[int]:
+	return []
+
+
+## Mexe nas bolas na hora de jogar? Então não vale com elas rolando.
+func changes_table() -> bool:
+	return false
+
+
+## Fica esperando uma carta do inimigo: "" = não, "blocked" = anula, "reflected" = devolve.
+func guards() -> String:
+	return ""
+
+
+## Dados do modificador, sorteados quando a carta é jogada. Só números inteiros (vão pela rede).
+func new_data(_state: MatchState, _player: int) -> Dictionary:
+	return {}
+
+
 ## Efeito na hora de jogar.
 func on_play(_state: MatchState, _player: int, _victim: int = -1) -> void:
+	pass
+
+
+## Na hora de jogar, com as bolas escolhidas (cartas INSTANT).
+func on_balls(_state: MatchState, _balls: Array[int]) -> void:
 	pass
 
 

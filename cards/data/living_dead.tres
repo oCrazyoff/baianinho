@@ -1,0 +1,19 @@
+[gd_resource type="Resource" script_class="CardData" load_steps=4 format=3]
+
+[ext_resource type="Script" path="res://cards/card_data.gd" id="1"]
+[ext_resource type="Script" path="res://cards/effects/revive_effect.gd" id="2"]
+
+[sub_resource type="Resource" id="effect"]
+script = ExtResource("2")
+target = 3
+shots = 1
+
+[resource]
+script = ExtResource("1")
+id = "living_dead"
+title = "Volta dos Mortos"
+description = "2 bolas que o inimigo já encaçapou voltam para a mesa."
+cost = 4
+rarity = 3
+unlock_level = 1
+effect = SubResource("effect")

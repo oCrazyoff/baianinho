@@ -19,6 +19,8 @@ extends RefCounted
 
 const C = preload("res://simulation/constants.gd")
 
+const GHOST_SPEED: float = 0.25
+
 static var _default_params := ShotParams.new()
 
 
@@ -65,6 +67,10 @@ static func find_ball(balls: Array[SimBall], id: int) -> SimBall:
 	return null
 
 
+static func is_cue(id: int) -> bool:
+	return id == 0 or id >= C.EXTRA_CUE
+
+
 static func any_moving(balls: Array[SimBall]) -> bool:
 	for b: SimBall in balls:
 		if b.is_moving():
@@ -76,6 +82,10 @@ static func any_moving(balls: Array[SimBall]) -> bool:
 ## `params` traz os ajustes das cartas (null = física normal).
 static func tick(balls: Array[SimBall], events: Array[Dictionary], params: ShotParams = null) -> bool:
 	var p: ShotParams = params if params != null else _default_params
+	if not p.started and p != _default_params:
+		p.started = true
+		for hook: Callable in p.on_start:
+			hook.call(balls, events)
 	for _s: int in C.SUBSTEPS:
 		_substep(balls, events, p)
 	return any_moving(balls)
@@ -101,6 +111,8 @@ static func _substep(balls: Array[SimBall], events: Array[Dictionary], params: S
 			_fly(b, dt, events)
 			if b.z > 0.0:
 				continue # no ar não há atrito do pano
+		for force: Callable in params.forces:
+			force.call(b, dt)
 		_apply_friction(b, dt, params.friction_scale)
 
 	# 2) Colisões bola-bola. Bola parada só precisa olhar as que se movem
@@ -167,6 +179,8 @@ static func _collide_balls(balls: Array[SimBall], a: SimBall, b: SimBall, events
 		return false
 	if a.vel == Vector2.ZERO and b.vel == Vector2.ZERO:
 		return false
+	if not params.ghost_ids.is_empty() and _passes_through(a, b, params):
+		return false
 	# Uma passando por cima da outra (pulo): só bate se os centros se encostam no 3D
 	var dz: float = a.z - b.z
 	if dist_sq + dz * dz >= min_d * min_d:
@@ -186,6 +200,13 @@ static func _collide_balls(balls: Array[SimBall], a: SimBall, b: SimBall, events
 	for hook: Callable in params.on_collision:
 		hook.call(balls, a, b, events)
 	return true
+
+
+## Bola Fantasma: rápida, a branca atravessa; devagar ela volta a ser sólida, para não parar dentro de outra.
+static func _passes_through(a: SimBall, b: SimBall, params: ShotParams) -> bool:
+	var cue: SimBall = a if a.id == 0 else b
+	var other: SimBall = b if a.id == 0 else a
+	return cue.id == 0 and other.id in params.ghost_ids and cue.vel.length() > GHOST_SPEED
 
 
 ## Atrito do pano: deslizando, freia forte e "pega" giro até rolar;
@@ -295,8 +316,14 @@ static func _collide_jaws(b: SimBall) -> void:
 static func _check_pockets(b: SimBall, events: Array[Dictionary], params: ShotParams) -> void:
 	if b.z > C.BALL_RADIUS * 0.5:
 		return # passando por cima da caçapa
+	if params.hole.is_finite() and b.id != 8 and not is_cue(b.id) and b.pos.distance_to(params.hole) < C.HOLE_CAPTURE:
+		b.pocketed = true
+		b.stop()
+		b.pos = params.hole
+		events.append({"type": "pocket", "ball": b.id, "pocket": SimTable.pockets().size()})
+		return
 	# Todas as caçapas ficam além das tabelas compridas: no meio da mesa não há o que testar
-	if absf(b.pos.y) < C.HALF_W + C.CORNER_POCKET_OFFSET - C.CORNER_CAPTURE * params.capture_scale - 0.001 and absf(b.pos.x) < C.HALF_L:
+	if absf(b.pos.y) < C.HALF_W + C.CORNER_POCKET_OFFSET - C.CORNER_CAPTURE * params.max_capture() - 0.001 and absf(b.pos.x) < C.HALF_L:
 		return
 	var pockets: Array[Vector2] = SimTable.pockets()
 	var out_of_table: bool = absf(b.pos.x) > C.HALF_L + C.BALL_RADIUS or absf(b.pos.y) > C.HALF_W + C.BALL_RADIUS
@@ -306,7 +333,7 @@ static func _check_pockets(b: SimBall, events: Array[Dictionary], params: ShotPa
 		if params.is_blocked(i):
 			continue
 		var d: float = b.pos.distance_to(pockets[i])
-		if d < SimTable.pocket_capture(i) * params.capture_scale or out_of_table:
+		if d < SimTable.pocket_capture(i) * params.capture_of(i) or out_of_table:
 			if d < best_dist:
 				best_dist = d
 				best = i

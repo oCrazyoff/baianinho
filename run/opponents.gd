@@ -2,6 +2,7 @@ class_name Opponents
 extends RefCounted
 ## Adversários da jornada. Cada um tem um baralho e uma mania (regra especial).
 ## `act` é o capítulo dentro da campanha (`campaign`, sem ela é a Jornada).
+## `power` é o poder da barra dele (sem o campo, é o primeiro).
 ## `level`: 0 = comum, 1 = casca-grossa (mais difícil, prêmio melhor), 2 = chefe.
 
 ## Manias: o que muda na partida contra ele.
@@ -19,20 +20,20 @@ static var ALL: Array[Dictionary] = [
 	{"id": "caio", "name": "Caio Calouro", "look": 0, "act": 0, "level": 0, "difficulty": 0, "trait": "none", "deck": ["shaky_hand", "extra_chalk", "shaky_hand", "long_aim", "blocked_pocket"]},
 	{"id": "lia", "name": "Lia Ligeira", "look": 4, "act": 0, "level": 0, "difficulty": 0, "trait": "none", "deck": ["one_eye", "extra_chalk", "long_aim", "double_shot", "shaky_hand"]},
 	{"id": "beto", "name": "Beto Manha", "look": 3, "act": 0, "level": 1, "difficulty": 0, "trait": "stuffed_hand", "deck": ["one_eye", "blocked_pocket", "shaky_hand", "extra_chalk", "inverted_cue", "long_aim"]},
-	{"id": "duda", "name": "Duda do Giz", "look": 2, "act": 0, "level": 1, "difficulty": 0, "trait": "chalk_rich", "deck": ["double_shot", "one_eye", "long_aim", "blocked_pocket", "inverted_cue"]},
-	{"id": "rubi", "name": "Rubi Neon", "look": 1, "act": 0, "level": 2, "difficulty": 1, "trait": "stuffed_hand", "deck": ["inverted_cue", "one_eye", "double_shot", "extra_chalk", "shaky_hand", "long_aim", "blocked_pocket"]},
+	{"id": "duda", "power": "heist", "name": "Duda do Giz", "look": 2, "act": 0, "level": 1, "difficulty": 0, "trait": "chalk_rich", "deck": ["double_shot", "one_eye", "long_aim", "blocked_pocket", "inverted_cue"]},
+	{"id": "rubi", "power": "curse", "name": "Rubi Neon", "look": 1, "act": 0, "level": 2, "difficulty": 1, "trait": "stuffed_hand", "deck": ["inverted_cue", "one_eye", "double_shot", "extra_chalk", "shaky_hand", "long_aim", "blocked_pocket"]},
 	# Ato 2: Praia
 	{"id": "teo", "name": "Téo Maré", "look": 5, "act": 1, "level": 0, "difficulty": 1, "trait": "none", "deck": ["long_aim", "one_eye", "extra_chalk", "explosive_ball", "shaky_hand"]},
 	{"id": "mel", "name": "Mel Brisa", "look": 8, "act": 1, "level": 0, "difficulty": 1, "trait": "none", "deck": ["blocked_pocket", "double_shot", "extra_chalk", "shaky_hand", "greedy_pockets"]},
 	{"id": "gui", "name": "Gui Picolé", "look": 11, "act": 1, "level": 1, "difficulty": 1, "trait": "ice", "deck": ["one_eye", "long_aim", "inverted_cue", "extra_chalk", "double_shot"]},
 	{"id": "fefa", "name": "Fefa Trovão", "look": 10, "act": 1, "level": 1, "difficulty": 1, "trait": "chalk_rich", "deck": ["explosive_ball", "inverted_cue", "greedy_pockets", "one_eye", "shaky_hand"]},
-	{"id": "davi", "name": "Capitão Davi", "look": 7, "act": 1, "level": 2, "difficulty": 1, "trait": "lid", "deck": ["inverted_cue", "one_eye", "double_shot", "greedy_pockets", "extra_chalk", "shaky_hand", "light_fingers"]},
+	{"id": "davi", "power": "whirlpool", "name": "Capitão Davi", "look": 7, "act": 1, "level": 2, "difficulty": 1, "trait": "lid", "deck": ["inverted_cue", "one_eye", "double_shot", "greedy_pockets", "extra_chalk", "shaky_hand", "light_fingers"]},
 	# Ato 3: Chalé
 	{"id": "nina", "name": "Nina Lareira", "look": 6, "act": 2, "level": 0, "difficulty": 1, "trait": "stuffed_hand", "deck": ["one_eye", "double_shot", "greedy_pockets", "shaky_hand", "extra_chalk"]},
 	{"id": "juca", "name": "Juca Lenha", "look": 9, "act": 2, "level": 0, "difficulty": 1, "trait": "chalk_rich", "deck": ["explosive_ball", "inverted_cue", "blocked_pocket", "bribed_referee", "long_aim"]},
-	{"id": "zeca", "name": "Zeca Veterano", "look": 12, "act": 2, "level": 1, "difficulty": 2, "trait": "none", "deck": ["inverted_cue", "double_shot", "bribed_referee", "one_eye", "extra_chalk"]},
+	{"id": "zeca", "power": "samurai_cut", "name": "Zeca Veterano", "look": 12, "act": 2, "level": 1, "difficulty": 2, "trait": "none", "deck": ["inverted_cue", "double_shot", "bribed_referee", "one_eye", "extra_chalk"]},
 	{"id": "lia2", "name": "Lia Nevasca", "look": 4, "act": 2, "level": 1, "difficulty": 2, "trait": "ice", "deck": ["one_eye", "light_fingers", "greedy_pockets", "shaky_hand", "extra_chalk"]},
-	{"id": "rei", "name": "O Rei da Mesa", "look": 12, "act": 2, "level": 2, "difficulty": 2, "trait": "nerves", "deck": ["inverted_cue", "double_shot", "light_fingers", "one_eye", "greedy_pockets", "bribed_referee", "extra_chalk", "card_up_sleeve"]},
+	{"id": "rei", "power": "hellfire", "name": "O Rei da Mesa", "look": 12, "act": 2, "level": 2, "difficulty": 2, "trait": "nerves", "deck": ["inverted_cue", "double_shot", "light_fingers", "one_eye", "greedy_pockets", "bribed_referee", "extra_chalk", "card_up_sleeve"]},
 ]
 
 

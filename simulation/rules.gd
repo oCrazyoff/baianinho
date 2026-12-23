@@ -27,12 +27,17 @@ static func resolve_shot(state: MatchState, events: Array[Dictionary]) -> Dictio
 	for e: Dictionary in events:
 		var t: String = e["type"]
 		if t == "collision" and first_hit < 0:
-			if int(e["a"]) == 0:
-				first_hit = int(e["b"])
-			elif int(e["b"]) == 0:
-				first_hit = int(e["a"])
+			var a: int = int(e["a"])
+			var b: int = int(e["b"])
+			if PhysicsStep.is_cue(a) != PhysicsStep.is_cue(b): # duas brancas se batendo não conta
+				first_hit = b if PhysicsStep.is_cue(a) else a
 		elif t == "pocket":
-			pocketed.append(int(e["ball"]))
+			if int(e["ball"]) < SimConstants.EXTRA_CUE:
+				pocketed.append(int(e["ball"]))
+	# As brancas extras somem com o fim da tacada
+	for i: int in range(state.balls.size() - 1, -1, -1):
+		if state.balls[i].id >= SimConstants.EXTRA_CUE:
+			state.balls.remove_at(i)
 
 	# Quantas bolas do grupo havia na mesa antes da tacada
 	var group_cleared_before := false
@@ -81,7 +86,7 @@ static func resolve_shot(state: MatchState, events: Array[Dictionary]) -> Dictio
 			eight.pocketed = false
 			eight.pos = SimTable.free_spot(state.balls, SimTable.foot_spot(), 8)
 			pocketed.erase(8)
-		else:
+		elif not (foul or group_before == G.NONE or not group_cleared_before) or not CardSystem.can_rewind(state):
 			var wins: bool = not foul and group_before != G.NONE and group_cleared_before
 			state.winner_side = side if wins else 1 - side
 			result["game_over"] = true
@@ -90,6 +95,9 @@ static func resolve_shot(state: MatchState, events: Array[Dictionary]) -> Dictio
 			state.is_break = false
 			state.shot_count += 1
 			return result
+		else:
+			foul = true # a Segunda Chance desfaz: a mesa volta logo abaixo
+			result["foul"] = true
 
 	# Escolha de grupo: primeira bola encaçapada legalmente com a mesa aberta
 	if group_before == G.NONE and not was_break and not foul:
@@ -124,6 +132,8 @@ static func resolve_shot(state: MatchState, events: Array[Dictionary]) -> Dictio
 
 	# Cartas podem perdoar a falta ou dar outra tacada
 	CardSystem.modify_result(state, result)
+	if not result.get("rewind", false):
+		SpecialBalls.after_shot(state, events, result)
 
 	if not result["continue_turn"]:
 		state.turn_index = (state.turn_index + 1) % state.players.size()

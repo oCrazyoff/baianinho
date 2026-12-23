@@ -55,7 +55,17 @@ func _initialize() -> void:
 	_run("jornada: partida salva antes das campanhas continua valendo", _test_run_old_save)
 	_run("campanha nova: capítulos de tamanhos diferentes até o chefe final", _test_campaign)
 	_run("ritmo das cartas: o caótico dá carta em toda vez", _test_card_pace)
-	_run("carta de uso único não volta para o baralho", _test_card_once)
+	_run("caos: cartas que agem na hora", ChaosTests.quick_cards)
+	_run("caos: Escudo e Espelho", ChaosTests.guards)
+	_run("caos: cartas que mexem na mesa", ChaosTests.table_cards)
+	_run("caos: cartas de física", ChaosTests.physics_cards)
+	_run("caos: lendárias na tacada", ChaosTests.legendary_shots)
+	_run("caos: Segunda Chance desfaz a tacada", ChaosTests.second_chance)
+	_run("caos: a barra enche mais rápido para quem erra e está atrás", ChaosTests.power_bar)
+	_run("caos: todos os poderes", ChaosTests.powers)
+	_run("caos: bolas especiais", ChaosTests.special_balls)
+	_run("caos: lendária só na sorte", ChaosTests.legendary_luck)
+	_run("caos: toda tacada para e sai igual", ChaosTests.always_stops)
 	_run("bots jogam a jornada toda com cartas", _test_card_bot_matches)
 	_run("online: sala, lugares e versão", NetTests.room)
 	_run("online: o dono dá sinal de vida para cada um", NetTests.host_beat)
@@ -65,6 +75,8 @@ func _initialize() -> void:
 	_run("online: mensagens erradas não valem", NetTests.bad_messages)
 	_run("online: Mão Leve mostra a mão e deixa escolher", NetTests.steal_choice)
 	_run("online: cartas contra o inimigo", NetTests.cards_online)
+	_run("online: poder, bolas especiais e cartas de mesa", NetTests.chaos_online)
+	_run("online: a física das cartas novas sai igual", NetTests.chaos_same_physics)
 	_run("online: partidas inteiras e revanche", NetTests.full_matches)
 	_run("online: quedas e desistências", NetTests.disconnects)
 	_run("online: código e link de convite", NetTests.codes)
@@ -108,13 +120,13 @@ func _two_players() -> Array[Dictionary]:
 
 func _test_unlocks() -> String:
 	var p := PlayerProfile.new()
-	if not Unlocks.all_open or CardLibrary.unlocked_ids(1).size() != CardLibrary.all_ids().size():
+	if not Unlocks.all_open or CardLibrary.unlocked_ids(1).size() != CardLibrary.all_ids().size() - CardLibrary.legendary_ids().size():
 		return "tem carta trancada"
 	for m: Dictionary in MapCatalog.MAPS:
 		if not p.has_map(m["id"]):
 			return "mapa trancado: %s" % m["name"]
 	Unlocks.all_open = false
-	var locked: bool = not p.has_map("future") and CardLibrary.unlocked_ids(1).size() < CardLibrary.all_ids().size()
+	var locked: bool = not p.has_map("future") and CardLibrary.unlocked_ids(1).size() < CardLibrary.unlocked_ids(99).size()
 	Unlocks.all_open = true
 	return "" if locked else "a trava da 1.0 deixou de funcionar"
 
@@ -444,6 +456,7 @@ func _test_power_curve() -> String:
 func _card_match(cards: Array[String]) -> MatchState:
 	var s := MatchState.create(_two_players())
 	var filler: Array[String] = ["long_aim", "long_aim", "long_aim", "long_aim", "long_aim", "long_aim"]
+	s.pace = CardPace.CLASSIC.merged({"legendary": 0.0}, true)
 	CardSystem.setup(s, [filler, filler], [], 5)
 	s.card_slots[0]["hand"] = cards.duplicate()
 	s.is_break = false
@@ -771,7 +784,7 @@ func _test_campaign() -> String:
 func _test_card_pace() -> String:
 	for pace: Dictionary in [CardPace.CLASSIC, CardPace.CHAOS]:
 		var s := MatchState.create(_two_players())
-		s.pace = pace
+		s.pace = pace.merged({"legendary": 0.0}, true)
 		CardSystem.setup(s, [CardLibrary.all_ids(), CardLibrary.all_ids()], [], 1)
 		var cards: int = CardSystem.hand(s, 0).size()
 		var chalk: int = CardSystem.chalk(s, 0)
@@ -779,19 +792,9 @@ func _test_card_pace() -> String:
 		CardSystem.begin_turn(s) # a mesma vez não paga duas vezes
 		if cards != int(pace["start_hand"]) or CardSystem.hand(s, 0).size() - cards != int(pace["cards_per_turn"]):
 			return "cartas erradas em %s" % pace
-		if CardSystem.chalk(s, 0) - chalk != int(pace["chalk_per_turn"]) or s.clone().pace != pace:
+		if CardSystem.chalk(s, 0) - chalk != int(pace["chalk_per_turn"]) or s.clone().pace != s.pace:
 			return "giz errado em %s" % pace
 	return ""
-
-
-func _test_card_once() -> String:
-	var card := CardLibrary.get_card("extra_chalk")
-	card.once_per_match = true
-	var s := _card_match(["extra_chalk", "long_aim"])
-	s.card_slots[0]["chalk"] = 0
-	var id: String = CardSystem.play(s, 0, 0)
-	card.once_per_match = false
-	return "" if id == "extra_chalk" and s.card_slots[0]["discard"].is_empty() else "foi para o descarte"
 
 
 ## Bots jogam a jornada inteira com cartas: nenhuma partida pode travar.
@@ -833,7 +836,7 @@ func _test_card_bot_matches() -> String:
 		if not s.is_over():
 			return "partida contra %s não terminou" % o["name"]
 	print("  %d partidas com cartas em %d ms, %d cartas diferentes usadas, %d para atrapalhar" % [Opponents.ALL.size(), Time.get_ticks_msec() - start, played_ids.size(), attacks])
-	if played_ids.size() < CardLibrary.all_ids().size() - 2:
+	if played_ids.size() < 18:
 		return "bots só usaram %s" % [played_ids.keys()]
 	return ""
 

@@ -130,9 +130,9 @@ func _ready() -> void:
 		desc.custom_minimum_size.y = _width * 0.42
 		desc.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 		box.add_child(desc)
-		var foot := _text("%s • %s" % [card.target_name(), card.rarity_name()], _width * 0.07, Color("85849a") if _locked else UiKit.TEXT)
+		var foot := _text("Poder" if CardLibrary.is_power(card.id) else "%s • %s" % [card.target_name(), card.rarity_name()], _width * 0.07, Color("85849a") if _locked else UiKit.TEXT)
 		box.add_child(foot)
-	if not _locked:
+	if not _locked and not CardLibrary.is_power(card.id):
 		# Custo: um cubo de giz com o número
 		var cost := ChalkIcon.new(_width * 0.34, str(card.cost))
 		cost.position = Vector2.ONE * _width * -0.1

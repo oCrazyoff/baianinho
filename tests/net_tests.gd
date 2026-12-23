@@ -137,7 +137,7 @@ static func hidden_cards() -> String:
 	t.server.start()
 	var s := MatchState.new()
 	NetProtocol.apply_state(s, t.last(2, "turn")["state"])
-	if CardSystem.hand(s, 0) != (["", "", ""] as Array[String]):
+	if CardSystem.hand(s, 0).size() != CardSystem.hand(t.server.state, 0).size() or CardSystem.hand(s, 0).any(func(id: String) -> bool: return id != ""):
 		return "deu para ver a mão do outro"
 	if CardSystem.hand(s, 1) != CardSystem.hand(t.server.state, 1) or "" in CardSystem.hand(s, 1):
 		return "a minha mão veio errada"
@@ -148,7 +148,7 @@ static func hidden_cards() -> String:
 	if CardSystem.hand(s, 0) != CardSystem.hand(t.server.state, 0) or "" in CardSystem.hand(s, 0):
 		return "não deu para ver a mão do parceiro"
 	for enemy: int in [1, 3]:
-		if CardSystem.hand(s, enemy) != (["", "", ""] as Array[String]):
+		if CardSystem.hand(s, enemy).any(func(id: String) -> bool: return id != ""):
 			return "deu para ver a mão do inimigo na dupla"
 	return ""
 
@@ -282,16 +282,19 @@ static func bad_messages() -> String:
 	t.say(1, {"type": 5})
 	t.say(1, {})
 	var cards: Array[String] = CardSystem.hand(t.server.state, 0)
+	var chalk: Array[int] = [CardSystem.chalk(t.server.state, 0), CardSystem.chalk(t.server.state, 1)]
+	t.say(1, {"type": "power"})
+	t.say(2, {"type": "power"})
 	for m: Dictionary in [{"index": 99, "id": "x"}, {"index": -1}, {"index": 0, "id": "outra"}, {"index": "0", "id": cards[0]}]:
 		m["type"] = "play_card"
 		t.say(1, m)
-	t.server.state.card_slots[0]["chalk"] = 0
-	t.server.state.card_slots[1]["chalk"] = 0
+	t.server.state.card_slots[0]["chalk"] = -1
+	t.server.state.card_slots[1]["chalk"] = -1
 	t.say(1, {"type": "play_card", "index": 0, "id": cards[0]})
-	t.server.state.card_slots[0]["chalk"] = 2
-	t.server.state.card_slots[1]["chalk"] = 1
+	t.server.state.card_slots[0]["chalk"] = chalk[0]
+	t.server.state.card_slots[1]["chalk"] = chalk[1]
 	if NetProtocol.encode(NetProtocol.pack_state(t.server.state, 0)) != before:
-		return "a partida mudou"
+		return "a partida mudou:\n%s\n%s" % [before, NetProtocol.encode(NetProtocol.pack_state(t.server.state, 0))]
 	var wild: Dictionary = NetProtocol.read_shot({"a": 1e300, "p": 50, "sx": 9, "sy": 9, "e": -4})
 	if float(wild["power"]) != 1.0 or (wild["spin"] as Vector2).length() > 1.001 or float(wild["elevation"]) != 0.0 or not is_finite(float(wild["angle"])):
 		return "não limitou a tacada: %s" % wild
@@ -405,3 +408,72 @@ static func daily_limit() -> String:
 		return brasilia
 	var lisbon: String = OnlineSession.back_text(back, back - 7200, 0)
 	return "" if lisbon.ends_with("Volta amanhã às 00:00.") else lisbon
+
+
+## Poder, bolas especiais e cartas que mexem na mesa chegam iguais para todos.
+static func chaos_online() -> String:
+	var t := Table.new(2)
+	t.say(2, {"type": "profile", "name": "Bia", "character": 2, "power": "whirlpool"})
+	t.server.start()
+	var st: MatchState = t.server.state
+	if CardSystem.power(st, 0) != "master_hand" or CardSystem.power(st, 1) != "whirlpool":
+		return "poderes errados: %s e %s" % [CardSystem.power(st, 0), CardSystem.power(st, 1)]
+	var s := MatchState.new()
+	NetProtocol.apply_state(s, t.last(2, "turn")["state"])
+	if s.specials != st.specials or s.specials.size() != 3:
+		return "as bolas especiais não chegaram: %s" % s.specials
+	st.is_break = false
+	st.modifiers.clear()
+	st.card_slots[0]["hand"] = ["ball_swap"] as Array[String]
+	st.card_slots[0]["chalk"] = 5
+	st.card_slots[0]["charge"] = 100
+	var p1: Vector2 = st.ball(1).pos
+	t.say(1, {"type": "play_card", "index": 0, "id": "ball_swap", "balls": ["x", 9]})
+	if st.ball(1).pos != p1 or CardSystem.hand(st, 0).is_empty():
+		return "aceitou bolas erradas"
+	t.say(1, {"type": "play_card", "index": 0, "id": "ball_swap", "balls": [1, 9]})
+	NetProtocol.apply_state(s, t.last(2, "card")["state"])
+	if s.ball(9).pos != p1:
+		return "a troca não chegou no outro"
+	t.say(1, {"type": "power"})
+	var c: Dictionary = t.last(2, "card")
+	NetProtocol.apply_state(s, c["state"])
+	if c["id"] != "master_hand" or CardSystem.charge(s, 0) != 0 or not CardSystem.aim_flags(s, 0).has("guide"):
+		return "o poder não chegou no outro: %s" % c
+	# Carta barrada: todo mundo fica sabendo
+	CardSystem.add_modifier(st, "chalk_shield", 0, -1)
+	st.card_slots[1]["hand"] = ["shaky_hand"] as Array[String]
+	st.card_slots[1]["chalk"] = 5
+	t.say(2, {"type": "play_card", "index": 0, "id": "shaky_hand"})
+	if t.last(1, "card")["how"] != "blocked":
+		return "o aviso do Escudo não chegou"
+	return ""
+
+
+## A mesma tacada, com cada carta nova, dá igual em quem manda e em quem assiste.
+static func chaos_same_physics() -> String:
+	for id: String in CardLibrary.all_ids() + CardLibrary.power_ids():
+		var effect: CardEffect = CardLibrary.get_card(id).effect
+		if effect.target == CardEffect.Target.INSTANT:
+			continue
+		var t := Table.new(2)
+		t.server.start()
+		var st: MatchState = t.server.state
+		st.is_break = false
+		st.modifiers.clear()
+		CardSystem.add_modifier(st, id, 0, 1)
+		st.modifiers[0]["data"] = {"ball0": 3} if effect.needs_balls() > 0 else {"pocket": 2, "chosen": true} if effect.needs_pocket() else effect.new_data(st, 0)
+		st.side_groups = [1, 2]
+		var s := MatchState.create(st.players)
+		NetProtocol.apply_state(s, NetProtocol.decode(NetProtocol.encode(NetProtocol.pack_state(st, 1))))
+		t.shoot(1, 0.05, 0.9)
+		var real: Dictionary = NetProtocol.read_shot(t.last(2, "shot")["real"])
+		var params := CardSystem.shot_params(s)
+		PhysicsStep.strike(s.balls, real["angle"], real["power"], real["spin"], real["elevation"])
+		PhysicsStep.simulate_to_rest(s.balls, C.MAX_SIM_TICKS, params)
+		while PhysicsStep.any_moving(st.balls):
+			t.server.tick()
+		for b: SimBall in st.balls:
+			if s.ball(b.id) == null or s.ball(b.id).pos.distance_to(b.pos) > 0.0001:
+				return "%s: a bola %d parou em lugar diferente" % [id, b.id]
+	return ""

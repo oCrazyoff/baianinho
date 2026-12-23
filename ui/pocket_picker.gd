@@ -1,22 +1,13 @@
 class_name PocketPicker
-extends Control
-## Escolher uma caçapa na mesa vista de cima (carta Caçapa Fechada): um alvo grande em
-## cima de cada caçapa. Clique, toque ou teclas 1 a 6. Só mostra e emite sinais.
+extends TablePicker
+## Escolher uma caçapa na mesa vista de cima (Caçapa Fechada, Caçapa Gigante): um alvo grande
+## em cima de cada uma. Clique, toque ou teclas 1 a 6.
 
 signal chosen(pocket: int)
-signal cancelled
 
 const TARGET: float = 92.0
 
 var _targets: Array[_Target] = []
-var _sub: Label
-var _art: Control
-
-
-func _init() -> void:
-	set_anchors_preset(Control.PRESET_FULL_RECT)
-	mouse_filter = Control.MOUSE_FILTER_STOP
-	visible = false
 
 
 func _ready() -> void:
@@ -25,47 +16,15 @@ func _ready() -> void:
 		t.pressed.connect(_choose.bind(i))
 		add_child(t)
 		_targets.append(t)
-	var top := UiKit.panel(UiKit.PANEL, 16, 12)
-	top.set_anchors_preset(Control.PRESET_CENTER_TOP)
-	top.grow_horizontal = Control.GROW_DIRECTION_BOTH
-	top.offset_top = 14
-	top.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	add_child(top)
-	var row := HBoxContainer.new()
-	row.add_theme_constant_override("separation", 14)
-	top.add_child(row)
-	_art = Control.new()
-	_art.custom_minimum_size = Vector2(54, 54)
-	row.add_child(_art)
-	var texts := VBoxContainer.new()
-	texts.alignment = BoxContainer.ALIGNMENT_CENTER
-	texts.add_theme_constant_override("separation", 0)
-	row.add_child(texts)
-	texts.add_child(UiKit.label("Escolha a caçapa para fechar", 24, UiKit.YELLOW))
-	_sub = UiKit.label("", 16, UiKit.SOFT)
-	texts.add_child(_sub)
-	var back := UiKit.paint(UiKit.button("Cancelar", func() -> void: cancelled.emit(), Vector2(190, 54)), UiKit.GRAY)
-	back.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
-	back.grow_horizontal = Control.GROW_DIRECTION_BOTH
-	back.grow_vertical = Control.GROW_DIRECTION_BEGIN
-	back.offset_top = -14
-	back.offset_bottom = -14
-	add_child(back)
+	super()
 
 
-func open(card_id: String, victim: String) -> void:
-	UiKit.clear(_art)
-	var picture: Control = CardView.art_view(card_id, 54)
-	_art.add_child(picture)
-	picture.size = Vector2(54, 54)
-	_sub.text = "Vale na próxima tacada de %s" % victim
-	visible = true
-	modulate.a = 0.0
-	create_tween().tween_property(self, "modulate:a", 1.0, 0.25).set_delay(0.15)
-
-
-func close() -> void:
-	visible = false
+## Com `closes`, a caçapa escolhida vai fechar para `who`; sem, ela ajuda quem escolhe.
+func open(card_id: String, closes: bool, who: String) -> void:
+	for t: _Target in _targets:
+		t.closes = closes
+	_open(card_id, "Escolha a caçapa para fechar" if closes else "Escolha a caçapa",
+		"Vale na próxima tacada de %s" % who if closes else CardLibrary.get_card(card_id).description)
 
 
 ## Onde cada caçapa está na tela agora (a câmera pode estar andando).
@@ -88,8 +47,9 @@ func _unhandled_key_input(event: InputEvent) -> void:
 		_choose(key - KEY_1)
 
 
-## Alvo redondo: anel pulsando e o número da tecla; com o mouse em cima, a caçapa "fecha".
+## Alvo redondo: anel pulsando e o número da tecla; com o mouse em cima, acende (ou "fecha").
 class _Target extends Button:
+	var closes: bool = true
 	var _number: int
 	var _time: float = 0.0
 
@@ -113,10 +73,10 @@ class _Target extends Button:
 		var c: Vector2 = size * 0.5
 		var hot: bool = is_hovered() or has_focus()
 		var r: float = 32.0 + (0.0 if hot else sin(_time * 4.0) * 2.5)
-		draw_circle(c, r, Color(CardView.ATTACK, 0.85 if hot else 0.28), true, -1.0, true)
+		draw_circle(c, r, Color(CardView.ATTACK if closes else CardView.HELP, 0.85 if hot else 0.28), true, -1.0, true)
 		draw_arc(c, r, 0, TAU, 40, UiKit.OUTLINE, 9.0, true)
 		draw_arc(c, r, 0, TAU, 40, Color.WHITE if hot else UiKit.ORANGE, 5.0, true)
-		if hot:
+		if hot and closes:
 			for s: float in [-1.0, 1.0]:
 				draw_line(c + Vector2(-11 * s, -11), c + Vector2(11 * s, 11), Color.WHITE, 7.0, true)
 		var tag: Vector2 = c + Vector2(26, -26)

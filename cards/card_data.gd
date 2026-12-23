@@ -12,8 +12,6 @@ enum Rarity { COMMON, RARE, EPIC, LEGENDARY }
 @export var rarity: Rarity = Rarity.COMMON
 ## Nível do perfil em que a carta entra na coleção.
 @export var unlock_level: int = 1
-## Some da partida depois de usada, em vez de ir para o descarte (volta na próxima partida).
-@export var once_per_match: bool = false
 @export var effect: CardEffect
 
 

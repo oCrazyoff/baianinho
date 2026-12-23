@@ -4,16 +4,16 @@ extends RefCounted
 ## estado da partida e a limpeza do que chega de fora. Código puro.
 ##
 ## Do jogador para quem roda a partida:
-##   hello {v, name, level, character}   sync   leave
+##   hello {v, name, level, character, power}   sync   leave
 ##   aim {a, p, e, sx, sy}   shot {a, p, e, sx, sy, cx?, cy?}
-##   place {cx, cy} (a branca, depois de uma falta)   play_card {index, id, pocket, enemy}   rematch
+##   place {cx, cy} (a branca, depois de uma falta)   play_card {index, id, pocket, enemy, balls}   power   rematch
 ## De quem roda a partida para os jogadores:
 ##   refused {reason}   room {...}   start {..., rolling} (rolling: a "shot" vem em seguida)   turn {state, played, attacks}   aim {...}   place {cx, cy}
-##   card {player, id, target, state}   shot {player, a, p, real, cx, cy}   result {result, shooter, state}
+##   card {player, id, target, how, extra, state} (id pode ser de um poder)   shot {player, a, p, real, cx, cy}   result {result, shooter, state}
 ##   note {text}   beat (sinal de vida, se passou uns segundos sem mandar nada)
 
 ## Suba quando mudar mensagem, regra ou física: versões diferentes não jogam juntas.
-const VERSION: int = 4
+const VERSION: int = 5
 
 const C = preload("res://simulation/constants.gd")
 
@@ -106,8 +106,14 @@ static func pack_state(state: MatchState, viewer: int) -> Dictionary:
 	for i: int in state.card_slots.size():
 		var slot: Dictionary = state.card_slots[i]
 		var hand: Array[String] = slot["hand"]
-		slots.append({"hand": hand.duplicate() if viewer >= 0 and (i % 2 == viewer % 2 or i == stealing) else [], "count": hand.size(), "chalk": slot["chalk"]})
+		slots.append({"hand": hand.duplicate() if viewer >= 0 and (i % 2 == viewer % 2 or i == stealing) else [], "count": hand.size(), "chalk": slot["chalk"],
+			"power": slot["power"], "charge": slot["charge"]})
+	var specials: Array = []
+	for id: int in state.specials:
+		specials.append([id, state.specials[id]])
 	return {
+		"specials": specials,
+		"chaos": bool(state.pace["power"]),
 		"balls": balls,
 		"turn": state.turn_index,
 		"groups": state.side_groups.duplicate(),
@@ -131,7 +137,8 @@ static func apply_state(state: MatchState, d: Dictionary, with_balls: bool = tru
 		while hand.size() < integer(s, "count"):
 			hand.append("") # carta virada: não dá para saber qual é
 		state.card_slots.append({"deck": [] as Array[String], "hand": hand, "discard": [] as Array[String],
-			"chalk": integer(s, "chalk"), "perks": {}})
+			"chalk": integer(s, "chalk"), "perks": {}, "power": text(s, "power"), "charge": integer(s, "charge"), "misses": 0})
+	state.pace = CardPace.of(bool(d.get("chaos", true)))
 	var stealing: Array[int] = ints(list(d, "steal"))
 	if stealing.size() == 2 and stealing[1] >= 0 and maxi(stealing[0], stealing[1]) < state.card_slots.size():
 		state.card_slots[stealing[0]]["stealing"] = stealing[1]
@@ -144,6 +151,9 @@ static func apply_state(state: MatchState, d: Dictionary, with_balls: bool = tru
 		state.modifiers.append({"card": text(m, "card"), "player": integer(m, "player"), "shots": integer(m, "shots"), "data": data})
 	if not with_balls:
 		return
+	state.specials.clear()
+	for v: Array in list(d, "specials"):
+		state.specials[int(v[0])] = String(v[1])
 	state.balls.clear()
 	for v: Array in list(d, "balls"):
 		var b := SimBall.new(int(v[0]), Vector2(float(v[1]), float(v[2])))
@@ -169,4 +179,7 @@ static func read_result(d: Dictionary) -> Dictionary:
 		"message": text(d, "message", 200),
 		"own_pocketed": integer(d, "own_pocketed"),
 		"cards_drawn": integer(d, "cards_drawn"),
+		"gold": integer(d, "gold"),
+		"frozen": bool(d.get("frozen", false)),
+		"rewind": bool(d.get("rewind", false)),
 	}

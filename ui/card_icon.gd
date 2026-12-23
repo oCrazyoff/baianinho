@@ -129,6 +129,37 @@ func _draw() -> void:
 				draw_line(_p(-0.8, 0.62 - i * 0.2), _p(0.1 - i * 0.03, 0.22 - i * 0.24), c, w * 1.6, true)
 			draw_line(_p(-0.75, 0.7), _p(0.3, 0.45), c, w * 1.6, true)
 			draw_circle(_p(-0.6, 0.5), u * 0.27, c)
+		"master_hand":
+			draw_arc(_p(0, 0), u * 0.62, 0, TAU, 36, gold, w, true)
+			draw_circle(_p(0, 0), u * 0.2, c)
+			for i: int in 4:
+				var d := Vector2.from_angle(TAU * i / 4.0)
+				draw_line(_p(d.x * 0.42, d.y * 0.42), _p(d.x * 0.88, d.y * 0.88), c, w, true)
+		"whirlpool":
+			var pts := PackedVector2Array()
+			for i: int in 60:
+				pts.append(_p(0, 0) + Vector2.from_angle(i * 0.28) * u * (0.08 + i * 0.013))
+			draw_polyline(pts, blue, w * 1.3, true)
+			draw_circle(_p(0, 0), u * 0.14, c)
+		"samurai_cut":
+			_poly([Vector2(-0.35, 0.2), Vector2(0.72, -0.82), Vector2(0.8, -0.6), Vector2(-0.2, 0.36)], c)
+			draw_line(_p(-0.5, 0.05), _p(-0.05, 0.5), gold, w * 1.3, true)
+			draw_line(_p(-0.3, 0.3), _p(-0.75, 0.75), red, w * 1.8, true)
+		"curse":
+			draw_circle(_p(0, -0.12), u * 0.55, c)
+			draw_rect(Rect2(_p(-0.3, 0.25), Vector2(0.6, 0.4) * u), c)
+			for x: float in [-0.23, 0.23]:
+				draw_circle(_p(x, -0.1), u * 0.17, Color(0.6, 0.3, 0.95))
+			for x: float in [-0.12, 0.12]:
+				draw_line(_p(x, 0.42), _p(x, 0.65), dark, w * 0.7, true)
+		"heist":
+			_poly([Vector2(-0.25, -0.35), Vector2(0.25, -0.35), Vector2(0.65, 0.3), Vector2(0.5, 0.72), Vector2(-0.5, 0.72), Vector2(-0.65, 0.3)], wood)
+			_poly([Vector2(-0.32, -0.72), Vector2(0.32, -0.72), Vector2(0.18, -0.38), Vector2(-0.18, -0.38)], wood)
+			draw_line(_p(-0.25, -0.38), _p(0.25, -0.38), red, w * 1.2, true)
+			_star(_p(0, 0.25), u * 0.27, gold)
+		"hellfire":
+			_poly([Vector2(0.05, -0.88), Vector2(0.55, -0.05), Vector2(0.55, 0.4), Vector2(0.25, 0.78), Vector2(-0.25, 0.78), Vector2(-0.55, 0.4), Vector2(-0.5, -0.1), Vector2(-0.22, -0.3)], red)
+			_poly([Vector2(0.05, -0.2), Vector2(0.3, 0.3), Vector2(0.18, 0.68), Vector2(-0.18, 0.68), Vector2(-0.3, 0.3)], gold)
 		"glasses":
 			for x: float in [-0.42, 0.42]:
 				draw_circle(_p(x, 0.05), u * 0.32, Color(blue.r, blue.g, blue.b, 0.5))

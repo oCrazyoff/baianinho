@@ -162,6 +162,11 @@ func _ready() -> void:
 	_hud.card_play_requested.connect(_on_card_play)
 	_hud.pocket_picked.connect(_on_pocket_picked)
 	_hud.enemy_picked.connect(_on_enemy_picked)
+	_hud.balls_picked.connect(_on_balls_picked)
+	_hud.power_use_requested.connect(_use_power)
+	_hud.power_changed.connect(func() -> void:
+		_hud.online_screen.refresh_power()
+		_online.update_profile(profile))
 	_hud.steal_picker.chosen.connect(_on_steal_chosen)
 	_hud.placer.moved.connect(func(at: Vector2) -> void: _move_cue_ball(_table_point(at)))
 	_hud.placer.nudged.connect(func(by: Vector2) -> void: _move_cue_ball(state.ball(0).pos + by))
@@ -730,9 +735,12 @@ func _start_match(mode: String, difficulty: int) -> void:
 	if profile.cards_on:
 		# Partida rápida: todo mundo joga com uma cópia de cada carta liberada
 		var decks: Array = []
-		for p: Dictionary in players:
+		var perks: Array = []
+		for i: int in players.size():
 			decks.append(CardLibrary.unlocked_ids(profile.level))
-		CardSystem.setup(state, decks, [], Time.get_ticks_usec())
+			perks.append({"power": profile.power if i == 0 else CardLibrary.power_ids().pick_random()})
+		state.pace = CardPace.of(profile.chaos)
+		CardSystem.setup(state, decks, perks, Time.get_ticks_usec())
 	_set_map(profile.map)
 	_launch_match()
 
@@ -754,6 +762,7 @@ func _set_up_table(first_phase: int) -> void:
 	_build_match_characters()
 	_table.reset_balls()
 	_table.sync_balls(state.balls)
+	_table.set_specials(state.specials)
 	_hud.show_game()
 	_hud.set_cards_enabled(CardSystem.enabled(state))
 	var names: Array = [[], []]
@@ -790,7 +799,7 @@ func _start_run_match(route: int) -> void:
 	]
 	_player_looks = [profile.look(), CharacterPresets.rival_look(int(opp["look"]), profile.character)]
 	state = MatchState.create(players, _run.balls_per_group())
-	_run.setup_match(state, Time.get_ticks_usec())
+	_run.setup_match(state, Time.get_ticks_usec(), profile.power)
 	_launch_match()
 
 
@@ -934,7 +943,8 @@ func _refresh_side_info() -> void:
 				if not state.ball(id).pocketed:
 					left.append(id)
 		_hud.set_side_info(side, ids, left, state.per_group,
-			CardSystem.hand(state, side).size() if show_cards else -1, CardSystem.chalk(state, side) if show_cards else 0)
+			CardSystem.hand(state, side).size() if show_cards else -1, CardSystem.chalk(state, side) if show_cards else 0,
+			CardSystem.charge(state, side) if show_cards and CardSystem.has_power(state) else -1)
 
 
 ## Nome apontando para a cabeça de cada personagem. Some enquanto você mira, para não atrapalhar.
@@ -961,6 +971,7 @@ func _refresh_hand() -> void:
 	_refresh_side_info()
 	_refresh_steal()
 	var none: Array[String] = []
+	_refresh_power()
 	if not CardSystem.enabled(state):
 		_hud.set_effects([])
 		_hud.set_partner("", none, 0)
@@ -982,6 +993,14 @@ func _refresh_hand() -> void:
 	_hud.set_effects(effects)
 
 
+func _refresh_power() -> void:
+	var me: int = _viewer()
+	var why: String = CardSystem.why_not_power(state, me)
+	if why == "" and phase != Phase.AIMING:
+		why = "Só na hora de tacar"
+	_hud.set_power_meter(CardSystem.power(state, me), CardSystem.charge(state, me), why)
+
+
 ## Atualiza a mão e o que os efeitos mudam na mesa, na mira e na tela da tacada atual.
 func _refresh_cards() -> void:
 	_refresh_hand()
@@ -996,7 +1015,7 @@ func _refresh_cards() -> void:
 
 
 ## Jogou uma carta da mão: de ajuda na sua vez, ou para atrapalhar a do inimigo.
-func _on_card_play(index: int, pocket: int = -1, enemy: int = -1) -> void:
+func _on_card_play(index: int, pocket: int = -1, enemy: int = -1, balls: Array[int] = []) -> void:
 	if phase in [Phase.MENU, Phase.GAME_OVER] or _is_choosing():
 		return
 	var me: int = _viewer()
@@ -1012,19 +1031,82 @@ func _on_card_play(index: int, pocket: int = -1, enemy: int = -1) -> void:
 		_pick_enemy = enemy
 		_open_pocket_picker(index, card, target)
 		return
+	if card.effect.needs_balls() > 0 and balls.is_empty():
+		_open_ball_picker(index, card)
+		return
 	if _mode == "online":
-		_online.send({"type": "play_card", "index": index, "id": card.id, "pocket": pocket, "enemy": enemy})
+		_online.send({"type": "play_card", "index": index, "id": card.id, "pocket": pocket, "enemy": enemy, "balls": balls})
 		return
-	if CardSystem.play(state, me, index, pocket, enemy) == "":
+	if CardSystem.play(state, me, index, pocket, enemy, balls) == "":
 		return
-	_audio.play("card", 0.9)
-	_hud.set_message("%s em %s!" % [card.title, _player_name(target)] if card.is_attack() else "%s!" % card.title)
+	_after_play()
+
+
+## Usa o poder da barra cheia (na sua vez, antes de tacar).
+func _use_power() -> void:
+	if phase != Phase.AIMING or _is_choosing() or _shot_wait >= 0.0 or CardSystem.why_not_power(state, _viewer()) != "":
+		return
+	if _mode == "online":
+		_online.send({"type": "power"})
+		return
+	CardSystem.use_power(state, _viewer())
+	_after_play()
+
+
+## Mostra na tela a carta ou o poder que acabou de ser usado neste aparelho.
+func _after_play() -> void:
+	_tell_play(state.last_play)
+	_show_table_changes()
 	if phase in [Phase.ROLLING, Phase.REACTING]:
 		_refresh_hand() # a tacada que está rolando não muda mais
 		return
-	_refresh_cards()
+	_refresh_table_info()
 	if phase == Phase.BOT_THINKING:
 		_plan_bot_shot() # mudou a mesa dele: ele repensa a tacada
+
+
+## Conta o que aconteceu com a carta ou o poder (`p` como em MatchState.last_play).
+func _tell_play(p: Dictionary) -> void:
+	var card: CardData = CardLibrary.get_card(String(p["id"]))
+	var by: int = int(p["by"])
+	var on: String = _player_name(int(p["on"]))
+	var who: String = _player_name(by)
+	var power: bool = CardLibrary.is_power(card.id)
+	_audio.play("boom" if power else "card", 0.5 if power else 0.9)
+	if power and by < _characters.size():
+		_fx.appear(TableView.to_world(state.ball(0).pos))
+	match String(p["how"]):
+		"blocked":
+			_hud.set_message("O Escudo de %s bloqueou %s!" % [on, card.title])
+		"reflected":
+			_hud.set_message("Espelho! %s voltou para %s" % [card.title, who])
+		_:
+			if by == _viewer():
+				_hud.set_message("%s em %s!" % [card.title, on] if card.is_attack() else "%s!" % card.title)
+	if by != _viewer():
+		var ids: Array[String] = [card.id]
+		_hud.announce_cards("%s usou o poder" % who if power else "%s usou" % who, ids)
+	var extra: Array[String] = []
+	extra.assign(p["extra"])
+	if not extra.is_empty():
+		_hud.announce_cards("%s soltou" % card.title, extra)
+
+
+## Uma carta mexeu nas bolas: leva a tela para o lugar novo, com um brilho em cada uma.
+func _show_table_changes() -> void:
+	for b: SimBall in state.balls:
+		if not b.pocketed and _table.ball_moved(b):
+			_fx.appear(TableView.to_world(b.pos))
+	_table.sync_balls(state.balls)
+	_table.set_specials(state.specials)
+
+
+## Depois de uma carta: grupos, placar, mão e o que muda na mira.
+func _refresh_table_info() -> void:
+	_refresh_hud()
+	_hud.set_scores(_score(0), _score(1))
+	if phase == Phase.AIMING:
+		_show_my_cue()
 
 
 # Escolher a caçapa: a câmera sobe e a partida espera (o bot e a próxima vez também).
@@ -1037,7 +1119,27 @@ func _open_pocket_picker(index: int, card: CardData, target: int) -> void:
 	_cam_speed = 7.0
 	_set_camera_top()
 	_update_pocket_points()
-	_hud.open_pocket_picker(card.id, _player_name(target))
+	_hud.open_pocket_picker(card.id, card.is_attack(), _player_name(target))
+
+
+func _open_ball_picker(index: int, card: CardData) -> void:
+	_picking = index
+	_pick_card = card.id
+	_audio.play("click", 0.6)
+	_aim.enabled = false
+	_cam_speed = 7.0
+	_set_camera_top()
+	_hud.open_ball_picker(card.id, card.effect.needs_balls())
+	_update_pocket_points()
+
+
+func _on_balls_picked(balls: Array[int]) -> void:
+	if _picking < 0:
+		return
+	_on_pocket_picked(-1)
+	var index: int = CardSystem.hand(state, _viewer()).find(_pick_card)
+	if not balls.is_empty() and index >= 0:
+		_on_card_play(index, -1, -1, balls)
 
 
 ## No 2 contra 2: em qual dos dois inimigos a carta cai. A partida espera, como na caçapa.
@@ -1096,13 +1198,21 @@ func _update_pocket_points() -> void:
 	for p: Vector2 in SimTable.pockets():
 		points.append(_camera.unproject_position(TableView.to_world(p, TableView.FRAME_H)))
 	_hud.set_pocket_points(points)
+	var balls: Array[Dictionary] = []
+	for b: SimBall in state.balls:
+		if b.pocketed or b.id in [0, 8]:
+			continue
+		var center: Vector3 = TableView.to_world(b.pos)
+		var at: Vector2 = _camera.unproject_position(center)
+		balls.append({"id": b.id, "at": at, "radius": at.distance_to(_camera.unproject_position(center + _camera.global_basis.x * C.BALL_RADIUS))})
+	_hud.set_ball_points(balls)
 
 
 func _on_pocket_picked(pocket: int) -> void:
 	if _picking < 0:
 		return
 	_picking = -1
-	_hud.close_pocket_picker()
+	_hud.close_pickers()
 	if phase == Phase.AIMING:
 		_aim.enabled = not _aim_top and _shot_wait < 0.0
 		_cam_speed = 6.0
@@ -1217,8 +1327,9 @@ func _begin_turn() -> void:
 		if state.cue_free:
 			state.place_cue(BotPlayer.choose_place(state, int(p["difficulty"]), _rng))
 			state.cue_free = false
-			_table.sync_balls(state.balls)
-	_show_turn(played, CardSystem.bots_react(state, _bot_level(), _rng))
+	var attacks: Array[Dictionary] = CardSystem.bots_react(state, _bot_level(), _rng)
+	_show_table_changes()
+	_show_turn(played, attacks)
 
 
 ## Dificuldade dos bots desta partida.
@@ -1249,7 +1360,8 @@ func _show_turn(played: Array[String] = [], attacks: Array = []) -> void:
 	for a: Dictionary in attacks:
 		var ids: Array[String] = [String(a["id"])]
 		_audio.play("card", 0.9)
-		_hud.announce_cards("%s usou em %s" % [state.players[int(a["player"])]["name"], _player_name(state.turn_index)], ids)
+		var how: String = {"blocked": ", mas o Escudo bloqueou", "reflected": ", mas o Espelho devolveu"}.get(String(a.get("how", "")), "")
+		_hud.announce_cards("%s usou em %s%s" % [state.players[int(a["player"])]["name"], _player_name(state.turn_index), how], ids)
 	_hud.set_hand_visible(true)
 	_table.hide_guide()
 	var angle: float = _first_angle()
@@ -1524,7 +1636,7 @@ func _physics_process(_delta: float) -> void:
 		moving = PhysicsStep.tick(state.balls, _events, _params)
 		steps -= 1
 	_table.sync_balls(state.balls, C.TICK_DT)
-	_fx.update_trails(state.balls, TableView.BALL_COLORS)
+	_fx.update_trails(state.balls)
 	_play_event_sounds()
 	if not moving:
 		_finish_shot()
@@ -1564,6 +1676,17 @@ func _play_event_sounds() -> void:
 				_audio.play("boom", 0.9)
 				_shake = maxf(_shake, 0.012)
 				played += 1
+			"meteor":
+				_audio.play("boom", 1.0, 0.0)
+				_shake = maxf(_shake, 0.03)
+				played += 1
+			"freeze":
+				_audio.play("chips", 0.9)
+				played += 1
+			"slash":
+				_audio.play("cue", 1.0)
+				_shake = maxf(_shake, 0.006)
+				played += 1
 
 
 ## Efeitos visuais de cada evento da física (faísca, confete).
@@ -1581,10 +1704,20 @@ func _play_event_fx(e: Dictionary) -> void:
 				_fx.spark(TableView.to_world(state.ball(int(e["ball"])).pos), s2 * 0.5)
 		"pocket":
 			var id: int = int(e["ball"])
-			var p: Vector2 = SimTable.pockets()[int(e["pocket"])]
-			var color: Color = TableView.BALL_COLORS[id if id <= 8 else id - 8]
-			_fx.pocket_burst(TableView.to_world(p, TableView.FRAME_H), color)
+			# A caçapa depois da última é o Buraco Negro, no meio do pano
+			var hole: bool = int(e["pocket"]) >= SimTable.pockets().size()
+			var p: Vector2 = _params.hole if hole else SimTable.pockets()[int(e["pocket"])]
+			_fx.pocket_burst(TableView.to_world(p, 0.01 if hole else TableView.FRAME_H), TableView.ball_color(id))
+			_table.spend_special(id)
+		"meteor":
+			_fx.meteor(TableView.to_world(Vector2(float(e["x"]), float(e["y"]))))
+		"freeze":
+			_table.spend_special(int(e["ball"]))
+			_fx.freeze(TableView.to_world(Vector2(float(e["x"]), float(e["y"]))))
+		"slash":
+			_fx.slash(TableView.to_world(Vector2(float(e["x"]), float(e["y"]))))
 		"explosion":
+			_table.spend_special(int(e.get("ball", -1)))
 			_fx.explosion(TableView.to_world(Vector2(float(e["x"]), float(e["y"]))))
 
 
@@ -1616,6 +1749,7 @@ func _finish_shot() -> void:
 func _show_result(shooter: int, shooter_side: int, result: Dictionary) -> bool:
 	var reacted: bool = _react_to_shot(shooter, shooter_side, result)
 	_table.sync_balls(state.balls)
+	_table.set_specials(state.specials)
 	_hud.set_scores(_score(0), _score(1))
 	if result["game_over"]:
 		phase = Phase.GAME_OVER
@@ -1644,6 +1778,12 @@ func _show_result(shooter: int, shooter_side: int, result: Dictionary) -> bool:
 			_hud.announce_cards("%s ganhou" % who, CardSystem.hand(state, shooter).slice(-drawn))
 	elif int(result["own_pocketed"]) > 0 and not result["foul"] and CardSystem.enabled(state) and _is_local(shooter):
 		message += "  Mão cheia: nenhuma carta nova"
+	if result.get("rewind", false):
+		message = "Segunda Chance! Tente de novo."
+	elif int(result.get("gold", 0)) > 0:
+		message += "  Bola Dourada: +%d cartas!" % int(result["gold"])
+	if result.get("frozen", false):
+		message = (message + "  Mesa congelada!").strip_edges()
 	_hud.set_message(message)
 	return reacted
 
@@ -1744,8 +1884,8 @@ func _setup_online() -> void:
 			_hud.toast("Tem gente demais na sala para 1 contra 1")
 			_online.server.sync_all())
 	screen.swap_requested.connect(func(a: int, b: int) -> void: _online.server.swap_slots(a, b))
-	screen.options_changed.connect(func(map: String, cards: bool, difficulty: int) -> void:
-		_online.server.set_options(map, cards, difficulty))
+	screen.options_changed.connect(func(map: String, cards: bool, difficulty: int, chaos: bool) -> void:
+		_online.server.set_options(map, cards, difficulty, chaos))
 	# Abriu o jogo por um link de convite: entra direto
 	var code: String = NetConfig.invited_code()
 	if code != "" and NetConfig.server_url() != "":
@@ -1953,7 +2093,7 @@ func _apply_turn(d: Dictionary) -> void:
 	_shot_wait = -1.0
 	_aim_sent = {}
 	NetProtocol.apply_state(state, d["state"])
-	_table.sync_balls(state.balls)
+	_show_table_changes()
 	_show_turn(NetProtocol.strings(d["played"]), NetProtocol.list(d, "attacks"))
 
 
@@ -2048,21 +2188,18 @@ func _follow_remote_aim(delta: float) -> void:
 
 
 func _apply_card(d: Dictionary) -> void:
-	NetProtocol.apply_state(state, d["state"], false)
 	var card: CardData = CardLibrary.get_card(NetProtocol.text(d, "id"))
+	# Só carta que mexe na mesa traz as bolas: as outras não podem atrapalhar uma tacada na tela
+	var moves: bool = card != null and card.effect.changes_table() and phase not in [Phase.STRIKING, Phase.ROLLING]
+	NetProtocol.apply_state(state, d["state"], moves)
 	if card != null:
-		var who: int = int(d["player"])
-		var target: String = _player_name(int(d["target"]))
-		_audio.play("card", 0.9)
-		if who == _me:
-			_hud.set_message("%s em %s!" % [card.title, target] if card.is_attack() else "%s!" % card.title)
-		else:
-			var ids: Array[String] = [card.id]
-			_hud.announce_cards("%s usou" % state.players[who]["name"], ids)
+		_tell_play({"id": card.id, "by": int(d["player"]), "on": int(d["target"]), "how": NetProtocol.text(d, "how"), "extra": NetProtocol.strings(d["extra"])})
+	if moves:
+		_show_table_changes()
 	if phase in [Phase.STRIKING, Phase.ROLLING, Phase.REACTING]:
 		_refresh_hand() # a tacada que está rolando não muda mais
 	elif phase != Phase.GAME_OVER:
-		_refresh_cards()
+		_refresh_table_info()
 
 
 func _send_shot(angle: float, power: float) -> void:

@@ -19,7 +19,7 @@ const MAX_CHALK: int = 5
 # --- preparação ------------------------------------------------------------------
 
 ## Liga as cartas nesta partida. `decks[i]` é o baralho do jogador i e `perks[i]`
-## os bônus dele: {"chalk", "chalk_gain", "hand", "guide", "capture"}. O ritmo sai de
+## os bônus dele: {"chalk", "chalk_gain", "hand", "guide", "capture", "power": id do poder}. O ritmo sai de
 ## `state.pace`: para mudar, troque antes de chamar.
 static func setup(state: MatchState, decks: Array, perks: Array, seed_value: int) -> void:
 	state.card_rng.seed = seed_value
@@ -38,8 +38,13 @@ static func setup(state: MatchState, decks: Array, perks: Array, seed_value: int
 			"discard": [] as Array[String],
 			"chalk": int(state.pace["start_chalk"]) + int(perk.get("chalk", 0)),
 			"perks": perk.duplicate(),
+			"power": String(perk.get("power", CardLibrary.FIRST_POWER)),
+			"charge": 0,
+			"misses": 0,
 		})
 		draw(state, i, int(state.pace["start_hand"]) + int(perk.get("hand", 0)))
+	if state.pace["specials"]:
+		SpecialBalls.deal(state)
 
 
 static func enabled(state: MatchState) -> bool:
@@ -85,7 +90,12 @@ static func draw(state: MatchState, player: int, count: int) -> int:
 			deck.append_array(discard)
 			discard.clear()
 			_shuffle(deck, state.card_rng)
-		in_hand.append(deck.pop_back())
+		if state.card_rng.randf() < float(state.pace["legendary"]):
+			# Sorte grande: uma lendária entra no lugar da carta do baralho
+			var rare: Array[String] = CardLibrary.legendary_ids()
+			in_hand.append(rare[state.card_rng.randi_range(0, rare.size() - 1)])
+		else:
+			in_hand.append(deck.pop_back())
 		drawn += 1
 	return drawn
 
@@ -102,6 +112,8 @@ static func why_not(state: MatchState, player: int, index: int, enemy: int = -1)
 	if card.effect.can_react():
 		if not state.one_screen and not is_enemy_turn(state, player):
 			return "Só na vez do adversário"
+		if state.shot_running and card.effect.changes_table():
+			return "Espere as bolas pararem"
 	else:
 		if player != state.turn_index:
 			return "Só na sua vez"
@@ -145,29 +157,166 @@ static func victim(state: MatchState, player: int, index: int, enemy: int = -1) 
 
 
 ## Joga a carta `index` da mão. `pocket` é a caçapa escolhida, nas cartas que pedem uma
-## (-1 = a mais útil), e `enemy`, o inimigo (-1 = o próximo a jogar). Devolve o id da
-## carta, ou "" se não podia.
-static func play(state: MatchState, player: int, index: int, pocket: int = -1, enemy: int = -1) -> String:
+## (-1 = a mais útil), `enemy`, o inimigo (-1 = o próximo a jogar) e `balls`, as bolas
+## escolhidas (vazio = as melhores). Devolve o id da carta, ou "" se não podia; o que
+## aconteceu com ela fica em `state.last_play`.
+static func play(state: MatchState, player: int, index: int, pocket: int = -1, enemy: int = -1, balls: Array[int] = []) -> String:
 	if why_not(state, player, index, enemy) != "" or pocket < -1 or pocket >= SimTable.pockets().size():
 		return ""
 	var slot: Dictionary = state.card_slots[player]
 	var cards: Array[String] = slot["hand"]
 	var card: CardData = CardLibrary.get_card(cards[index])
+	if card.effect.needs_balls() > 0:
+		if balls.is_empty():
+			balls = card.effect.pick_balls(state, player)
+		if not _balls_valid(state, card, balls):
+			return ""
 	enemy = victim(state, player, index, enemy)
 	cards.remove_at(index)
-	if not card.once_per_match:
+	if card.rarity != CardData.Rarity.LEGENDARY: # lendária é sorte: usou, foi embora
 		(slot["discard"] as Array[String]).append(card.id)
 	slot["chalk"] = int(slot["chalk"]) - card.cost
+	state.last_play = {"id": card.id, "by": player, "on": target_player(state, player, card, enemy), "how": "", "extra": []}
+	var by: int = player
+	if enemy >= 0:
+		var how: String = _spend_guard(state, enemy)
+		if how == "":
+			add_charge(state, enemy, CHARGE_HIT)
+		state.last_play["how"] = how
+		if how == "blocked":
+			return card.id
+		if how == "reflected":
+			by = enemy
+			enemy = player
+			state.last_play["on"] = player
+			if not card.effect.can_play(state, by, enemy):
+				return card.id # não há o que devolver (roubar de quem não tem carta, por exemplo)
+	_apply(state, card, by, enemy, pocket, balls)
+	return card.id
+
+
+static func _balls_valid(state: MatchState, card: CardData, balls: Array[int]) -> bool:
+	if balls.size() != card.effect.needs_balls():
+		return false
+	for i: int in balls.size():
+		if balls[i] < 1 or balls[i] == 8 or balls.find(balls[i]) != i:
+			return false
+		var b: SimBall = state.ball(balls[i])
+		if b == null or b.pocketed:
+			return false
+	return card.effect.balls_ok(state, balls)
+
+
+## Gasta o Escudo ou o Espelho de quem ia levar a carta. Devolve o que ele fez ("" = não tem).
+static func _spend_guard(state: MatchState, who: int) -> String:
+	for i: int in state.modifiers.size():
+		var how: String = _effect(state.modifiers[i]).guards()
+		if how != "" and int(state.modifiers[i]["player"]) == who:
+			state.modifiers.remove_at(i)
+			return how
+	return ""
+
+
+## Põe o efeito na mesa. `player` é de quem ele parte (com o Espelho, quem ia levar).
+static func _apply(state: MatchState, card: CardData, player: int, enemy: int, pocket: int = -1, balls: Array[int] = []) -> void:
 	card.effect.on_play(state, player, enemy)
-	if card.effect.target != CardEffect.Target.INSTANT:
-		var who: int = target_player(state, player, card, enemy)
-		# Contra quem acabou de tacar: esta tacada já foi, vale a próxima
-		var late: int = 1 if state.shot_running and who == state.turn_index else 0
-		add_modifier(state, card.id, who, card.effect.shots + late)
-		if card.effect.needs_pocket():
-			if pocket < 0:
-				pocket = BlockedPocketEffect.best_pocket(state, int(state.players[who]["side"]))
-			state.modifiers[-1]["data"] = {"pocket": pocket, "chosen": true}
+	if card.effect.target == CardEffect.Target.INSTANT:
+		if not balls.is_empty():
+			card.effect.on_balls(state, balls)
+		return
+	var who: int = target_player(state, player, card, enemy)
+	# Contra quem acabou de tacar: esta tacada já foi, vale a próxima
+	var late: int = 1 if state.shot_running and who == state.turn_index and card.effect.shots > 0 else 0
+	add_modifier(state, card.id, who, card.effect.shots + late)
+	var data: Dictionary = card.effect.new_data(state, who)
+	if card.effect.needs_pocket():
+		data = {"pocket": pocket if pocket >= 0 else BlockedPocketEffect.best_pocket(state, int(state.players[who]["side"])), "chosen": true}
+	for i: int in balls.size():
+		data["ball%d" % i] = balls[i]
+	state.modifiers[-1]["data"] = data
+
+
+## Solta o efeito da carta `id` sem gastar nada (Baralho Maluco, Maldição): em quem jogou,
+## se ela ajuda, ou em `enemy`, se atrapalha. Não repete o que a pessoa já está sofrendo.
+static func apply_free(state: MatchState, id: String, player: int, enemy: int) -> void:
+	var card: CardData = CardLibrary.get_card(id)
+	if not _already_active(state, target_player(state, player, card, enemy), card):
+		_apply(state, card, player, enemy)
+
+
+# --- barra de poder ------------------------------------------------------------------
+
+const FULL_CHARGE: int = 100
+const CHARGE_MISS: int = 15
+const CHARGE_FOUL: int = 22
+const CHARGE_POCKET: int = 5
+const CHARGE_HIT: int = 8 # levou carta de um inimigo
+const CHARGE_STREAK: int = 5 # a mais por erro seguido, até 3
+const CHARGE_BEHIND: float = 0.3 # a mais por bola que você tem a mais que o inimigo
+
+
+static func has_power(state: MatchState) -> bool:
+	return enabled(state) and bool(state.pace["power"])
+
+
+static func charge(state: MatchState, player: int) -> int:
+	return int(state.card_slots[player]["charge"]) if has_power(state) else 0
+
+
+static func power(state: MatchState, player: int) -> String:
+	return state.card_slots[player]["power"] if has_power(state) else ""
+
+
+## Quantas vezes mais rápido a barra enche: cada bola que você tem a mais na mesa acelera.
+static func charge_speed(state: MatchState, player: int) -> float:
+	var side: int = int(state.players[player]["side"])
+	var mine: int = state.side_groups[side]
+	if mine == MatchState.Group.NONE:
+		return 1.0
+	var gap: int = state.remaining_in_group(mine) - state.remaining_in_group(state.side_groups[1 - side])
+	return 1.0 + CHARGE_BEHIND * clampi(gap, 0, 5)
+
+
+static func add_charge(state: MatchState, player: int, amount: int) -> void:
+	if has_power(state):
+		var slot: Dictionary = state.card_slots[player]
+		slot["charge"] = mini(int(slot["charge"]) + roundi(amount * charge_speed(state, player)), FULL_CHARGE)
+
+
+## Errar enche bastante, errar seguido enche mais; acertar enche só um pouquinho.
+static func _charge_after(state: MatchState, shooter: int, result: Dictionary) -> void:
+	var slot: Dictionary = state.card_slots[shooter]
+	if int(result["own_pocketed"]) > 0 and not result["foul"]:
+		slot["misses"] = 0
+		add_charge(state, shooter, CHARGE_POCKET)
+		return
+	var streak: int = mini(int(slot["misses"]), 3)
+	slot["misses"] = int(slot["misses"]) + 1
+	add_charge(state, shooter, (CHARGE_FOUL if result["foul"] else CHARGE_MISS) + streak * CHARGE_STREAK)
+
+
+## Por que não dá para usar o poder agora ("" = dá).
+static func why_not_power(state: MatchState, player: int) -> String:
+	if not has_power(state) or state.is_over():
+		return "Poder desligado"
+	if player != state.turn_index:
+		return "Só na sua vez"
+	if state.shot_running:
+		return "Espere as bolas pararem"
+	if charge(state, player) < FULL_CHARGE:
+		return "Erre, leve cartas ou fique para trás para encher"
+	var card: CardData = CardLibrary.get_card(power(state, player))
+	return "" if card.effect.can_play(state, player, next_enemy(state, player)) else "Não adianta usar agora"
+
+
+## Usa o poder com a barra cheia. Escudo e Espelho não param poder. Devolve o id ou "".
+static func use_power(state: MatchState, player: int) -> String:
+	if why_not_power(state, player) != "":
+		return ""
+	var card: CardData = CardLibrary.get_card(power(state, player))
+	state.card_slots[player]["charge"] = 0
+	state.last_play = {"id": card.id, "by": player, "on": player, "how": "", "extra": []}
+	_apply(state, card, player, next_enemy(state, player))
 	return card.id
 
 
@@ -288,6 +437,9 @@ static func begin_turn(state: MatchState) -> void:
 ## Intenção -> tacada de verdade, com os efeitos aplicados.
 static func resolve_intent(state: MatchState, angle: float, power: float, spin: Vector2, elevation: float = 0.0) -> Dictionary:
 	var shot := {"angle": angle, "power": power, "spin": spin, "elevation": elevation}
+	state.before_shot.clear()
+	for b: SimBall in state.balls:
+		state.before_shot.append([b.id, b.pos, b.pocketed])
 	for m: Dictionary in active_for(state, state.turn_index):
 		_effect(m).modify_shot(shot, state, m)
 	return shot
@@ -298,9 +450,18 @@ static func shot_params(state: MatchState) -> ShotParams:
 	var p := ShotParams.new()
 	if enabled(state):
 		p.capture_scale = 1.0 + float(state.card_slots[state.turn_index]["perks"].get("capture", 0.0))
+		SpecialBalls.add_hooks(state, p)
 	for m: Dictionary in active_for(state, state.turn_index):
 		_effect(m).modify_params(p, state, m)
 	return p
+
+
+## A Segunda Chance está valendo nesta tacada?
+static func can_rewind(state: MatchState) -> bool:
+	for m: Dictionary in active_for(state, state.turn_index):
+		if _effect(m) is SecondChanceEffect:
+			return true
+	return false
 
 
 static func aim_flags(state: MatchState, player: int) -> Dictionary:
@@ -338,8 +499,12 @@ static func after_shot(state: MatchState, shooter: int, result: Dictionary) -> v
 		if int(m["shots"]) != 0:
 			kept.append(m)
 	state.modifiers = kept
+	if result.get("frozen", false):
+		add_modifier(state, "ice_table", -1, 2)
 	if not result["foul"]:
-		result["cards_drawn"] = draw(state, shooter, int(result.get("own_pocketed", 0)))
+		result["cards_drawn"] = draw(state, shooter, int(result.get("own_pocketed", 0)) + int(result.get("gold", 0)))
+	if has_power(state) and not result.get("rewind", false):
+		_charge_after(state, shooter, result)
 	if not result["continue_turn"]:
 		state.turn_started = false
 
@@ -352,9 +517,12 @@ static func bot_play(state: MatchState, difficulty: int, rng: RandomNumberGenera
 	if not enabled(state):
 		return played
 	var me: int = state.turn_index
+	if why_not_power(state, me) == "" and CardLibrary.get_card(power(state, me)).effect.bot_value(state, me) > 0.0:
+		played.append(use_power(state, me))
 	var max_cards: int = 1 if difficulty == 0 else 2
 	var eagerness: float = [0.45, 0.7, 0.9][clampi(difficulty, 0, 2)]
-	while played.size() < max_cards and rng.randf() < eagerness:
+	var used: int = 0
+	while used < max_cards and rng.randf() < eagerness:
 		var best: int = -1
 		var best_value: float = 0.0
 		for i: int in hand(state, me).size():
@@ -366,12 +534,16 @@ static func bot_play(state: MatchState, difficulty: int, rng: RandomNumberGenera
 				best = i
 		if best < 0:
 			break
-		played.append(play(state, me, best))
+		used += 1
+		var id: String = play(state, me, best)
+		if id == "":
+			break
+		played.append(id)
 	return played
 
 
 ## Começou a vez de alguém: os bots do outro time podem atrapalhar, no máximo uma carta cada.
-## Devolve [{"player", "id"}], na ordem.
+## Devolve [{"player", "id", "how"}], na ordem ("how" como em `MatchState.last_play`).
 static func bots_react(state: MatchState, difficulty: int, rng: RandomNumberGenerator) -> Array[Dictionary]:
 	var played: Array[Dictionary] = []
 	if not enabled(state):
@@ -392,5 +564,6 @@ static func bots_react(state: MatchState, difficulty: int, rng: RandomNumberGene
 				best = i
 				enemy = -1 if effect.random_enemy() else state.turn_index
 		if best >= 0:
-			played.append({"player": bot, "id": play(state, bot, best, -1, enemy)})
+			var id: String = play(state, bot, best, -1, enemy)
+			played.append({"player": bot, "id": id, "how": state.last_play["how"]})
 	return played

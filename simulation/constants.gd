@@ -12,6 +12,8 @@ const HALF_W: float = TABLE_WIDTH * 0.5
 # Bola
 const BALL_RADIUS: float = 0.028575
 const BALL_COUNT: int = 16 # 0 = branca, 1..15 = bolas numeradas
+## Daqui para cima são brancas extras (Chuva de Brancas): só existem durante a tacada.
+const EXTRA_CUE: int = 16
 
 # Passo de simulação
 const TICK_HZ: int = 120
@@ -61,3 +63,5 @@ const CORNER_POCKET_OFFSET: float = 0.015
 const SIDE_POCKET_OFFSET: float = 0.03
 const CORNER_CAPTURE: float = 0.07
 const SIDE_CAPTURE: float = 0.05
+## Buraco Negro: a caçapa extra no meio da mesa.
+const HOLE_CAPTURE: float = 0.075

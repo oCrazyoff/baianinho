@@ -18,6 +18,11 @@ var sfx_volume: float = 0.9
 var ui_volume: float = 0.9
 var aim_sensitivity: float = 1.0
 var cards_on: bool = true
+## Cartas no ritmo caótico (com poder e bolas especiais) ou no normal.
+var chaos: bool = true
+## Poder escolhido e os que a pessoa já conquistou (na história, derrotando quem tem).
+var power: String = CardLibrary.FIRST_POWER
+var won_powers: Array[String] = []
 ## Último mapa escolhido nas partidas rápidas.
 var map: String = "neon"
 var bought_maps: Array[String] = []
@@ -39,7 +44,12 @@ static func load_or_create() -> PlayerProfile:
 		p.ui_volume = cfg.get_value("settings", "ui_volume", p.ui_volume)
 		p.aim_sensitivity = cfg.get_value("settings", "aim_sensitivity", p.aim_sensitivity)
 		p.cards_on = cfg.get_value("settings", "cards_on", p.cards_on)
+		p.chaos = cfg.get_value("settings", "chaos", p.chaos)
 		p.map = cfg.get_value("player", "map", p.map)
+		p.power = cfg.get_value("player", "power", p.power)
+		p.won_powers.assign(cfg.get_value("player", "won_powers", []))
+		if not p.has_power(p.power):
+			p.power = CardLibrary.FIRST_POWER
 		p.bought_maps.assign(cfg.get_value("player", "bought_maps", []))
 		p.runs_won = cfg.get_value("player", "runs_won", p.runs_won)
 	return p
@@ -60,7 +70,10 @@ func save() -> void:
 	cfg.set_value("settings", "ui_volume", ui_volume)
 	cfg.set_value("settings", "aim_sensitivity", aim_sensitivity)
 	cfg.set_value("settings", "cards_on", cards_on)
+	cfg.set_value("settings", "chaos", chaos)
 	cfg.set_value("player", "map", map)
+	cfg.set_value("player", "power", power)
+	cfg.set_value("player", "won_powers", won_powers)
 	cfg.set_value("player", "bought_maps", bought_maps)
 	cfg.set_value("player", "runs_won", runs_won)
 	cfg.save(PATH)
@@ -94,6 +107,18 @@ func add_rewards(p_coins: int, p_xp: int) -> PackedStringArray:
 			if int(m["level"]) > old_level and int(m["level"]) <= level and not String(m["id"]) in bought_maps:
 				news.append("Mapa novo: %s" % m["name"])
 	return news
+
+
+func has_power(id: String) -> bool:
+	return CardLibrary.is_power(id) and (Unlocks.all_open or id == CardLibrary.FIRST_POWER or id in won_powers)
+
+
+## Conquistou o poder de um adversário. Devolve true se é novidade.
+func win_power(id: String) -> bool:
+	if not CardLibrary.is_power(id) or id == CardLibrary.FIRST_POWER or id in won_powers:
+		return false
+	won_powers.append(id)
+	return true
 
 
 func has_map(id: String) -> bool:

@@ -21,6 +21,8 @@ const BALL_COLORS: Array[Color] = [
 	Color(0.05, 0.05, 0.05), # 8 preta
 ]
 
+## Brilho de cada tipo de bola especial (SpecialBalls.KINDS).
+const SPECIAL_COLORS: Dictionary = {"gold": Color(1.0, 0.76, 0.15), "bomb": Color(1.0, 0.22, 0.08), "ice": Color(0.25, 0.8, 1.0)}
 const CUE_LENGTH: float = 1.45
 const RAIL_W: float = 0.06
 const FRAME_H: float = C.BALL_RADIUS * 1.4 + 0.025
@@ -48,6 +50,10 @@ var _lids: Array[Node3D] = []
 var _greedy_rings: Array[MeshInstance3D] = []
 var _guide: MultiMeshInstance3D
 var _guide_ring: MeshInstance3D
+var _specials: Dictionary = {} # id -> tipo, como em MatchState.specials
+var _halos: Dictionary = {} # id -> MeshInstance3D (anel no pano)
+var _hole: MeshInstance3D
+var _tilt: MeshInstance3D
 var _ice_tween: Tween
 var _ice: float = 0.0
 
@@ -66,6 +72,69 @@ func _process(_delta: float) -> void:
 		var sh: MeshInstance3D = _shadows[id]
 		sh.visible = mi.visible and mi.position.y > 0.0
 		sh.position = Vector3(mi.position.x, 0.0015, mi.position.z)
+	for id: int in _halos:
+		var ball: MeshInstance3D = _balls[id]
+		_halos[id].visible = _specials.has(id) and ball.visible and ball.position.y > 0.0
+		_halos[id].position = Vector3(ball.position.x, 0.002, ball.position.z)
+
+
+## Cor da bola: as brancas extras (Chuva de Brancas) têm id a partir de EXTRA_CUE.
+static func ball_color(id: int) -> Color:
+	if id == 0 or id >= C.EXTRA_CUE:
+		return BALL_COLORS[0]
+	return BALL_COLORS[id if id <= 8 else id - 8]
+
+
+## Acende as bolas especiais que ainda valem.
+func set_specials(specials: Dictionary) -> void:
+	if specials == _specials:
+		return
+	for id: int in _specials:
+		if not specials.has(id) and _balls.has(id):
+			_ball_material(id).set_shader_parameter("glow", 0.0)
+	_specials = specials.duplicate()
+	for id: int in _specials:
+		if not _balls.has(id):
+			continue
+		var color: Color = SPECIAL_COLORS[_specials[id]]
+		_ball_material(id).set_shader_parameter("glow_color", color)
+		_ball_material(id).set_shader_parameter("glow", 1.0)
+		if not _halos.has(id):
+			_halos[id] = _felt_quad(Vector2.ONE * C.BALL_RADIUS * 4.6, "special_ring")
+		_quad_material(_halos[id]).set_shader_parameter("color", color)
+
+
+## A bola usou o poder dela no meio da tacada: apaga já.
+func spend_special(id: int) -> void:
+	if _specials.has(id):
+		var left: Dictionary = _specials.duplicate()
+		left.erase(id)
+		set_specials(left)
+
+
+func _ball_material(id: int) -> ShaderMaterial:
+	return (_balls[id].mesh as SphereMesh).material as ShaderMaterial
+
+
+func _quad_material(mi: MeshInstance3D) -> ShaderMaterial:
+	return (mi.mesh as QuadMesh).material as ShaderMaterial
+
+
+## Desenho deitado no pano, com um dos shaders de game/shaders.
+func _felt_quad(area: Vector2, shader: String) -> MeshInstance3D:
+	var mi := MeshInstance3D.new()
+	var quad := QuadMesh.new()
+	quad.size = area
+	quad.orientation = PlaneMesh.FACE_Y
+	var m := ShaderMaterial.new()
+	m.shader = load("res://game/shaders/%s.gdshader" % shader)
+	quad.material = m
+	mi.mesh = quad
+	mi.position.y = 0.0012
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	mi.visible = false
+	add_child(mi)
+	return mi
 
 
 static func to_world(p: Vector2, height: float = C.BALL_RADIUS) -> Vector3:
@@ -355,6 +424,9 @@ func update_cue(cue_pos: Vector2, angle: float, power: float, show: bool, reach:
 ## Desenha as bolas. Com `dt` > 0 (durante a jogada) o giro vem do `spin` da
 ## simulação, então dá para ver a bola deslizando, rolando e com efeito.
 func sync_balls(balls: Array[SimBall], dt: float = 0.0) -> void:
+	for id: int in _balls:
+		if id >= C.EXTRA_CUE and not balls.any(func(b: SimBall) -> bool: return b.id == id):
+			_balls[id].visible = false # as brancas extras só existem durante a tacada
 	for b: SimBall in balls:
 		var mi: MeshInstance3D = _balls.get(b.id)
 		if mi == null:
@@ -388,6 +460,11 @@ func sync_balls(balls: Array[SimBall], dt: float = 0.0) -> void:
 		_last_pos[b.id] = b.pos
 
 
+## Esta bola está em outro lugar (ou fora) no desenho?
+func ball_moved(b: SimBall) -> bool:
+	return _balls.has(b.id) and (not _balls[b.id].visible or b.pos.distance_to(_last_pos.get(b.id, b.pos)) > 0.001)
+
+
 ## Bola escorrega para o centro da caçapa e afunda.
 func _drop_into_pocket(id: int, mi: MeshInstance3D, pocket: Vector2) -> void:
 	var tw := create_tween()
@@ -415,10 +492,10 @@ func _create_ball(id: int) -> MeshInstance3D:
 	sphere.rings = 14
 	var mat := ShaderMaterial.new()
 	mat.shader = BALL_SHADER
-	var color_index: int = id if id <= 8 else id - 8
-	mat.set_shader_parameter("base_color", BALL_COLORS[color_index])
-	mat.set_shader_parameter("striped", id >= 9)
-	mat.set_shader_parameter("show_dot", id != 0)
+	var cue: bool = id == 0 or id >= C.EXTRA_CUE
+	mat.set_shader_parameter("base_color", ball_color(id))
+	mat.set_shader_parameter("striped", id >= 9 and not cue)
+	mat.set_shader_parameter("show_dot", not cue)
 	mat.set_shader_parameter("number", id)
 	mat.set_shader_parameter("numbers_atlas", _numbers)
 	sphere.material = mat
@@ -522,6 +599,9 @@ func _build_card_props() -> void:
 		ring.visible = false
 		add_child(ring)
 		_greedy_rings.append(ring)
+	_hole = _felt_quad(Vector2.ONE * C.HOLE_CAPTURE * 4.0, "black_hole")
+	_tilt = _felt_quad(Vector2(C.TABLE_LENGTH, C.TABLE_WIDTH), "tilt_arrows")
+	_quad_material(_tilt).set_shader_parameter("area", Vector2(C.TABLE_LENGTH, C.TABLE_WIDTH))
 	# Tracejado da mira: tracinhos deitados no pano
 	var dash := QuadMesh.new()
 	dash.size = Vector2(1.0, 1.0)
@@ -569,8 +649,13 @@ func show_shot_params(params: ShotParams) -> void:
 			_lids[i].position.y = 0.35
 			create_tween().tween_property(_lids[i], "position:y", 0.0, 0.35).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_BOUNCE)
 		_lids[i].visible = closed
-		_greedy_rings[i].visible = params.capture_scale > 1.01 and not closed
-		_greedy_rings[i].scale = Vector3(1.0, 0.1, 1.0) * SimTable.pocket_capture(i) * params.capture_scale
+		_greedy_rings[i].visible = params.capture_of(i) > 1.01 and not closed
+		_greedy_rings[i].scale = Vector3(1.0, 0.1, 1.0) * SimTable.pocket_capture(i) * params.capture_of(i)
+	_hole.visible = params.hole.is_finite()
+	if _hole.visible:
+		_hole.position = Vector3(params.hole.x, 0.0014, params.hole.y)
+	_tilt.visible = params.tilt != Vector2.ZERO
+	_quad_material(_tilt).set_shader_parameter("direction", params.tilt.normalized())
 	var ice: float = 1.0 if params.friction_scale < 0.9 else 0.0
 	if ice != _ice:
 		if _ice_tween:

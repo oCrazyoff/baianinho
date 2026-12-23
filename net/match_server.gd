@@ -30,6 +30,7 @@ var slots: Array[int] = [1, 0]
 var map: String = "neon"
 var difficulty: int = 1
 var cards_on: bool = true
+var chaos: bool = true # cartas no ritmo caótico, com poder e bolas especiais
 var step: int = Step.LOBBY
 var state: MatchState
 
@@ -141,9 +142,10 @@ func swap_slots(a: int, b: int) -> void:
 	_send_room()
 
 
-func set_options(p_map: String, p_cards_on: bool, p_difficulty: int) -> void:
+func set_options(p_map: String, p_cards_on: bool, p_difficulty: int, p_chaos: bool = true) -> void:
 	map = p_map
 	cards_on = p_cards_on
+	chaos = p_chaos
 	difficulty = clampi(p_difficulty, 0, 2)
 	if step == Step.LOBBY:
 		_send_room()
@@ -162,9 +164,13 @@ func start() -> bool:
 	_games += 1
 	if cards_on:
 		var decks: Array = []
+		var perks: Array = []
+		var powers: Array[String] = CardLibrary.power_ids()
 		for i: int in players.size():
-			decks.append(CardLibrary.all_ids()) # entre amigos nada fica bloqueado
-		CardSystem.setup(state, decks, [], int(_rng.randi()))
+			decks.append(CardLibrary.unlocked_ids(999)) # entre amigos nada fica bloqueado
+			perks.append({"power": powers[_rng.randi_range(0, powers.size() - 1)] if slots[i] == 0 else seats[slots[i]]["power"]})
+		state.pace = CardPace.of(chaos)
+		CardSystem.setup(state, decks, perks, int(_rng.randi()))
 	for seat: int in seats:
 		_send_start(seat)
 	_begin_turn()
@@ -180,20 +186,20 @@ func _roster() -> Array[Dictionary]:
 	for i: int in slots.size():
 		if slots[i] > 0:
 			var s: Dictionary = seats[slots[i]]
-			list.append({"seat": slots[i], "name": s["name"], "level": s["level"], "character": s["character"], "online": s["online"]})
+			list.append({"seat": slots[i], "name": s["name"], "level": s["level"], "character": s["character"], "online": s["online"], "power": s["power"]})
 			continue
 		var c: int = 0
 		while c in used:
 			c += 1
 		used.append(c)
-		list.append({"seat": 0, "name": "%s (Bot)" % CharacterPresets.get_look(c)["name"], "level": 0, "character": c, "online": true})
+		list.append({"seat": 0, "name": "%s (Bot)" % CharacterPresets.get_look(c)["name"], "level": 0, "character": c, "online": true, "power": ""})
 	return list
 
 
 func _send_room() -> void:
 	for seat: int in seats:
 		out.call(seat, {"type": "room", "you": slots.find(seat), "host": seat == 1, "players": _roster(),
-			"map": map, "cards": cards_on, "difficulty": difficulty})
+			"map": map, "cards": cards_on, "chaos": chaos, "difficulty": difficulty})
 
 
 func _send_start(seat: int) -> void:
@@ -276,6 +282,8 @@ func handle(seat: int, d: Dictionary) -> void:
 				_sync(seat) # a tela dele estava atrasada
 		"play_card":
 			_play_card(me, d)
+		"power":
+			_use_power(me)
 		"steal":
 			if NetProtocol.text(d, "id") != "":
 				_steal(me, NetProtocol.text(d, "id"))
@@ -309,6 +317,7 @@ func _hello(seat: int, d: Dictionary) -> void:
 		"name": _free_name(NetProtocol.text(d, "name", 16)),
 		"level": clampi(NetProtocol.integer(d, "level", 1), 1, 999),
 		"character": clampi(NetProtocol.integer(d, "character"), 0, CharacterPresets.PRESETS.size() - 1),
+		"power": _known_power(d),
 		"online": true,
 		"away": 0.0,
 	}
@@ -323,7 +332,15 @@ func _change_profile(seat: int, d: Dictionary) -> void:
 		return
 	seats[seat]["name"] = _free_name(NetProtocol.text(d, "name", 16), seat)
 	seats[seat]["character"] = clampi(NetProtocol.integer(d, "character"), 0, CharacterPresets.PRESETS.size() - 1)
+	if d.has("power"):
+		seats[seat]["power"] = _known_power(d)
 	_send_room()
+
+
+## Entre amigos todos os poderes valem; um que este jogo não conhece vira o primeiro.
+func _known_power(d: Dictionary) -> String:
+	var id: String = NetProtocol.text(d, "power")
+	return id if CardLibrary.is_power(id) else CardLibrary.FIRST_POWER
 
 
 ## Dois com o mesmo nome confundem o placar: o segundo ganha um número.
@@ -350,7 +367,8 @@ func _play_card(me: int, d: Dictionary) -> void:
 		_send_cards(me)
 		return
 	# Entre uma vez e outra só valem as cartas que valeriam na vez do inimigo
-	if step == Step.PAUSE and not CardLibrary.get_card(hand[index]).effect.can_react():
+	var effect: CardEffect = CardLibrary.get_card(hand[index]).effect
+	if step == Step.PAUSE and (not effect.can_react() or effect.changes_table()):
 		return
 	var enemy: int = NetProtocol.integer(d, "enemy", -1)
 	if enemy >= 0 and not enemy in CardSystem.enemies(state, me):
@@ -359,20 +377,40 @@ func _play_card(me: int, d: Dictionary) -> void:
 	if CardLibrary.get_card(hand[index]).effect.random_enemy():
 		enemy = -1 # quem sorteia é o servidor
 	enemy = CardSystem.victim(state, me, index, enemy)
-	var target: int = CardSystem.target_player(state, me, CardLibrary.get_card(hand[index]), enemy)
-	var id: String = CardSystem.play(state, me, index, NetProtocol.integer(d, "pocket", -1), enemy)
+	var balls: Array[int] = []
+	for v: Variant in NetProtocol.list(d, "balls"):
+		balls.append(int(v) if v is float or v is int else -1)
+	if balls.is_empty() and effect.needs_balls() > 0:
+		_send_cards(me)
+		return
+	var id: String = CardSystem.play(state, me, index, NetProtocol.integer(d, "pocket", -1), enemy, balls)
 	if id == "":
 		_send_cards(me)
 		return
-	for seat: int in seats:
-		out.call(seat, {"type": "card", "player": me, "id": id, "target": target, "state": NetProtocol.pack_state(state, slots.find(seat))})
+	_tell_play()
 	if step == Step.BOT:
 		_start_bot(false) # mudou a mesa dele: ele repensa a tacada
 
 
+func _use_power(me: int) -> void:
+	if me < 0 or step != Step.HUMAN or CardSystem.use_power(state, me) == "":
+		if me >= 0 and in_match() and step != Step.OVER:
+			_send_cards(me)
+		return
+	_tell_play()
+
+
+## Conta para todos a carta ou o poder que acabou de ser usado.
+func _tell_play() -> void:
+	var p: Dictionary = state.last_play
+	for seat: int in seats:
+		out.call(seat, {"type": "card", "player": p["by"], "id": p["id"], "target": p["on"], "how": p["how"], "extra": p["extra"],
+			"state": NetProtocol.pack_state(state, slots.find(seat))})
+
+
 ## A carta não valeu: devolve a mão certa.
 func _send_cards(me: int) -> void:
-	out.call(slots[me], {"type": "card", "player": me, "id": "", "target": -1, "state": NetProtocol.pack_state(state, me)})
+	out.call(slots[me], {"type": "card", "player": me, "id": "", "target": -1, "how": "", "extra": [], "state": NetProtocol.pack_state(state, me)})
 
 
 func _vote(seat: int) -> void:

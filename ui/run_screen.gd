@@ -7,11 +7,13 @@ signal play_requested(route: int)
 signal lobby_requested
 signal new_run_requested
 signal changed
+signal power_requested
 
 const RED := UiKit.ERROR
 
 var run: RunState
 var audio: GameAudio
+var profile: PlayerProfile
 ## Linha extra na tela final (moedas, XP).
 var summary: String = ""
 ## Personagem do jogador, para nenhum adversário aparecer com a mesma cara.
@@ -158,6 +160,7 @@ func _opponent_card(index: int) -> Control:
 	var desc := UiKit.text(quirk["desc"], 17, 290)
 	desc.custom_minimum_size.y = 48
 	box.add_child(desc)
+	box.add_child(UiKit.label("Poder: %s" % CardLibrary.get_card(o.get("power", CardLibrary.FIRST_POWER)).title, 16, Color("d8b4fe")))
 	var prize: String = "Prêmio: %d fichas e 1 carta%s" % [[15, 25, 35][level] + run.act() * 5, ["", " melhor", ""][level]]
 	if level == 2 and run.stage < run.total_stages() - 1:
 		prize = "Prêmio: fichas, carta e amuleto"
@@ -227,6 +230,7 @@ func _footer() -> Control:
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 12)
 	row.add_child(UiKit.paint(UiKit.button("Meu baralho (%d)" % run.deck.size(), func() -> void: _open_deck(false), Vector2(220, 50)), UiKit.BLUE))
+	row.add_child(UiKit.paint(UiKit.button("Poder: %s" % CardLibrary.get_card(profile.power).title, func() -> void: power_requested.emit(), Vector2(260, 50)), UiKit.PURPLE))
 	for id: String in run.amulets:
 		var a: Dictionary = Amulets.get_amulet(id)
 		var chip := UiKit.panel(UiKit.PANEL_DARK, 12, 6)

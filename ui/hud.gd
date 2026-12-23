@@ -23,6 +23,12 @@ signal card_play_requested(index: int)
 signal pocket_picked(pocket: int)
 ## Inimigo escolhido para a carta (-1 = desistiu).
 signal enemy_picked(player: int)
+## Bolas escolhidas na mesa (vazio = desistiu).
+signal balls_picked(balls: Array[int])
+## Usar o poder da barra cheia.
+signal power_use_requested
+## Escolheu outro poder no perfil.
+signal power_changed
 signal game_over_closed
 
 var profile: PlayerProfile
@@ -79,6 +85,10 @@ var _help_text: String = ""
 var _help_tween: Tween
 var _picker: PocketPicker
 var _enemy_picker: EnemyPicker
+var _ball_picker: BallPicker
+var _power_picker: PowerPicker
+var _power_meter: PowerMeter
+var _side_charges: Array[ProgressBar] = []
 var steal_picker: StealPicker
 ## Colocar a branca depois da falta.
 var placer: CuePlacer
@@ -106,7 +116,8 @@ var _collection: CardGrid
 var _run_button: Button
 var _run_restart: Button
 var _run_note: Label
-var _cards_toggle: Button
+var _pace_buttons: Array[Button] = []
+var _power_button: Button
 var _map_buttons: Array[Button] = []
 var _map_preview: TextureRect
 var _bots_label: Label
@@ -138,6 +149,11 @@ func _ready() -> void:
 	_enemy_picker.chosen.connect(func(i: int) -> void: enemy_picked.emit(i))
 	_enemy_picker.cancelled.connect(func() -> void: enemy_picked.emit(-1))
 	_root.add_child(_enemy_picker)
+	_ball_picker = BallPicker.new()
+	_ball_picker.process_mode = Node.PROCESS_MODE_PAUSABLE
+	_ball_picker.chosen.connect(func(ids: Array[int]) -> void: balls_picked.emit(ids))
+	_ball_picker.cancelled.connect(func() -> void: balls_picked.emit([] as Array[int]))
+	_root.add_child(_ball_picker)
 	steal_picker = StealPicker.new()
 	steal_picker.process_mode = Node.PROCESS_MODE_PAUSABLE
 	_root.add_child(steal_picker)
@@ -151,6 +167,7 @@ func _ready() -> void:
 	_root.add_child(_game_over)
 	run_screen = RunScreen.new()
 	run_screen.audio = audio
+	run_screen.profile = profile
 	_root.add_child(run_screen)
 	online_screen = OnlineScreen.new()
 	online_screen.profile = profile
@@ -159,6 +176,16 @@ func _ready() -> void:
 	_root.move_child(_custom, -1) # também abre por cima da sala online
 	_collection = CardGrid.new()
 	_root.add_child(_collection)
+	_power_picker = PowerPicker.new()
+	_power_picker.profile = profile
+	_root.add_child(_power_picker)
+	_power_picker.changed.connect(func() -> void:
+		refresh_modes()
+		if run_screen.visible:
+			run_screen.refresh()
+		power_changed.emit())
+	run_screen.power_requested.connect(_power_picker.open)
+	online_screen.power_requested.connect(_power_picker.open)
 	_pause = _build_pause()
 	_root.add_child(_pause)
 	_settings = _build_settings()
@@ -494,7 +521,7 @@ func _build_room() -> Control:
 	var frame := UiKit.panel(UiKit.PANEL_DARK, 14, 6)
 	right.add_child(frame)
 	_map_preview = TextureRect.new()
-	_map_preview.custom_minimum_size = Vector2(560, 236)
+	_map_preview.custom_minimum_size = Vector2(560, 180)
 	_map_preview.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	_map_preview.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
 	_map_preview.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -525,18 +552,24 @@ func _build_room() -> Control:
 		b.pressed.connect(_set_difficulty.bind(d))
 		opts.add_child(b)
 		_difficulty_buttons.append(b)
-	var gap := Control.new()
-	gap.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	opts.add_child(gap)
-	_cards_toggle = Button.new()
-	_cards_toggle.toggle_mode = true
-	_cards_toggle.custom_minimum_size = Vector2(160, 50)
-	_cards_toggle.add_theme_font_size_override("font_size", 18)
-	_cards_toggle.pressed.connect(func() -> void:
-		profile.cards_on = _cards_toggle.button_pressed
-		profile.save()
-		refresh_modes())
-	opts.add_child(_cards_toggle)
+	var pace := HBoxContainer.new()
+	pace.add_theme_constant_override("separation", 8)
+	right.add_child(pace)
+	pace.add_child(UiKit.label("Cartas", 18, UiKit.SOFT))
+	for i: int in CardPace.CHOICES.size():
+		var b := Button.new()
+		b.text = CardPace.CHOICES[i]
+		b.tooltip_text = CardPace.ABOUT[i]
+		b.toggle_mode = true
+		b.custom_minimum_size = Vector2(98, 50)
+		b.add_theme_font_size_override("font_size", 18)
+		b.pressed.connect(_set_pace.bind(i))
+		pace.add_child(b)
+		_pace_buttons.append(b)
+	_power_button = UiKit.paint(UiKit.button("", func() -> void: _power_picker.open(), Vector2(0, 50)), UiKit.PURPLE)
+	_power_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_power_button.add_theme_font_size_override("font_size", 16)
+	pace.add_child(_power_button)
 
 	var foot := HBoxContainer.new()
 	foot.add_theme_constant_override("separation", 14)
@@ -555,6 +588,14 @@ func _open_room(mode: String) -> void:
 	_modes.visible = false
 	_room.visible = true
 	_set_difficulty(_difficulty)
+	refresh_modes()
+
+
+func _set_pace(i: int) -> void:
+	profile.cards_on = i > 0
+	if i > 0:
+		profile.chaos = i == 2
+	profile.save()
 	refresh_modes()
 
 
@@ -614,8 +655,11 @@ func refresh_modes() -> void:
 		_map_buttons[i].modulate = Color.WHITE if open else Color(0.78, 0.77, 0.85)
 		_map_buttons[i].set_pressed_no_signal(profile.map == m["id"])
 	_map_preview.texture = load("res://assets/ui/maps/%s.png" % profile.map)
-	_cards_toggle.set_pressed_no_signal(profile.cards_on)
-	_cards_toggle.text = "Com cartas" if profile.cards_on else "Sem cartas"
+	var pace: int = CardPace.choice(profile.cards_on, profile.chaos)
+	for i: int in _pace_buttons.size():
+		_pace_buttons[i].set_pressed_no_signal(i == pace)
+	_power_button.visible = pace == 2
+	_power_button.text = "Poder: %s" % CardLibrary.get_card(profile.power).title
 	if _room.visible:
 		_refresh_room_players()
 		for b: Button in _difficulty_buttons:
@@ -924,6 +968,14 @@ func _build_game() -> Control:
 	chat.pressed.connect(_soon)
 	buttons.add_child(chat)
 
+	# Barra de poder, em cima do efeito da branca
+	_power_meter = PowerMeter.new()
+	_power_meter.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
+	_power_meter.position = Vector2(24, -250)
+	_power_meter.pressed.connect(func() -> void: power_use_requested.emit())
+	_power_meter.visible = false
+	root.add_child(_power_meter)
+
 	_tags = NameTags.new()
 	root.add_child(_tags)
 	root.move_child(_tags, 1) # por baixo dos botões e do placar
@@ -1025,6 +1077,16 @@ func _build_side_box(side: int) -> Control:
 	var chalk := UiKit.label("0", 15)
 	extras.add_child(chalk)
 	line.add_child(extras)
+	var charge := ProgressBar.new()
+	charge.show_percentage = false
+	charge.custom_minimum_size.y = 6
+	charge.add_theme_stylebox_override("background", _bar_box(Color("12121c")))
+	charge.add_theme_stylebox_override("fill", _bar_box(PowerMeter.FILL_TO))
+	charge.fill_mode = ProgressBar.FILL_END_TO_BEGIN if side == 1 else ProgressBar.FILL_BEGIN_TO_END
+	charge.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	charge.visible = false
+	texts.add_child(charge)
+	_side_charges.append(charge)
 	if side == 1:
 		# Espelhado: rosto na ponta de fora
 		inner.move_child(portrait, 1)
@@ -1099,6 +1161,13 @@ func set_paused(v: bool) -> void:
 	pause_changed.emit(v)
 
 
+func _unhandled_key_input(event: InputEvent) -> void:
+	if event.is_pressed() and not event.is_echo() and (event as InputEventKey).keycode == KEY_Q \
+			and _power_meter.is_visible_in_tree() and _power_meter.is_ready_now() and not get_tree().paused:
+		power_use_requested.emit()
+		get_viewport().set_input_as_handled()
+
+
 ## Esc (ou o "voltar" do Android): fecha a janela de cima ou pausa a partida.
 func _unhandled_input(event: InputEvent) -> void:
 	if not event.is_action_pressed("ui_cancel"):
@@ -1111,6 +1180,10 @@ func _unhandled_input(event: InputEvent) -> void:
 		pocket_picked.emit(-1)
 	elif _enemy_picker.visible:
 		enemy_picked.emit(-1)
+	elif _ball_picker.visible:
+		balls_picked.emit([] as Array[int])
+	elif _power_picker.is_open():
+		_power_picker.close()
 	elif _game.visible and not _game_over.visible:
 		set_paused(not _pause.visible)
 	elif _custom.visible:
@@ -1162,6 +1235,7 @@ func _build_game_over() -> Control:
 func show_menu() -> void:
 	_picker.close()
 	_enemy_picker.close()
+	_ball_picker.close()
 	steal_picker.close()
 	placer.close()
 	set_paused(false)
@@ -1183,6 +1257,7 @@ func show_game() -> void:
 	online_screen.close()
 	_picker.close()
 	_enemy_picker.close()
+	_ball_picker.close()
 	steal_picker.close()
 	placer.close()
 	set_paused(false)
@@ -1364,6 +1439,7 @@ func set_spin_visible(v: bool, reset: bool = false) -> void:
 func show_run(run: RunState, summary: String = "") -> void:
 	_picker.close()
 	_enemy_picker.close()
+	_ball_picker.close()
 	steal_picker.close()
 	placer.close()
 	set_paused(false)
@@ -1403,8 +1479,16 @@ func announce_cards(headline: String, ids: Array[String]) -> void:
 	_hand.announce(headline, ids)
 
 
-## Um lado do placar: bolas do grupo, as que faltam e, com `cards` >= 0, cartas e giz.
-func set_side_info(side: int, ids: Array[int], left: Array[int], total: int, cards: int, chalk: int) -> void:
+## A sua barra de poder ("" = sem poder nesta partida).
+func set_power_meter(id: String, charge: int, why: String) -> void:
+	_power_meter.set_power(id, charge, why)
+
+
+## Um lado do placar: bolas do grupo, as que faltam e, com `cards` >= 0, cartas e giz. `charge` é
+## a barra de poder (-1 = não tem).
+func set_side_info(side: int, ids: Array[int], left: Array[int], total: int, cards: int, chalk: int, charge: int = -1) -> void:
+	_side_charges[side].visible = charge >= 0
+	_side_charges[side].value = charge
 	_side_balls[side].set_balls(ids, left, total)
 	_side_extras[side].visible = cards >= 0
 	_side_cards[side].text = str(cards)
@@ -1421,19 +1505,29 @@ func is_hand_busy() -> bool:
 
 
 ## Escolha de caçapa: a partida sai da frente e ficam só os alvos em cima da mesa.
-func open_pocket_picker(card_id: String, victim: String) -> void:
+func open_pocket_picker(card_id: String, closes: bool, who: String) -> void:
 	_game.visible = false
-	_picker.open(card_id, victim)
+	_picker.open(card_id, closes, who)
+
+
+func open_ball_picker(card_id: String, need: int) -> void:
+	_game.visible = false
+	_ball_picker.open(card_id, need)
+
+
+func set_ball_points(balls: Array[Dictionary]) -> void:
+	_ball_picker.set_balls(balls)
 
 
 func open_enemy_picker(card: CardData, options: Array[Dictionary]) -> void:
 	_enemy_picker.open(card, options)
 
 
-func close_pocket_picker() -> void:
+func close_pickers() -> void:
 	_enemy_picker.close()
-	if _picker.visible:
+	if _picker.visible or _ball_picker.visible:
 		_picker.close()
+		_ball_picker.close()
 		_game.visible = true
 
 

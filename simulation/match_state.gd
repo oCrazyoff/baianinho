@@ -24,7 +24,14 @@ var card_slots: Array[Dictionary] = []
 ## Efeitos ativos: {"card": id, "player": int (-1 = todos), "shots": int (-1 = sempre), "data": Dictionary}
 var modifiers: Array[Dictionary] = []
 ## Quantas cartas e quanto giz entram (veja CardPace).
-var pace: Dictionary = CardPace.CLASSIC
+var pace: Dictionary = CardPace.CHAOS
+## Bolas especiais que ainda estão na mesa: número da bola -> tipo (veja SpecialBalls).
+var specials: Dictionary = {}
+## Onde as bolas estavam antes desta tacada: [id, posição, encaçapada] (Segunda Chance).
+var before_shot: Array[Array] = []
+## A última carta ou poder usado, para a tela contar o que houve:
+## {"id", "by", "on", "how": "" | "blocked" | "reflected", "extra": ids soltos pelo Baralho Maluco}
+var last_play: Dictionary = {}
 ## A vez atual já começou (já ganhou o giz)?
 var turn_started: bool = false
 ## As bolas estão rolando? Carta jogada agora contra quem tacou vale para a próxima tacada dele.
@@ -57,6 +64,8 @@ func clone() -> MatchState:
 	s.per_group = per_group
 	s.card_slots = card_slots.duplicate(true)
 	s.pace = pace
+	s.specials = specials.duplicate()
+	s.before_shot = before_shot.duplicate()
 	s.modifiers = modifiers.duplicate(true)
 	s.turn_started = turn_started
 	s.shot_running = shot_running

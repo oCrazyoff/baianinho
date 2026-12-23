@@ -273,6 +273,10 @@ func _refresh_card(b: Button) -> void:
 	(parts[1] as GameIcon).modulate = Color(1.0 / LOCKED.r, 1.0 / LOCKED.g, 1.0 / LOCKED.b)
 	(parts[1] as GameIcon).visible = locked
 	icon.visible = not locked
+	# Nome comprido termina em "...", sem empurrar o cartão
+	note.size_flags_horizontal = Control.SIZE_EXPAND_FILL if locked else Control.SIZE_SHRINK_CENTER
+	note.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS if locked else TextServer.OVERRUN_NO_TRIMMING
+	note.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	if locked:
 		note.text = "Vença %s" % Story.short_name(it["owner"])
 	elif not profile.owns(it["id"]):

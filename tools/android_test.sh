@@ -15,6 +15,7 @@ open_app() { adb shell monkey -p $PKG -c android.intent.category.LAUNCHER 1 > /d
 adb shell wm size 720x1280
 adb shell wm density 240
 adb shell settings put global window_animation_scale 0
+adb shell settings put secure show_ime_with_hard_keyboard 1
 adb install "$APK" || exit 1
 sleep 25 # recém-ligado, o Android ainda troca chip e tema, e isso reabre o app no meio da carga
 adb logcat -c
@@ -23,7 +24,7 @@ for i in $(seq 60); do
 	sleep 2
 	adb logcat -d | grep -q "OpenGL API" && break
 done
-sleep 12
+sleep 25
 alive "abrir"; shot 1_lobby
 
 tap 1113 464; shot 2_personalizar
@@ -34,7 +35,7 @@ adb shell input keyevent BACK; sleep 1.5; alive "voltar"; shot 5_voltou
 
 # Sala criada por outro jogo, igual a quem está no PC
 rm -f "$OUT/sala.txt"
-./godot --headless --script res://tests/online_check.gd -- --role=host --people=2 --shots=4 --file="$PWD/$OUT/sala.txt" > "$OUT/host.log" 2>&1 &
+./godot --headless --script res://tests/online_check.gd -- --role=host --people=2 --shots=9 --file="$PWD/$OUT/sala.txt" > "$OUT/host.log" 2>&1 &
 HOST=$!
 for i in $(seq 30); do [ -s "$OUT/sala.txt" ] && break; sleep 1; done
 CODE=$(cat "$OUT/sala.txt")

@@ -54,17 +54,6 @@ func _go() -> void:
 	await _save("tabela_perto")
 	await _aim_at(Vector2(-C.HALF_L + C.BALL_RADIUS + 0.005, 0.1), 0.0)
 	await _save("tabela_curta")
-	# 2) Olhando para cima e para baixo
-	await _aim_at(Vector2(-0.5, 0.0), 0.0)
-	_main.call("_on_look_moved", 0.35)
-	_main.set("_cam_smoothed", _main.get("_cam_target"))
-	await _wait(0.3)
-	await _save("olha_cima")
-	_main.call("_on_look_moved", -0.8)
-	_main.set("_cam_smoothed", _main.get("_cam_target"))
-	await _wait(0.3)
-	await _save("olha_baixo")
-	_main.call("_on_look_moved", 0.45)
 	# 3) Taco inclinado no máximo, com o traçado da Mira Longa (bola na frente)
 	var blocker: SimBall = null
 	for b: SimBall in s.balls:

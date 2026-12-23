@@ -7,7 +7,7 @@ Sinuca 3D roguelike com cartas que mudam as regras. PC, celular e Web jogando ju
 ## Como jogar o protótipo
 1. Abra o projeto na **Godot 4.8** e aperte **F5**.
 2. Escolha a dificuldade e o modo.
-3. Mova o mouse para mirar. **Clique e arraste para trás** para dar força. Solte para tacar.
+3. Arraste para os lados para mirar. **Puxe a barra Força** para baixo e solte para tacar.
 
 ## Rodar os testes
 ```

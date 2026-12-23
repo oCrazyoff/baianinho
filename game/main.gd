@@ -50,8 +50,6 @@ var _human_striking: bool = false
 var _first_person: bool = false # câmera da tacada em 1ª pessoa
 ## Na sua vez: vendo a mesa de cima (só olha, não mira nem taca).
 var _aim_top: bool = false
-## Olhar para cima/baixo na primeira pessoa (radianos, + = para cima).
-var _look_pitch: float = 0.0
 ## Inclinação do taco (radianos). Alta e com força, a branca pula.
 var _elevation: float = 0.0
 var _elev_slider: ElevationSlider
@@ -131,7 +129,6 @@ func _ready() -> void:
 	_aim.aim_changed.connect(_on_aim_changed)
 	_aim.power_changed.connect(_on_power_changed)
 	_aim.shot_requested.connect(_on_shot_requested)
-	_aim.look_moved.connect(_on_look_moved)
 	# Ângulo do taco: camada própria, à esquerda da barra de força (por baixo da HUD)
 	var elev_layer := CanvasLayer.new()
 	add_child(elev_layer)
@@ -383,9 +380,6 @@ func _set_camera_shot(cue_pos: Vector2, angle: float) -> void:
 	var up: float = maxf(SHOT_CAM_UP, C.BALL_RADIUS + slope * SHOT_CAM_BACK + 0.16)
 	var pos: Vector3 = ball - dir * SHOT_CAM_BACK + Vector3(0, up, 0)
 	var look: Vector3 = ball + dir * 0.7
-	# Olhar mais para cima ou para baixo
-	var base_pitch: float = atan2(look.y - pos.y, (look - pos).length())
-	look.y = pos.y + tan(clampf(base_pitch + _look_pitch, -1.2, 0.5)) * Vector2(look.x - pos.x, look.z - pos.z).length()
 	_cam_target = _look_transform(pos, look)
 	_first_person = true
 	_room.set_lamps_visible(true)
@@ -452,7 +446,7 @@ func _update_help() -> void:
 	elif phase == Phase.AIMING and _aim_top:
 		_hud.set_help("Vendo a mesa de cima • V ou o botão de câmera volta para a mira")
 	elif phase == Phase.AIMING:
-		_hud.set_help("Arraste para os lados: mirar • Para cima ou baixo: olhar • Barra Força: puxe e solte para tacar • Barra Ângulo: inclinar o taco")
+		_hud.set_help("Arraste para os lados: mirar • Barra Força: puxe e solte para tacar • Barra Ângulo: inclinar o taco")
 	elif watch_mode == "free":
 		_hud.set_help("Arraste para andar em volta da mesa • Roda do mouse aproxima • V ou o botão de câmera vê de cima")
 	else:
@@ -749,7 +743,6 @@ func _set_up_table(first_phase: int) -> void:
 	_audio.set_music("match")
 	_rng.seed = Time.get_ticks_usec()
 	_match_time = 0.0
-	_look_pitch = 0.0
 	_placing = false
 	_announced_turn = -1
 	phase = first_phase
@@ -1359,14 +1352,6 @@ func _on_aim_changed(angle: float) -> void:
 		_show_my_cue()
 		_cam_speed = 18.0 # mirando: a câmera acompanha o taco sem atraso
 		_set_camera_shot(cue_pos, angle)
-
-
-func _on_look_moved(amount: float) -> void:
-	if phase != Phase.AIMING or _aim_top:
-		return
-	_look_pitch = clampf(_look_pitch + amount, -0.4, 0.18)
-	_cam_speed = 18.0
-	_set_camera_shot(state.ball(0).pos, _aim.angle)
 
 
 func _on_elevation_changed(elevation: float) -> void:

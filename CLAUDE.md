@@ -161,7 +161,7 @@ O bot escolhe a melhor combinação de bola e caçapa, calcula o ângulo e a for
 - **Física da bola:** a bola desliza depois da tacada e depois rola; a batida bola-bola troca só a velocidade e o giro fica com cada bola (stop, puxe e siga). Efeito da tacada (`spin`) vai de -1 a 1 em x (lado) e y (altura).
 - **Pulo:** a branca tem altura (`SimBall.z`, `vz`). `PhysicsStep.strike(..., elevation)` com o taco inclinado e força faz a branca pular; no ar ela não bate em bola parada no pano nem cai na caçapa (`C.MAX_ELEVATION`, `C.JUMP_FACTOR`). A intenção da tacada leva `elevation`.
 - **Falta = branca na mão:** `MatchState.cue_free` fica ligado para quem joga em seguida; `place_cue` só aceita lugar livre (`SimTable.can_place`). Na tela, `ui/cue_placer.gd` e `_placing` no `main.gd`; no online, mensagem "place" e o lugar da branca vai junto na "shot".
-- **Sem linha guia por padrão.** Mira com o taco em volta da branca; a força sai só da barra Força (puxar e soltar dá a tacada), nunca de arrastar na tela, que só mira e olha. A linha guia só aparece com carta.
+- **Sem linha guia por padrão.** Mira com o taco em volta da branca; a força sai só da barra Força (puxar e soltar dá a tacada), nunca de arrastar na tela, que só mira para os lados. Na tacada a câmera não sobe nem desce: para olhar a mesa existe o botão do olho. A linha guia só aparece com carta.
 - Cartas podem **ajudar** (você e aliados) ou **atrapalhar** (inimigos). Exemplos pedidos: ver o tracejado da bola, **taco invertido** no inimigo (força sai errada), **"fechou um olho"** (inimigo perde metade da tela).
 - Roguelike: ganha cartas jogando, sobe de **nível**, **personaliza o personagem**, desbloqueia **mapas**.
 - Bots completam vagas: 1v1 sem ninguém → bot; 2v2 com 3 pessoas → um bot entra.

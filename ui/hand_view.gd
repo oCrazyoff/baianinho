@@ -89,7 +89,7 @@ func _ready() -> void:
 	_handle.focus_mode = Control.FOCUS_NONE
 	_handle.add_theme_constant_override("icon_max_width", 26)
 	_handle.add_theme_font_size_override("font_size", 16)
-	_handle.tooltip_text = "Esconder ou mostrar as cartas (C)"
+	UiKit.tip(_handle, "Esconder ou mostrar as cartas (C)")
 	for s: String in ["normal", "hover", "pressed"]:
 		var sb := _handle.get_theme_stylebox(s) as StyleBoxFlat
 		sb.content_margin_left = 8

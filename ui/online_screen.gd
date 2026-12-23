@@ -245,12 +245,12 @@ func _build_room() -> Control:
 	ball_row.add_child(UiKit.label("Tamanho", 18, UiKit.SOFT))
 	for n: int in BALLS:
 		_balls.append(_toggle(ball_row, "%d bolas" % n, 110, func() -> void: _change({"balls": n})))
-		_balls[-1].tooltip_text = UiKit.match_size(n)
+		UiKit.tip(_balls[-1], UiKit.match_size(n))
 	var pace_row := _row(opts)
 	pace_row.add_child(UiKit.label("Modo", 18, UiKit.SOFT))
 	for i: int in CardPace.CHOICES.size():
 		_paces.append(_toggle(pace_row, CardPace.CHOICES[i], 110, func() -> void: _change({"cards": i == 1})))
-		_paces[i].tooltip_text = CardPace.ABOUT[i]
+		UiKit.tip(_paces[i], CardPace.ABOUT[i])
 	var levels := _row(opts)
 	_level_row = levels
 	levels.add_child(UiKit.label("Bots", 18, UiKit.SOFT))
@@ -394,7 +394,7 @@ func _player_line(p: Dictionary, slot: int, total: int, host: bool, me: bool, cu
 	texts.add_child(UiKit.label(note, 15, UiKit.SOFT))
 	if me:
 		var edit := UiKit.paint(UiKit.button("Trocar", func() -> void: customize_requested.emit(), Vector2(90, 32 if small else 48)), UiKit.BLUE)
-		edit.tooltip_text = "Trocar seu nome e personagem"
+		UiKit.tip(edit, "Trocar seu nome e personagem")
 		edit.add_theme_font_size_override("font_size", 16)
 		edit.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		row.add_child(edit)

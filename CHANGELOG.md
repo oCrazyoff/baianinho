@@ -8,6 +8,10 @@ O projeto segue [versionamento semântico](https://semver.org/lang/pt-BR/) e fic
 
 ## [Não lançado]
 
+### Mudado
+- **Balão do poder:** passar o mouse no botão do poder abre um balão pequeno, no estilo do balão das cartas, com o desenho, o nome e o que ele faz. Fica ao lado do botão e nunca em cima da branca. Antes era uma faixa enorme por cima do botão e da mesa.
+- As outras dicas do mouse ganharam o mesmo estilo e não atravessam mais a tela.
+
 ### Adicionado: Ato 3 da história, Neo-Tóquio
 - **O Ato 3 abriu.** Depois da Liga EUA, você segue o cartão preto até um templo escondido na cidade e enfrenta Kenji, Aoi, Ryuji e o Mestre Kurosawa, que vale o poder **Corte do Samurai**. O "Em breve" agora é o Ato 4.
 - **Cenário novo, o Pátio do Templo:** tablado coberto com lanternas de papel, portal vermelho, espadas cravadas no chão molhado, o salão do mestre aceso ao fundo, prédios com neon e chuva fina que nunca cai na mesa. Por enquanto só na história.

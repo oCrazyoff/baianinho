@@ -350,6 +350,7 @@ func _process(delta: float) -> void:
 	_hide_blocking_characters(tr)
 	_update_tags()
 	_update_ball_balloon()
+	_hud.set_ball_spot(_camera.unproject_position(TableView.to_world(state.ball(0).pos)))
 	if _picking >= 0:
 		_update_pocket_points()
 	if _placing:

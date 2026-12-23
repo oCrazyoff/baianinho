@@ -72,6 +72,19 @@ static func make_theme() -> Theme:
 	edit.set_border_width_all(2)
 	t.set_stylebox("normal", "LineEdit", edit)
 	t.set_stylebox("focus", "LineEdit", border_box())
+	# Dica do mouse, no estilo dos balões
+	var hint := flat(Color("232235"), 10)
+	hint.border_color = ORANGE
+	hint.set_border_width_all(2)
+	hint.content_margin_left = 11
+	hint.content_margin_right = 11
+	hint.content_margin_top = 6
+	hint.content_margin_bottom = 7
+	t.set_stylebox("panel", "TooltipPanel", hint)
+	t.set_font("font", "TooltipLabel", text_font(500))
+	t.set_font_size("font_size", "TooltipLabel", 15)
+	t.set_color("font_color", "TooltipLabel", TEXT)
+	t.set_color("font_shadow_color", "TooltipLabel", Color.TRANSPARENT)
 	var track := flat(Color("151520"), 8)
 	track.content_margin_top = 6
 	track.content_margin_bottom = 6
@@ -257,7 +270,27 @@ static func window(alpha: float = 0.55, separation: int = 14) -> Dictionary:
 
 ## Dica ao passar o mouse. No celular não há mouse: ela ficaria aberta por cima da tela.
 static func tip(c: Control, text: String) -> void:
-	c.tooltip_text = "" if OS.has_feature("mobile") or OS.has_feature("web_android") or OS.has_feature("web_ios") else text
+	c.tooltip_text = _wrapped(text) if has_mouse() else ""
+
+
+static func has_mouse() -> bool:
+	return not (OS.has_feature("mobile") or OS.has_feature("web_android") or OS.has_feature("web_ios"))
+
+
+## A dica da Godot não quebra linha sozinha: uma frase comprida viraria uma faixa atravessando a tela.
+static func _wrapped(text: String, line: int = 34) -> String:
+	var out: String = ""
+	var used: int = 0
+	for word: String in text.split(" ", false):
+		if used > 0 and used + 1 + word.length() > line:
+			out += "\n"
+			used = 0
+		elif used > 0:
+			out += " "
+			used += 1
+		out += word
+		used += word.length()
+	return out
 
 
 ## Selo de novidade ("3", "NOVO"), para pôr no canto de um botão. Vazio, some.

@@ -6,6 +6,11 @@ O projeto segue [versionamento semântico](https://semver.org/lang/pt-BR/) e fic
 - **0.MINOR.0**: funcionalidade nova (uma fase do roadmap, um sistema novo).
 - **0.x.PATCH**: correção ou ajuste pequeno.
 
+## [Não lançado]
+
+### Mudou
+- **Taco com poder:** o taco só ganha efeito quando a Barra de Poder está cheia, e cada poder tem o seu. No Fogo do Inferno o taco pega fogo. A Mão de Mestre brilha dourada com estrelinhas, o Redemoinho gira água em espiral e o Corte do Samurai solta uma lâmina de luz com pétalas de cerejeira. A Maldição treme com fumaça roxa e verde, e o Assalto brilha roxo com pó de giz azul. Todos na mesa veem, também no online.
+
 ## [0.12.0] - 2026-12-23
 
 ### Adicionado

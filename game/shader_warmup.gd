@@ -2,7 +2,7 @@ class_name ShaderWarmup
 extends Node3D
 ## Na Web, um shader novo no meio da partida trava o jogo por um instante. Este nó desenha
 ## por um segundo, escondido debaixo do chão do lobby, o que só apareceria depois: roupas do
-## personagem e o brilho do taco. Assim eles entram na lista que o tools/web_warmup prepara
+## personagem e o efeito do taco (um shader só para os 6 poderes). Assim eles entram na lista que o tools/web_warmup prepara
 ## na tela de carregamento. Efeito com shader novo que não aparece no lobby entra aqui.
 
 const SHADERS: Array[Shader] = [
@@ -33,5 +33,5 @@ static func run(camera: Camera3D, floor_y: float) -> void:
 		me.add_child(box)
 	var fx := CuePowerFx.new(0.2)
 	me.add_child(fx)
-	fx.set_level(1.0, true)
+	fx.set_level(1.0, "hellfire")
 	me.get_tree().create_timer(1.0).timeout.connect(me.queue_free)

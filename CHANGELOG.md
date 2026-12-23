@@ -8,6 +8,8 @@ O projeto segue [versionamento semântico](https://semver.org/lang/pt-BR/) e fic
 
 ## [Não lançado]
 
+## [0.16.0] - 2026-12-23
+
 ### Adicionado
 - **Torneio online.** Quem cria a sala escolhe torneio de 4 ou de 8, com chave, final e campeão; bots completam as vagas. As partidas da mesma fase acontecem ao mesmo tempo, e quem termina assiste às outras mesas. Quem sai perde a partida, e quem cai pode voltar. Vencer o torneio dá um prêmio a mais.
 - **Tamanho da partida no online:** 3, 5 ou 7 bolas para cada um, depois a 8. Vale para 1 x 1, 2 x 2 e torneio, e todos na sala veem o que foi escolhido.
@@ -20,6 +22,7 @@ O projeto segue [versionamento semântico](https://semver.org/lang/pt-BR/) e fic
 - Peças novas, à venda na loja: celular, caderno, giz, fone no pescoço, jaqueta de couro e os dois uniformes.
 
 ### Corrigido
+- **Som de vitória novo:** uma fanfarra curta com palmas. O antigo eram cliques secos que pareciam alguém digitando.
 - A cor da camisa não pinta mais a pele das mãos e dos braços quando o tom da pele parece o da roupa, nem quando o personagem usa a cabeça de outro modelo.
 
 ### Mudado

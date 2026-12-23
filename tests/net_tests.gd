@@ -540,3 +540,28 @@ static func two_modes() -> String:
 			if CardSystem.enabled(m) != cards or CardSystem.has_power(m) != cards or m.specials.is_empty() == cards:
 				return "modo errado com cartas = %s" % cards
 	return ""
+
+
+static func version_compare() -> String:
+	if not UpdateCheck.is_newer("0.15.0", "0.14.0") or not UpdateCheck.is_newer("0.10.0", "0.9.5") or not UpdateCheck.is_newer("1.0.0", "0.99.9"):
+		return "não viu a versão nova"
+	for v: String in ["0.14.0", "0.13.9", "", "abc", "0.15", "x.y.z"]:
+		if UpdateCheck.is_newer(v, "0.14.0"):
+			return "'%s' não é mais nova que 0.14.0" % v
+	return ""
+
+
+## Quem criou a sala atualizou o jogo: a sala volta com o mesmo mapa, modo e tamanho.
+static func room_ticket() -> String:
+	var session := OnlineSession.new()
+	session._create_server("neon", false, 2)
+	session.server.set_size(4)
+	session._entered = true
+	var t: Dictionary = NetProtocol.decode(NetProtocol.encode(session.ticket()))
+	session._clear()
+	session.resume(PlayerProfile.new(), t)
+	var s: MatchServer = session.server
+	var ok: bool = s != null and s.map == "neon" and not s.cards_on and s.difficulty == 2 and s.slots.size() == 4
+	session._clear()
+	session.free()
+	return "" if ok else "a sala voltou diferente"

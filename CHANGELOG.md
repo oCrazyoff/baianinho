@@ -9,11 +9,14 @@ O projeto segue [versionamento semântico](https://semver.org/lang/pt-BR/) e fic
 ## [Não lançado]
 
 ### Adicionado
+- **Aviso de versão nova:** se sair uma atualização enquanto você está no menu ou na sala, aparece um aviso com o número da versão e o botão **Atualizar**. O progresso continua salvo e, se você estava numa sala, volta para ela sozinho (até quem criou). Durante a partida ele espera você voltar para o menu ou para a sala.
+- **Moeda do jogo:** a moeda dourada com a bola 8 aparece no contador do lobby, no prêmio do fim da partida e nos preços dos cenários.
 - **App para Android:** o jogo em um .apk para instalar no celular, com ícone próprio, tela cheia deitada e o mesmo progresso a cada atualização. Joga online com quem está no site. O link para baixar é sempre o mesmo.
 - **No site, pelo celular Android:** antes de carregar o jogo aparece o convite para baixar o app, com o código da sala se a pessoa veio por um convite. Dá para continuar no navegador.
 - **Botão "voltar" do Android** fecha a janela aberta ou pausa a partida, e só sai do jogo no menu.
 
 ### Mudado
+- **Ícone da guia do navegador:** agora são só as letras TT da marca, com fundo transparente, para dar para ler mesmo bem pequeno.
 - Ao entrar numa sala com versão diferente, o jogo diz quem precisa atualizar.
 
 ## [0.14.0] - 2026-12-23

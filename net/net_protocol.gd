@@ -12,6 +12,7 @@ extends RefCounted
 ##   refused {reason, v}   room {...}   start {..., rolling} (rolling: a "shot" vem em seguida)   turn {state, played, attacks}   aim {...}   place {cx, cy}
 ##   card {play, state} (play: como MatchState.last_play; vazio = não valeu)   stole {player, from, id}   shot {player, a, p, real, cx, cy}   result {result, shooter, state}
 ##   golden {state} (votação da tacada de ouro, a cada voto)
+##   who (quem criou a sala atualizou o jogo e voltou: mandem "hello" de novo)
 ##   note {text}   beat (sinal de vida, se passou uns segundos sem mandar nada)
 
 ## Suba quando mudar mensagem, regra ou física: versões diferentes não jogam juntas.

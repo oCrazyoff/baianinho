@@ -2,11 +2,12 @@ class_name GameIcon
 extends Control
 ## Ícone pronto (Material Symbols, ver assets/ui/icons/CREDITS.md),
 ## pintado numa cor só e com uma sombra leve para destacar no fundo roxo.
+## A moeda ("coins") é a arte do jogo e já tem as próprias cores: desenhe com Color.WHITE.
 
 const DIR: String = "res://assets/ui/icons/"
 const FILES: Dictionary = {
 	"crown": "crown.svg",
-	"coins": "monetization_on.svg",
+	"coins": "coin.png",
 	"chat": "chat.svg",
 	"camera": "visibility.svg",
 	"down": "keyboard_arrow_down.svg",
@@ -51,7 +52,7 @@ func _init(p_kind: String = "trophy", p_color: Color = WHITE) -> void:
 	kind = p_kind
 	color = p_color
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
-	texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
+	texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 
 
 func _draw() -> void:

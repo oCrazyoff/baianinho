@@ -16,6 +16,9 @@ adb shell wm size 720x1280
 adb shell wm density 240
 adb shell settings put global window_animation_scale 0
 adb shell settings put secure show_ime_with_hard_keyboard 1
+mkdir -p "$OUT/site"
+echo '{"version": "999.0.0", "protocol": 999, "apk": "https://ocrazyoff.github.io/baianinho/TacoTorto.apk", "files": []}' > "$OUT/site/version.json"
+python3 -m http.server 8088 --directory "$OUT/site" > /dev/null 2>&1 &
 adb install "$APK" || exit 1
 sleep 25 # recém-ligado, o Android ainda troca chip e tema, e isso reabre o app no meio da carga
 adb logcat -c
@@ -25,7 +28,14 @@ for i in $(seq 60); do
 	adb logcat -d | grep -q "OpenGL API" && break
 done
 sleep 25
-alive "abrir"; shot 1_lobby
+alive "abrir"; shot 1_aviso
+adb logcat -c
+tap 738 407 4 # Atualizar: tem de abrir o endereço do app no navegador
+shot 1_atualizar
+adb logcat -d | grep -E "START .*VIEW.*TacoTorto" | head -2 | cut -c1-200 | grep . || echo "::error::Atualizar não abriu o endereço do app"
+open_app; sleep 4
+tap 492 407 # Depois
+shot 1_lobby
 
 tap 1113 464; shot 2_personalizar
 tap 600 499 3; shot 3_teclado

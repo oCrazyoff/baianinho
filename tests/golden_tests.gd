@@ -132,7 +132,11 @@ static func _to_vote(t: NetTests.Table) -> bool:
 	s.is_break = false
 	s.side_groups = [1, 2]
 	s.turn_index = 0
+	s.specials.clear() # nem bola especial nem carta de bot desvia a 8
+	for slot: Dictionary in s.card_slots:
+		slot["hand"].clear()
 	t.server.call("_begin_turn")
+	s.modifiers.clear()
 	# Derruba a 8 de verdade: ela na boca da caçapa, com a branca atrás
 	for b: SimBall in s.balls:
 		if b.id not in [0, 8, 1, 9]:

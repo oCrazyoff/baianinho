@@ -17,7 +17,10 @@ O projeto segue [versionamento semântico](https://semver.org/lang/pt-BR/) e fic
 - **Cena do poder:** quando alguém usa, uma faixa com as cores, o desenho e o nome do poder atravessa a tela de todos, também no online.
 - **Poder ganho na história** com mais destaque no fim do ato, e um botão para já sair com ele escolhido.
 - **Quase sempre dá para jogar uma carta.** Se nada na sua mão serve na hora, a vez começa com uma carta que dá para jogar. Encaçapar bola sua, sem falta, rende 1 de giz além da carta, e a carta do começo da vez também vira giz quando a mão está cheia. As lendárias custam o mesmo.
-- **Na história, a mão é sua de uma partida para a outra.** Você começa com uma carta só, a Mira Longa, ganha mais encaçapando, e o que sobra vai para o próximo adversário. O mapa mostra as cartas que vão com você. Perder ou sair devolve a mão do começo daquela partida. Os adversários também começam com poucas cartas, e os chefes com mais.
+- **Na história, a mão é sua de uma partida para a outra.** Você começa com 3 cartas, ganha mais encaçapando, e o que sobra vai para o próximo adversário. Se sobrarem menos de 3, a mão é completada. O mapa mostra as cartas que vão com você. Perder ou sair devolve a mão do começo daquela partida. Os adversários também começam com 3, e os chefes com 4.
+- **As cartas da história melhoram por ato:** no Boteco só saem comuns e raras, para você e para os adversários. As épicas e, com pouca chance, as lendárias aparecem a partir da Liga EUA. Nos outros modos continua tudo liberado.
+- **Ninguém começa mais de mão cheia:** toda partida com cartas começa com 3, e a primeira bola certa já dá uma carta nova em vez de giz.
+- **Cada raridade tem a sua cara:** a comum é um cartão simples, a rara tem borda dupla de metal azul e um reflexo, a épica tem joia, aura roxa e luzes correndo pela borda, e a lendária continua acima de todas. O balão da carta também diz a raridade.
 
 ## [0.17.0] - 2026-12-23
 

@@ -5,6 +5,7 @@ extends RefCounted
 ##
 ## Ato: {"name", "place", "map" (id do MapCatalog, provisório até o cenário existir), "color",
 ##       "scene", "mood", "cue": descrições para quem for fazer o cenário e o taco,
+##       "best_card": a melhor raridade que sai nas partidas do ato (as cartas melhoram conforme você avança),
 ##       "fights": confrontos na ordem; o último é o do chefe}.
 ## Confronto: {"rivals": 1 ou 2 ids de PEOPLE (2 = partida em dupla), "partner" (só na dupla),
 ##       "difficulty", "balls": bolas de cada grupo, "power": poder que ele usa e que você ganha,
@@ -63,9 +64,14 @@ const PEOPLE: Dictionary = {
 	"vazio": {"name": "O Campeão do Vazio", "about": "Silhueta de buraco negro, com um disco de luz girando em volta do torso e caçapas como pontos de gravidade.", "look": 0, "voice": 0.35},
 }
 
+## Com quantas cartas se começa um confronto (pedido do dono: nunca de mão cheia).
+const START_HAND: int = 3
+## A mão de quem começa a história: uma de mirar, uma de defesa e uma de ataque.
+const FIRST_HAND: Array[String] = ["long_aim", "chalk_shield", "shaky_hand"]
+
 const ACTS: Array[Dictionary] = [
 	{
-		"name": "O Boteco", "place": "Brasil", "map": "boteco", "color": Color("d98a1f"),
+		"name": "O Boteco", "place": "Brasil", "map": "boteco", "color": Color("d98a1f"), "best_card": CardData.Rarity.RARE,
 		"scene": "Bar de esquina úmido, ventilador rangendo, luz amarela estourada, copo americano suado na borda da mesa, pano verde gasto com marca de queimado.",
 		"mood": "Pé no chão, zoeira leve, início de quem ninguém conhece.", "known": "O Boteco inteiro",
 		"cue": "Taco torto de madeira com sola gasta; giz azul barato que esfarela na mão.",
@@ -104,7 +110,7 @@ const ACTS: Array[Dictionary] = [
 		],
 	},
 	{
-		"name": "Liga EUA", "place": "Estados Unidos", "map": "arena", "color": Color("2f6fd6"),
+		"name": "Liga EUA", "place": "Estados Unidos", "map": "arena", "color": Color("2f6fd6"), "best_card": CardData.Rarity.LEGENDARY,
 		"scene": "Ginásios e arenas de TV com carpete azul e vinho, placar digital piscando, cheiro de carpete novo e câmera em cima da mesa.",
 		"mood": "Competitivo, televisivo: você vira a novidade da transmissão.", "known": "A Liga EUA inteira",
 		"cue": "Taco de fibra com empunhadura emborrachada; giz de competição seco.",
@@ -166,7 +172,7 @@ const ACTS: Array[Dictionary] = [
 		],
 	},
 	{
-		"name": "Neo-Tóquio", "place": "Os Espadachins", "map": "neon", "color": Color("c2307f"),
+		"name": "Neo-Tóquio", "place": "Os Espadachins", "map": "neon", "color": Color("c2307f"), "best_card": CardData.Rarity.LEGENDARY,
 		"scene": "Pátio de templo sob chuva fina e letreiros neon refletindo no pano escuro; mesas baixas cercadas por lâminas cravadas no chão.",
 		"mood": "Absurdo estilizado, quase paródia séria de anime: todo mundo age como se sinuca de espada fosse normal.",
 		"cue": "Katana-taco de aço escovado com guarda simples; giz branco de alta densidade.",
@@ -186,7 +192,7 @@ const ACTS: Array[Dictionary] = [
 		],
 	},
 	{
-		"name": "O Submundo", "place": "Inferno", "map": "cabin", "color": Color("b3261e"),
+		"name": "O Submundo", "place": "Inferno", "map": "cabin", "color": Color("b3261e"), "best_card": CardData.Rarity.LEGENDARY,
 		"scene": "Salão de obsidiana sob céu vermelho-ferrugem, brasa caindo perto das caçapas, correntes penduradas no teto como luminárias.",
 		"mood": "Pesado, teatral e exagerado: demônios tratando mesa de sinuca como tribunal de apostas.",
 		"cue": "Taco de osso negro com detalhes em brasa; giz cinza que solta faísca leve.",
@@ -206,7 +212,7 @@ const ACTS: Array[Dictionary] = [
 		],
 	},
 	{
-		"name": "Além da Mesa", "place": "Cósmico", "map": "future", "color": Color("6d3fd1"),
+		"name": "Além da Mesa", "place": "Cósmico", "map": "future", "color": Color("6d3fd1"), "best_card": CardData.Rarity.LEGENDARY,
 		"scene": "Vazio geométrico com nebulosas roxas e douradas, mesas suspensas por anéis de luz, estrelas passando atrás das caçapas.",
 		"mood": "Épico e silencioso: o fim da estrada depois de zerar o mundo e o submundo.",
 		"cue": "Haste de luz e obsidiana que muda de brilho conforme o deck; giz estelar que não deixa pó.",
@@ -296,18 +302,34 @@ static func owner_of(id: String) -> int:
 	return -1
 
 
-## Com quantas cartas os outros começam o confronto: poucas no começo de cada ato, mais no chefe.
-## Você traz as suas (`PlayerProfile.story_hand`).
+## As cartas que saem no confronto `index`, uma de cada: até a raridade do ato (`best_card`).
+static func deck(index: int, level: int) -> Array[String]:
+	var best: int = act_of(index)["best_card"]
+	return CardLibrary.unlocked_ids(level).filter(func(id: String) -> bool: return CardLibrary.get_card(id).rarity <= best)
+
+
+## O ritmo do confronto: a sorte de vir uma lendária só existe nos atos que têm lendárias.
+static func pace(index: int) -> Dictionary:
+	var out: Dictionary = CardPace.STORY.duplicate()
+	if int(act_of(index)["best_card"]) < CardData.Rarity.LEGENDARY:
+		out["legendary"] = 0.0
+	return out
+
+
+## Com quantas cartas os outros começam o confronto: uma a mais para o chefe.
 static func rival_cards(index: int) -> int:
-	var at: Dictionary = locate(index)
-	return mini(1 + int(at["fight"]) + mini(int(at["act"]), 1), 4)
+	return START_HAND + (1 if locate(index)["boss"] else 0)
 
 
-## A mão de quem começa a história. Quem já estava no meio dela antes de a mão ser guardada
-## recebe umas a mais.
-static func first_hand(step: int) -> Array[String]:
-	var cards: Array[String] = ["long_aim", "double_shot", "chalk_shield"]
-	return cards.slice(0, 1 + mini(step, 2))
+## A mão que você leva para o confronto `index`: o que sobrou da última vitória, completada com
+## cartas do ato até ter com o que começar.
+static func hand_for(index: int, kept: Array[String], level: int) -> Array[String]:
+	var out: Array[String] = kept.duplicate()
+	var pool: Array[String] = deck(index, level).filter(func(id: String) -> bool: return not id in kept)
+	pool.shuffle()
+	while out.size() < START_HAND and not pool.is_empty():
+		out.append(pool.pop_back())
+	return out
 
 
 static func look_of(id: String, player_character: int) -> Dictionary:

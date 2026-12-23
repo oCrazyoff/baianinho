@@ -12,6 +12,7 @@ var _title: Label
 var _cost: Label
 var _tag: Label
 var _tag_box: StyleBoxFlat
+var _rarity: Label
 var _desc: Label
 var _foot: Label
 var _tip: float = 0.0 # para onde a ponta aponta
@@ -53,6 +54,8 @@ func _ready() -> void:
 	var tag_panel := _chip(_tag)
 	_tag_box = tag_panel.get_theme_stylebox("panel") as StyleBoxFlat
 	tags.add_child(tag_panel)
+	_rarity = UiKit.label("", 13)
+	tags.add_child(_chip(_rarity))
 	_desc = UiKit.text("", 17, WIDTH - 28.0)
 	box.add_child(_desc)
 	_foot = UiKit.label("", 14)
@@ -89,6 +92,8 @@ func show_card(card: CardData, reason: String, two_steps: bool) -> void:
 	_cost.text = str(card.cost)
 	_tag.text = card.target_name()
 	_tag_box.bg_color = CardView.type_color(card)
+	_rarity.text = card.rarity_name()
+	_rarity.add_theme_color_override("font_color", CardFrame.COLORS[card.rarity])
 	_desc.text = card.description
 	if reason != "":
 		_foot.text = reason

@@ -35,7 +35,7 @@ var story_step: int = 0
 var story_intros: int = 0
 var story_acts_done: int = 0
 ## As cartas que você leva para o próximo confronto da história: o que sobrou na mão da última vitória.
-var story_hand: Array[String] = Story.first_hand(0)
+var story_hand: Array[String] = Story.FIRST_HAND.duplicate()
 
 
 static func load_or_create() -> PlayerProfile:
@@ -68,9 +68,9 @@ static func load_or_create() -> PlayerProfile:
 		p.story_intros = cfg.get_value("player", "story_intros", p.story_intros)
 		p.story_acts_done = cfg.get_value("player", "story_acts_done", p.story_acts_done)
 		p.runs_won = cfg.get_value("player", "runs_won", p.runs_won)
-		p.story_hand = Story.first_hand(p.story_step)
 		if cfg.has_section_key("player", "story_hand"):
 			p.story_hand.assign((cfg.get_value("player", "story_hand") as Array).filter(func(id: Variant) -> bool: return str(id) in CardLibrary.all_ids()).slice(0, CardSystem.MAX_HAND))
+		p.fix_story_hand()
 	return p
 
 
@@ -153,6 +153,14 @@ func win_story(index: int) -> String:
 		return ""
 	story_step += 1
 	return Story.fight(index).get("power", "")
+
+
+## Deixa a mão guardada pronta para o próximo confronto: sem carta que ainda não sai no ato em que
+## você está (só quem testou versões antigas tem) e com pelo menos `Story.START_HAND`.
+func fix_story_hand() -> void:
+	var best: int = Story.act_of(story_step)["best_card"]
+	var kept: Array[String] = story_hand.filter(func(id: String) -> bool: return CardLibrary.get_card(id).rarity <= best)
+	story_hand = Story.hand_for(story_step, kept, level)
 
 
 func has_map(id: String) -> bool:

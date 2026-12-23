@@ -931,13 +931,13 @@ func _start_story_match() -> void:
 	var decks: Array = []
 	var perks: Array = []
 	for i: int in players.size():
-		decks.append(CardLibrary.unlocked_ids(profile.level))
+		decks.append(Story.deck(_story_fight, profile.level))
 		perks.append({"power": profile.power if i == 0 else Story.power_of(_story_fight) if i % 2 == 1 else CardLibrary.FIRST_POWER})
 		if i == 0:
 			perks[0]["cards"] = profile.story_hand.duplicate()
 		else:
 			perks[i]["hand"] = Story.rival_cards(_story_fight)
-	state.pace = CardPace.STORY
+	state.pace = Story.pace(_story_fight)
 	CardSystem.setup(state, decks, perks, Time.get_ticks_usec())
 	_launch_match()
 
@@ -2313,10 +2313,11 @@ func _give_rewards(won: bool) -> String:
 		_story_won = won
 		if not won:
 			return _reward_text(5, 15) + "\nTente de novo quando quiser: as cartas que você trouxe voltam"
-		# O que sobrou na mão vai para a próxima. Perder ou sair não mexe na mão guardada
-		profile.story_hand = CardSystem.final_hand(state, 0)
 		var had: int = profile.new_items().size()
 		var power: String = profile.win_story(_story_fight)
+		# O que sobrou na mão vai para a próxima. Perder ou sair não mexe na mão guardada
+		profile.story_hand = CardSystem.final_hand(state, 0)
+		profile.fix_story_hand()
 		var text: String = _reward_text(50, 60) + ("" if power == "" else "\nPoder novo: %s!" % CardLibrary.get_card(power).title)
 		return text + ("" if profile.new_items().size() <= had else "\nItens de %s liberados na loja!" % Story.title_of(_story_fight))
 	return _reward_text(50 if won else 10, 60 if won else 25) + _next_card_text()

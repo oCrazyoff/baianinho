@@ -146,13 +146,24 @@ jobs:
           "$tools/aapt2" dump badging "dist-android/$name.apk" | grep -E "^package|dkVersion|application:|native-code|uses-permission"
           ls -l dist-android
           if [ "$EMULADOR" = true ]; then
-            sed -i 's/^architectures\/arm\(.*\)=true/architectures\/arm\1=false/; s/^architectures\/x86_64=false/architectures\/x86_64=true/' export_presets.cfg
-            # O aviso de versão nova pergunta a um site de mentira, na própria máquina
-            sed -i 's#^const WEB_GAME: String = .*#const WEB_GAME: String = "http://10.0.2.2:8088/"#' net/net_config.gd
-            sed -i 's/^\t_busy = false$/&\n\tprint("version.json: resultado ", result, " codigo ", code)/' net/update_check.gd
-            git diff net
-            ./godot --headless --export-release "Android" build/android/emulador.apk
-            git checkout net
+            # O app de teste e o mesmo da versão no ar, com a mesma chave descartável (nunca a de
+            # verdade: estes ficam guardados à vista), para instalar um por cima do outro. Cada um na sua cópia do projeto, ao mesmo tempo.
+            rm "$key"
+            PASSWORD=descartavel
+            keytool -genkeypair -keystore "$key" -storetype PKCS12 -alias tacotorto -keyalg RSA -keysize 2048 -validity 60 -dname 'CN=Teste' -storepass "$PASSWORD"
+            export GODOT_ANDROID_KEYSTORE_RELEASE_PASSWORD="$PASSWORD"
+            old=$(git ls-remote --tags origin 'v*' | sed 's#.*refs/tags/##' | grep -v '\^' | sort -V | tail -1)
+            git fetch -q --depth 1 origin "refs/tags/$old:refs/tags/$old"
+            game="$PWD/godot" spy="$PWD/tests/android_spy.gd" out="$PWD/build/android"
+            for ref in "$GITHUB_SHA" "$old"; do
+              git worktree add -q --detach "$RUNNER_TEMP/$ref" "$ref"
+              cp -r .godot "$RUNNER_TEMP/$ref/"
+            done
+            (cd "$RUNNER_TEMP/$GITHUB_SHA" && bash tools/android_test_build.sh "$game" "$spy" "$out/novo.apk") > novo.log 2>&1 & new=$!
+            (cd "$RUNNER_TEMP/$old" && bash "$OLDPWD/tools/android_test_build.sh" "$game" "$spy" "$out/anterior.apk") > anterior.log 2>&1 || { tail -40 anterior.log; exit 1; }
+            wait $new || { tail -40 novo.log; exit 1; }
+            echo "$old -> $GITHUB_SHA"; ls -l build/android
+            tar czf build/projeto.tgz --exclude=./.git --exclude=./build --exclude=./dist-android .
           fi
           rm "$key" dist-android/*.idsig
 
@@ -163,15 +174,50 @@ jobs:
           path: dist-android
           if-no-files-found: ignore
 
-      - name: Liberar o KVM
+      - name: Guardar os apps de teste e o projeto já importado
         if: inputs.emulador
+        uses: actions/upload-artifact@v4
+        with:
+          name: emulador
+          retention-days: 1
+          path: |
+            build/android/*.apk
+            build/projeto.tgz
+
+  emulador:
+    # Cada parte do teste num Android simulado só dela, ao mesmo tempo
+    if: inputs.emulador
+    needs: android
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        parte: [aviso, historia, torneio]
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: emulador
+
+      - name: Abrir o projeto
+        run: tar xzf projeto.tgz && rm projeto.tgz
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+
+      - name: Servidor de salas
+        if: matrix.parte != 'historia'
+        run: npm ci
+        working-directory: server/relay
+
+      - name: Liberar o KVM
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
 
       - name: Testar num Android simulado
-        if: inputs.emulador
         uses: reactivecircus/android-emulator-runner@v2
         with:
           api-level: 34
@@ -180,13 +226,13 @@ jobs:
           cores: 3
           ram-size: 4096M
           emulator-options: -no-window -no-audio -no-boot-anim -no-snapshot -gpu swangle_indirect
-          script: tools/android_test.sh build/android/emulador.apk
+          script: bash tools/android_test.sh ${{ matrix.parte }} android/novo.apk ${{ matrix.parte == 'historia' && 'android/anterior.apk' || '' }}
 
       - name: Guardar o teste
-        if: inputs.emulador && always()
+        if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: android-teste
+          name: teste-${{ matrix.parte }}
           path: android-test
 
   release:

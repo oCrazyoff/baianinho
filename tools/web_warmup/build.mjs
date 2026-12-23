@@ -127,6 +127,7 @@ writeFileSync(join(dir, 'shaders.json'), JSON.stringify({ lines: [...lineIds.key
 copyFileSync(join(here, 'warmup.js'), join(dir, 'warmup.js'));
 copyFileSync(join(here, 'keepalive.js'), join(dir, 'keepalive.js'));
 copyFileSync(join(here, 'update.js'), join(dir, 'update.js'));
+copyFileSync(join(here, 'play.js'), join(dir, 'play.js'));
 copyFileSync(join(here, 'android_app.js'), join(dir, 'android_app.js'));
 
 let html = readFileSync(join(dir, 'index.html'), 'utf8');
@@ -152,9 +153,9 @@ if (!html.includes('warmup.js')) {
 	swap('</head>', `	<style>\n${readFileSync(join(here, 'loading.css'), 'utf8')}\t\t</style>\n\t</head>`);
 	swap('src="index.png"', 'src="logo.png"');
 	swap('<progress id="status-progress"></progress>', '<progress id="status-progress"></progress>\n\t\t\t<div id="status-text">Carregando...</div>');
-	swap('<script src="index.js"></script>', '<script src="keepalive.js"></script>\n\t\t<script src="update.js"></script>\n\t\t<script src="index.js"></script>\n\t\t<script src="warmup.js"></script>\n\t\t<script src="android_app.js"></script>');
+	swap('<script src="index.js"></script>', '<script src="keepalive.js"></script>\n\t\t<script src="update.js"></script>\n\t\t<script src="play.js"></script>\n\t\t<script src="index.js"></script>\n\t\t<script src="warmup.js"></script>\n\t\t<script src="android_app.js"></script>');
 	swap('engine.startGame({', 'offerAndroidApp().then(() => warmUpShaders(GODOT_CONFIG, statusProgress)).then(() => engine.startGame({');
-	swap('\t\t}).then(() => {\n\t\t\tsetStatusMode(\'hidden\');', '\t\t})).then(() => {\n\t\t\tsetStatusMode(\'hidden\');');
+	swap('\t\t}).then(() => {\n\t\t\tsetStatusMode(\'hidden\');', '\t\t})).then(() => askToPlay()).then(() => {\n\t\t\tsetStatusMode(\'hidden\');');
 	writeFileSync(join(dir, 'index.html'), html);
 }
 // Versão publicada, para o aviso de atualização (net/update_check.gd). "files" é o que o navegador

@@ -12,6 +12,7 @@ O projeto segue [versionamento semântico](https://semver.org/lang/pt-BR/) e fic
 - **Cutscenes na história.** Cenas desenhadas na tela toda, com câmera lenta, passagem suave de uma para a outra e legenda, ligam os confrontos dos Atos 1 e 2: a chegada ao boteco, a despedida do Seu Zé, a viagem, a vaga vazia da dupla, a oferta do Tony, a final e o convite para Neo-Tóquio. Enquanto um desenho não chega, aparece o mapa do ato de perto.
 - **Falas novas** nos dois atos: a final da Liga EUA é em dupla, você não tem parceiro, e o Tony se oferece na semifinal se perder para você.
 - **Campeonato no Solo:** você contra bots, com 4 ou 8 vagas, da chave até a final. Funciona sem internet, dá para pausar e o campeão ganha 100 moedas e 100 XP.
+- **Site: botão "Clique para jogar"** depois do carregamento. O navegador só deixa tocar som depois de um clique; agora a música e os efeitos começam junto com ele.
 - **Tamanho da partida no Solo:** 3, 5 ou 7 bolas de cada lado, como já era no online.
 
 ### Mudado

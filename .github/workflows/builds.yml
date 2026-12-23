@@ -13,6 +13,10 @@ on:
         description: Testar o app num Android simulado
         type: boolean
         default: false
+      partes:
+        description: Partes do teste no Android simulado
+        type: string
+        default: '["aviso", "historia", "torneio", "cartas"]'
       anterior:
         description: Tag instalada antes, para testar a atualização (vazio = a última)
         type: string
@@ -198,7 +202,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        parte: [aviso, historia, torneio, cartas]
+        parte: ${{ fromJSON(inputs.partes || '[]') }}
     steps:
       - uses: actions/download-artifact@v4
         with:

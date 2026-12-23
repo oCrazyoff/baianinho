@@ -186,7 +186,7 @@ func _roster() -> Array[Dictionary]:
 	for i: int in slots.size():
 		if slots[i] > 0:
 			var s: Dictionary = seats[slots[i]]
-			list.append({"seat": slots[i], "name": s["name"], "level": s["level"], "character": s["character"], "online": s["online"], "power": s["power"]})
+			list.append({"seat": slots[i], "name": s["name"], "level": s["level"], "character": s["character"], "outfit": s.get("outfit", {}), "online": s["online"], "power": s["power"]})
 			continue
 		var c: int = 0
 		while c in used:
@@ -318,6 +318,7 @@ func _hello(seat: int, d: Dictionary) -> void:
 		"level": clampi(NetProtocol.integer(d, "level", 1), 1, 999),
 		"character": clampi(NetProtocol.integer(d, "character"), 0, CharacterPresets.PRESETS.size() - 1),
 		"power": _known_power(d),
+		"outfit": CharacterKit.sanitize(NetProtocol.dict(d, "outfit")),
 		"online": true,
 		"away": 0.0,
 	}
@@ -334,6 +335,8 @@ func _change_profile(seat: int, d: Dictionary) -> void:
 	seats[seat]["character"] = clampi(NetProtocol.integer(d, "character"), 0, CharacterPresets.PRESETS.size() - 1)
 	if d.has("power"):
 		seats[seat]["power"] = _known_power(d)
+	if d.has("outfit"):
+		seats[seat]["outfit"] = CharacterKit.sanitize(NetProtocol.dict(d, "outfit"))
 	_send_room()
 
 

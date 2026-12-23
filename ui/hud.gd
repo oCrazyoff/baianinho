@@ -59,6 +59,9 @@ var _difficulty: int = 1
 var _difficulty_buttons: Array[Button] = []
 var _custom_portrait: Portrait
 var _char_buttons: Array[Button] = []
+## Botões das roupas e acessórios: "lugar|valor" -> botão (para marcar o escolhido).
+var _outfit_buttons: Dictionary = {}
+var _head_label: Label
 var _color_buttons: Array[Button] = []
 
 # Partida
@@ -864,11 +867,32 @@ func _build_customize() -> Control:
 		name_edit.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		name_row.add_child(UiKit.paint(UiKit.button("Digitar nome", _ask_name, Vector2(170, 46)), UiKit.BLUE))
 
+	# Abas: o personagem (acima), as roupas e os acessórios trocam o lado direito
+	var page_char: Control = right
+	var page_clothes := _build_clothes_page()
+	var page_acc := _build_accessories_page()
+	row.add_child(page_clothes)
+	row.add_child(page_acc)
+	var pages: Array[Control] = [page_char, page_clothes, page_acc]
 	var tabs := HBoxContainer.new()
 	tabs.add_theme_constant_override("separation", 8)
 	box.add_child(tabs)
+	var tab_buttons: Array[Button] = []
+	for i: int in 3:
+		var t: String = ["Personagem", "Roupas", "Acessórios"][i]
+		var tb := UiKit.button(t, func() -> void:
+			for j: int in pages.size():
+				pages[j].visible = j == i
+				UiKit.paint(tab_buttons[j], UiKit.BLUE if j == i else UiKit.GRAY), Vector2(150, 44))
+		tb.add_theme_font_size_override("font_size", 17)
+		tabs.add_child(tb)
+		tab_buttons.append(tb)
+	UiKit.paint(tab_buttons[0], UiKit.BLUE)
+	for j: int in [1, 2]:
+		UiKit.paint(tab_buttons[j], UiKit.GRAY)
+		pages[j].visible = false
 	tabs.add_child(UiKit.label("Em breve:", 17, UiKit.SOFT))
-	for t: String in ["Roupas", "Acessórios", "Mesas e tacos", "Ambientes"]:
+	for t: String in ["Mesas e tacos", "Ambientes"]:
 		var soon := UiKit.button(t, _soon, Vector2(150, 44))
 		soon.add_theme_font_size_override("font_size", 17)
 		soon.modulate.a = 0.65
@@ -878,6 +902,103 @@ func _build_customize() -> Control:
 	done.add_theme_font_size_override("font_size", 24)
 	box.add_child(done)
 	return dim
+
+
+
+# --- roupas e acessórios (game/character_kit.gd) --------------------------------
+
+func _build_clothes_page() -> Control:
+	var page := VBoxContainer.new()
+	page.add_theme_constant_override("separation", 10)
+	page.custom_minimum_size = Vector2(600, 0)
+	page.add_child(UiKit.label("Cabeça", 20, UiKit.YELLOW))
+	var head_row := HBoxContainer.new()
+	head_row.add_theme_constant_override("separation", 10)
+	page.add_child(head_row)
+	head_row.add_child(UiKit.paint(UiKit.button("‹", func() -> void: _cycle_head(-1), Vector2(54, 50)), UiKit.BLUE))
+	_head_label = UiKit.label("", 20)
+	_head_label.custom_minimum_size = Vector2(220, 0)
+	_head_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	head_row.add_child(_head_label)
+	head_row.add_child(UiKit.paint(UiKit.button("›", func() -> void: _cycle_head(1), Vector2(54, 50)), UiKit.BLUE))
+	for part: String in ["shirt", "legs"]:
+		page.add_child(UiKit.label("Camisa" if part == "shirt" else "Calça", 20, UiKit.YELLOW))
+		var grid := GridContainer.new()
+		grid.columns = 11
+		grid.add_theme_constant_override("h_separation", 8)
+		grid.add_theme_constant_override("v_separation", 8)
+		page.add_child(grid)
+		grid.add_child(_outfit_button(part, "", "Original", Vector2(96, 46)))
+		for c: String in CharacterKit.COLORS:
+			grid.add_child(_outfit_button(part, c, "", Vector2(46, 46)))
+	return page
+
+
+func _build_accessories_page() -> Control:
+	var page := VBoxContainer.new()
+	page.add_theme_constant_override("separation", 10)
+	page.custom_minimum_size = Vector2(600, 0)
+	var titles: Dictionary = {"hat": "Cabeça", "body": "Corpo", "aura": "Efeito", "skin": "Skin"}
+	for slot: String in CharacterKit.OUTFIT_SLOTS:
+		page.add_child(UiKit.label(titles[slot], 20, UiKit.YELLOW))
+		var row := HBoxContainer.new()
+		row.add_theme_constant_override("separation", 8)
+		page.add_child(row)
+		for v: String in CharacterKit.OUTFIT_SLOTS[slot]:
+			row.add_child(_outfit_button(slot, v, CharacterKit.SLOT_NAMES[v], Vector2(150, 46)))
+	return page
+
+
+## Um botão de roupa: com texto (peça) ou só a cor (amostra).
+func _outfit_button(slot: String, value: String, text: String, min_size: Vector2) -> Button:
+	var b := UiKit.button(text, func() -> void: _set_outfit(slot, value), min_size)
+	b.add_theme_font_size_override("font_size", 16)
+	if text == "":
+		b.tooltip_text = "#" + value
+	_outfit_buttons["%s|%s" % [slot, value]] = b
+	return b
+
+
+func _set_outfit(slot: String, value: String) -> void:
+	if value == "":
+		profile.outfit.erase(slot)
+	else:
+		profile.outfit[slot] = value
+	profile.outfit = CharacterKit.sanitize(profile.outfit)
+	_profile_updated()
+
+
+func _cycle_head(step: int) -> void:
+	var models: Array[String] = [""]
+	for p: Dictionary in CharacterPresets.PRESETS:
+		models.append(p["model"])
+	var i: int = models.find(str(profile.outfit.get("head", "")))
+	_set_outfit("head", models[wrapi(i + step, 0, models.size())])
+
+
+func _refresh_outfit_buttons() -> void:
+	for key: String in _outfit_buttons:
+		var b: Button = _outfit_buttons[key]
+		var parts: PackedStringArray = key.split("|")
+		var chosen: bool = str(profile.outfit.get(parts[0], "")) == parts[1]
+		if b.text == "":
+			# Amostra de cor: borda branca grossa na escolhida
+			var sb := StyleBoxFlat.new()
+			sb.bg_color = Color.html(parts[1])
+			sb.set_corner_radius_all(10)
+			sb.set_border_width_all(4 if chosen else 1)
+			sb.border_color = Color.WHITE if chosen else Color(0, 0, 0, 0.4)
+			for s: String in ["normal", "hover", "pressed", "focus"]:
+				b.add_theme_stylebox_override(s, sb)
+		else:
+			UiKit.paint(b, UiKit.ORANGE if chosen else UiKit.GRAY)
+	if _head_label != null:
+		var head: String = str(profile.outfit.get("head", ""))
+		var name: String = "Original"
+		for p: Dictionary in CharacterPresets.PRESETS:
+			if p["model"] == head:
+				name = "Cabeça de %s" % p["name"]
+		_head_label.text = name
 
 
 func _ask_name() -> void:
@@ -893,6 +1014,7 @@ func _refresh_customize() -> void:
 	for i: int in _char_buttons.size():
 		_char_buttons[i].button_pressed = i == profile.character
 	_custom_portrait.set_look(profile.look())
+	_refresh_outfit_buttons()
 	var edit: LineEdit = _custom.find_child("NameEdit", true, false)
 	if edit and edit.text != profile.name:
 		edit.text = profile.name

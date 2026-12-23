@@ -477,3 +477,22 @@ static func chaos_same_physics() -> String:
 			if s.ball(b.id) == null or s.ball(b.id).pos.distance_to(b.pos) > 0.0001:
 				return "%s: a bola %d parou em lugar diferente" % [id, b.id]
 	return ""
+
+
+## A roupa aparece para os outros, só com peças conhecidas, e trocar outra coisa não a apaga.
+static func outfits() -> String:
+	var t := Table.new(1)
+	t.say(2, {"type": "hello", "v": NetProtocol.VERSION, "name": "Bia", "level": 1, "character": 2, "outfit": {"hat": "straw_hat", "shirt": "xyz", "skin": "../x"}})
+	var seen: Dictionary = t.last(1, "room")["players"][1]["outfit"]
+	if seen != {"hat": "straw_hat"}:
+		return "roupa errada: %s" % seen
+	t.say(2, {"type": "profile", "name": "Bia", "character": 2, "power": "whirlpool"})
+	if t.last(1, "room")["players"][1]["outfit"] != {"hat": "straw_hat"}:
+		return "trocar o poder tirou a roupa"
+	t.say(2, {"type": "profile", "name": "Bia", "character": 2, "outfit": {}})
+	if t.last(1, "room")["players"][1]["outfit"] != {}:
+		return "não deu para tirar a roupa"
+	t.say(2, {"type": "profile", "name": "Bia", "character": 2, "outfit": 7})
+	t.say(2, {"type": "profile", "name": "Bia", "character": 2, "outfit": {"skin": "void"}})
+	t.server.start()
+	return "" if t.last(1, "start")["players"][1]["outfit"] == {"skin": "void"} else "a roupa não foi para a partida"

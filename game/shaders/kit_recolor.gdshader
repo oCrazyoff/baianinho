@@ -1,0 +1,52 @@
+shader_type spatial;
+// Roupa pintada: a textura da Kenney, mas os pixels do tom da camisa (nos ossos do
+// tronco e braços, COLOR.r = 1) e da calça (pernas, COLOR.g = 1) trocam de cor,
+// mantendo o claro/escuro pintado. Os tons são comparados em sRGB (textura crua).
+uniform sampler2D albedo_tex : source_color, filter_nearest;
+uniform sampler2D raw_tex : filter_nearest;
+uniform vec3 shirt_from = vec3(-1.0);
+uniform vec3 shirt_to = vec3(1.0);
+uniform vec3 legs_from = vec3(-1.0);
+uniform vec3 legs_to = vec3(1.0);
+
+varying vec2 region;
+
+void vertex() {
+	region = COLOR.rg;
+}
+
+vec3 rgb2hsv(vec3 c) {
+	vec4 K = vec4(0.0, -1.0 / 3.0, 2.0 / 3.0, -1.0);
+	vec4 p = mix(vec4(c.bg, K.wz), vec4(c.gb, K.xy), step(c.b, c.g));
+	vec4 q = mix(vec4(p.xyw, c.r), vec4(c.r, p.yzx), step(p.x, c.r));
+	float d = q.x - min(q.w, q.y);
+	return vec3(abs(q.z + (q.w - q.y) / (6.0 * d + 1e-10)), d / (q.x + 1e-10), q.x);
+}
+
+bool same_tone(vec3 a, vec3 b) {
+	vec3 ha = rgb2hsv(a);
+	vec3 hb = rgb2hsv(b);
+	if (ha.y < 0.15 || hb.y < 0.15) {
+		return ha.y < 0.15 && hb.y < 0.15 && abs(ha.z - hb.z) < 0.25;
+	}
+	float dh = abs(ha.x - hb.x);
+	dh = min(dh, 1.0 - dh);
+	return dh < 0.05 && abs(ha.y - hb.y) < 0.2 && abs(ha.z - hb.z) < 0.3;
+}
+
+vec3 to_linear(vec3 c) {
+	return mix(pow((c + vec3(0.055)) / vec3(1.055), vec3(2.4)), c / vec3(12.92), lessThan(c, vec3(0.04045)));
+}
+
+void fragment() {
+	vec3 raw = texture(raw_tex, UV).rgb;
+	vec3 base = texture(albedo_tex, UV).rgb;
+	if (region.r > 0.5 && shirt_from.x >= 0.0 && same_tone(raw, shirt_from)) {
+		base = to_linear(clamp(shirt_to * rgb2hsv(raw).z / max(rgb2hsv(shirt_from).z, 0.05), 0.0, 1.0));
+	} else if (region.g > 0.5 && legs_from.x >= 0.0 && same_tone(raw, legs_from)) {
+		base = to_linear(clamp(legs_to * rgb2hsv(raw).z / max(rgb2hsv(legs_from).z, 0.05), 0.0, 1.0));
+	}
+	ALBEDO = base;
+	ROUGHNESS = 1.0;
+	SPECULAR = 0.3;
+}

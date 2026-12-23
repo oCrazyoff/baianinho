@@ -71,6 +71,7 @@ func _initialize() -> void:
 	_run("caos: toda tacada para e sai igual", ChaosTests.always_stops)
 	_run("bots jogam a jornada toda com cartas", _test_card_bot_matches)
 	_run("online: sala, lugares e versão", NetTests.room)
+	_run("online: a roupa aparece para os amigos", NetTests.outfits)
 	_run("online: o dono dá sinal de vida para cada um", NetTests.host_beat)
 	_run("online: a física sai igual nos dois lados", NetTests.same_physics)
 	_run("online: quem volta no meio da tacada vê a jogada inteira", NetTests.return_mid_shot)

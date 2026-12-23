@@ -2057,7 +2057,7 @@ func _start_online(d: Dictionary) -> void:
 	for i: int in (d["players"] as Array).size():
 		var p: Dictionary = d["players"][i]
 		players.append({"name": p["name"], "side": i % 2, "is_bot": int(p["seat"]) == 0, "difficulty": 0})
-		_player_looks.append(CharacterPresets.get_look(int(p["character"])))
+		_player_looks.append(CharacterKit.look_for(int(p["character"]), p.get("outfit", {})))
 	if _picking >= 0:
 		_on_pocket_picked(-1)
 	state = MatchState.create(players)

@@ -39,7 +39,7 @@ var _power: Button
 var _options: Control
 var _data: Dictionary = {}
 var _code: String = ""
-var _asked_name: bool = false # já ofereceu trocar o nome padrão
+var asked_name: bool = false # já ofereceu trocar o nome padrão
 
 
 func _ready() -> void:
@@ -314,9 +314,9 @@ func show_room(data: Dictionary, code: String) -> void:
 	_map_preview.texture = load("res://assets/ui/maps/%s.png" % MapCatalog.get_map(data["map"])["id"])
 	_refresh_options()
 	_show(_room)
-	if profile.name == "Jogador" and not _asked_name:
+	if profile.name == "Jogador" and not asked_name:
 		customize_requested.emit() # ninguém sabe quem é quem se todos se chamam Jogador
-	_asked_name = true
+	asked_name = true
 
 
 ## Cada um escolhe o próprio poder; ele só vale no Caótico.

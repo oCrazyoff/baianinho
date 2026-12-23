@@ -2290,6 +2290,7 @@ func _setup_online() -> void:
 	# Acabou de atualizar com uma sala aberta: volta para ela
 	var room: Dictionary = UpdateCheck.room_to_resume()
 	if not room.is_empty() and NetConfig.server_url() != "":
+		_hud.online_screen.asked_name = true
 		_online.resume(profile, room)
 		_hud.online_screen.show_waiting("Voltando para a sala %s..." % NetProtocol.text(room, "code"))
 		return

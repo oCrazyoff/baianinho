@@ -97,6 +97,13 @@ const PARTS: Dictionary = {
 	"glasses_cord": {"bone": "torso", "slot": "neck"},
 	"apron": {"bone": "torso", "slot": "top"},
 	"guarana": {"bone": "arm-left", "slot": "hand"},
+	"phone": {"bone": "arm-left", "slot": "hand"},
+	"notebook": {"bone": "arm-left", "slot": "hand"},
+	"chalk": {"bone": "arm-left", "slot": "hand"},
+	"headset": {"bone": "torso", "slot": "neck"},
+	"jacket": {"bone": "torso", "slot": "top"},
+	"jersey_r": {"bone": "torso", "slot": "top"},
+	"jersey_m": {"bone": "torso", "slot": "top"},
 	"void_core": {"bone": "head", "slot": "head"},
 	"accretion_disk": {"bone": "torso", "slot": "aura"},
 	"halo_rings": {"bone": "torso", "slot": "aura"},
@@ -195,6 +202,7 @@ static func _analyze(sk: Skeleton3D, body: MeshInstance3D, head: MeshInstance3D)
 		"hair_cell": hair,
 		"hair_color": _cell_color(img, hair) if hair.x >= 0 else Color(0.25, 0.2, 0.18),
 		"shirt_color": _main_tone(sk, body, ["torso", "arm-left", "arm-right"], skins),
+		"shirt_cell": _main_cell(sk, body, ["torso", "arm-left", "arm-right"], skins),
 	}
 
 
@@ -254,6 +262,35 @@ static func _indices(a: Array) -> PackedInt32Array:
 
 ## Tom que mais cobre os ossos dados (as cores da Kenney vêm em degradês: junta as
 ## parecidas e fica com o grupo de maior área).
+## Faixa da paleta que mais cobre esses ossos, fora a pele (é a da camisa).
+static func _main_cell(sk: Skeleton3D, mi: MeshInstance3D, bone_names: Array, skip: Array[Vector2i]) -> Vector2i:
+	var img: Image = _atlas_image()
+	var a: Array = mi.mesh.surface_get_arrays(0)
+	var uv: PackedVector2Array = a[Mesh.ARRAY_TEX_UV]
+	var bones: PackedInt32Array = a[Mesh.ARRAY_BONES]
+	var verts: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
+	var idx: PackedInt32Array = _indices(a)
+	var k: int = bones.size() / uv.size()
+	var want: Array[int] = []
+	for n: String in bone_names:
+		want.append(sk.find_bone(n))
+	var skin_colors: Array[Color] = []
+	for cell: Vector2i in skip:
+		if cell.x >= 0:
+			skin_colors.append(_texel(img, (Vector2(cell) + Vector2(0.25, 0.5)) * CELL))
+	var area_of: Dictionary = {}
+	for t: int in range(0, idx.size(), 3):
+		if not bones[idx[t] * k] in want:
+			continue
+		var tuv: Vector2 = (uv[idx[t]] + uv[idx[t + 1]] + uv[idx[t + 2]]) / 3.0
+		var cell: Vector2i = _cell(tuv)
+		var c: Color = _texel(img, tuv)
+		if cell in skip or skin_colors.any(func(s: Color) -> bool: return _same_tone(s, c)):
+			continue
+		area_of[cell] = float(area_of.get(cell, 0.0)) + (verts[idx[t + 1]] - verts[idx[t]]).cross(verts[idx[t + 2]] - verts[idx[t]]).length()
+	return _biggest(area_of, Vector2i(-1, -1))
+
+
 static func _main_tone(sk: Skeleton3D, mi: MeshInstance3D, bone_names: Array, skip: Array[Vector2i] = []) -> Color:
 	var img: Image = _atlas_image()
 	var a: Array = mi.mesh.surface_get_arrays(0)
@@ -265,6 +302,11 @@ static func _main_tone(sk: Skeleton3D, mi: MeshInstance3D, bone_names: Array, sk
 	var want: Array[int] = []
 	for n: String in bone_names:
 		want.append(sk.find_bone(n))
+	# A pele das mãos às vezes usa outra faixa da paleta com o mesmo tom: compara pela cor
+	var skin_colors: Array[Color] = []
+	for cell: Vector2i in skip:
+		if cell.x >= 0:
+			skin_colors.append(_texel(img, (Vector2(cell) + Vector2(0.25, 0.5)) * CELL))
 	var clusters: Array = []
 	for t: int in range(0, idx.size(), 3):
 		var i0: int = idx[t]
@@ -275,6 +317,8 @@ static func _main_tone(sk: Skeleton3D, mi: MeshInstance3D, bone_names: Array, sk
 			continue # a pele do pescoço e das mãos não é a camisa
 		var area: float = (verts[idx[t + 1]] - verts[i0]).cross(verts[idx[t + 2]] - verts[i0]).length()
 		var c: Color = _texel(img, (uv[i0] + uv[idx[t + 1]] + uv[idx[t + 2]]) / 3.0)
+		if skin_colors.any(func(s: Color) -> bool: return _same_tone(s, c)):
+			continue
 		var found := false
 		for cl: Array in clusters:
 			if _same_tone(cl[0], c):
@@ -363,7 +407,8 @@ static func _paint(sk: Skeleton3D, mi: MeshInstance3D, recipe: Dictionary, info:
 			from_to["legs"] = [_main_tone(sk, mi, ["leg-left", "leg-right"], info["skin_cells"]), recipe["legs"]]
 		for v: int in uv.size():
 			var b: int = bones[v * k]
-			if recipe.has("shirt") and b in shirt_bones and not bare.has(v):
+			var tv: int = v - v % 3
+			if recipe.has("shirt") and b in shirt_bones and not bare.has(v) and _cell((uv[tv] + uv[tv + 1] + uv[tv + 2]) / 3.0) == info["shirt_cell"]:
 				colors[v].r = 1.0
 			elif recipe.has("legs") and b in leg_bones:
 				colors[v].g = 1.0
@@ -795,6 +840,144 @@ static func _build_part(id: String, ctx: Dictionary) -> Node3D:
 			_add(cup, _cyl(0.047, 0.047, 0.014, 8), _mat(Color(1.0, 0.93, 0.75)), Vector3(0, 0.05, 0), false)
 			for b: Vector3 in [Vector3(0.02, -0.02, 0.03), Vector3(-0.015, 0.01, 0.035), Vector3(0.005, 0.025, 0.04)]:
 				_add(cup, _cyl(0.006, 0.006, 0.004, 6), _mat(Color(1.0, 0.85, 0.5)), b, false).rotation.x = PI * 0.5
+		"phone", "notebook", "chalk":
+			# Coisas na mão esquerda, sempre em pé (somem na hora da tacada)
+			var held := Node3D.new()
+			root.add_child(held)
+			held.position = SHOULDER_L + Vector3(HAND_LEN + 0.04, 0.0, 0.12)
+			held.set_meta("upright", true)
+			match id:
+				"phone":
+					# Celular de influencer: capinha rosa e tela acesa virada para fora
+					var case := BoxMesh.new()
+					case.size = Vector3(0.085, 0.16, 0.016)
+					_add(held, case, _mat(Color(1.0, 0.45, 0.7)), Vector3(0, 0.03, 0))
+					var screen := BoxMesh.new()
+					screen.size = Vector3(0.07, 0.14, 0.004)
+					_add(held, screen, _glow_mat(Color(0.45, 0.85, 1.0), 1.3), Vector3(0, 0.03, 0.009), false)
+					var cam := CylinderMesh.new()
+					cam.top_radius = 0.01
+					cam.bottom_radius = 0.01
+					cam.height = 0.006
+					var c := _add(held, cam, _mat(Color(0.1, 0.1, 0.12)), Vector3(0.02, 0.09, -0.01), false)
+					c.rotation.x = PI * 0.5
+				"notebook":
+					# Caderno de anotações: capa azul-escura, folhas brancas e elástico
+					var cover := BoxMesh.new()
+					cover.size = Vector3(0.12, 0.16, 0.03)
+					_add(held, cover, _mat(Color(0.12, 0.2, 0.45)), Vector3(0, 0.02, 0))
+					var pages := BoxMesh.new()
+					pages.size = Vector3(0.112, 0.15, 0.022)
+					_add(held, pages, _mat(Color(0.97, 0.96, 0.9)), Vector3(0.006, 0.02, 0), false)
+					var band := BoxMesh.new()
+					band.size = Vector3(0.012, 0.162, 0.032)
+					_add(held, band, _mat(Color(0.9, 0.25, 0.2)), Vector3(0.035, 0.02, 0), false)
+					var pen := _add(held, _cyl(0.007, 0.007, 0.17, 6), _mat(Color(0.95, 0.8, 0.2)), Vector3(-0.07, 0.03, 0.01), false)
+					pen.rotation.z = 0.1
+				"chalk":
+					# Giz azul de sinuca (o apelido do Tony)
+					var cube := BoxMesh.new()
+					cube.size = Vector3(0.06, 0.06, 0.06)
+					_add(held, cube, _mat(Color(0.25, 0.5, 0.95)), Vector3.ZERO)
+					var top_face := BoxMesh.new()
+					top_face.size = Vector3(0.045, 0.004, 0.045)
+					_add(held, top_face, _mat(Color(0.55, 0.75, 1.0)), Vector3(0, 0.031, 0), false)
+		"headset":
+			# Fone gamer no pescoço: arco atrás da nuca e as conchas no peito, com luz neon
+			var black := _mat(Color(0.12, 0.12, 0.15))
+			var neon := _glow_mat(Color(0.2, 1.0, 0.9), 1.6)
+			var arc := TorusMesh.new()
+			arc.inner_radius = 0.13
+			arc.outer_radius = 0.155
+			arc.rings = 20
+			arc.ring_segments = 6
+			_add(root, arc, black, Vector3(0, 0.35, -0.03))
+			for sx: float in [-1.0, 1.0]:
+				var cupm := _add(root, _cyl(0.055, 0.055, 0.045, 14), black, Vector3(sx * 0.115, 0.33, CHEST_Z - 0.005))
+				cupm.rotation = Vector3(PI * 0.5 - 0.5, 0, 0)
+				var ring := TorusMesh.new()
+				ring.inner_radius = 0.035
+				ring.outer_radius = 0.045
+				ring.rings = 14
+				ring.ring_segments = 4
+				var r := _add(root, ring, neon, Vector3(sx * 0.115, 0.34, CHEST_Z + 0.017), false)
+				r.rotation = Vector3(PI * 0.5 - 0.5, 0, 0)
+			var mic := _add(root, _cyl(0.007, 0.007, 0.12, 6), black, Vector3(-0.085, 0.3, CHEST_Z + 0.04), false)
+			mic.rotation = Vector3(0.3, 0, 0.9)
+			_add(root, _cyl(0.016, 0.016, 0.02, 8), neon, Vector3(-0.035, 0.27, CHEST_Z + 0.05), false)
+		"jacket":
+			# Jaqueta de couro aberta: gola larga, lapelas, zíper e a camiseta branca no meio
+			var leather := _mat(Color(0.22, 0.13, 0.08))
+			leather.roughness = 0.35
+			leather.metallic = 0.15
+			var tee := BoxMesh.new()
+			tee.size = Vector3(0.1, 0.16, 0.01)
+			_add(root, tee, _mat(Color(0.95, 0.95, 0.92)), Vector3(0, 0.26, CHEST_Z + 0.003), false)
+			for sx: float in [-1.0, 1.0]:
+				var lapel := BoxMesh.new()
+				lapel.size = Vector3(0.06, 0.13, 0.02)
+				var l := _add(root, lapel, leather, Vector3(sx * 0.075, 0.285, CHEST_Z + 0.01))
+				l.rotation.z = sx * 0.35
+				var zip := BoxMesh.new()
+				zip.size = Vector3(0.008, 0.16, 0.012)
+				_add(root, zip, _mat(Color(0.8, 0.8, 0.82)), Vector3(sx * 0.054, 0.255, CHEST_Z + 0.008), false)
+			# Gola em pé atrás da nuca
+			var collar := BoxMesh.new()
+			collar.size = Vector3(0.24, 0.07, 0.03)
+			var co := _add(root, collar, leather, Vector3(0, 0.37, -0.15))
+			co.rotation.x = -0.25
+			for sx: float in [-1.0, 1.0]:
+				var side := BoxMesh.new()
+				side.size = Vector3(0.03, 0.06, 0.2)
+				_add(root, side, leather, Vector3(sx * 0.12, 0.365, -0.05))
+		"jersey_r", "jersey_m":
+			# Uniforme da dupla campeã: ombros azuis, faixa vermelha e a letra no peito.
+			# O Rex (capitão) tem a braçadeira amarela com C no braço esquerdo.
+			var blue := _mat(Color(0.12, 0.25, 0.7))
+			var red := _mat(Color(0.85, 0.15, 0.2))
+			for sx: float in [-1.0, 1.0]:
+				var yoke := BoxMesh.new()
+				yoke.size = Vector3(0.1, 0.03, 0.29)
+				_add(root, yoke, blue, Vector3(sx * 0.1, 0.338, -0.03))
+			var stripe := BoxMesh.new()
+			stripe.size = Vector3(0.31, 0.035, 0.29)
+			_add(root, stripe, red, Vector3(0, 0.225, -0.03))
+			var patch := _add(root, _cyl(0.045, 0.045, 0.008, 16), blue, Vector3(0.06, 0.29, CHEST_Z + 0.006), false)
+			patch.rotation.x = PI * 0.5
+			var letter := Label3D.new()
+			letter.text = "R" if id == "jersey_r" else "M"
+			letter.font = UiKit.font(800)
+			letter.font_size = 64
+			letter.pixel_size = 0.0011
+			letter.outline_size = 0
+			letter.modulate = Color(1, 0.95, 0.4)
+			letter.position = Vector3(0.06, 0.29, CHEST_Z + 0.012)
+			root.add_child(letter)
+			var back := Label3D.new()
+			back.text = "1" if id == "jersey_r" else "2"
+			back.font = UiKit.font(800)
+			back.font_size = 96
+			back.pixel_size = 0.0014
+			back.outline_size = 12
+			back.outline_modulate = Color(0.12, 0.25, 0.7)
+			back.position = Vector3(0, 0.28, -0.163 - 0.012)
+			back.rotation.y = PI
+			root.add_child(back)
+			if id == "jersey_r":
+				var band := Node3D.new()
+				root.add_child(band)
+				band.position = SHOULDER_L + Vector3(0.09, 0, 0)
+				var ring := _add(band, _cyl(0.072, 0.072, 0.04, 12), _mat(Color(1.0, 0.82, 0.15)), Vector3.ZERO)
+				ring.rotation.z = PI * 0.5
+				var cl := Label3D.new()
+				cl.text = "C"
+				cl.font = UiKit.font(800)
+				cl.font_size = 48
+				cl.pixel_size = 0.0011
+				cl.modulate = Color(0.12, 0.25, 0.7)
+				cl.outline_size = 0
+				cl.position = Vector3(0, 0, 0.074)
+				band.add_child(cl)
 		"belly":
 			# Barriga do Seu Zé: um volume redondo na parte de baixo do tronco, da cor da camisa
 			var s := SphereMesh.new()
@@ -933,10 +1116,10 @@ class _Spin extends MeshInstance3D:
 const OUTFIT_SLOTS: Dictionary = {
 	"hat": ["", "straw_hat", "cap", "cap_back", "beanie", "top_hat", "cowboy", "crown", "headband", "horns"],
 	"face": ["", "glasses", "sunglasses", "mustache", "beard", "pen_ear"],
-	"neck": ["", "bow_tie", "chain", "scarf", "towel", "glasses_cord"],
-	"top": ["", "tank", "apron"],
+	"neck": ["", "bow_tie", "chain", "scarf", "towel", "glasses_cord", "headset"],
+	"top": ["", "tank", "apron", "jacket", "jersey_r", "jersey_m"],
 	"body": ["", "belly"],
-	"hand": ["", "guarana"],
+	"hand": ["", "guarana", "phone", "notebook", "chalk"],
 	"aura": ["", "halo_rings"],
 	"skin": ["", "void"],
 }
@@ -951,6 +1134,8 @@ const SLOT_NAMES: Dictionary = {
 	"belly": "Barriga", "halo_rings": "Anéis de luz", "void": "Vazio",
 	"pen_ear": "Caneta na orelha", "glasses_cord": "Óculos no cordão", "tank": "Regata", "apron": "Avental",
 	"guarana": "Copo de guaraná",
+	"phone": "Celular", "notebook": "Caderno", "chalk": "Giz", "headset": "Fone no pescoço", "jacket": "Jaqueta de couro",
+	"jersey_r": "Uniforme (capitão)", "jersey_m": "Uniforme",
 }
 ## Cores para camisa e calça (o guia de design pede cores fortes).
 const COLORS: Array[String] = [

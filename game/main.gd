@@ -2221,7 +2221,7 @@ func _show_result(shooter: int, shooter_side: int, result: Dictionary) -> bool:
 	if result.get("rewind", false):
 		message = "Segunda Chance! Tente de novo."
 	elif int(result.get("gold", 0)) > 0:
-		message += "  Bola Dourada: +%d cartas!" % int(result["gold"])
+		message += "  Bola Dourada!" if chalk > 0 else "  Bola Dourada: +%d cartas!" % int(result["gold"]) # com a mão cheia, o aviso das cartas diz quanto giz veio
 	if result.get("frozen", false):
 		message = (message + "  Mesa congelada!").strip_edges()
 	_hud.set_message(message)

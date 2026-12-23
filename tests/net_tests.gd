@@ -501,6 +501,11 @@ static func outfits() -> String:
 	t.say(2, {"type": "profile", "name": "Bia", "character": 2, "power": "whirlpool"})
 	if t.last(1, "room")["players"][1]["outfit"] != {"hat": "straw_hat"}:
 		return "trocar o poder tirou a roupa"
+	# Pele, cabelo, óculos e o pano no ombro antigo (que ia em "body") chegam aos outros
+	t.say(2, {"type": "profile", "name": "Bia", "character": 2, "outfit": {"skin_tone": "deep", "hair": "ginger", "face": "glasses", "body": "towel", "neck": "lava"}})
+	var want: Dictionary = {"skin_tone": "deep", "hair": "ginger", "face": "glasses", "neck": "towel"}
+	if t.last(1, "room")["players"][1]["outfit"] != want:
+		return "pele/cabelo/acessório errados: %s" % t.last(1, "room")["players"][1]["outfit"]
 	t.say(2, {"type": "profile", "name": "Bia", "character": 2, "outfit": {}})
 	if t.last(1, "room")["players"][1]["outfit"] != {}:
 		return "não deu para tirar a roupa"

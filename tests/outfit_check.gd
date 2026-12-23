@@ -1,5 +1,5 @@
 extends SceneTree
-## Prints da tela Personalizar com roupa e acessórios (user://outfit_*.png). Sem --headless.
+## Prints da tela Personalizar, uma por aba (user://outfit_*.png), e do lobby. Sem --headless.
 var _main: Node
 
 func _initialize() -> void:
@@ -11,6 +11,12 @@ func _save(n: String) -> void:
 	root.get_viewport().get_texture().get_image().save_png("user://outfit_%s.png" % n)
 	print("salvo ", n)
 
+func _tab(hud: Node, text: String) -> void:
+	for b: Button in hud.get("_custom").find_children("*", "Button", true, false):
+		if b.text == text:
+			b.pressed.emit()
+			return
+
 func _go() -> void:
 	PlayerProfile.persist = false
 	_main = (load("res://game/main.tscn") as PackedScene).instantiate()
@@ -18,17 +24,17 @@ func _go() -> void:
 	await create_timer(1.5).timeout
 	var hud: Node = _main.get("_hud")
 	var profile: PlayerProfile = _main.get("profile")
-	profile.outfit = {"shirt": "ff8a1f", "legs": "2b2b33", "hat": "straw_hat"}
+	profile.outfit = {"shirt": "ff8a1f", "legs": "2b2b33", "hat": "cap", "skin_tone": "deep", "hair": "blond", "face": "sunglasses", "neck": "chain"}
 	hud.call("_open_customize")
 	await create_timer(0.5).timeout
-	# Aba Roupas
-	var tabs: Array = hud.get("_custom").find_children("*", "Button", true, false).filter(func(b: Button) -> bool: return b.text == "Roupas" or b.text == "Acessórios")
-	(tabs[0] as Button).pressed.emit()
+	_tab(hud, "Corpo")
+	await create_timer(0.4).timeout
+	await _save("corpo")
+	_tab(hud, "Roupas")
 	await create_timer(0.3).timeout
 	await _save("roupas")
-	(tabs[1] as Button).pressed.emit()
-	hud.call("_set_outfit", "skin", "void")
-	hud.call("_set_outfit", "aura", "halo_rings")
+	_tab(hud, "Acessórios")
+	hud.call("_set_outfit", "body", "belly")
 	await create_timer(0.5).timeout
 	await _save("acessorios")
 	hud.get("_custom").visible = false

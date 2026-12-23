@@ -13,16 +13,17 @@ signal arrived
 const MODEL_DIR := "res://assets/characters/mini/character-%s.glb"
 const SCALE: float = 1.65
 const HEAD_MIDDLE: float = 0.16 # do pescoço ao meio da cabeça, na escala do modelo
-const HEAD_RADIUS: float = 0.27 # metade da cabeça, em metros
+const HEAD_SCALE: float = 0.74 # a cabeça da Kenney é grande demais para o dono: fica 74%
+const HEAD_RADIUS: float = 0.27 * HEAD_SCALE # metade da cabeça, em metros
 const RUN_SPEED: float = 1.6
 ## Ombro esquerdo no espaço do modelo (sem escala); o direito é o espelho em X.
 const SHOULDER := Vector3(0.0999, 0.28775, -0.01725)
 ## Distância do ombro até o meio da mão (sem escala).
 const HAND: float = 0.235
 ## Na tacada o corpo gira para a direita (ombro esquerdo vai para a frente).
-const SHOT_TWIST: float = 0.5
+const SHOT_TWIST: float = 1.0
 ## Quanto a linha do taco passa à direita do ombro direito (m).
-const SHOT_SIDE: float = 0.2
+const SHOT_SIDE: float = 0.12
 const SHOT_LEAN: float = 0.14
 const OUTLINE_COLOR := Color(0.07, 0.04, 0.09)
 
@@ -114,6 +115,9 @@ func rebuild() -> void:
 	_arm_r = _skeleton.find_bone("arm-right")
 	_setup_animations()
 	_add_outline()
+	var head_size := HeadSize.new()
+	head_size.head = _skeleton.find_bone("head")
+	_skeleton.add_child(head_size)
 	_aim_mod = ShotPose.new()
 	_aim_mod.arm_l = _arm_l
 	_aim_mod.arm_r = _arm_r
@@ -437,6 +441,17 @@ func _update_carried_cue() -> void:
 	var x: Vector3 = axis.cross(fwd).normalized()
 	var z: Vector3 = x.cross(axis).normalized()
 	_carried.global_transform = Transform3D(Basis(x, axis, z), bottom + axis * length * 0.5)
+
+
+## Cabeça um pouco menor (pedido do dono). Roda antes da pose de tacada; o chapéu e
+## os óculos, presos no osso da cabeça, diminuem junto.
+class HeadSize extends SkeletonModifier3D:
+	var head: int = -1
+
+	func _process_modification_with_delta(_delta: float) -> void:
+		var sk: Skeleton3D = get_skeleton()
+		if sk != null and head >= 0:
+			sk.set_bone_pose_scale(head, Vector3.ONE * HEAD_SCALE)
 
 
 ## Inclina o tronco, gira a cabeça e aponta cada braço (osso único) para a mão no taco.

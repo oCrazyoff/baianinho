@@ -6,7 +6,7 @@ O projeto segue [versionamento semântico](https://semver.org/lang/pt-BR/) e fic
 - **0.MINOR.0**: funcionalidade nova (uma fase do roadmap, um sistema novo).
 - **0.x.PATCH**: correção ou ajuste pequeno.
 
-## [Não lançado]
+## [0.14.0] - 2026-12-23
 
 ### Adicionado
 - **Mais personalização:** aba nova **Corpo** com 10 cores de pele e 12 cores de cabelo (a barba e o bigode seguem a cor do cabelo). Acessórios por lugar, cada um com seu seletor: Cabeça (chapéu de palha, boné, gorro, cartola, chapéu de caubói, coroa, faixa, chifres), Rosto (óculos, óculos escuros, bigode, barba), Pescoço (gravata-borboleta, corrente, cachecol, pano no ombro), Corpo (barriga), Efeito e Skin. Tudo aparece para os amigos no online.

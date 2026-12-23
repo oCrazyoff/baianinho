@@ -299,6 +299,14 @@ cartas)
 	press "Buraco Negro"; sleep 1; press "Buraco Negro"; sleep 1; shot a5_jogou
 	stage poder; shot p2_botao
 	press "[poder]"; shot p3_cena; sleep 3; shot p4_depois; sleep 5; shot p5_mais_tarde
+	hold() { # hold nome x y : segura o dedo, solta, e nada de dica nem balão, segurando ou depois
+		adb shell input swipe $2 $3 $2 $3 2500 & sleep 1.8; adb exec-out screencap -p > "$OUT/q_$1_segurando.png"; check dica nao "dica segurando: $1"
+		wait $!; sleep 3; shot "q_$1"; check dica nao "dica depois de tocar: $1"
+	}
+	hold poder 163 486; hold angulo 1458 400; hold forca 1540 180; hold chat 1542 665
+	hold camera $(where "[camera]"); hold camera_volta $(where "[camera]"); hold esconder $(where "Esconder")
+	hold pausa $(where "[pause]"); press Continuar
+	adb shell input tap 163 486; sleep 3; shot q_poder_de_novo; check dica nao "dica no poder"
 	scene_photos
 	grep -q '^torta: viu \["caiu", "volta", "reta", "aviso", "turno"\] | giz 3, cartas 5, mesa torta ativa false' "$OUT/cena.log" || bad "Mesa Torta ou aviso de giz diferente do esperado"
 	grep -q '^torta8: .*8 na mesa true, fase [12]$' "$OUT/cena.log" || bad "a 8 não voltou para a mesa com a Mesa Torta"

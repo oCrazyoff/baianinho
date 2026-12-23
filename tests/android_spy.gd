@@ -39,7 +39,9 @@ func _process(delta: float) -> void:
 		_stage(main, scene)
 	if FileAccess.file_exists(_dir + "autoplay") and not _playing:
 		_play(main)
-	var lines: PackedStringArray = [_state(main)]
+	var tips: PackedStringArray = []
+	_tips(get_tree().root, tips)
+	var lines: PackedStringArray = [_state(main) + " dica=" + (",".join(tips) if not tips.is_empty() else "nao")]
 	_buttons(get_tree().root, lines)
 	var f := FileAccess.open(_dir + "spy.tmp", FileAccess.WRITE)
 	f.store_string("\n".join(lines) + "\n")
@@ -403,3 +405,15 @@ func _stage_loss(main: Node) -> void:
 			break
 	await _photo("perdeu")
 	_note("quem perdeu lê: %s" % view.call("_my_match"))
+
+
+## Dicas de mouse que podem aparecer agora: no celular não deve haver nenhuma.
+func _tips(n: Node, out: PackedStringArray) -> void:
+	if n is Window and n != get_tree().root and (n as Window).visible:
+		out.append("janela:" + n.get_class())
+	if n is Control and (n as Control).is_visible_in_tree():
+		var file: String = String((n.get_script() as Script).resource_path).get_file() if n.get_script() != null else n.get_class()
+		if (n as Control).tooltip_text != "" or file == "power_balloon.gd":
+			out.append(file)
+	for c: Node in n.get_children():
+		_tips(c, out)

@@ -102,7 +102,7 @@ func _refresh() -> void:
 	_room.visible = done and _host
 	_leave.visible = _phase != "play"
 	if done and champion >= 0:
-		_note.text = "Você é o campeão!" if champion == _me else "%s é o campeão!" % _cup.entrants[champion]["name"]
+		_note.text = "Você venceu o torneio!" if champion == _me else "%s venceu o torneio!" % _cup.entrants[champion]["name"]
 		if not _host:
 			_note.text += "  Esperando quem criou a sala voltar..."
 	elif _phase == "break":

@@ -378,7 +378,7 @@ func _player_line(p: Dictionary, slot: int, total: int, host: bool, me: bool, cu
 	row.add_child(face)
 	face.set_look(CharacterKit.look_for(int(p["character"]), p.get("outfit", {})))
 	var texts: BoxContainer = HBoxContainer.new() if small else VBoxContainer.new()
-	texts.alignment = BoxContainer.ALIGNMENT_CENTER
+	texts.alignment = BoxContainer.ALIGNMENT_BEGIN if small else BoxContainer.ALIGNMENT_CENTER
 	texts.add_theme_constant_override("separation", 10 if small else 0)
 	texts.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	row.add_child(texts)

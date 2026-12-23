@@ -2364,7 +2364,7 @@ func _open_cup() -> void:
 	_cup_paid = true
 	_audio.play("win", 1.0, 0.0)
 	if _cup.champion() == NetProtocol.integer(_cup_info, "you", -1):
-		_hud.toast("Prêmio de campeão: " + _reward_text(100, 100).replace("\n", "  "))
+		_hud.toast("Prêmio do torneio: " + _reward_text(100, 100).replace("\n", "  "))
 
 
 func _on_cup_leave() -> void:

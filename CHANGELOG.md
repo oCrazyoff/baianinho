@@ -6,6 +6,15 @@ O projeto segue [versionamento semântico](https://semver.org/lang/pt-BR/) e fic
 - **0.MINOR.0**: funcionalidade nova (uma fase do roadmap, um sistema novo).
 - **0.x.PATCH**: correção ou ajuste pequeno.
 
+## [0.9.3] - 2026-12-22
+
+### Adicionado
+- **Aviso de quem é a vez:** quando muda quem joga, uma faixa atravessa o meio da tela com o rosto e "SUA VEZ!" ou "VEZ DE FULANO" (e se é sua dupla ou adversário). Dá para mirar com ela na tela.
+- **Som de vez:** três notas subindo quando é a sua, duas notas mais graves quando é a de outra pessoa.
+
+### Mudou
+- As cartas que um bot joga no começo da vez aparecem depois da faixa, e ele espera um pouquinho mais para tacar.
+
 ## [0.9.2] - 2026-12-22
 
 ### Mudou

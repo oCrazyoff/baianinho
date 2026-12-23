@@ -68,6 +68,8 @@ var _turn_box: PanelContainer
 var _turn_label: Label
 var _groups_label: Label
 var _message_box: PanelContainer
+var _turn_banner: TurnBanner
+var _cards_waiting: Array = [] # anúncio de cartas que espera a faixa da vez sair: [título, ids]
 var _message_label: Label
 var _message_tween: Tween
 var _help_box: PanelContainer
@@ -929,6 +931,9 @@ func _build_game() -> Control:
 	_hand.process_mode = Node.PROCESS_MODE_PAUSABLE
 	_hand.play_requested.connect(func(i: int) -> void: card_play_requested.emit(i))
 	root.add_child(_hand)
+	_turn_banner = TurnBanner.new()
+	_turn_banner.finished.connect(_show_waiting_cards)
+	root.add_child(_turn_banner)
 	return root
 
 
@@ -1172,7 +1177,7 @@ func show_game() -> void:
 	set_paused(false)
 	_room.visible = false
 	run_screen.visible = false
-	_hand.clear_banner()
+	_clear_banners()
 	_lobby.visible = false
 	_modes.visible = false
 	_custom.visible = false
@@ -1183,7 +1188,7 @@ func show_game() -> void:
 
 ## Resultado. Com `rematch`, oferece revanche; sem, só continuar (Jornada).
 func show_game_over(text: String, rematch: bool) -> void:
-	_hand.clear_banner()
+	_clear_banners()
 	_can_rematch = rematch
 	_game_over_button.text = "Revanche" if rematch else "Continuar"
 	_game_over_back.visible = rematch
@@ -1261,6 +1266,25 @@ func set_turn(text: String, note: String, mine: bool) -> void:
 	sb.bg_color = Color("b86a00f0") if mine else UiKit.PANEL_DARK
 	sb.border_color = UiKit.ORANGE if mine else Color(1, 1, 1, 0.1)
 	_groups_label.add_theme_color_override("font_color", UiKit.TEXT if mine else UiKit.SOFT)
+
+
+## Mudou quem joga: faixa no meio da tela, com o rosto do placar daquele lado.
+func show_turn_banner(title: String, note: String, side: int, mine: bool) -> void:
+	_hand.clear_banner()
+	_turn_banner.open(title, note, _portraits[side].face_texture(), UiKit.ORANGE if side == 0 else UiKit.BLUE.lightened(0.2), mine)
+
+
+func _show_waiting_cards() -> void:
+	if not _cards_waiting.is_empty():
+		var next: Array = _cards_waiting
+		_cards_waiting = []
+		_hand.announce(next[0], next[1])
+
+
+func _clear_banners() -> void:
+	_cards_waiting = []
+	_turn_banner.close()
+	_hand.clear_banner()
 
 
 ## Mudou quem joga: a pastilha dá um pulo para chamar a atenção.
@@ -1360,6 +1384,9 @@ func set_effects(list: Array[Dictionary]) -> void:
 
 
 func announce_cards(headline: String, ids: Array[String]) -> void:
+	if _turn_banner.visible and not ids.is_empty():
+		_cards_waiting = [headline, ids]
+		return
 	_hand.announce(headline, ids)
 
 

@@ -45,6 +45,11 @@ func _ready() -> void:
 	_viewport.add_child(_char)
 
 
+## A imagem do rosto, para mostrar em outro lugar sem montar outra cena 3D.
+func face_texture() -> Texture2D:
+	return _viewport.get_texture()
+
+
 ## Corpo inteiro gira devagar, para ver o personagem de todos os lados.
 func _process(delta: float) -> void:
 	if _full_body and is_visible_in_tree():

@@ -76,6 +76,7 @@ var _picking: int = -1 # carta esperando você escolher a caçapa ou o inimigo (
 var _pick_card: String = ""
 var _pick_enemy: int = -1
 var _placing: bool = false # quem está na vez está colocando a branca (depois de uma falta)
+var _announced_turn: int = -1 # de quem foi a última faixa de "vez de..."
 var _place_dirty: bool = false
 var _bot_plan: int = 0 # muda quando o bot precisa repensar a tacada
 
@@ -743,6 +744,7 @@ func _set_up_table(first_phase: int) -> void:
 	_match_time = 0.0
 	_look_pitch = 0.0
 	_placing = false
+	_announced_turn = -1
 	phase = first_phase
 	_clear_characters(_lobby_characters)
 	_build_match_characters()
@@ -1177,22 +1179,20 @@ func _show_my_cue() -> void:
 
 
 func _begin_turn() -> void:
+	var played: Array[String] = []
 	CardSystem.begin_turn(state)
 	var p: Dictionary = state.current_player()
 	if bool(p["is_bot"]):
-		var played: Array[String] = CardSystem.bot_play(state, int(p["difficulty"]), _rng)
-		if not played.is_empty():
-			_audio.play("card", 0.9)
-			_hud.announce_cards("%s usou" % p["name"], played)
+		played = CardSystem.bot_play(state, int(p["difficulty"]), _rng)
 		if state.cue_free:
 			state.place_cue(BotPlayer.choose_place(state, int(p["difficulty"]), _rng))
 			state.cue_free = false
 			_table.sync_balls(state.balls)
-	_show_turn()
+	_show_turn(played)
 
 
-## Prepara a tela para a vez que está em `state`.
-func _show_turn() -> void:
+## Prepara a tela para a vez que está em `state`. `played`: cartas que o bot jogou ao começar.
+func _show_turn(played: Array[String] = []) -> void:
 	_sway = 0.0
 	# Toda vez começa em primeira pessoa e com o taco deitado
 	_aim_top = false
@@ -1202,6 +1202,10 @@ func _show_turn() -> void:
 	_placing = state.cue_free
 	_hud.placer.close()
 	_refresh_hud()
+	var new_player: bool = _announce_turn()
+	if not played.is_empty():
+		_audio.play("card", 0.9)
+		_hud.announce_cards("%s usou" % state.current_player()["name"], played)
 	_hud.set_hand_visible(true)
 	_table.hide_guide()
 	var angle: float = _first_angle()
@@ -1222,11 +1226,30 @@ func _show_turn() -> void:
 			_plan_bot_shot()
 	else:
 		phase = Phase.AIMING
-		_audio.play("turn", 0.5, 0.0)
+		if not new_player:
+			_audio.play("turn", 0.5, 0.0) # joga de novo: só o toque curto
 		if _placing:
 			_start_placing()
 		else:
 			_start_aiming(angle)
+
+
+## Faixa no meio da tela e som quando muda quem joga (quem joga de novo já tem a mensagem).
+## Devolve true se mudou.
+func _announce_turn() -> bool:
+	var i: int = state.turn_index
+	if i == _announced_turn:
+		return false
+	_announced_turn = i
+	var mine: bool = i == _viewer() and _mode != "local_2p"
+	var note: String = ""
+	if _placing:
+		note = "Falta! Coloque a branca onde quiser" if _is_local(i) else "Falta! Vai colocar a branca"
+	elif _mode != "local_2p" and not mine:
+		note = "Sua dupla" if i % 2 == _viewer() % 2 else "Adversário"
+	_hud.show_turn_banner("SUA VEZ!" if mine else "VEZ DE %s" % String(state.players[i]["name"]).to_upper(), note, i % 2, _is_local(i))
+	_audio.play("my_turn" if _is_local(i) else "other_turn", 1.0 if _is_local(i) else 0.7, 0.0)
+	return true
 
 
 ## Mira inicial: na saída, reto no triângulo; depois, na bola legal mais próxima.
@@ -1278,7 +1301,7 @@ func _bot_is_on(plan: int) -> bool:
 ## Espera o bot chegar no lugar e, se você tem carta para atrapalhar, dá um tempo para usar.
 ## Olhar uma carta gasta esse tempo mais devagar; escolher a caçapa para o relógio.
 func _wait_for_reaction(plan: int) -> void:
-	var total: float = REACT_TIME if CardSystem.can_react(state, _viewer()) else 0.5
+	var total: float = REACT_TIME if CardSystem.can_react(state, _viewer()) else 1.2 # dá para ler de quem é a vez
 	var left: float = total
 	while left > 0.0 or _picking >= 0 or (_shooter() != null and _shooter().is_walking()):
 		await _next_frame()
@@ -1853,11 +1876,7 @@ func _apply_turn(d: Dictionary) -> void:
 	_aim_sent = {}
 	NetProtocol.apply_state(state, d["state"])
 	_table.sync_balls(state.balls)
-	var played: Array[String] = NetProtocol.strings(d["played"])
-	if not played.is_empty():
-		_audio.play("card", 0.9)
-		_hud.announce_cards("%s usou" % state.current_player()["name"], played)
-	_show_turn()
+	_show_turn(NetProtocol.strings(d["played"]))
 
 
 ## Outra pessoa (ou um bot) vai tacar: o personagem vai até a bola e segue a mira dela.

@@ -20,6 +20,8 @@ const SFX_FILES: Dictionary = {
 	"pocket": 2,
 	"click": 0,
 	"turn": 0,
+	"my_turn": 0,
+	"other_turn": 0,
 	"foul": 0,
 	"win": 0,
 	"card": 2,

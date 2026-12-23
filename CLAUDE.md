@@ -79,6 +79,7 @@ Toda mensagem que chega do cliente é **validada no servidor**: se é a vez daqu
 - **Quando dá para jogar:** cartas de ajuda, só na sua vez e antes da tacada. As que atrapalham (`CardEffect.can_react`) valem a qualquer hora, com o giz guardado; com `state.shot_running` ligado, pegam a próxima tacada do inimigo. Os bots só jogam cartas na vez deles. Efeito que precisa de uma caçapa devolve `needs_pocket()` e recebe a escolha em `CardSystem.play(..., pocket)`; a tela é `ui/pocket_picker.gd`.
 - **Em qual inimigo:** cartas com `CardEffect.needs_enemy()` recebem a escolha em `CardSystem.play(..., pocket, enemy)` (-1 = o próximo a jogar que servir). No 2v2 a tela é `ui/enemy_picker.gd`.
 - **Nomes na partida** (`ui/name_tags.gd`): a seta aponta para `ChibiCharacter.head_center()`. Mexeu em câmera, pose ou HUD: confira com `tests/tag_check.gd`.
+- **Faixa da vez** (`ui/turn_banner.gd`): abre em `main.gd` `_announce_turn`, só quando muda quem joga. Anúncio de cartas espera a faixa sair (`Hud._cards_waiting`). Confira com `tests/turn_check.gd`.
 - **Mão na tela** (`ui/hand_view.gd`): o mouse em cima mostra o balão e um clique joga; no toque são dois. A área de clique usa o lugar de repouso das cartas, para elas não fugirem do mouse.
 - **Embaralhar e sortear** usa `state.card_rng` (com seed), nunca `randf()`, para o servidor poder repetir.
 - **Jornada:** `run/run_state.gd` é o estado (3 atos de 3 partidas, vidas, fichas, loja, prêmios), salvo em `user://run.json`. Adversários em `run/opponents.gd` e amuletos em `run/amulets.gd`. A tela é `ui/run_screen.gd`.

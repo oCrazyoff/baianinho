@@ -21,6 +21,10 @@ const REASONS: Dictionary = {
 	"server_error": "O servidor teve um problema. Tente de novo daqui a pouco.",
 }
 
+const FREEZE_LIMIT: float = 3.0 # o jogo ficou parado por mais que isso: pode ter perdido coisa
+const BEAT_EVERY: float = 4.0 # quem manda dá sinal de vida, se não tiver nada para dizer
+const HOST_SILENCE: float = 11.0
+
 var server: MatchServer # só para quem criou a sala
 ## Até quando o online está parado pelo limite grátis do dia (0 = funcionando).
 var closed_until: int = 0
@@ -28,6 +32,13 @@ var _client := RoomClient.new()
 var _hello: Dictionary = {}
 var _loopback: Array[Dictionary] = []
 var _entered: bool = false
+var _lost: bool = false # a internet daqui caiu
+var _host_away: bool = false # a internet de quem criou a sala caiu
+var _refreshing: bool = false # ficou parado e está pedindo a partida de novo
+var _seen_at: float = 0.0 # hora do último quadro
+var _calm_until: float = 0.0 # montar a mesa pode travar uns segundos: não conta
+var _host_quiet: float = 0.0 # há quanto tempo quem manda não diz nada
+var _beat: float = 0.0
 
 
 func _ready() -> void:
@@ -36,12 +47,67 @@ func _ready() -> void:
 	_client.joined.connect(_on_joined)
 	_client.peer_changed.connect(_on_peer_changed)
 	_client.message.connect(_on_message)
-	_client.dropped.connect(func() -> void: trouble.emit(true))
+	_client.dropped.connect(func() -> void:
+		_lost = true
+		trouble.emit(true))
+	_client.alive.connect(func() -> void:
+		if server != null:
+			_refreshing = false)
 	_client.closed.connect(func(reason: String) -> void: _end(reason))
 
 
 func is_active() -> bool:
 	return _client.is_active()
+
+
+## Por que esta tela está desatualizada ("" = está em dia).
+func problem() -> String:
+	if not _entered:
+		return ""
+	if _lost:
+		return "A internet caiu. Tentando voltar..."
+	if _refreshing:
+		return "Atualizando a partida..."
+	if _host_away or _host_quiet > HOST_SILENCE:
+		return "Esperando quem criou a sala voltar..."
+	return ""
+
+
+## A tacada foi e a resposta não vem: confere se a conexão ainda vale. Se não valer, ela é
+## refeita, e a partida inteira chega de novo.
+func check_connection() -> void:
+	_client.check_alive()
+
+
+## O jogo ficou parado (celular guardado, computador dormindo): pede a partida como está agora.
+func _refresh() -> void:
+	_refreshing = true
+	_client.check_alive()
+	if server == null:
+		_client.send({"type": "sync"})
+
+
+func _process(delta: float) -> void:
+	var now: float = Time.get_unix_time_from_system()
+	if _entered and now - _seen_at > FREEZE_LIMIT and now > _calm_until:
+		_refresh()
+	_seen_at = now
+	if not _entered or _lost:
+		return
+	delta = minf(delta, 0.25)
+	if server == null:
+		_host_quiet += delta
+	elif server.in_match():
+		_beat += delta
+		if _beat > BEAT_EVERY and server.humans() > 1:
+			_beat = 0.0
+			_client.send({"type": "beat"})
+
+
+## Na Web, a aba escondida para de andar. Com a sala aberta isso travaria os outros.
+func _keep_awake(on: bool) -> void:
+	if OS.has_feature("web"):
+		JavaScriptBridge.eval("window.keepGameAwake && window.keepGameAwake(%s)" % on, true)
 
 
 func room_code() -> String:
@@ -51,6 +117,7 @@ func room_code() -> String:
 ## Cria uma sala ou, com `code`, entra na de alguém.
 func open(profile: PlayerProfile, code: String = "") -> void:
 	leave()
+	_keep_awake(true)
 	_hello = {"type": "hello", "v": NetProtocol.VERSION, "name": profile.name, "level": profile.level, "character": profile.character}
 	if code == "":
 		server = MatchServer.new(_deliver, int(Time.get_unix_time_from_system() * 1000.0))
@@ -87,7 +154,12 @@ func leave() -> void:
 func _clear() -> void:
 	server = null
 	_entered = false
+	_lost = false
+	_host_away = false
+	_refreshing = false
+	_host_quiet = 0.0
 	_loopback.clear()
+	_keep_awake(false)
 
 
 func _end(reason: String) -> void:
@@ -119,12 +191,19 @@ func _deliver(seat: int, data: Dictionary) -> void:
 	if seat == 1:
 		_loopback.append(NetProtocol.decode(NetProtocol.encode(data)))
 	else:
+		_beat = 0.0
 		_client.send(data, seat)
 
 
 func _on_joined(seat: int, _code: String, peers: Array[int]) -> void:
 	var back: bool = _entered
 	_entered = true
+	_lost = false
+	_host_quiet = 0.0
+	_host_away = server == null and not 1 in peers
+	if server != null:
+		_refreshing = false
+	_seen_at = Time.get_unix_time_from_system()
 	if server == null:
 		send(_hello) # na volta, isso também pede a partida inteira de novo
 	elif not back:
@@ -139,6 +218,8 @@ func _on_joined(seat: int, _code: String, peers: Array[int]) -> void:
 
 func _on_peer_changed(seat: int, online: bool, left: bool) -> void:
 	if server == null:
+		if seat == 1:
+			_host_away = not online # quando volta, ele manda a partida de novo
 		return
 	if left:
 		server.remove(seat)
@@ -150,6 +231,13 @@ func _on_peer_changed(seat: int, online: bool, left: bool) -> void:
 func _on_message(from: int, data: Dictionary) -> void:
 	if server != null:
 		server.handle(from, data)
+		return
+	_host_quiet = 0.0
+	if NetProtocol.text(data, "type") in ["start", "room"]:
+		_refreshing = false
+		_calm_until = Time.get_unix_time_from_system() + 6.0
+	if NetProtocol.text(data, "type") == "beat":
+		return
 	elif NetProtocol.text(data, "type") == "refused":
 		_end(NetProtocol.text(data, "reason"))
 	else:

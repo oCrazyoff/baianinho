@@ -6,6 +6,16 @@ O projeto segue [versionamento semântico](https://semver.org/lang/pt-BR/) e fic
 - **0.MINOR.0**: funcionalidade nova (uma fase do roadmap, um sistema novo).
 - **0.x.PATCH**: correção ou ajuste pequeno.
 
+## [0.9.4] - 2026-12-22
+
+### Corrigido
+- **Tacada que não aparecia no online:** quando o jogo de quem criou a sala parava uns segundos (alt tab, por exemplo), o outro via só a bola já parada. Agora a tacada sempre aparece inteira, mesmo para quem volta no meio dela; quem está atrasado vê as bolas rolarem mais rápido até alcançar os outros.
+- **Alt tab no site:** com a sala aberta, o jogo continua rodando com a aba escondida e não trava mais os outros.
+- **Força mudando sem querer:** arrastar na tela para cima ou para baixo só olha. A força muda só na barra Força.
+
+### Adicionado
+- **Carregando:** aparece por cima da partida enquanto a tela está desatualizada (internet caiu, jogo ficou parado, tacada sem resposta ou quem criou a sala sumiu), com botão de sair se demorar.
+
 ## [0.9.3] - 2026-12-22
 
 ### Adicionado

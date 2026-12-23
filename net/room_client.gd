@@ -12,9 +12,12 @@ signal message(from: int, data: Dictionary)
 signal dropped
 ## Acabou: "room_not_found", "room_full", "host_left", "offline"...
 signal closed(reason: String)
+## A conexão respondeu depois de um `check_alive`.
+signal alive
 
 const PING_EVERY: float = 15.0
 const PONG_LIMIT: float = 35.0
+const CHECK_LIMIT: float = 4.0 # resposta de um `check_alive`
 const PACKET_ITEMS: int = 20 # o servidor aceita até 24 mensagens e 32 KB por envio
 const PACKET_CHARS: int = 12000
 const CONNECT_LIMIT: float = 10.0
@@ -36,6 +39,7 @@ var _active: bool = false
 var _connect_time: float = 0.0
 var _silence: float = 0.0
 var _ping: float = 0.0
+var _pong_due: float = -1.0 # quanto falta para a resposta do `check_alive` (-1 = não pedi)
 var _lost_time: float = -1.0 # há quanto tempo caiu (-1 = conectado)
 var _retry_in: float = 0.0
 var _retry_step: float = RETRY_FIRST
@@ -71,6 +75,15 @@ func send(data: Dictionary, to: int = 0) -> void:
 	if is_host():
 		envelope["to"] = to
 	_outbox.append(NetProtocol.encode(envelope))
+
+
+## O jogo ficou parado ou o outro lado sumiu: a conexão ainda vale? Se ninguém responder logo,
+## reconecta, em vez de esperar o PONG_LIMIT.
+func check_alive() -> void:
+	if _can_send() and _pong_due < 0.0:
+		_pong_due = CHECK_LIMIT
+		_ping = 0.0
+		_socket.send_text("ping")
 
 
 func _can_send() -> bool:
@@ -145,6 +158,7 @@ func _open() -> void:
 	_connect_time = 0.0
 	_silence = 0.0
 	_ping = 0.0
+	_pong_due = -1.0
 	if _socket.connect_to_url(url) != OK:
 		_socket = null
 
@@ -179,6 +193,10 @@ func _process(delta: float) -> void:
 				_socket.send_text("ping")
 			_read()
 			_flush()
+			if _pong_due >= 0.0:
+				_pong_due -= delta
+				if _pong_due < 0.0:
+					_silence = INF
 			if _socket != null and _silence > PONG_LIMIT:
 				_connection_lost()
 		WebSocketPeer.STATE_CLOSING:
@@ -202,6 +220,9 @@ func _read() -> void:
 		var packet: String = _socket.get_packet().get_string_from_utf8()
 		_silence = 0.0
 		if packet == "pong":
+			if _pong_due >= 0.0:
+				_pong_due = -1.0
+				alive.emit()
 			continue
 		var d: Dictionary = NetProtocol.decode(packet)
 		match NetProtocol.text(d, "sys"):

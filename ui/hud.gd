@@ -69,6 +69,7 @@ var _turn_label: Label
 var _groups_label: Label
 var _message_box: PanelContainer
 var _turn_banner: TurnBanner
+var sync_overlay: SyncOverlay
 var _cards_waiting: Array = [] # anúncio de cartas que espera a faixa da vez sair: [título, ids]
 var _message_label: Label
 var _message_tween: Tween
@@ -934,6 +935,9 @@ func _build_game() -> Control:
 	_turn_banner = TurnBanner.new()
 	_turn_banner.finished.connect(_show_waiting_cards)
 	root.add_child(_turn_banner)
+	sync_overlay = SyncOverlay.new()
+	sync_overlay.leave_requested.connect(func() -> void: menu_requested.emit())
+	root.add_child(sync_overlay)
 	return root
 
 
@@ -1178,6 +1182,7 @@ func show_game() -> void:
 	_room.visible = false
 	run_screen.visible = false
 	_clear_banners()
+	sync_overlay.set_text("")
 	_lobby.visible = false
 	_modes.visible = false
 	_custom.visible = false
@@ -1189,6 +1194,7 @@ func show_game() -> void:
 ## Resultado. Com `rematch`, oferece revanche; sem, só continuar (Jornada).
 func show_game_over(text: String, rematch: bool) -> void:
 	_clear_banners()
+	sync_overlay.set_text("")
 	_can_rematch = rematch
 	_game_over_button.text = "Revanche" if rematch else "Continuar"
 	_game_over_back.visible = rematch

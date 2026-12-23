@@ -39,6 +39,8 @@ var _warned: bool = false
 var _events: Array[Dictionary] = []
 var _params: ShotParams
 var _ticks: int = 0
+var _replay: Dictionary = {} # posição na mesa -> estado de antes da tacada que está rolando
+var _shot_message: Dictionary = {}
 var _still: float = 0.0
 var _bot_shot: Dictionary = {}
 var _bot_pulled: bool = false
@@ -206,12 +208,24 @@ func _sync(seat: int) -> void:
 	if step == Step.LOBBY:
 		_send_room()
 		return
+	if step == Step.ROLLING:
+		_send_rolling(seat)
+		return
 	_send_start(seat)
 	if step == Step.OVER:
 		out.call(seat, _result_message(seat, {"game_over": true, "winner_side": state.winner_side, "message": "Fim de jogo"}, state.turn_index))
 	elif step in [Step.HUMAN, Step.BOT]:
 		_send_turn(seat, [])
-	# Bolas rolando: o resultado e a próxima vez já chegam completos
+
+
+## Bolas rolando: manda a mesa de antes e a tacada, para a pessoa ver a jogada inteira.
+## O resultado e a próxima vez chegam depois, como sempre.
+func _send_rolling(seat: int) -> void:
+	var me: int = slots.find(seat)
+	out.call(seat, {"type": "start", "game": _games, "you": me, "players": _roster(), "map": map, "state": _replay[me], "rolling": true})
+	out.call(seat, _shot_message)
+	if me >= 0:
+		_send_cards(me) # as cartas jogadas depois da tacada
 
 
 func sync_all() -> void:
@@ -471,6 +485,9 @@ func _send_bot_aim(angle: float, power: float) -> void:
 
 func _shoot(shot: Dictionary) -> void:
 	state.cue_free = false
+	_replay.clear()
+	for i: int in range(-1, slots.size()):
+		_replay[i] = NetProtocol.pack_state(state, i)
 	var cue: Dictionary = _cue_place("shot")
 	_params = CardSystem.shot_params(state)
 	var real: Dictionary = CardSystem.resolve_intent(state, shot["angle"], shot["power"], shot["spin"], shot["elevation"])
@@ -481,8 +498,9 @@ func _shoot(shot: Dictionary) -> void:
 	_still = 0.0
 	_time = 0.0
 	step = Step.ROLLING
-	_all({"type": "shot", "cx": cue["cx"], "cy": cue["cy"], "player": state.turn_index, "a": shot["angle"], "p": shot["power"], "e": shot["elevation"],
-		"real": NetProtocol.pack_shot(real["angle"], real["power"], real["spin"], real["elevation"])})
+	_shot_message = {"type": "shot", "cx": cue["cx"], "cy": cue["cy"], "player": state.turn_index, "a": shot["angle"], "p": shot["power"], "e": shot["elevation"],
+		"real": NetProtocol.pack_shot(real["angle"], real["power"], real["spin"], real["elevation"])}
+	_all(_shot_message)
 
 
 func _finish() -> void:

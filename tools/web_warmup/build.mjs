@@ -125,6 +125,7 @@ const extensions = JSON.parse(list[1]).filter((name) => !name.includes('lose_con
 for (const [, name] of engine.matchAll(/getExtension\("(\w+)"\)/g)) if (!extensions.includes(name)) extensions.push(name);
 writeFileSync(join(dir, 'shaders.json'), JSON.stringify({ lines: [...lineIds.keys()], sources, programs, extensions }));
 copyFileSync(join(here, 'warmup.js'), join(dir, 'warmup.js'));
+copyFileSync(join(here, 'keepalive.js'), join(dir, 'keepalive.js'));
 
 let html = readFileSync(join(dir, 'index.html'), 'utf8');
 const swap = (from, to) => {
@@ -132,7 +133,7 @@ const swap = (from, to) => {
 	html = html.replace(from, () => to);
 };
 if (!html.includes('warmup.js')) {
-	swap('<script src="index.js"></script>', '<script src="index.js"></script>\n\t\t<script src="warmup.js"></script>');
+	swap('<script src="index.js"></script>', '<script src="keepalive.js"></script>\n\t\t<script src="index.js"></script>\n\t\t<script src="warmup.js"></script>');
 	swap('engine.startGame({', 'warmUpShaders(GODOT_CONFIG, statusProgress).then(() => engine.startGame({');
 	swap('\t\t}).then(() => {\n\t\t\tsetStatusMode(\'hidden\');', '\t\t})).then(() => {\n\t\t\tsetStatusMode(\'hidden\');');
 	writeFileSync(join(dir, 'index.html'), html);

@@ -11,6 +11,7 @@ var _log: PackedStringArray = []
 
 
 func _initialize() -> void:
+	_run("mira: arrastar na tela não mexe na força", AimTests.power_only_from_bar)
 	_run("bola para por causa do atrito", _test_ball_stops)
 	_run("batida de frente transfere a velocidade", _test_head_on_collision)
 	_run("bola quica na tabela", _test_cushion_bounce)
@@ -53,6 +54,7 @@ func _initialize() -> void:
 	_run("bots jogam a jornada toda com cartas", _test_card_bot_matches)
 	_run("online: sala, lugares e versão", NetTests.room)
 	_run("online: a física sai igual nos dois lados", NetTests.same_physics)
+	_run("online: quem volta no meio da tacada vê a jogada inteira", NetTests.return_mid_shot)
 	_run("online: a mão do outro fica escondida", NetTests.hidden_cards)
 	_run("online: mensagens erradas não valem", NetTests.bad_messages)
 	_run("online: cartas contra o inimigo", NetTests.cards_online)

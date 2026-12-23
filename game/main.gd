@@ -83,11 +83,18 @@ var _bot_plan: int = 0 # muda quando o bot precisa repensar a tacada
 # Online
 const AIM_SEND_EVERY: float = 0.25 # de quanto em quanto tempo os outros veem a sua mira
 const AIM_MIN_CHANGE: float = 0.004 # mexeu menos que isso: nem manda (economiza o servidor)
-const SHOT_ECHO_LIMIT: float = 4.0
+const SHOT_ECHO_LIMIT: float = 6.0
+const SHOT_WAIT_NOTICE: float = 1.5 # a tacada foi e nada: mostra o carregando
+const TABLE_WAIT_NOTICE: float = 4.0 # entre uma vez e outra o normal são até 2,5 s
+const CATCH_UP_AFTER: float = 1.0 # resultado esperando há tanto tempo: a bola rola mais rápido
+const CATCH_UP_SPEED: int = 3
 var _online: OnlineSession
 var _me: int = 0 # sua posição na partida
 var _inbox: Array[Dictionary] = [] # mensagens esperando a tela alcançar
 var _inbox_wait: float = 0.0
+var _table_wait: float = 0.0 # parado esperando o resultado ou a próxima vez
+var _shown_shot: int = -1 # número da última tacada que esta tela mostrou
+var _replaying: bool = false # voltei no meio de uma tacada e ela vem em seguida
 var _remote_aim: Dictionary = {}
 var _remote_power: float = 0.0
 var _aim_wait: float = 0.0
@@ -445,7 +452,7 @@ func _update_help() -> void:
 	elif phase == Phase.AIMING and _aim_top:
 		_hud.set_help("Vendo a mesa de cima • V ou o botão de câmera volta para a mira")
 	elif phase == Phase.AIMING:
-		_hud.set_help("Arraste para os lados: mirar • Para baixo e solte: tacar • Para cima: olhar mais alto • Barra Ângulo: inclinar o taco")
+		_hud.set_help("Arraste para os lados: mirar • Para cima ou baixo: olhar • Barra Força: puxe e solte para tacar • Barra Ângulo: inclinar o taco")
 	elif watch_mode == "free":
 		_hud.set_help("Arraste para andar em volta da mesa • Roda do mouse aproxima • V ou o botão de câmera vê de cima")
 	else:
@@ -1390,6 +1397,8 @@ func _on_shot_requested(angle: float, power: float) -> void:
 	if phase != Phase.AIMING:
 		return
 	if _mode == "online":
+		if _sync_text() != "":
+			return
 		_send_shot(angle + _sway, power)
 	else:
 		_shoot(angle + _sway, power)
@@ -1479,7 +1488,12 @@ func _follow_through(cue_pos: Vector2, angle: float, power: float, hands: bool) 
 func _physics_process(_delta: float) -> void:
 	if phase != Phase.ROLLING:
 		return
-	var moving: bool = PhysicsStep.tick(state.balls, _events, _params)
+	# Resultado já esperando: rola mais rápido para alcançar os outros, sem pular a jogada
+	var steps: int = CATCH_UP_SPEED if _mode == "online" and _inbox_wait > CATCH_UP_AFTER else 1
+	var moving: bool = true
+	while moving and steps > 0:
+		moving = PhysicsStep.tick(state.balls, _events, _params)
+		steps -= 1
 	_table.sync_balls(state.balls, C.TICK_DT)
 	_fx.update_trails(state.balls, TableView.BALL_COLORS)
 	_play_event_sounds()
@@ -1685,7 +1699,8 @@ func _setup_online() -> void:
 	add_child(_online)
 	_online.message.connect(_on_online_message)
 	_online.trouble.connect(func(lost: bool) -> void:
-		_hud.toast("A internet caiu. Tentando voltar..." if lost else "Conectado de novo!"))
+		if not lost or _mode != "online": # na partida, o carregando já avisa
+			_hud.toast("A internet caiu. Tentando voltar..." if lost else "Conectado de novo!"))
 	_online.ended.connect(_on_online_ended)
 	var screen: OnlineScreen = _hud.online_screen
 	screen.create_requested.connect(_open_online.bind(""))
@@ -1766,14 +1781,30 @@ func _on_online_message(d: Dictionary) -> void:
 		"note":
 			_hud.toast(NetProtocol.text(d, "text", 120))
 		"start":
-			_inbox.clear()
-			_start_online(d)
+			_on_online_start(d)
 		_:
 			if _mode == "online":
 				_inbox.append(d)
 
 
+## Partida nova, ou esta mesma de novo porque voltei. Uma tacada nunca é cortada no meio.
+func _on_online_start(d: Dictionary) -> void:
+	var same: bool = _mode == "online" and int(d["game"]) == _net_game and phase != Phase.GAME_OVER
+	var rolling: bool = d.get("rolling", false)
+	if same and rolling and _shown_shot == int(d["state"]["shots"]):
+		return # é a tacada que já está nesta tela
+	_inbox.clear()
+	if same and phase in [Phase.STRIKING, Phase.ROLLING]:
+		_inbox.append(d) # espera a bola parar
+	else:
+		_start_online(d)
+
+
 func _start_online(d: Dictionary) -> void:
+	if int(d["game"]) != _net_game or _mode != "online":
+		_shown_shot = -1
+	_replaying = d.get("rolling", false)
+	_table_wait = 0.0
 	_mode = "online"
 	_run = null
 	_me = maxi(int(d["you"]), 0)
@@ -1805,13 +1836,17 @@ func _start_online(d: Dictionary) -> void:
 
 func _update_online(delta: float) -> void:
 	_read_inbox(delta)
+	if _mode != "online":
+		return
+	_table_wait = _table_wait + minf(delta, 0.25) if phase == Phase.REACTING and _inbox.is_empty() else 0.0
+	_hud.sync_overlay.set_text(_sync_text())
 	if phase == Phase.BOT_THINKING:
 		_follow_remote_aim(delta)
 	if _shot_wait >= 0.0:
 		_shot_wait += delta
 		if _shot_wait > SHOT_ECHO_LIMIT:
-			_shot_wait = 0.0
-			_online.send({"type": "sync"}) # a tacada se perdeu no caminho
+			_shot_wait = SHOT_WAIT_NOTICE
+			_online.check_connection()
 	elif phase == Phase.AIMING:
 		_aim_wait -= delta
 		if _aim_wait <= 0.0 and _placing:
@@ -1826,6 +1861,17 @@ func _update_online(delta: float) -> void:
 				_aim_wait = AIM_SEND_EVERY
 				now["type"] = "aim"
 				_online.send(now)
+
+
+## O que o carregando diz ("" = esta tela está em dia).
+func _sync_text() -> String:
+	if phase == Phase.GAME_OVER:
+		return ""
+	if _online.problem() != "":
+		return _online.problem()
+	if _shot_wait > SHOT_WAIT_NOTICE:
+		return "Enviando a tacada..."
+	return "Esperando a partida..." if _table_wait > TABLE_WAIT_NOTICE else ""
 
 
 func _send_cue_place(message: Dictionary) -> void:
@@ -1846,15 +1892,17 @@ func _read_inbox(delta: float) -> void:
 	while not _inbox.is_empty():
 		var d: Dictionary = _inbox[0]
 		var type: String = d["type"]
-		if type in ["result", "turn", "shot"] and phase in [Phase.STRIKING, Phase.ROLLING]:
+		if type in ["result", "turn", "shot", "start"] and phase in [Phase.STRIKING, Phase.ROLLING]:
 			# A bola ainda está rolando nesta tela. Se demorar demais, pula para o resultado
 			_inbox_wait += delta
-			if _inbox_wait < 5.0:
+			if _inbox_wait < 12.0:
 				return
 			phase = Phase.REACTING
 		_inbox_wait = 0.0
 		_inbox.pop_front()
 		match type:
+			"start":
+				_start_online(d)
 			"turn":
 				_apply_turn(d)
 			"aim":
@@ -1984,8 +2032,14 @@ func _send_shot(angle: float, power: float) -> void:
 
 func _apply_shot(d: Dictionary) -> void:
 	_shot_wait = -1.0
+	if _replaying:
+		# Voltei no meio da tacada: vê a jogada desde o começo
+		_replaying = false
+		phase = Phase.BOT_THINKING
+		_place_characters(float(d["a"]))
 	if phase not in [Phase.AIMING, Phase.BOT_THINKING]:
-		return # entrou no meio: o resultado põe tudo no lugar
+		return # é a que acabei de ver
+	_shown_shot = state.shot_count
 	_put_cue_ball(d)
 	_end_placing(float(d["a"]))
 	_net_shot = NetProtocol.read_shot(d["real"])

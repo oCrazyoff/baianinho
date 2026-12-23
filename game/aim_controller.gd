@@ -5,11 +5,10 @@ extends Node
 ##
 ## Padrão SEM linha guia. Na sua vez a câmera fica atrás do taco:
 ##  - Arrastar para os LADOS gira o taco (Shift = mais fino).
-##  - Arrastar para BAIXO puxa o taco (força); soltar dá a tacada.
+##  - Arrastar para CIMA ou para BAIXO só olha (roda do mouse e setas também).
 ##    A direção é decidida nos primeiros pixels do arraste.
-##  - A barra da direita também dá força: puxe para baixo e solte.
-##  - Arrastar para CIMA olha mais para cima ou para baixo (roda do mouse e setas
-##    para cima/baixo também).
+##  - A força vem SÓ da barra da direita: puxe para baixo e solte. Arrastar na tela não
+##    mexe nela (pedido do dono: a força mudava sem querer).
 ##  - Setas giram a mira fino. Botão direito/Esc cancela a força.
 
 signal aim_changed(angle: float)
@@ -21,8 +20,6 @@ signal look_moved(amount: float)
 const C = preload("res://simulation/constants.gd")
 ## Radianos por pixel ao arrastar para os lados.
 const ROTATE_SENSITIVITY: float = 0.0025
-## Pixels arrastando para baixo para chegar a 100% de força.
-const FULL_POWER_PIXELS: float = 320.0
 const DECIDE_PIXELS: float = 10.0
 ## Radianos por pixel ao arrastar para cima/baixo olhando.
 const LOOK_SENSITIVITY: float = 0.003
@@ -36,7 +33,7 @@ var angle: float = 0.0
 var sensitivity: float = 1.0 # ajuste do jogador (Configurações)
 var power: float = 0.0
 
-enum Drag { NONE, UNDECIDED, ROTATE, POWER, LOOK }
+enum Drag { NONE, UNDECIDED, ROTATE, LOOK }
 var _drag: int = Drag.NONE
 var _drag_total: Vector2 = Vector2.ZERO
 
@@ -51,8 +48,6 @@ func _unhandled_input(event: InputEvent) -> void:
 				_drag = Drag.UNDECIDED
 				_drag_total = Vector2.ZERO
 			else:
-				if _drag == Drag.POWER:
-					release_power()
 				_drag = Drag.NONE
 		elif mb.button_index == MOUSE_BUTTON_RIGHT and mb.pressed:
 			_cancel()
@@ -64,10 +59,8 @@ func _unhandled_input(event: InputEvent) -> void:
 		var rel: Vector2 = (event as InputEventMouseMotion).relative
 		_drag_total += rel
 		if _drag == Drag.UNDECIDED and _drag_total.length() >= DECIDE_PIXELS:
-			if _drag_total.y > absf(_drag_total.x):
-				_drag = Drag.POWER
-			elif -_drag_total.y > absf(_drag_total.x) * 1.5:
-				_drag = Drag.LOOK # começou para cima: olha (depois sobe e desce à vontade)
+			if absf(_drag_total.y) > absf(_drag_total.x) * 1.5:
+				_drag = Drag.LOOK
 			else:
 				_drag = Drag.ROTATE
 		if _drag == Drag.ROTATE:
@@ -75,15 +68,13 @@ func _unhandled_input(event: InputEvent) -> void:
 			_set_angle(angle + rel.x * ROTATE_SENSITIVITY * sensitivity * k)
 		elif _drag == Drag.LOOK:
 			look_moved.emit(-rel.y * LOOK_SENSITIVITY)
-		elif _drag == Drag.POWER:
-			_set_power(clampf(_drag_total.y / FULL_POWER_PIXELS, 0.0, 1.0))
 	elif event is InputEventKey and event.pressed:
 		if (event as InputEventKey).keycode == KEY_ESCAPE:
 			_cancel()
 
 
 func _process(delta: float) -> void:
-	if not enabled or _drag == Drag.POWER:
+	if not enabled:
 		return
 	var turn: float = Input.get_axis("ui_left", "ui_right")
 	if turn != 0.0:

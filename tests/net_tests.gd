@@ -89,6 +89,30 @@ static func same_physics() -> String:
 	return ""
 
 
+## Quem volta com as bolas rolando recebe a mesa de antes e a tacada, e chega ao mesmo resultado.
+static func return_mid_shot() -> String:
+	var t := Table.new(2)
+	t.server.start()
+	t.shoot(1, 0.013, 0.97)
+	for i: int in 200:
+		t.server.tick()
+	t.inbox.clear()
+	t.hello(2)
+	var types: Array = t.inbox[2].map(func(m: Dictionary) -> String: return m["type"])
+	if types != ["start", "shot", "card"] or not t.last(2, "start").get("rolling", false):
+		return "voltou no meio e recebeu %s" % [types]
+	var mine := MatchState.new()
+	NetProtocol.apply_state(mine, t.last(2, "start")["state"])
+	var real: Dictionary = NetProtocol.read_shot(t.last(2, "shot")["real"])
+	PhysicsStep.strike(mine.balls, real["angle"], real["power"], real["spin"], real["elevation"])
+	PhysicsStep.simulate_to_rest(mine.balls, C.MAX_SIM_TICKS, CardSystem.shot_params(mine))
+	t.run_until(MatchServer.Step.PAUSE)
+	for b: SimBall in t.server.state.balls:
+		if b.id != 0 and mine.ball(b.id).pos != b.pos:
+			return "bola %d parou em lugar diferente" % b.id
+	return ""
+
+
 static func hidden_cards() -> String:
 	var t := Table.new(2)
 	t.server.start()

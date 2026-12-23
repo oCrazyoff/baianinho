@@ -8,12 +8,12 @@ extends RefCounted
 ##   aim {a, p, e, sx, sy}   shot {a, p, e, sx, sy, cx?, cy?}
 ##   place {cx, cy} (a branca, depois de uma falta)   play_card {index, id, pocket, enemy}   rematch
 ## De quem roda a partida para os jogadores:
-##   refused {reason}   room {...}   start {...}   turn {state, played}   aim {...}   place {cx, cy}
+##   refused {reason}   room {...}   start {..., rolling} (rolling: a "shot" vem em seguida)   turn {state, played}   aim {...}   place {cx, cy}
 ##   card {player, id, target, state}   shot {player, a, p, real, cx, cy}   result {result, shooter, state}
-##   note {text}
+##   note {text}   beat (sinal de vida, se passou uns segundos sem mandar nada)
 
 ## Suba quando mudar mensagem, regra ou física: versões diferentes não jogam juntas.
-const VERSION: int = 2
+const VERSION: int = 3
 
 const C = preload("res://simulation/constants.gd")
 

@@ -2,13 +2,19 @@ extends SceneTree
 ## Ferramenta de desenvolvimento: joga online de verdade, com um ou mais jogos abertos
 ## conversando pelo servidor de salas (`npx wrangler dev --port 8799` em server/relay).
 ##   Godot --path . --script res://tests/online_check.gd -- --server=ws://127.0.0.1:8799 --role=host --people=2 --file=C:/x/sala.txt
-##   (os outros com --role=guest). Opções: --shots=6, --cards, --name=, --customize, --hold=5, --foul, --drop (cai e volta), --limit (servidor no limite do dia)
+##   (os outros com --role=guest). Opções: --shots=6, --cards, --name=, --customize, --hold=5, --foul, --drop (cai e volta), --freeze=6 (trava uns segundos na vez do outro, como um celular guardado), --limit (servidor no limite do dia)
 ## Quem é host grava o código em --file. Cada jogo taca com um bot pela tela de verdade
-## e imprime a mesa depois de cada resultado, para comparar os dois lados.
+## e imprime a mesa depois de cada resultado, para comparar os dois lados. No fim diz quantas
+## tacadas a tela mostrou rolando: tem de ser igual ao número de resultados.
 
 var _main: Node
 var _args: Dictionary = {}
 var _results: int = 0
+var _applied: int = 0
+var _seen: int = 0 # resultados que chegaram depois de a tela mostrar as bolas rolando
+var _rolled: int = 0 # quadros com bola rolando desde o último resultado
+var _last_shot: int = -1
+var _notice: String = ""
 
 
 func _initialize() -> void:
@@ -16,6 +22,30 @@ func _initialize() -> void:
 		var kv: PackedStringArray = a.trim_prefix("--").split("=", true, 1)
 		_args[kv[0]] = kv[1] if kv.size() > 1 else "1"
 	_go()
+
+
+## A cada quadro: a tacada apareceu na tela antes do resultado?
+func _watch() -> void:
+	if _main.get("_mode") != "online" or _main.get("state") == null:
+		return
+	if int(_main.get("phase")) == 4:
+		_rolled += 1
+	var overlay: SyncOverlay = (_main.get("_hud") as Hud).sync_overlay
+	if overlay.visible and (overlay.get("_label") as Label).text != _notice:
+		_notice = (overlay.get("_label") as Label).text
+		print("CARREGANDO ", _notice)
+		_save("sync%d" % _applied)
+	elif not overlay.visible:
+		_notice = ""
+	var shots: int = (_main.get("state") as MatchState).shot_count
+	if shots > _last_shot and _last_shot >= 0:
+		_applied += 1
+		if _rolled > 5:
+			_seen += 1
+		else:
+			print("SEM JOGADA: o resultado %d apareceu sem a bola rolar" % shots)
+		_rolled = 0
+	_last_shot = shots
 
 
 func _wait(seconds: float) -> void:
@@ -34,6 +64,7 @@ func _go() -> void:
 	RunState.persist = false
 	_main = (load("res://game/main.tscn") as PackedScene).instantiate()
 	root.add_child(_main)
+	process_frame.connect(_watch)
 	await _wait(1.0)
 	var host: bool = _args["role"] == "host"
 	var people: int = int(_args.get("people", "2"))
@@ -99,6 +130,7 @@ func _go() -> void:
 	await _play(online, int(_args.get("shots", "6")))
 	print("ENVIOS ", (online.get("_client") as RoomClient).packets_sent)
 	print("FIM ", _main.get("phase"))
+	print("VISTAS %d de %d" % [_seen, _applied])
 	online.leave()
 	await _wait(0.5)
 	quit()
@@ -110,6 +142,7 @@ func _play(online: OnlineSession, shots: int) -> void:
 	var n: int = 0
 	var dropped: bool = false
 	var fouled: bool = false
+	var frozen: int = -1
 	while _results < shots and _main.get("_mode") == "online" and int(_main.get("phase")) != 6:
 		await process_frame
 		var state: MatchState = _main.get("state")
@@ -128,6 +161,11 @@ func _play(online: OnlineSession, shots: int) -> void:
 					_main.call("_on_card_play", i, 1, enemy)
 					await _wait(0.4)
 					break
+		if _args.has("freeze") and phase == 2 and state.shot_count != frozen and not bool(state.current_player()["is_bot"]):
+			frozen = state.shot_count
+			await _wait(1.2)
+			print("TRAVOU")
+			OS.delay_msec(int(float(_args["freeze"]) * 1000.0))
 		if _args.has("drop") and not dropped and _results >= 2:
 			dropped = true
 			print("CAIU")

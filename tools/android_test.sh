@@ -7,6 +7,8 @@
 #   solo      sem internet: menu Solo, seletor de efeito com o dedo, pausa e um Campeonato inteiro
 #   ato1      história do zero: abertura, mesa do Beto, mão de 3 cartas que passa adiante, e todas as cenas
 #   final     final em dupla do Ato 2: cena, Mesa dos Campeões, troféu e poder novo
+#   ato3      instala por cima da anterior com o Ato 2 vencido: os quatro confrontos do Ato 3, o final e a loja
+#   entrada   com o 3D ligado, mede a travada ao entrar no pátio do Ato 3, comparando com a arena e o boteco
 # Uso: android_test.sh <parte> <app.apk> [app da versão anterior.apk]. Prints e registros em $OUT.
 # Os toques procuram o botão pelo texto, em spy.txt (tests/android_spy.gd). Tela de celular 20:9.
 set -uo pipefail
@@ -120,6 +122,32 @@ play_out() { # joga sozinho até a partida acabar, por até $1 segundos
 	while [ $SECONDS -lt $end ] && [ "$(state fase)" != 6 ]; do alive partida; sleep 5; done
 	adb shell rm -f $DATA/autoplay
 	[ "$(state fase)" = 6 ]
+}
+talk_on() { # espera a conversa ou a cena, que demoram no primeiro 3D
+	for i in $(seq 60); do [ -n "$(where Pular)" ] && break; sleep 1; done; sleep 3
+}
+has_text() { [ -n "$(where "$1")" ] || bad "$2: não vi \"$1\""; }
+find_scrolled() { # rola a lista da loja até o item aparecer inteiro
+	local n; for n in 1 2 3 4 5 6 7 8; do [ -n "$(where "$1")" ] && return 0; adb shell input swipe 1150 560 1150 260 800; sleep 2; done
+	bad "não achei na loja: $1"; return 1
+}
+fight() { # fight confronto nome mesa mapa [segundos jogando de verdade antes da cena montada]
+	local step=$1 name=$2 try
+	for try in 1 2 3; do
+		press Jogar; talk_on; shot "f${step}_${name}_antes$try"; press Pular
+		wait_state fase 1 400 || { bad "a partida não começou: $name"; shot "f${step}_preso"; finish; }
+		sleep 4; shot "f${step}_${name}_mesa$try"; say "mão: $(state mao)"
+		check mesa "$3" "mesa de $name"; check mapa "$4" "lugar de $name"
+		at=$(where "[camera]"); [ -n "$at" ] && { adb shell input tap $at; sleep 4; shot "f${step}_${name}_cima$try"; adb shell input tap $at; sleep 3; }
+		if [ $try = 1 ] && [ "${5:-0}" -gt 0 ] && play_out $5; then say "$name: partida inteira jogada"; else
+			sleep 6; wait_state fase 1 200; sleep 2; adb shell rm -f $DATA/cena.log; stage final 90; wait_state fase 6 150 || bad "a partida não acabou: $name"
+		fi
+		shot "f${step}_${name}_fim$try"
+		press Continuar; talk_on; shot "f${step}_${name}_depois$try"
+		[ "$(state historia)" = $((step + 1)) ] && return 0
+		press Pular; sleep 5
+	done
+	bad "não venceu: $name"; finish
 }
 relay() {
 	(cd server/relay && npx wrangler dev --port 8799 > "../../$OUT/relay.log" 2>&1) &
@@ -269,7 +297,7 @@ cartas)
 	press "Troca de Destino*" 20; sleep 2; shot a4_roubou
 	press "Buraco Negro"; sleep 1; press "Buraco Negro"; sleep 1; shot a5_jogou
 	stage poder; shot p2_botao
-	press "[poder]"; shot p3_cena; sleep 3; shot p4_depois
+	press "[poder]"; shot p3_cena; sleep 3; shot p4_depois; sleep 5; shot p5_mais_tarde
 	scene_photos
 	grep -q '^torta: viu \["caiu", "volta", "reta", "aviso", "turno"\] | giz 3, cartas 5, mesa torta ativa false' "$OUT/cena.log" || bad "Mesa Torta ou aviso de giz diferente do esperado"
 	grep -q '^torta8: .*8 na mesa true, fase [12]$' "$OUT/cena.log" || bad "a 8 não voltou para a mesa com a Mesa Torta"
@@ -327,6 +355,7 @@ solo)
 		[ $try = 3 ] || { press "Jogar outro"; press "Começar campeonato"; }
 	done
 	press "Jogar outro"; sleep 2; shot g1_sala
+	press "Começar campeonato"; wait_state fase 1 300; stage perder; scene_photos
 	;;
 ato1)
 	seed_profile 0 0 master_hand
@@ -354,7 +383,7 @@ ato1)
 	check mesa table_cleide "não é a mesa da Cleide"
 	adb shell am force-stop $PKG; start_app
 	stage cenas 300; scene_photos
-	[ "$(grep -c "desenho true" "$OUT/cena.log")" -ge 10 ] || bad "faltou desenho em alguma cena"
+	[ "$(grep -c "desenho true" "$OUT/cena.log")" -ge 17 ] || bad "faltou desenho em alguma cena"
 	;;
 final)
 	seed_profile 7 2
@@ -377,9 +406,65 @@ final)
 	check historia 8 "não venceu a final"
 	check cena trophy "a cena do troféu não apareceu"
 	press Pular; sleep 6; shot d1_festa
-	press "Usar este poder"; sleep 4; shot d2_mapa
+	press "Usar este poder"; sleep 5; shot d2_chegada
+	check cena neon_gate "a chegada a Neo-Tóquio não apareceu"
+	press Pular; sleep 5; shot d3_mapa; has_text "Poder: Assalto" "nome do poder no mapa"
 	adb exec-out cat $DATA/profile.cfg | tee "$OUT/depois.cfg" | grep -E "power|story"
 	grep -q 'power="heist"' "$OUT/depois.cfg" || bad "o poder novo não ficou escolhido"
+	;;
+ato3)
+	seed_profile 8 2 heist # ainda na versão anterior, com o Ato 2 vencido
+	sed -i "s/^story_acts_done=.*/story_acts_done=2/; s/^coins=.*/coins=3000/" "$OUT/antes.cfg"
+	adb shell "cat > $DATA/profile.cfg" < "$OUT/antes.cfg"
+	start_app; press Jogar; press Solo; press "Modo história"; sleep 6; shot a1_antes # o "Em breve"
+	adb shell am force-stop $PKG
+	adb install -r "$APK" || bad "não instalou por cima"
+	start_app; shot a2_depois; check historia 8 "o progresso mudou"; check moedas 3000 "as moedas mudaram"
+	press Jogar; press Solo; press "Continuar história"; talk_on; shot b1_chegada
+	check cena neon_gate "a chegada a Neo-Tóquio não apareceu"
+	press Pular; sleep 6; shot b2_mapa
+	fight 8 kenji table_kenji temple 420; press Pular; sleep 6; shot b3_mapa
+	fight 9 aoi table_aoi temple; press Pular; sleep 6
+	fight 10 ryuji table_ryuji temple; press Pular; sleep 6
+	fight 11 kurosawa table_kurosawa temple 300
+	check cena reverence "a entrega da espada não apareceu"
+	press Pular; sleep 7; shot c1_festa
+	check cena "" "o boteco veio antes do poder novo"
+	press "Usar este poder"; talk_on; shot c2_outro
+	check cena tell_ze "o boteco não apareceu depois do poder novo"
+	for n in $(seq 30); do [ "$(state cena)" = rift ] && break; adb shell input tap 800 620; sleep 2; done
+	sleep 3; shot c3_fenda; check cena rift "a fenda não apareceu"
+	press Pular; sleep 6; shot c4_mapa; has_text "Poder: Corte do Samurai" "nome do poder no mapa"
+	press Voltar; press Jogar; press Solo; press "Modo história"; sleep 12; shot c5_de_novo
+	[ -z "$(where Pular)" ] || bad "o final repetiu ao voltar ao mapa"
+	adb shell am force-stop $PKG; start_app
+	press Jogar; press Solo; press "Modo história"; sleep 12; shot c6_reaberto
+	[ -z "$(where Pular)" ] || bad "o final repetiu ao reabrir o app"
+	adb exec-out cat $DATA/profile.cfg | tee "$OUT/depois.cfg" | grep -E "^(power|story|coins)"
+	grep -q 'power="samurai_cut"' "$OUT/depois.cfg" || bad "o Corte do Samurai não ficou escolhido"
+	press Voltar
+	press Loja; sleep 8; find_scrolled "Espada do Mestre"; shot d1_tacos
+	press "Espada do Mestre"; sleep 5; shot d2_espada
+	press "Comprar por 700"; press Comprar; sleep 3; press Usar; shot d3_usando
+	press "Roupas e acessórios"; sleep 10; shot d4_roupas
+	for item in "Jaqueta jeans" "Capa de corvo" "Casaco haori" "Traje do mestre"; do
+		find_scrolled "$item" && { press "$item"; sleep 5; shot "d5_${item// /_}"; }
+	done
+	press Mesas; sleep 10; find_scrolled "Mesa do Clã" && { press "Mesa do Clã"; sleep 5; shot d6_mesas; }
+	press Voltar
+	press Jogar; press Solo; press "1v1 com IA"; press "Começar partida"
+	wait_state fase 1 300 || bad "o 1v1 não começou"
+	sleep 4; shot e1_espada
+	adb shell rm -f $DATA/cena.log; stage poder; press "[poder]"; shot e2_corte; sleep 6; shot e3_corte
+	scene_photos
+	;;
+entrada)
+	seed_profile 11 3
+	adb shell rm -f $DATA/rapido
+	for step in 4 8 0; do
+		start_app; stage "entrada_$step" 300; adb shell am force-stop $PKG
+	done
+	scene_photos
 	;;
 esac
 alive "fim"

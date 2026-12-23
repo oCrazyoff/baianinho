@@ -185,6 +185,18 @@ func _stage(main: Node, scene: String) -> void:
 		_staging = false
 		return
 	_show = scene != "final"
+	if scene.begins_with("entrada"):
+		await _stage_entry(main, hud, int(scene.get_slice("_", 1)))
+		_note("pronta " + scene)
+		_staging = false
+		_show = false
+		return
+	if scene == "perder":
+		await _stage_loss(main)
+		_note("pronta perder")
+		_staging = false
+		_show = false
+		return
 	if int(main.get("phase")) in [0, 6]:
 		main.call("_start_match", "vs_bot", 0)
 	while int(main.get("phase")) != 1:
@@ -193,7 +205,7 @@ func _stage(main: Node, scene: String) -> void:
 	var s: MatchState = main.get("state")
 	if scene in ["final", "poder"]:
 		if scene == "final":
-			_stage_last_ball(main, s)
+			await _stage_last_ball(main, s)
 		else:
 			s.card_slots[0]["charge"] = 100
 			main.call("_refresh_cards")
@@ -279,6 +291,9 @@ func _stage(main: Node, scene: String) -> void:
 
 ## Só falta a 8 para o seu time, na boca da caçapa, e a tacada que a derruba.
 func _stage_last_ball(main: Node, s: MatchState) -> void:
+	if main.get("_placing"):
+		main.call("_finish_placing")
+		await _pause(0.5)
 	s.is_break = false
 	s.cue_free = false
 	var side: int = s.current_side()
@@ -311,6 +326,7 @@ func _stage_talks(hud: Object, profile: PlayerProfile) -> void:
 		for f: Dictionary in Story.ACTS[a]["fights"]:
 			talks.append([f["before"], f["rivals"][0]])
 			talks.append([f["after"], f["rivals"][0]])
+		talks.append([Story.ACTS[a].get("outro", []), ""])
 		for talk: Array in talks:
 			var lines: Array = talk[0]
 			if not lines.any(func(l: Array) -> bool: return l.size() > 2):
@@ -325,3 +341,55 @@ func _stage_talks(hud: Object, profile: PlayerProfile) -> void:
 				box.get("_text").visible_characters = String(l[1]).length()
 				box.call("_advance")
 				await _pause(0.3)
+
+
+## Mede a travada ao entrar num confronto da história: duas vezes seguidas, a primeira carrega tudo.
+func _stage_entry(main: Node, hud: Object, fight: int) -> void:
+	var box: Object = hud.get("dialogue")
+	for turn: int in 2:
+		await _pause(3.0)
+		var before: PackedFloat32Array = await _frames(3.0)
+		main.set("_mode", "story")
+		main.call("_talk_story", fight)
+		var talk: PackedFloat32Array = await _frames(5.0)
+		await _photo("entrada_%d_%d_conversa" % [fight, turn + 1])
+		box.call("skip_all")
+		var enter: PackedFloat32Array = await _frames(8.0)
+		await _photo("entrada_%d_%d_mesa" % [fight, turn + 1])
+		_note("entrada %d, vez %d, mapa %s | antes: %s | conversa: %s | partida: %s" % [fight, turn + 1, main.get("_map_id"),
+			_worst(before), _worst(talk), _worst(enter)])
+		main.call("_back_to_menu")
+
+
+## Quanto durou cada quadro, em ms, por `seconds`.
+func _frames(seconds: float) -> PackedFloat32Array:
+	var out: PackedFloat32Array = []
+	var began: int = Time.get_ticks_usec()
+	var last: int = began
+	while last - began < seconds * 1000000.0:
+		await get_tree().process_frame
+		var now: int = Time.get_ticks_usec()
+		out.append((now - last) / 1000.0)
+		last = now
+	return out
+
+
+func _worst(list: PackedFloat32Array) -> String:
+	list.sort()
+	var n: int = list.size()
+	return "comum %d ms, piores %s" % [list[n / 2], ", ".join(Array(list.slice(maxi(0, n - 3))).map(func(v: float) -> String: return str(roundi(v))))]
+
+
+## No Campeonato: você desiste da sua mesa, e aparece o que lê quem perdeu.
+func _stage_loss(main: Node) -> void:
+	var cup: Object = ((main.get("_online") as Object).get("server") as Object).get("cup")
+	for t: Object in cup.get("_tables"):
+		if t != null and (t.get("slots") as Array).has(1):
+			t.call("_forfeit", 1 - (t.get("slots") as Array).find(1), "Teste")
+	var view: Object = (main.get("_hud") as Object).get("cup_view")
+	for i: int in 120:
+		await _pause(0.25)
+		if view.get("visible"):
+			break
+	await _photo("perdeu")
+	_note("quem perdeu lê: %s" % view.call("_my_match"))

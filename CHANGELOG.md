@@ -9,6 +9,7 @@ O projeto segue [versionamento semântico](https://semver.org/lang/pt-BR/) e fic
 ## [Não lançado]
 
 ### Adicionado
+- **Qual é essa bola?** Passar o mouse em cima de uma bola mostra um balão com o nome, o grupo e se ela é sua ou do adversário. Nas especiais, mostra também o que ela faz. No celular, é só tocar na bola; tocar fora esconde.
 - **Personalizar o personagem:** abas de Roupas e Acessórios. Dá para usar a cabeça de outro personagem, pintar a camisa e a calça (10 cores), pôr chapéu de palha, boné ou chifres, barriga ou pano no ombro, anéis de luz e a skin do Vazio. Os amigos veem a sua roupa no online.
 - Base dos personagens montáveis: as peças se prendem nos ossos dos bonecos, então as animações e a tacada continuam iguais. É a mesma base dos adversários da história.
 

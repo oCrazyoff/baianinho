@@ -9,9 +9,9 @@ extends RefCounted
 const KINDS: Array[String] = ["gold", "bomb", "ice"]
 const TITLES: Dictionary = {"gold": "Bola Dourada", "bomb": "Bola Bomba", "ice": "Bola de Gelo"}
 const ABOUT: Dictionary = {
-	"gold": "Encaçape e ganhe 2 cartas",
-	"bomb": "Explode na primeira batida",
-	"ice": "Congela a mesa por 2 tacadas",
+	"gold": "quem encaçapar sem falta ganha 2 cartas.",
+	"bomb": "explode na primeira batida forte e espalha as bolas em volta.",
+	"ice": "na primeira batida forte, congela a mesa por 2 tacadas.",
 }
 const GOLD_CARDS: int = 2
 const MIN_HIT: float = 0.3

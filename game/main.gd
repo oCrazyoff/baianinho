@@ -20,6 +20,10 @@ const STAND_GAP: float = 0.3 # distância do corpo do personagem até a borda da
 const SHOT_SIDE: float = 0.23 # o taco passa do lado direito do corpo, abaixo da bochecha (nunca na boca)
 const SHOT_GAP: float = 0.2 # na tacada o corpo chega mais perto da borda (a mão de apoio fica na madeira)
 const SHOT_CAM_BACK: float = 0.95 # câmera da tacada (1ª pessoa): distância atrás da bola, em cima do taco
+const MOUSE_REACH: float = 5.0 # folga em volta da bola para o mouse, em pixels
+const TOUCH_REACH: float = 30.0 # e para o dedo
+const TAP_SLOP: float = 12.0 # andou mais que isso, é arraste
+const TAP_MSEC: int = 350
 const SHOT_CAM_UP: float = 0.3 # câmera da tacada: altura dos olhos acima da bola
 
 var phase: int = Phase.MENU
@@ -50,6 +54,10 @@ var _human_striking: bool = false
 var _first_person: bool = false # câmera da tacada em 1ª pessoa
 ## Na sua vez: vendo a mesa de cima (só olha, não mira nem taca).
 var _aim_top: bool = false
+var _touch: bool = false # o último clique veio de um dedo
+var _tapped_ball: int = -1 # bola tocada, com o balão aberto
+var _tap_from: Vector2 = Vector2.ZERO
+var _tap_time: int = 0
 ## Inclinação do taco (radianos). Alta e com força, a branca pula.
 var _elevation: float = 0.0
 var _elev_slider: ElevationSlider
@@ -294,6 +302,7 @@ func _process(delta: float) -> void:
 	_camera.transform = tr
 	_hide_blocking_characters(tr)
 	_update_tags()
+	_update_ball_balloon()
 	if _picking >= 0:
 		_update_pocket_points()
 	if _placing:
@@ -306,6 +315,7 @@ func _process(delta: float) -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
+	_track_ball_tap(event)
 	if event is InputEventKey and event.pressed and not event.echo and (event as InputEventKey).keycode == KEY_V:
 		_toggle_view()
 	if not (_is_watching() and watch_mode == "free"):
@@ -1263,14 +1273,71 @@ func _update_pocket_points() -> void:
 	for p: Vector2 in SimTable.pockets():
 		points.append(_camera.unproject_position(TableView.to_world(p, TableView.FRAME_H)))
 	_hud.set_pocket_points(points)
+	_hud.set_ball_points(_ball_points().filter(func(b: Dictionary) -> bool: return not b["id"] in [0, 8]))
+
+
+## Onde cada bola da mesa aparece na tela: [{"id", "at", "radius"}].
+func _ball_points() -> Array[Dictionary]:
 	var balls: Array[Dictionary] = []
 	for b: SimBall in state.balls:
-		if b.pocketed or b.id in [0, 8]:
-			continue
 		var center: Vector3 = TableView.to_world(b.pos)
+		if b.pocketed or _camera.is_position_behind(center):
+			continue
 		var at: Vector2 = _camera.unproject_position(center)
 		balls.append({"id": b.id, "at": at, "radius": at.distance_to(_camera.unproject_position(center + _camera.global_basis.x * C.BALL_RADIUS))})
-	_hud.set_ball_points(balls)
+	return balls
+
+
+# Qual é essa bola? O mouse em cima mostra o balão. No toque, um toque rápido na bola mostra e
+# outro fora dela esconde; arrastar continua só mirando.
+
+func _input(event: InputEvent) -> void:
+	if event is InputEventMouse:
+		_touch = event.device == InputEvent.DEVICE_ID_EMULATION
+		if not _touch:
+			_tapped_ball = -1
+
+
+func _track_ball_tap(event: InputEvent) -> void:
+	var mb := event as InputEventMouseButton
+	if mb == null or mb.button_index != MOUSE_BUTTON_LEFT or not _touch:
+		return
+	if mb.pressed:
+		_tap_from = mb.position
+		_tap_time = Time.get_ticks_msec()
+	elif mb.position.distance_to(_tap_from) < TAP_SLOP and Time.get_ticks_msec() - _tap_time < TAP_MSEC:
+		var id: int = _ball_at(_ball_points(), mb.position, TOUCH_REACH).get("id", -1)
+		_tapped_ball = -1 if id == _tapped_ball else id
+
+
+## A bola nesse ponto da tela, ou a mais perto até `reach` pixels da borda. {} = nenhuma.
+static func _ball_at(balls: Array[Dictionary], at: Vector2, reach: float) -> Dictionary:
+	var best: Dictionary = {}
+	var best_d: float = reach
+	for b: Dictionary in balls:
+		# Dentro da bola conta como 0; empatou, vale a da frente (maior na tela)
+		var d: float = maxf(at.distance_to(b["at"]) - float(b["radius"]), 0.0)
+		if d < best_d or (d == best_d and not best.is_empty() and float(b["radius"]) > float(best["radius"])):
+			best_d = d
+			best = b
+	return best
+
+
+func _update_ball_balloon() -> void:
+	var ball: Dictionary = {}
+	if phase in [Phase.AIMING, Phase.BOT_THINKING, Phase.REACTING] and _shot_wait < 0.0:
+		if _touch:
+			for b: Dictionary in _ball_points():
+				if b["id"] == _tapped_ball:
+					ball = b
+		elif not Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT) and _hud.is_over_table():
+			ball = _ball_at(_ball_points(), get_viewport().get_mouse_position(), MOUSE_REACH)
+	else:
+		_tapped_ball = -1
+	if ball.is_empty():
+		_hud.ball_balloon.hide_ball()
+	else:
+		_hud.ball_balloon.show_ball(ball, BallBalloon.info(state, ball["id"], _viewer() % 2))
 
 
 func _on_pocket_picked(pocket: int) -> void:

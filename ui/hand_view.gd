@@ -12,6 +12,8 @@ extends Control
 ## Também cuida do giz, dos efeitos ativos, do tempo para reagir e do anúncio "Fulano usou...".
 
 signal play_requested(index: int)
+## O anúncio de cartas saiu da tela.
+signal announced
 
 const CARD_W: float = 124.0 # tamanho de verdade da carta; na mão ela aparece menor
 const CARD_H: float = CARD_W * 1.3
@@ -420,7 +422,13 @@ func announce(headline: String, card_ids: Array[String]) -> void:
 	_banner_tween.parallel().tween_property(_banner, "modulate:a", 1.0, 0.15)
 	_banner_tween.tween_interval(1.5 + 0.5 * (card_ids.size() - 1))
 	_banner_tween.tween_property(_banner, "modulate:a", 0.0, 0.3)
-	_banner_tween.tween_callback(clear_banner)
+	_banner_tween.tween_callback(func() -> void:
+		clear_banner()
+		announced.emit())
+
+
+func is_announcing() -> bool:
+	return _banner != null
 
 
 func clear_banner() -> void:

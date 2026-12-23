@@ -273,11 +273,6 @@ func _copy(text: String, done: String) -> void:
 
 func _change(what: Dictionary) -> void:
 	var d: Dictionary = _data.merged(what, true)
-	if what.has("map") and not profile.has_map(what["map"]):
-		_start_note.text = "Você ainda não liberou esse lugar"
-		_start_note.visible = true
-		_refresh_options()
-		return
 	options_changed.emit(String(d["map"]), bool(d["cards"]), int(d["difficulty"]))
 
 
@@ -321,7 +316,6 @@ func _refresh_options() -> void:
 	for i: int in _maps.size():
 		var id: String = MapCatalog.MAPS[i]["id"]
 		_maps[i].set_pressed_no_signal(id == _data["map"])
-		_maps[i].modulate.a = 1.0 if profile.has_map(id) else 0.5
 	for i: int in _levels.size():
 		_levels[i].set_pressed_no_signal(i == int(_data["difficulty"]))
 

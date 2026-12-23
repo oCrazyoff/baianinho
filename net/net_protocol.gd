@@ -8,12 +8,12 @@ extends RefCounted
 ##   aim {a, p, e, sx, sy}   shot {a, p, e, sx, sy, cx?, cy?}
 ##   place {cx, cy} (a branca, depois de uma falta)   play_card {index, id, pocket, enemy}   rematch
 ## De quem roda a partida para os jogadores:
-##   refused {reason}   room {...}   start {..., rolling} (rolling: a "shot" vem em seguida)   turn {state, played}   aim {...}   place {cx, cy}
+##   refused {reason}   room {...}   start {..., rolling} (rolling: a "shot" vem em seguida)   turn {state, played, attacks}   aim {...}   place {cx, cy}
 ##   card {player, id, target, state}   shot {player, a, p, real, cx, cy}   result {result, shooter, state}
 ##   note {text}   beat (sinal de vida, se passou uns segundos sem mandar nada)
 
 ## Suba quando mudar mensagem, regra ou física: versões diferentes não jogam juntas.
-const VERSION: int = 3
+const VERSION: int = 4
 
 const C = preload("res://simulation/constants.gd")
 
@@ -101,10 +101,12 @@ static func pack_state(state: MatchState, viewer: int) -> Dictionary:
 	for b: SimBall in state.balls:
 		balls.append([b.id, b.pos.x, b.pos.y, 1 if b.pocketed else 0])
 	var slots: Array = []
+	# Mão Leve: enquanto escolhe, quem jogou a carta vê a mão daquele inimigo (e só ele vê)
+	var stealing: int = CardSystem.stealing_from(state, viewer) if viewer >= 0 else -1
 	for i: int in state.card_slots.size():
 		var slot: Dictionary = state.card_slots[i]
 		var hand: Array[String] = slot["hand"]
-		slots.append({"hand": hand.duplicate() if viewer >= 0 and i % 2 == viewer % 2 else [], "count": hand.size(), "chalk": slot["chalk"]})
+		slots.append({"hand": hand.duplicate() if viewer >= 0 and (i % 2 == viewer % 2 or i == stealing) else [], "count": hand.size(), "chalk": slot["chalk"]})
 	return {
 		"balls": balls,
 		"turn": state.turn_index,
@@ -116,6 +118,7 @@ static func pack_state(state: MatchState, viewer: int) -> Dictionary:
 		"slots": slots,
 		"mods": state.modifiers.duplicate(true),
 		"running": state.shot_running,
+		"steal": [viewer, stealing],
 	}
 
 
@@ -129,6 +132,9 @@ static func apply_state(state: MatchState, d: Dictionary, with_balls: bool = tru
 			hand.append("") # carta virada: não dá para saber qual é
 		state.card_slots.append({"deck": [] as Array[String], "hand": hand, "discard": [] as Array[String],
 			"chalk": integer(s, "chalk"), "perks": {}})
+	var stealing: Array[int] = ints(list(d, "steal"))
+	if stealing.size() == 2 and stealing[1] >= 0 and maxi(stealing[0], stealing[1]) < state.card_slots.size():
+		state.card_slots[stealing[0]]["stealing"] = stealing[1]
 	state.modifiers.clear()
 	for m: Dictionary in list(d, "mods"):
 		var data: Dictionary = dict(m, "data").duplicate()

@@ -6,6 +6,17 @@ O projeto segue [versionamento semântico](https://semver.org/lang/pt-BR/) e fic
 - **0.MINOR.0**: funcionalidade nova (uma fase do roadmap, um sistema novo).
 - **0.x.PATCH**: correção ou ajuste pequeno.
 
+## [0.9.5] - 2026-12-23
+
+### Corrigido
+- **"Esperando quem criou a sala voltar" sem ninguém ter saído:** com 3 ou 4 pessoas na sala, quem demorava mirando ficava sem notícia de quem criou a sala e via o aviso à toa.
+- **Branca travada depois da falta:** ao arrastar, ela vem junto do dedo ou do mouse sem pular, contorna as outras bolas, e na tela de quem assiste desliza em vez de andar aos saltos.
+
+### Mudou
+- **Hora de usar as cartas:** as que atrapalham só ficam ativas enquanto alguém do outro time joga, e as de ajudar só na sua vez. Os bots seguem a mesma regra e atrapalham no comecinho da vez do adversário. No "Lado a lado", com os dois no mesmo aparelho, as de atrapalhar continuam valendo na própria vez.
+- **Mão Leve:** mostra as cartas do inimigo e você escolhe qual roubar. No 2 contra 2 o jogo sorteia o inimigo, só entre os que têm carta. No online, quem demora mais de 15 segundos leva uma qualquer.
+- **Jogando com amigos** todos os cenários e cartas ficam liberados, sem olhar nível nem moedas.
+
 ## [0.9.4] - 2026-12-22
 
 ### Corrigido

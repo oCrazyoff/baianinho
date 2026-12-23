@@ -7,9 +7,9 @@ extends RefCounted
 ##  - Cada jogador tem um baralho, uma mão e giz (a "energia" das cartas).
 ##  - Começo da vez: +1 giz. Encaçapou bola sua: +1 carta por bola.
 ##  - Na sua vez, dá para jogar quantas cartas o giz deixar, antes da tacada.
-##  - Cartas que atrapalham o inimigo valem a qualquer hora, até na vez dele, com o giz
-##    que você guardou: pegam a tacada que ele está preparando ou, com as bolas rolando,
-##    a próxima dele. Os bots só jogam cartas na vez deles, para não mexer na sua mira.
+##  - Cartas que atrapalham só valem enquanto alguém do outro time joga, com o giz que você
+##    guardou: pegam a tacada que ele está preparando ou, com as bolas rolando, a próxima.
+##    Os bots jogam as deles no comecinho da vez do inimigo, para não mexer na mira no meio.
 ##  - Carta usada vai para o descarte; acabou o baralho, o descarte volta embaralhado.
 
 const START_HAND: int = 3
@@ -100,7 +100,10 @@ static func why_not(state: MatchState, player: int, index: int, enemy: int = -1)
 	if index < 0 or index >= cards.size():
 		return "Carta não encontrada"
 	var card: CardData = CardLibrary.get_card(cards[index])
-	if not card.effect.can_react():
+	if card.effect.can_react():
+		if not state.one_screen and not is_enemy_turn(state, player):
+			return "Só na vez do adversário"
+	else:
 		if player != state.turn_index:
 			return "Só na sua vez"
 		if state.shot_running:
@@ -125,16 +128,21 @@ static func _why_not_on(state: MatchState, player: int, card: CardData, enemy: i
 
 
 ## Em quem a carta `index` vai cair: o inimigo escolhido ou, sem escolha, o primeiro a jogar
-## que ela possa atingir. -1 se a carta não é contra um inimigo.
+## que ela possa atingir (ou um sorteado, em `random_enemy`). -1 se a carta não é contra um inimigo.
 static func victim(state: MatchState, player: int, index: int, enemy: int = -1) -> int:
 	if not CardLibrary.get_card(hand(state, player)[index]).effect.needs_enemy():
 		return -1
 	if enemy >= 0:
 		return enemy
+	var able: Array[int] = []
 	for e: int in enemies(state, player):
 		if why_not(state, player, index, e) == "":
-			return e
-	return next_enemy(state, player)
+			able.append(e)
+	if able.is_empty():
+		return next_enemy(state, player)
+	if CardLibrary.get_card(hand(state, player)[index]).effect.random_enemy():
+		return able[state.card_rng.randi_range(0, able.size() - 1)]
+	return able[0]
 
 
 ## Joga a carta `index` da mão. `pocket` é a caçapa escolhida, nas cartas que pedem uma
@@ -200,6 +208,37 @@ static func enemies(state: MatchState, player: int) -> Array[int]:
 		if int(state.players[i]["side"]) != int(state.players[player]["side"]):
 			out.append(i)
 	return out
+
+
+## De quem o jogador está escolhendo uma carta para roubar (-1 = de ninguém).
+static func stealing_from(state: MatchState, player: int) -> int:
+	return int(state.card_slots[player].get("stealing", -1)) if enabled(state) else -1
+
+
+## Rouba a carta escolhida ("" = uma qualquer). Devolve o id, ou "" se ela não está mais lá:
+## aí a escolha continua aberta, a não ser que a mão tenha acabado.
+static func steal(state: MatchState, player: int, card_id: String = "") -> String:
+	var from: int = stealing_from(state, player)
+	if from < 0:
+		return ""
+	var theirs: Array[String] = hand(state, from)
+	var i: int = theirs.find(card_id)
+	if card_id == "" and not theirs.is_empty():
+		i = state.card_rng.randi_range(0, theirs.size() - 1)
+	if i < 0 and not theirs.is_empty():
+		return ""
+	state.card_slots[player].erase("stealing")
+	if i < 0:
+		return ""
+	var id: String = theirs[i]
+	theirs.remove_at(i)
+	hand(state, player).append(id)
+	return id
+
+
+## Quem está na vez é do outro time?
+static func is_enemy_turn(state: MatchState, player: int) -> bool:
+	return int(state.players[player]["side"]) != state.current_side()
 
 
 ## Tem carta que dá para jogar agora, fora da vez?
@@ -327,4 +366,30 @@ static func bot_play(state: MatchState, difficulty: int, rng: RandomNumberGenera
 		if best < 0:
 			break
 		played.append(play(state, me, best))
+	return played
+
+
+## Começou a vez de alguém: os bots do outro time podem atrapalhar, no máximo uma carta cada.
+## Devolve [{"player", "id"}], na ordem.
+static func bots_react(state: MatchState, difficulty: int, rng: RandomNumberGenerator) -> Array[Dictionary]:
+	var played: Array[Dictionary] = []
+	if not enabled(state):
+		return played
+	for bot: int in enemies(state, state.turn_index):
+		if not bool(state.players[bot]["is_bot"]) or rng.randf() > [0.3, 0.5, 0.7][clampi(difficulty, 0, 2)]:
+			continue
+		var best: int = -1
+		var enemy: int = -1
+		var best_value: float = 0.0
+		for i: int in hand(state, bot).size():
+			var effect: CardEffect = CardLibrary.get_card(hand(state, bot)[i]).effect
+			if not effect.can_react() or why_not(state, bot, i, state.turn_index) != "":
+				continue
+			var v: float = effect.bot_value(state, bot) * rng.randf_range(0.6, 1.0)
+			if v > best_value:
+				best_value = v
+				best = i
+				enemy = -1 if effect.random_enemy() else state.turn_index
+		if best >= 0:
+			played.append({"player": bot, "id": play(state, bot, best, -1, enemy)})
 	return played

@@ -27,6 +27,9 @@ var modifiers: Array[Dictionary] = []
 var turn_started: bool = false
 ## As bolas estão rolando? Carta jogada agora contra quem tacou vale para a próxima tacada dele.
 var shot_running: bool = false
+## Dois jogadores no mesmo aparelho: só a mão de quem está na vez aparece, então as cartas
+## que atrapalham valem na própria vez, para a próxima tacada do outro.
+var one_screen: bool = false
 var card_rng := RandomNumberGenerator.new()
 
 
@@ -54,6 +57,7 @@ func clone() -> MatchState:
 	s.modifiers = modifiers.duplicate(true)
 	s.turn_started = turn_started
 	s.shot_running = shot_running
+	s.one_screen = one_screen
 	s.card_rng.state = card_rng.state
 	return s
 

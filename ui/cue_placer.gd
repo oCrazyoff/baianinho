@@ -11,6 +11,10 @@ signal confirmed
 var _dragging: bool = false
 var _at: Vector2 = Vector2.ZERO
 var _time: float = 0.0
+var _grab := Vector2.ZERO # de onde a pessoa pegou a bola até o centro dela
+var _target := Vector2.INF # último ponto do arraste, mandado uma vez por quadro
+
+const GRAB_RADIUS: float = 60.0
 
 
 func _init() -> void:
@@ -38,6 +42,7 @@ func open() -> void:
 
 func close() -> void:
 	visible = false
+	_target = Vector2.INF
 	_dragging = false
 
 
@@ -50,6 +55,9 @@ func _process(delta: float) -> void:
 	if not is_visible_in_tree():
 		return
 	_time += delta
+	if _target.is_finite():
+		moved.emit(_target)
+		_target = Vector2.INF
 	queue_redraw()
 	var dir: Vector2 = Input.get_vector("ui_left", "ui_right", "ui_up", "ui_down")
 	if dir != Vector2.ZERO:
@@ -60,10 +68,13 @@ func _gui_input(event: InputEvent) -> void:
 	if event is InputEventMouseButton and (event as InputEventMouseButton).button_index == MOUSE_BUTTON_LEFT:
 		_dragging = event.is_pressed()
 		if _dragging:
-			moved.emit((event as InputEventMouseButton).position)
+			# Pegou perto da bola: ela vem junto, sem pular para o dedo
+			var at: Vector2 = (event as InputEventMouseButton).position
+			_grab = _at - at if at.distance_to(_at) < GRAB_RADIUS else Vector2.ZERO
+			_target = at + _grab
 		accept_event()
 	elif event is InputEventMouseMotion and _dragging:
-		moved.emit((event as InputEventMouseMotion).position)
+		_target = (event as InputEventMouseMotion).position + _grab
 		accept_event()
 
 

@@ -1,6 +1,8 @@
 class_name StealEffect
 extends CardEffect
-## Rouba uma carta da mão de um inimigo.
+## Mostra a mão de um inimigo para quem jogou a carta escolher qual roubar. No 2 contra 2 o
+## inimigo é sorteado entre os que têm carta. A escolha fica em card_slots[...]["stealing"]
+## até CardSystem.steal; bot escolhe na hora.
 
 
 func can_react() -> bool:
@@ -11,15 +13,18 @@ func needs_enemy() -> bool:
 	return true
 
 
-func can_play(state: MatchState, _player: int, victim: int = -1) -> bool:
-	return not CardSystem.hand(state, victim).is_empty()
+func random_enemy() -> bool:
+	return true
+
+
+func can_play(state: MatchState, player: int, victim: int = -1) -> bool:
+	return CardSystem.stealing_from(state, player) < 0 and not CardSystem.hand(state, victim).is_empty()
 
 
 func on_play(state: MatchState, player: int, victim: int = -1) -> void:
-	var theirs: Array[String] = CardSystem.hand(state, victim)
-	var i: int = state.card_rng.randi_range(0, theirs.size() - 1)
-	CardSystem.hand(state, player).append(theirs[i])
-	theirs.remove_at(i)
+	state.card_slots[player]["stealing"] = victim
+	if bool(state.players[player]["is_bot"]):
+		CardSystem.steal(state, player)
 
 
 func bot_value(_state: MatchState, _player: int) -> float:

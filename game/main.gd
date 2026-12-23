@@ -76,6 +76,8 @@ var _pick_enemy: int = -1
 var _placing: bool = false # quem está na vez está colocando a branca (depois de uma falta)
 var _announced_turn: int = -1 # de quem foi a última faixa de "vez de..."
 var _place_dirty: bool = false
+var _place_to := Vector2.INF # para onde a branca desliza, na tela de quem assiste
+var _place_speed: float = 0.0
 var _bot_plan: int = 0 # muda quando o bot precisa repensar a tacada
 
 # Online
@@ -160,6 +162,7 @@ func _ready() -> void:
 	_hud.card_play_requested.connect(_on_card_play)
 	_hud.pocket_picked.connect(_on_pocket_picked)
 	_hud.enemy_picked.connect(_on_enemy_picked)
+	_hud.steal_picker.chosen.connect(_on_steal_chosen)
 	_hud.placer.moved.connect(func(at: Vector2) -> void: _move_cue_ball(_table_point(at)))
 	_hud.placer.nudged.connect(func(by: Vector2) -> void: _move_cue_ball(state.ball(0).pos + by))
 	_hud.placer.confirmed.connect(_finish_placing)
@@ -723,6 +726,7 @@ func _start_match(mode: String, difficulty: int) -> void:
 			]
 			_player_looks = [profile.look(), CharacterPresets.get_look(others[0])]
 	state = MatchState.create(players)
+	state.one_screen = _mode == "local_2p"
 	if profile.cards_on:
 		# Partida rápida: todo mundo joga com uma cópia de cada carta liberada
 		var decks: Array = []
@@ -955,6 +959,7 @@ func _update_tags() -> void:
 ## A sua mão, o que dá para jogar agora e os efeitos ativos.
 func _refresh_hand() -> void:
 	_refresh_side_info()
+	_refresh_steal()
 	var none: Array[String] = []
 	if not CardSystem.enabled(state):
 		_hud.set_effects([])
@@ -990,15 +995,15 @@ func _refresh_cards() -> void:
 	_preview = null # as cartas mudaram: o traçado antigo não vale mais
 
 
-## Jogou uma carta da mão, na sua vez ou para atrapalhar a do inimigo.
+## Jogou uma carta da mão: de ajuda na sua vez, ou para atrapalhar a do inimigo.
 func _on_card_play(index: int, pocket: int = -1, enemy: int = -1) -> void:
-	if phase in [Phase.MENU, Phase.GAME_OVER] or _picking >= 0:
+	if phase in [Phase.MENU, Phase.GAME_OVER] or _is_choosing():
 		return
 	var me: int = _viewer()
 	if CardSystem.why_not(state, me, index, enemy) != "":
 		return
 	var card: CardData = CardLibrary.get_card(CardSystem.hand(state, me)[index])
-	if card.effect.needs_enemy() and enemy < 0 and state.players.size() > 2:
+	if card.effect.needs_enemy() and not card.effect.random_enemy() and enemy < 0 and state.players.size() > 2:
 		_open_enemy_picker(index, card)
 		return
 	enemy = CardSystem.victim(state, me, index, enemy)
@@ -1051,6 +1056,30 @@ func _open_enemy_picker(index: int, card: CardData) -> void:
 	_audio.play("click", 0.6)
 	_aim.enabled = false
 	_hud.open_enemy_picker(card, options)
+
+
+## Mão Leve: enquanto a escolha está aberta, a mão do inimigo aparece por cima da partida.
+func _refresh_steal() -> void:
+	var from: int = CardSystem.stealing_from(state, _viewer())
+	if from < 0 or phase == Phase.GAME_OVER:
+		_hud.steal_picker.close()
+	else:
+		_hud.steal_picker.open(state.players[from]["name"], CardSystem.hand(state, from))
+
+
+func _on_steal_chosen(id: String) -> void:
+	if _mode == "online":
+		_online.send({"type": "steal", "id": id})
+		return
+	if CardSystem.steal(state, _viewer(), id) != "":
+		_audio.play("card", 0.9)
+		_hud.set_message("Você roubou %s!" % CardLibrary.get_card(id).title)
+	_refresh_hand()
+
+
+## A partida espera: você está escolhendo caçapa, inimigo ou carta para roubar.
+func _is_choosing() -> bool:
+	return _picking >= 0 or _hud.steal_picker.visible
 
 
 func _on_enemy_picked(enemy: int) -> void:
@@ -1135,6 +1164,7 @@ func _move_cue_ball(to: Vector2) -> void:
 	var p: Vector2 = SimTable.nearest_place(state.balls, to)
 	if p.is_finite() and state.place_cue(p):
 		_table.sync_balls(state.balls)
+		_hud.placer.set_ball(_camera.unproject_position(TableView.to_world(p)))
 		_place_dirty = true
 
 
@@ -1188,11 +1218,20 @@ func _begin_turn() -> void:
 			state.place_cue(BotPlayer.choose_place(state, int(p["difficulty"]), _rng))
 			state.cue_free = false
 			_table.sync_balls(state.balls)
-	_show_turn(played)
+	_show_turn(played, CardSystem.bots_react(state, _bot_level(), _rng))
 
 
-## Prepara a tela para a vez que está em `state`. `played`: cartas que o bot jogou ao começar.
-func _show_turn(played: Array[String] = []) -> void:
+## Dificuldade dos bots desta partida.
+func _bot_level() -> int:
+	for p: Dictionary in state.players:
+		if bool(p["is_bot"]):
+			return int(p["difficulty"])
+	return 0
+
+
+## Prepara a tela para a vez que está em `state`. `played`: cartas que o bot jogou ao começar;
+## `attacks`: as que os bots do outro time jogaram contra ele, [{"player", "id"}].
+func _show_turn(played: Array[String] = [], attacks: Array = []) -> void:
 	_sway = 0.0
 	# Toda vez começa em primeira pessoa e com o taco deitado
 	_aim_top = false
@@ -1200,12 +1239,17 @@ func _show_turn(played: Array[String] = []) -> void:
 	_table.cue_elevation = 0.0
 	_elev_slider.value = 0.0
 	_placing = state.cue_free
+	_place_to = Vector2.INF
 	_hud.placer.close()
 	_refresh_hud()
 	var new_player: bool = _announce_turn()
 	if not played.is_empty():
 		_audio.play("card", 0.9)
 		_hud.announce_cards("%s usou" % state.current_player()["name"], played)
+	for a: Dictionary in attacks:
+		var ids: Array[String] = [String(a["id"])]
+		_audio.play("card", 0.9)
+		_hud.announce_cards("%s usou em %s" % [state.players[int(a["player"])]["name"], _player_name(state.turn_index)], ids)
 	_hud.set_hand_visible(true)
 	_table.hide_guide()
 	var angle: float = _first_angle()
@@ -1303,11 +1347,11 @@ func _bot_is_on(plan: int) -> bool:
 func _wait_for_reaction(plan: int) -> void:
 	var total: float = REACT_TIME if CardSystem.can_react(state, _viewer()) else 1.2 # dá para ler de quem é a vez
 	var left: float = total
-	while left > 0.0 or _picking >= 0 or (_shooter() != null and _shooter().is_walking()):
+	while left > 0.0 or _is_choosing() or (_shooter() != null and _shooter().is_walking()):
 		await _next_frame()
 		if not _bot_is_on(plan):
 			return
-		if _picking < 0:
+		if not _is_choosing():
 			left -= get_process_delta_time() * (0.35 if _hud.is_hand_busy() else 1.0)
 		if total == REACT_TIME:
 			_hud.set_react(maxf(left, 0.0) / total)
@@ -1325,7 +1369,7 @@ func _run_bot_turn(plan: int) -> void:
 	var to_angle: float = float(shot["angle"])
 	var t: float = 0.0
 	while t < 1.0:
-		if _picking < 0:
+		if not _is_choosing():
 			t += get_process_delta_time() / 0.55
 		var a: float = lerp_angle(from_angle, to_angle, ease(minf(t, 1.0), -2.0))
 		_update_cue(cue_pos, a, 0.0, true, false)
@@ -1333,8 +1377,8 @@ func _run_bot_turn(plan: int) -> void:
 		if not _bot_is_on(plan):
 			return
 	t = 0.0
-	while t < 1.0 or _picking >= 0:
-		if _picking < 0:
+	while t < 1.0 or _is_choosing():
+		if not _is_choosing():
 			t += get_process_delta_time() / 0.5
 		var pw: float = float(shot["power"]) * ease(minf(t, 1.0), 0.6)
 		_update_cue(cue_pos, to_angle, pw, true, false)
@@ -1554,7 +1598,7 @@ func _finish_shot() -> void:
 	var reacted: bool = _show_result(shooter, shooter_side, result)
 	if result["game_over"]:
 		return
-	if not reacted and _picking < 0:
+	if not reacted and not _is_choosing():
 		_begin_turn()
 		return
 	_refresh_hand()
@@ -1562,7 +1606,7 @@ func _finish_shot() -> void:
 	phase = Phase.REACTING
 	if reacted:
 		await get_tree().create_timer(1.1, false).timeout
-	while _picking >= 0 and phase == Phase.REACTING:
+	while _is_choosing() and phase == Phase.REACTING:
 		await _next_frame()
 	if phase == Phase.REACTING:
 		_begin_turn()
@@ -1826,6 +1870,7 @@ func _update_online(delta: float) -> void:
 	_table_wait = _table_wait + minf(delta, 0.25) if phase == Phase.REACTING and _inbox.is_empty() else 0.0
 	_hud.sync_overlay.set_text(_sync_text())
 	if phase == Phase.BOT_THINKING:
+		_glide_cue_ball(delta)
 		_follow_remote_aim(delta)
 	if _shot_wait >= 0.0:
 		_shot_wait += delta
@@ -1909,7 +1954,7 @@ func _apply_turn(d: Dictionary) -> void:
 	_aim_sent = {}
 	NetProtocol.apply_state(state, d["state"])
 	_table.sync_balls(state.balls)
-	_show_turn(NetProtocol.strings(d["played"]))
+	_show_turn(NetProtocol.strings(d["played"]), NetProtocol.list(d, "attacks"))
 
 
 ## Outra pessoa (ou um bot) vai tacar: o personagem vai até a bola e segue a mira dela.
@@ -1929,14 +1974,29 @@ func _apply_place(d: Dictionary) -> void:
 		_placing = true # voltou para mudar de lugar
 		_update_cue(Vector2.ZERO, 0.0, 0.0, false)
 		_refresh_hud()
-	_put_cue_ball(d)
+	var p: Vector2 = NetProtocol.read_cue(d)
+	if p.is_finite():
+		_place_to = p
+		_place_speed = maxf(state.ball(0).pos.distance_to(p) / (AIM_SEND_EVERY * 1.15), 0.05)
 
 
 func _put_cue_ball(d: Dictionary) -> void:
 	var p: Vector2 = NetProtocol.read_cue(d)
+	_place_to = Vector2.INF
 	if p.is_finite():
 		state.ball(0).pos = p
 		_table.sync_balls(state.balls)
+
+
+## Quem assiste recebe o lugar da branca poucas vezes por segundo: ela desliza de um ao outro.
+func _glide_cue_ball(delta: float) -> void:
+	if not _place_to.is_finite():
+		return
+	var b: SimBall = state.ball(0)
+	b.pos = b.pos.move_toward(_place_to, _place_speed * delta)
+	_table.sync_balls(state.balls)
+	if b.pos == _place_to:
+		_place_to = Vector2.INF
 
 
 ## Chegou a mira ou a tacada: a branca já está no lugar.
@@ -1944,6 +2004,10 @@ func _end_placing(angle: float) -> void:
 	if not _placing:
 		return
 	_placing = false
+	if _place_to.is_finite():
+		state.ball(0).pos = _place_to
+		_place_to = Vector2.INF
+		_table.sync_balls(state.balls)
 	_hud.placer.close()
 	_refresh_hud()
 	_aim.angle = angle

@@ -38,7 +38,7 @@ var _refreshing: bool = false # ficou parado e está pedindo a partida de novo
 var _seen_at: float = 0.0 # hora do último quadro
 var _calm_until: float = 0.0 # montar a mesa pode travar uns segundos: não conta
 var _host_quiet: float = 0.0 # há quanto tempo quem manda não diz nada
-var _beat: float = 0.0
+var _unheard: Dictionary = {} # em quem criou: assento -> há quanto tempo não recebe nada
 
 
 func _ready() -> void:
@@ -98,10 +98,13 @@ func _process(delta: float) -> void:
 	if server == null:
 		_host_quiet += delta
 	elif server.in_match():
-		_beat += delta
-		if _beat > BEAT_EVERY and server.humans() > 1:
-			_beat = 0.0
-			_client.send({"type": "beat"})
+		# Conta por pessoa: falar com uma não é falar com todas (quem mira não recebe a própria mira)
+		for seat: int in server.seats:
+			if seat == 1:
+				continue
+			_unheard[seat] = float(_unheard.get(seat, 0.0)) + delta
+			if _unheard[seat] > BEAT_EVERY:
+				_deliver(seat, {"type": "beat"})
 
 
 ## Na Web, a aba escondida para de andar. Com a sala aberta isso travaria os outros.
@@ -159,6 +162,7 @@ func _clear() -> void:
 	_refreshing = false
 	_host_quiet = 0.0
 	_loopback.clear()
+	_unheard.clear()
 	_keep_awake(false)
 
 
@@ -191,7 +195,7 @@ func _deliver(seat: int, data: Dictionary) -> void:
 	if seat == 1:
 		_loopback.append(NetProtocol.decode(NetProtocol.encode(data)))
 	else:
-		_beat = 0.0
+		_unheard[seat] = 0.0
 		_client.send(data, seat)
 
 
@@ -233,6 +237,7 @@ func _on_message(from: int, data: Dictionary) -> void:
 		server.handle(from, data)
 		return
 	_host_quiet = 0.0
+	_host_away = false # se chegou mensagem dele, ele está aí
 	if NetProtocol.text(data, "type") in ["start", "room"]:
 		_refreshing = false
 		_calm_until = Time.get_unix_time_from_system() + 6.0

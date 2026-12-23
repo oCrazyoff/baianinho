@@ -20,7 +20,7 @@ func can_play(_state: MatchState, _player: int, _victim: int = -1) -> bool:
 	return true
 
 
-## Dá para jogar fora da sua vez? As que atrapalham o inimigo, sim.
+## É jogada na vez do inimigo, e não na sua? As que atrapalham, sim.
 func can_react() -> bool:
 	return target == Target.ENEMY
 
@@ -28,6 +28,11 @@ func can_react() -> bool:
 ## Cai em um inimigo só? No 2 contra 2, quem joga escolhe em qual.
 func needs_enemy() -> bool:
 	return target == Target.ENEMY
+
+
+## O inimigo é sorteado, em vez de escolhido por quem joga?
+func random_enemy() -> bool:
+	return false
 
 
 ## Quem joga precisa escolher uma caçapa?

@@ -117,12 +117,30 @@ static func nearest_place(balls: Array[SimBall], p: Vector2) -> Vector2:
 	p = p.clamp(-edge, edge)
 	if can_place(balls, p):
 		return p
+	# Empurra para a borda do que está no caminho: arrastando, a branca contorna sem dar pulos
+	var q0: Vector2 = p
+	for i: int in 6:
+		for b: SimBall in balls:
+			if b.id != 0 and not b.pocketed:
+				q0 = _push_out(q0, b.pos, C.BALL_RADIUS * 2.02 + 0.0004)
+		for k: int in _pockets.size():
+			q0 = _push_out(q0, _pockets[k], pocket_capture(k) * 1.6 + 0.0054)
+		q0 = q0.clamp(-edge, edge)
+		if can_place(balls, q0):
+			return q0
 	for ring: int in range(1, 25):
 		for k: int in 24:
 			var q: Vector2 = (p + Vector2.from_angle(TAU * k / 24.0) * ring * 0.006).clamp(-edge, edge)
 			if can_place(balls, q):
 				return q
 	return Vector2.INF
+
+
+static func _push_out(p: Vector2, center: Vector2, radius: float) -> Vector2:
+	var d: Vector2 = p - center
+	if d.length() >= radius:
+		return p
+	return center + (d.normalized() if d.length() > 0.00001 else Vector2.LEFT) * radius
 
 
 ## Encontra um lugar livre perto de `spot` (para recolocar a branca ou a 8).

@@ -70,6 +70,25 @@ static func room() -> String:
 
 
 ## O que chega pela rede dá a mesma física, bola por bola.
+## Uma pessoa mira por um minuto: ela não recebe a própria mira, mas precisa saber que o dono
+## está lá (sem isso aparecia "Esperando quem criou a sala voltar...").
+static func host_beat() -> String:
+	var session := OnlineSession.new()
+	session.server = MatchServer.new(func(_seat: int, _m: Dictionary) -> void: pass, 5)
+	for seat: int in [1, 2, 3]:
+		session.server.handle(seat, {"type": "hello", "v": NetProtocol.VERSION, "name": "Ana", "level": 1, "character": seat})
+	session.server.start()
+	session.set("_entered", true)
+	var worst: float = 0.0
+	for i: int in 60 * 10:
+		if i % 3 == 0:
+			session.call("_deliver", 3, {"type": "aim"})
+		session.call("_process", 0.1)
+		worst = maxf(worst, float((session.get("_unheard") as Dictionary).get(2, INF)))
+	session.free()
+	return "" if worst < OnlineSession.HOST_SILENCE * 0.5 else "ficou %.1f s sem ouvir o dono" % worst
+
+
 static func same_physics() -> String:
 	var t := Table.new(2)
 	t.server.start()
@@ -170,6 +189,7 @@ static func choose_enemy() -> String:
 	var t := Table.new(4)
 	t.server.start()
 	var s: MatchState = t.server.state
+	s.turn_index = 1 # estas cartas só valem na vez de um inimigo
 	for enemy: int in [3, 1]:
 		s.card_slots[0]["hand"] = ["one_eye"] as Array[String]
 		s.card_slots[0]["chalk"] = 5
@@ -181,11 +201,57 @@ static func choose_enemy() -> String:
 			return "a carta não caiu no jogador %d" % enemy
 		if enemy == 3 and CardSystem.aim_flags(s, 1).has("one_eye"):
 			return "a carta caiu nos dois"
+	return ""
+
+
+## Mão Leve: sorteia um inimigo com carta, mostra a mão só para quem jogou, e ele escolhe.
+static func steal_choice() -> String:
+	var t := Table.new(4)
+	t.server.start()
+	var s: MatchState = t.server.state
+	s.turn_index = 1
+	var victims: Array[int] = []
+	for i: int in 12:
+		s.card_slots[0]["hand"] = ["light_fingers"] as Array[String]
+		s.card_slots[0]["chalk"] = 5
+		s.card_slots[1]["hand"] = [] as Array[String]
+		if i >= 4:
+			s.card_slots[1]["hand"] = ["ice_table"] as Array[String]
+		s.card_slots[3]["hand"] = ["one_eye", "long_aim"] as Array[String]
+		t.say(1, {"type": "play_card", "index": 0, "id": "light_fingers", "pocket": -1, "enemy": 1})
+		var from: int = CardSystem.stealing_from(s, 0)
+		if from < 0 or (i < 4 and from != 3):
+			return "sorteou errado: %d" % from
+		if not from in victims:
+			victims.append(from)
+		var mine := MatchState.new()
+		NetProtocol.apply_state(mine, t.last(1, "card")["state"])
+		if CardSystem.stealing_from(mine, 0) != from or CardSystem.hand(mine, from) != CardSystem.hand(s, from):
+			return "quem jogou não viu a mão do inimigo"
+		if "one_eye" in CardSystem.hand(mine, 4 - from) or "ice_table" in CardSystem.hand(mine, 4 - from):
+			return "viu a mão do outro inimigo também"
+		NetProtocol.apply_state(mine, t.last(3, "card")["state"])
+		if CardSystem.stealing_from(mine, 2) >= 0 or CardSystem.hand(mine, from)[0] != "":
+			return "o parceiro viu a mão do inimigo"
+		var want: String = CardSystem.hand(s, from)[-1]
+		t.say(1, {"type": "steal", "id": "double_shot"})
+		t.say(1, {"type": "steal", "id": want})
+		if CardSystem.hand(s, 0) != ([want] as Array[String]) or want in CardSystem.hand(s, from):
+			return "não roubou a escolhida"
+	if victims.size() < 2:
+		return "nunca sorteou um dos inimigos"
+	# Ninguém com carta: não dá para usar. Demorou para escolher: leva uma qualquer
 	s.card_slots[0]["hand"] = ["light_fingers"] as Array[String]
 	s.card_slots[0]["chalk"] = 5
-	var before: int = CardSystem.hand(s, 3).size()
-	t.say(1, {"type": "play_card", "index": 0, "id": "light_fingers", "pocket": -1, "enemy": 3})
-	return "" if CardSystem.hand(s, 3).size() == before - 1 else "não roubou do inimigo escolhido"
+	s.card_slots[1]["hand"] = [] as Array[String]
+	s.card_slots[3]["hand"] = [] as Array[String]
+	if CardSystem.why_not(s, 0, 0) == "":
+		return "deixou usar sem carta para roubar"
+	s.card_slots[3]["hand"] = ["one_eye"] as Array[String]
+	t.say(1, {"type": "play_card", "index": 0, "id": "light_fingers"})
+	for i: int in int((MatchServer.STEAL_TIME + 1.0) * C.TICK_HZ):
+		t.server.tick()
+	return "" if CardSystem.hand(s, 0) == (["one_eye"] as Array[String]) else "não escolheu sozinho"
 
 
 ## Trocar o nome e o personagem dentro da sala.

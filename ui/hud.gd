@@ -70,7 +70,7 @@ var _groups_label: Label
 var _message_box: PanelContainer
 var _turn_banner: TurnBanner
 var sync_overlay: SyncOverlay
-var _cards_waiting: Array = [] # anúncio de cartas que espera a faixa da vez sair: [título, ids]
+var _cards_waiting: Array = [] # anúncios de cartas que esperam a faixa ou o anterior sair: [[título, ids]]
 var _message_label: Label
 var _message_tween: Tween
 var _help_box: PanelContainer
@@ -79,6 +79,7 @@ var _help_text: String = ""
 var _help_tween: Tween
 var _picker: PocketPicker
 var _enemy_picker: EnemyPicker
+var steal_picker: StealPicker
 ## Colocar a branca depois da falta.
 var placer: CuePlacer
 var _power_bar: PowerBar
@@ -137,6 +138,9 @@ func _ready() -> void:
 	_enemy_picker.chosen.connect(func(i: int) -> void: enemy_picked.emit(i))
 	_enemy_picker.cancelled.connect(func() -> void: enemy_picked.emit(-1))
 	_root.add_child(_enemy_picker)
+	steal_picker = StealPicker.new()
+	steal_picker.process_mode = Node.PROCESS_MODE_PAUSABLE
+	_root.add_child(steal_picker)
 	_modes = _build_modes()
 	_root.add_child(_modes)
 	_room = _build_room()
@@ -934,6 +938,7 @@ func _build_game() -> Control:
 	root.add_child(_hand)
 	_turn_banner = TurnBanner.new()
 	_turn_banner.finished.connect(_show_waiting_cards)
+	_hand.announced.connect(_show_waiting_cards)
 	root.add_child(_turn_banner)
 	sync_overlay = SyncOverlay.new()
 	sync_overlay.leave_requested.connect(func() -> void: menu_requested.emit())
@@ -1157,6 +1162,7 @@ func _build_game_over() -> Control:
 func show_menu() -> void:
 	_picker.close()
 	_enemy_picker.close()
+	steal_picker.close()
 	placer.close()
 	set_paused(false)
 	_room.visible = false
@@ -1177,6 +1183,7 @@ func show_game() -> void:
 	online_screen.close()
 	_picker.close()
 	_enemy_picker.close()
+	steal_picker.close()
 	placer.close()
 	set_paused(false)
 	_room.visible = false
@@ -1282,8 +1289,7 @@ func show_turn_banner(title: String, note: String, side: int, mine: bool) -> voi
 
 func _show_waiting_cards() -> void:
 	if not _cards_waiting.is_empty():
-		var next: Array = _cards_waiting
-		_cards_waiting = []
+		var next: Array = _cards_waiting.pop_front()
 		_hand.announce(next[0], next[1])
 
 
@@ -1358,6 +1364,7 @@ func set_spin_visible(v: bool, reset: bool = false) -> void:
 func show_run(run: RunState, summary: String = "") -> void:
 	_picker.close()
 	_enemy_picker.close()
+	steal_picker.close()
 	placer.close()
 	set_paused(false)
 	_room.visible = false
@@ -1390,8 +1397,8 @@ func set_effects(list: Array[Dictionary]) -> void:
 
 
 func announce_cards(headline: String, ids: Array[String]) -> void:
-	if _turn_banner.visible and not ids.is_empty():
-		_cards_waiting = [headline, ids]
+	if (_turn_banner.visible or _hand.is_announcing()) and not ids.is_empty():
+		_cards_waiting.append([headline, ids])
 		return
 	_hand.announce(headline, ids)
 

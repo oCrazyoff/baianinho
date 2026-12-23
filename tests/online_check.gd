@@ -2,7 +2,7 @@ extends SceneTree
 ## Ferramenta de desenvolvimento: joga online de verdade, com um ou mais jogos abertos
 ## conversando pelo servidor de salas (`npx wrangler dev --port 8799` em server/relay).
 ##   Godot --path . --script res://tests/online_check.gd -- --server=ws://127.0.0.1:8799 --role=host --people=2 --file=C:/x/sala.txt
-##   (os outros com --role=guest). Opções: --shots=6, --cards, --name=, --customize, --hold=5, --foul, --drop (cai e volta), --freeze=6 (trava uns segundos na vez do outro, como um celular guardado), --limit (servidor no limite do dia)
+##   (os outros com --role=guest). Opções: --shots=6, --cards, --name=, --customize, --hold=5, --foul, --drop (cai e volta), --steal (todos com a Mão Leve), --slow=16 (mira por muito tempo), --freeze=6 (trava uns segundos na vez do outro, como um celular guardado), --limit (servidor no limite do dia)
 ## Quem é host grava o código em --file. Cada jogo taca com um bot pela tela de verdade
 ## e imprime a mesa depois de cada resultado, para comparar os dois lados. No fim diz quantas
 ## tacadas a tela mostrou rolando: tem de ser igual ao número de resultados.
@@ -15,6 +15,9 @@ var _seen: int = 0 # resultados que chegaram depois de a tela mostrar as bolas r
 var _rolled: int = 0 # quadros com bola rolando desde o último resultado
 var _last_shot: int = -1
 var _notice: String = ""
+var _glide_from := Vector2.INF
+var _glide_steps: int = 0
+var _glide_worst: float = 0.0
 
 
 func _initialize() -> void:
@@ -30,6 +33,15 @@ func _watch() -> void:
 		return
 	if int(_main.get("phase")) == 4:
 		_rolled += 1
+	if _main.get("_placing") and int(_main.get("phase")) == 2:
+		var at: Vector2 = (_main.get("state") as MatchState).ball(0).pos
+		if _glide_from.is_finite() and at != _glide_from:
+			_glide_steps += 1
+			_glide_worst = maxf(_glide_worst, at.distance_to(_glide_from))
+		_glide_from = at
+	elif _glide_from.is_finite():
+		_glide_from = Vector2.INF
+		print("BRANCA ASSISTIDA: %d quadros andando, maior passo %.1f mm" % [_glide_steps, _glide_worst * 1000.0])
 	var overlay: SyncOverlay = (_main.get("_hud") as Hud).sync_overlay
 	if overlay.visible and (overlay.get("_label") as Label).text != _notice:
 		_notice = (overlay.get("_label") as Label).text
@@ -120,6 +132,11 @@ func _go() -> void:
 			await _save("room2")
 		print("ROOM")
 		hud.online_screen.start_requested.emit()
+		if _args.has("steal"):
+			for slot: Dictionary in online.server.state.card_slots:
+				slot["hand"][0] = "light_fingers"
+				slot["chalk"] = 5
+			online.server.sync_all()
 	else:
 		while not FileAccess.file_exists(_args["file"]):
 			await _wait(0.2)
@@ -151,6 +168,12 @@ func _play(online: OnlineSession, shots: int) -> void:
 			await _wait(1.0)
 			await _save("%swatch%d" % [_args.get("name", ""), n])
 			n += 1
+		var picker: StealPicker = (_main.get("_hud") as Hud).steal_picker
+		if picker.visible and not picker.get("_sent"):
+			await _wait(0.8)
+			await _save("%ssteal" % _args.get("name", ""))
+			print("ROUBEI de ", picker.get("_ids"))
+			picker.call("_choose", (picker.get("_ids") as Array)[-1])
 		if _args.has("cards") and phase in [1, 2, 4, 5]:
 			for i: int in CardSystem.hand(state, _main.get("_me")).size():
 				if CardSystem.why_not(state, _main.get("_me"), i) == "":
@@ -186,12 +209,17 @@ func _play(online: OnlineSession, shots: int) -> void:
 			continue
 		if _main.get("_placing"): # falta do outro lado: arrasta a branca e confirma
 			for step: int in 12:
-				_main.call("_move_cue_ball", state.ball(0).pos.lerp(BotPlayer.choose_place(state, 2, rng), 0.3))
+				_main.call("_move_cue_ball", Vector2(-0.8 + step * 0.05, 0.3 - step * 0.04))
 				await _wait(0.08)
 			await _save("%splace%d" % [_args.get("name", ""), n])
 			print("BRANCA ", state.ball(0).pos)
 			_main.call("_finish_placing")
 			await _wait(1.6)
+		var slow: float = float(_args.get("slow", "0")) # demora mirando: ninguém pode achar que caiu
+		while slow > 0.0 and int(_main.get("phase")) == 1:
+			(_main.get("_aim") as AimController).call("_set_angle", slow)
+			await _wait(0.3)
+			slow -= 0.3
 		var s: Dictionary = BotPlayer.choose_shot(state.clone(), 2, rng)
 		if _args.has("foul") and not fouled: # primeira tacada fraca, sem acertar nada
 			fouled = true

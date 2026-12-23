@@ -21,6 +21,7 @@ func _initialize() -> void:
 	_run("saída não deixa bola sobreposta", _test_break_no_overlap)
 	_run("branca encaçapada é falta e volta pra mesa", _test_scratch_foul)
 	_run("falta dá a branca na mão, sempre em lugar válido", _test_cue_in_hand)
+	_run("arrastar a branca por cima das bolas contorna sem pulos", _test_place_slides)
 	_run("primeira bola encaçapada define o grupo", _test_group_assignment)
 	_run("8 antes da hora perde", _test_early_eight_loses)
 	_run("bot difícil encaçapa tacada simples", _test_bot_easy_shot)
@@ -53,10 +54,12 @@ func _initialize() -> void:
 	_run("jornada: loja e derrota", _test_run_loss_and_shop)
 	_run("bots jogam a jornada toda com cartas", _test_card_bot_matches)
 	_run("online: sala, lugares e versão", NetTests.room)
+	_run("online: o dono dá sinal de vida para cada um", NetTests.host_beat)
 	_run("online: a física sai igual nos dois lados", NetTests.same_physics)
 	_run("online: quem volta no meio da tacada vê a jogada inteira", NetTests.return_mid_shot)
 	_run("online: a mão do outro fica escondida", NetTests.hidden_cards)
 	_run("online: mensagens erradas não valem", NetTests.bad_messages)
+	_run("online: Mão Leve mostra a mão e deixa escolher", NetTests.steal_choice)
 	_run("online: cartas contra o inimigo", NetTests.cards_online)
 	_run("online: partidas inteiras e revanche", NetTests.full_matches)
 	_run("online: quedas e desistências", NetTests.disconnects)
@@ -110,6 +113,22 @@ func _test_unlocks() -> String:
 	var locked: bool = not p.has_map("future") and CardLibrary.unlocked_ids(1).size() < CardLibrary.all_ids().size()
 	Unlocks.all_open = true
 	return "" if locked else "a trava da 1.0 deixou de funcionar"
+
+
+func _test_place_slides() -> String:
+	var s := MatchState.create(_two_players())
+	for id: int in range(2, 16):
+		s.ball(id).pocketed = true
+	var at: Vector2 = s.ball(1).pos
+	var last := Vector2.INF
+	for i: int in 201: # passa 1 cm ao lado do centro da bola, 1 mm por vez
+		var p: Vector2 = SimTable.nearest_place(s.balls, at + Vector2(-0.1 + i * 0.001, 0.01))
+		if not SimTable.can_place(s.balls, p):
+			return "lugar ocupado"
+		if last.is_finite() and last.distance_to(p) > 0.008:
+			return "pulou %.1f mm" % (last.distance_to(p) * 1000.0)
+		last = p
+	return ""
 
 
 func _test_cue_in_hand() -> String:
@@ -454,6 +473,9 @@ func _test_card_rules() -> String:
 		return "jogou carta fora da vez"
 	s.card_slots[0]["chalk"] = 1
 	if CardSystem.play(s, 0, 0) != "":
+		return "usou carta de atrapalhar na própria vez"
+	s.turn_index = 1
+	if CardSystem.play(s, 0, 0) != "":
 		return "jogou sem giz"
 	s.card_slots[0]["chalk"] = 3
 	if CardSystem.play(s, 0, 0) != "one_eye" or CardSystem.chalk(s, 0) != 1:
@@ -461,6 +483,7 @@ func _test_card_rules() -> String:
 	if CardSystem.aim_flags(s, 0).has("one_eye") or not CardSystem.aim_flags(s, 1).has("one_eye"):
 		return "o olho fechado tinha que ser só do inimigo"
 	# Minha tacada não gasta o efeito do inimigo; a dele gasta
+	s.turn_index = 0
 	Rules.resolve_shot(s, [{"type": "collision", "a": 0, "b": 1}])
 	if not CardSystem.aim_flags(s, 1).has("one_eye"):
 		return "efeito sumiu antes da vez do inimigo"
@@ -505,9 +528,11 @@ func _test_card_react() -> String:
 func _test_card_pocket_choice() -> String:
 	for pocket: int in SimTable.pockets().size():
 		var s := _card_match(["blocked_pocket"])
+		s.turn_index = 1
 		if CardSystem.play(s, 0, 0, 6) != "" or CardSystem.hand(s, 0).size() != 1:
 			return "aceitou uma caçapa que não existe"
 		CardSystem.play(s, 0, 0, pocket)
+		s.turn_index = 0
 		if not CardSystem.shot_params(s).blocked_pockets.is_empty():
 			return "fechou a caçapa para quem jogou a carta"
 		Rules.resolve_shot(s, [{"type": "collision", "a": 0, "b": 1}])
@@ -527,6 +552,7 @@ func _test_card_guide() -> String:
 
 func _test_card_inverted() -> String:
 	var s := _card_match(["inverted_cue"])
+	s.one_screen = true # lado a lado: vale na própria vez, para a próxima do outro
 	CardSystem.play(s, 0, 0)
 	if CardSystem.resolve_intent(s, 0.0, 0.2, Vector2.ZERO)["power"] != 0.2:
 		return "mexeu na minha tacada"
@@ -602,7 +628,15 @@ func _test_card_results() -> String:
 func _test_card_draws() -> String:
 	var s := _card_match(["light_fingers", "card_up_sleeve"])
 	var theirs: int = CardSystem.hand(s, 1).size()
+	s.turn_index = 1
 	CardSystem.play(s, 0, 0)
+	if CardSystem.stealing_from(s, 0) != 1 or CardSystem.hand(s, 1).size() != theirs:
+		return "roubou sem deixar escolher"
+	if CardSystem.steal(s, 0, "ice_table") != "" or CardSystem.stealing_from(s, 0) != 1:
+		return "roubou uma carta que o inimigo não tem"
+	if CardSystem.steal(s, 0, "long_aim") != "long_aim" or CardSystem.stealing_from(s, 0) != -1:
+		return "não roubou a escolhida"
+	s.turn_index = 0
 	if CardSystem.hand(s, 1).size() != theirs - 1 or CardSystem.hand(s, 0).size() != 2:
 		return "não roubou"
 	CardSystem.play(s, 0, 0)
@@ -687,6 +721,7 @@ func _test_card_bot_matches() -> String:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 21
 	var played_ids: Dictionary = {}
+	var attacks: int = 0
 	var start: int = Time.get_ticks_msec()
 	for o: Dictionary in Opponents.ALL:
 		var r := RunState.create(1, 7)
@@ -694,6 +729,8 @@ func _test_card_bot_matches() -> String:
 		r.deck = CardLibrary.all_ids()
 		r.current_opponent = o["id"]
 		var players := _two_players()
+		for p: Dictionary in players:
+			p["is_bot"] = true
 		var s := MatchState.create(players, r.balls_per_group())
 		r.setup_match(s, 9)
 		var shots: int = 0
@@ -702,6 +739,11 @@ func _test_card_bot_matches() -> String:
 			CardSystem.begin_turn(s)
 			for id: String in CardSystem.bot_play(s, 2, rng):
 				played_ids[id] = true
+			for a: Dictionary in CardSystem.bots_react(s, 2, rng):
+				if a["id"] == "" or int(a["player"]) == s.turn_index:
+					return "bot atrapalhou errado: %s" % a
+				played_ids[a["id"]] = true
+				attacks += 1
 			var c := BotPlayer.choose_shot(s.clone(), 1, rng)
 			var shot := CardSystem.resolve_intent(s, c["angle"], c["power"], Vector2.ZERO)
 			PhysicsStep.strike(s.balls, shot["angle"], shot["power"], shot["spin"])
@@ -712,7 +754,7 @@ func _test_card_bot_matches() -> String:
 			Rules.resolve_shot(s, events)
 		if not s.is_over():
 			return "partida contra %s não terminou" % o["name"]
-	print("  %d partidas com cartas em %d ms, %d cartas diferentes usadas" % [Opponents.ALL.size(), Time.get_ticks_msec() - start, played_ids.size()])
+	print("  %d partidas com cartas em %d ms, %d cartas diferentes usadas, %d para atrapalhar" % [Opponents.ALL.size(), Time.get_ticks_msec() - start, played_ids.size(), attacks])
 	if played_ids.size() < CardLibrary.all_ids().size() - 2:
 		return "bots só usaram %s" % [played_ids.keys()]
 	return ""

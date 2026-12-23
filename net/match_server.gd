@@ -18,6 +18,7 @@ const OFFLINE_LIMIT: float = 85.0 # no 1v1, sumir por tanto tempo é desistir
 const BOT_WALK: float = 2.0 # para o personagem chegar até a bola na tela
 const BOT_REACT: float = 2.8 # a mais, se alguém tiver carta contra o bot
 const BOT_PULL: float = 0.7
+const STEAL_TIME: float = 15.0 # para escolher a carta da Mão Leve; depois disso o jogo sorteia
 const SETTLE: float = 0.35 # a tela dos outros está um tiquinho atrás
 const RESULT_PAUSE: float = 1.3
 const RESULT_PAUSE_LONG: float = 2.2
@@ -42,6 +43,7 @@ var _ticks: int = 0
 var _replay: Dictionary = {} # posição na mesa -> estado de antes da tacada que está rolando
 var _shot_message: Dictionary = {}
 var _still: float = 0.0
+var _stealing: Dictionary = {} # posição na mesa -> há quanto tempo escolhe o que roubar
 var _bot_shot: Dictionary = {}
 var _bot_pulled: bool = false
 var _votes: Array[int] = []
@@ -159,13 +161,9 @@ func start() -> bool:
 	state.turn_index = _games % slots.size() # na revanche a saída é do outro lado
 	_games += 1
 	if cards_on:
-		# Todos com o mesmo baralho: o de quem tem o maior nível na mesa
-		var level: int = 1
-		for s: Dictionary in seats.values():
-			level = maxi(level, int(s["level"]))
 		var decks: Array = []
 		for i: int in players.size():
-			decks.append(CardLibrary.unlocked_ids(level))
+			decks.append(CardLibrary.all_ids()) # entre amigos nada fica bloqueado
 		CardSystem.setup(state, decks, [], int(_rng.randi()))
 	for seat: int in seats:
 		_send_start(seat)
@@ -278,6 +276,9 @@ func handle(seat: int, d: Dictionary) -> void:
 				_sync(seat) # a tela dele estava atrasada
 		"play_card":
 			_play_card(me, d)
+		"steal":
+			if NetProtocol.text(d, "id") != "":
+				_steal(me, NetProtocol.text(d, "id"))
 		"rematch":
 			_vote(seat)
 
@@ -355,6 +356,8 @@ func _play_card(me: int, d: Dictionary) -> void:
 	if enemy >= 0 and not enemy in CardSystem.enemies(state, me):
 		_send_cards(me)
 		return
+	if CardLibrary.get_card(hand[index]).effect.random_enemy():
+		enemy = -1 # quem sorteia é o servidor
 	enemy = CardSystem.victim(state, me, index, enemy)
 	var target: int = CardSystem.target_player(state, me, CardLibrary.get_card(hand[index]), enemy)
 	var id: String = CardSystem.play(state, me, index, NetProtocol.integer(d, "pocket", -1), enemy)
@@ -397,6 +400,8 @@ func tick(dt: float = C.TICK_DT) -> void:
 	_time += dt
 	if _check_away(dt):
 		return
+	if _check_steals(dt) and step == Step.BOT:
+		_time -= dt # o bot espera
 	match step:
 		Step.HUMAN:
 			var s: Dictionary = seats[slots[state.turn_index]]
@@ -435,6 +440,35 @@ func _check_away(dt: float) -> bool:
 	return false
 
 
+## Quem demora para escolher a carta roubada leva uma qualquer. true = alguém ainda escolhe.
+func _check_steals(dt: float) -> bool:
+	var waiting: bool = false
+	for i: int in slots.size():
+		if CardSystem.stealing_from(state, i) < 0:
+			_stealing.erase(i)
+			continue
+		_stealing[i] = float(_stealing.get(i, 0.0)) + dt
+		if _stealing[i] > STEAL_TIME or _is_away(i):
+			_steal(i, "")
+		else:
+			waiting = true
+	return waiting
+
+
+func _steal(me: int, id: String) -> void:
+	if me < 0 or not in_match() or step == Step.OVER:
+		return
+	var from: int = CardSystem.stealing_from(state, me)
+	if from < 0:
+		return
+	var got: String = CardSystem.steal(state, me, id)
+	for i: int in slots.size():
+		if slots[i] > 0:
+			_send_cards(i)
+	if got != "" and slots[from] > 0:
+		out.call(slots[from], {"type": "note", "text": "%s roubou sua carta %s" % [state.players[me]["name"], CardLibrary.get_card(got).title]})
+
+
 func _is_away(player: int) -> bool:
 	return slots[player] == 0 or not bool(seats[slots[player]]["online"])
 
@@ -452,14 +486,15 @@ func _begin_turn() -> void:
 	step = Step.BOT if bot else Step.HUMAN
 	_time = 0.0
 	_warned = false
+	var attacks: Array[Dictionary] = CardSystem.bots_react(state, difficulty, _rng)
 	for seat: int in seats:
-		_send_turn(seat, played)
+		_send_turn(seat, played, attacks)
 	if bot:
 		_start_bot(true)
 
 
-func _send_turn(seat: int, played: Array[String]) -> void:
-	out.call(seat, {"type": "turn", "played": played, "state": NetProtocol.pack_state(state, slots.find(seat))})
+func _send_turn(seat: int, played: Array[String], attacks: Array[Dictionary] = []) -> void:
+	out.call(seat, {"type": "turn", "played": played, "attacks": attacks, "state": NetProtocol.pack_state(state, slots.find(seat))})
 
 
 ## Um bot vai tacar (o da vaga ou no lugar de quem caiu ou demorou).

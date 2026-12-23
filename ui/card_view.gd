@@ -67,9 +67,9 @@ static func two_lines(title: String) -> String:
 
 
 static func type_color(c: CardData) -> Color:
+	if c.is_attack():
+		return ATTACK
 	match c.effect.target:
-		CardEffect.Target.ENEMY:
-			return ATTACK
 		CardEffect.Target.EVERYONE:
 			return TABLE
 	return HELP

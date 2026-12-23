@@ -123,6 +123,10 @@ func _go() -> void:
 			await process_frame
 		if _args.has("normal"): # modo Normal, sem cartas
 			online.server.set_options(online.server.map, false, 1)
+		if _args.has("cup"): # --cup=4 ou 8: torneio inteiro (--balls=3)
+			hud.online_screen.size_requested.emit(int(_args["cup"]), true)
+		if _args.has("balls"):
+			online.server.set_options(online.server.map, online.server.cards_on, 1, int(_args["balls"]))
 		if _args.has("size"):
 			online.server.set_size(int(_args["size"]))
 		await _wait(0.8)
@@ -157,10 +161,15 @@ func _go() -> void:
 				slot["chalk"] = 5
 			online.server.sync_all()
 	else:
+		if _args.has("cup"):
+			_room_shot()
 		while not FileAccess.file_exists(_args["file"]):
 			await _wait(0.2)
 		await _wait(0.3)
 		hud.online_screen.join_requested.emit(FileAccess.get_file_as_string(_args["file"]))
+	if _args.has("cup"):
+		await _play_cup(online)
+		return
 	while _main.get("_mode") != "online":
 		await process_frame
 	await _play(online, int(_args.get("shots", "6")))
@@ -170,6 +179,80 @@ func _go() -> void:
 	online.leave()
 	await _wait(0.5)
 	quit()
+
+
+func _room_shot() -> void:
+	await _wait(9.0)
+	await _save("%sroom" % _args.get("name", ""))
+
+
+## O torneio inteiro. Quem está na vez taca com um bot bom; no fim o dono volta para a sala.
+## --leave=N ou --drop=N: sai de vez, ou cai e volta, depois de N resultados.
+func _play_cup(online: OnlineSession) -> void:
+	var hud: Hud = _main.get("_hud")
+	var who: String = _args.get("name", "dono")
+	var rng := RandomNumberGenerator.new()
+	rng.seed = hash(who)
+	var last: String = ""
+	var worst: float = 0.0
+	var slow: int = 0
+	var asked: bool = false
+	var began: int = Time.get_ticks_msec()
+	while Time.get_ticks_msec() - began < 1000 * int(_args.get("limit_s", "400")):
+		await process_frame
+		var ms: float = Performance.get_monitor(Performance.TIME_PHYSICS_PROCESS) * 1000.0
+		worst = maxf(worst, ms)
+		slow += 1 if ms > 30.0 else 0
+		var state: MatchState = _main.get("state")
+		var phase: int = _main.get("phase")
+		var info: Dictionary = _main.get("_cup_info")
+		var now: String = "%s chave=%s eu=%s jogo=%s fim=%s" % [info.get("phase", "sala"), hud.cup_view.visible, _main.get("_me"), _main.get("_net_game"), phase == 6]
+		if now != last:
+			last = now
+			print("TORNEIO %d s: %s" % [(Time.get_ticks_msec() - began) / 1000, now])
+			_late_shot("%s_%s" % [who, now.replace(" ", "_").replace("=", "")])
+		if info.get("phase", "") == "done" and hud.cup_view.visible and online.server != null and not asked:
+			asked = true
+			await _wait(5.0)
+			hud.cup_view.room_requested.emit()
+		if info.is_empty() and began > 0 and hud.online_screen.visible and _results > 0:
+			await _wait(1.5)
+			print("NA SALA ", hud.online_screen.get("_summary").text.replace("\n", " | "))
+			break
+		if _args.has("leave") and _results >= int(_args["leave"]):
+			print("SAI")
+			break
+		if _args.has("drop") and _results >= int(_args["drop"]):
+			_args.erase("drop")
+			print("CAIU")
+			(online.get("_client") as RoomClient).get("_socket").close(3000)
+		if phase == 7 and hud.golden_vote.get("_can_vote"):
+			hud.golden_vote.call("_vote", true)
+		if phase != 1 or float(_main.get("_shot_wait")) >= 0.0:
+			continue
+		await _wait(1.0)
+		if int(_main.get("phase")) != 1:
+			continue
+		if _main.get("_placing"):
+			_main.call("_finish_placing")
+			await _wait(0.5)
+		var s: Dictionary = BotPlayer.choose_shot(state.clone(), 2, rng)
+		var aim: AimController = _main.get("_aim")
+		aim.call("_set_angle", s["angle"])
+		aim.set_external_power(s["power"])
+		await _wait(0.3)
+		aim.release_power()
+		await _wait(0.3)
+	print("PESO pior passo %.1f ms, %d quadros acima de 30 ms" % [worst, slow])
+	print("ENVIOS ", (online.get("_client") as RoomClient).packets_sent)
+	online.leave()
+	await _wait(0.5)
+	quit()
+
+
+func _late_shot(shot: String) -> void:
+	await _wait(1.6)
+	await _save(shot)
 
 
 func _play(online: OnlineSession, shots: int) -> void:

@@ -14,6 +14,8 @@ O projeto segue [versionamento semântico](https://semver.org/lang/pt-BR/) e fic
 - **Cenário novo, o Boteco do Seu Zé:** barrado verde, portas de enrolar para a rua, balcão com salgados, geladeira, jukebox, ventiladores e cadeira de plástico. Por enquanto só na história.
 - **Aviso de versão nova:** se sair uma atualização enquanto você está no menu ou na sala, aparece um aviso com o número da versão e o botão **Atualizar**. O progresso continua salvo e, se você estava numa sala, volta para ela sozinho (até quem criou). Durante a partida ele espera você voltar para o menu ou para a sala.
 - **Moeda do jogo:** a moeda dourada com a bola 8 aparece no contador do lobby, no prêmio do fim da partida e nos preços dos cenários.
+- **Adversários do Ato 1 da história:** Beto "Do Caixa" com avental manchado e caneta atrás da orelha, Dona Cleide de cabelo grisalho com os óculos no cordão e o copo de guaraná na mão, Juninho "Fio Terra" com o boné vermelho virado e camisa amarela, e Seu Zé careca, de barba grisalha, regata, pano no ombro e barriguinha. Eles aparecem iguais na mesa e no retrato da conversa.
+- **Peças novas na personalização:** Roupa (regata e avental), caneta na orelha, óculos no cordão e copo de guaraná na mão (que some na hora da tacada).
 
 ### Mudado
 - **Ícone da guia do navegador:** agora são só as letras TT da marca, com fundo transparente, para dar para ler mesmo bem pequeno.

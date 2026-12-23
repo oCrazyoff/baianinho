@@ -49,6 +49,7 @@ var look: Dictionary = {}
 var pose: String = "idle":
 	set(v):
 		pose = v
+		_show_hand_props(pose != "aim")
 		if pose == "idle":
 			_play(idle_anim)
 		else:
@@ -65,6 +66,8 @@ var carry_cue: bool = false
 ## apoio fica em cima da madeira, nunca enfiada na tabela.
 var table_rect: Rect2 = Rect2()
 var table_hand_y: float = -INF
+## Peças que ficam sempre em pé (copo na mão), atualizadas a cada quadro.
+var _upright: Array[Node3D] = []
 
 static var _outline_mat: ShaderMaterial
 static var _outlined: Dictionary = {} # material original -> cópia com contorno
@@ -136,6 +139,7 @@ func rebuild() -> void:
 	# Roupa e peças do jogador (game/character_kit.gd)
 	if look.get("outfit", {}) is Dictionary and not (look.get("outfit", {}) as Dictionary).is_empty():
 		CharacterKit.apply(self, CharacterKit.recipe(look["outfit"]))
+		_upright.assign(_skeleton.find_children("*", "Node3D", true, false).filter(func(n: Node) -> bool: return n.has_meta("upright")))
 	_carried = _build_carried_cue()
 	add_child(_carried)
 	_carried.visible = false
@@ -209,6 +213,11 @@ func _process(delta: float) -> void:
 	# Braços sempre fora da mesa (o retângulo e a altura vêm de quem montou a partida)
 	_avoid.rect = table_rect
 	_avoid.top_y = table_hand_y - 0.024
+	# Copo na mão fica sempre em pé, balance o braço como for
+	for n: Node3D in _upright:
+		if is_instance_valid(n):
+			var s: Vector3 = n.global_basis.get_scale()
+			n.global_basis = Basis.from_scale(s)
 	_carried.visible = carry_cue and _aim_blend < 0.5
 	if _carried.visible:
 		_update_carried_cue()
@@ -290,6 +299,15 @@ func set_destination(p: Vector3) -> void:
 ## Faz o personagem olhar para uma direção no plano (x, z).
 func face(dir: Vector3) -> void:
 	rotation.y = atan2(dir.x, dir.z)
+
+
+## Coisas na mão (copo de guaraná) somem na hora da tacada: a mão vai para a mesa.
+func _show_hand_props(on: bool) -> void:
+	if _skeleton == null:
+		return
+	for c: Node in _skeleton.get_children():
+		if c is Node3D and String(c.name).begins_with("part_") and CharacterKit.PARTS.get(String(c.name).substr(5), {}).get("slot", "") == "hand":
+			(c as Node3D).visible = on
 
 
 # --- pose de tacada ---------------------------------------------------------

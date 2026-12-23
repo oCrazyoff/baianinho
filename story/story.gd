@@ -12,7 +12,7 @@ extends RefCounted
 ##       ou "" (narração).
 ## Ato aberto também tem "intro" (narração da chegada) e "spots": onde fica cada confronto no
 ##       desenho do mapa, de 0 a 1; o primeiro ponto é onde você chega.
-## Pessoa: {"name", "about", "look": personagem provisório de CharacterPresets, "voice": afinação
+## Pessoa: {"name", "about", "look": personagem de CharacterPresets, "outfit" (opcional, roupa do CharacterKit), "voice": afinação
 ##       da fala, 1 = normal}. Com `assets/story/<id>.png`, o diálogo mostra esse desenho no lugar do 3D.
 
 const YOU := "you"
@@ -21,10 +21,10 @@ const YOU := "you"
 const OPEN_ACTS: int = 1
 
 const PEOPLE: Dictionary = {
-	"beto": {"name": "Beto \"Do Caixa\"", "about": "Garçom e caixa, avental manchado, sempre com a caneta atrás da orelha.", "look": 3, "voice": 1.0},
-	"cleide": {"name": "Dona Cleide", "about": "Freguesa antiga, óculos pendurado no cordão, copo de guaraná.", "look": 4, "voice": 1.25},
-	"juninho": {"name": "Juninho \"Fio Terra\"", "about": "Moleque do bairro, boné virado, fala rápido.", "look": 9, "voice": 1.5},
-	"ze": {"name": "Seu Zé", "about": "Dono do bar, camiseta regata, pano no ombro, respeito silencioso.", "look": 12, "voice": 0.75},
+	"beto": {"name": "Beto \"Do Caixa\"", "about": "Garçom e caixa, avental manchado, sempre com a caneta atrás da orelha.", "look": 11, "outfit": {"shirt": "e23b3b", "legs": "2b2b33", "hair": "black", "top": "apron", "face": "pen_ear"}, "voice": 1.0},
+	"cleide": {"name": "Dona Cleide", "about": "Freguesa antiga, óculos pendurado no cordão, copo de guaraná.", "look": 6, "outfit": {"shirt": "ff6fb0", "legs": "8a4fe0", "hair": "gray", "neck": "glasses_cord", "hand": "guarana"}, "voice": 1.25},
+	"juninho": {"name": "Juninho \"Fio Terra\"", "about": "Moleque do bairro, boné virado, fala rápido.", "look": 0, "outfit": {"head": "male-d", "skin_tone": "light", "shirt": "ffd23f", "legs": "3b6fe2", "hat": "cap_back"}, "voice": 1.5},
+	"ze": {"name": "Seu Zé", "about": "Dono do bar, camiseta regata, pano no ombro, respeito silencioso.", "look": 3, "outfit": {"shirt": "f2f2ee", "legs": "1f3a8a", "hair": "gray", "top": "tank", "neck": "towel", "body": "belly"}, "voice": 0.75},
 	"kyle": {"name": "Kyle Vance", "about": "Ex-amador de streaming, headset no pescoço, pose de influencer.", "look": 5, "voice": 1.15},
 	"brenda": {"name": "Brenda Cole", "about": "Jogadora de circuito regional, postura séria, caderno de anotações.", "look": 1, "voice": 1.2},
 	"tony": {"name": "Tony \"Chalk\" Russo", "about": "Veterano de salão, jaqueta de couro. Vira seu parceiro no fim.", "look": 7, "voice": 0.8},
@@ -193,7 +193,11 @@ static func power_of(index: int) -> String:
 
 
 static func look_of(id: String, player_character: int) -> Dictionary:
-	return CharacterPresets.rival_look(int(PEOPLE[id]["look"]), player_character)
+	var p: Dictionary = PEOPLE[id]
+	# Quem já tem roupa própria é sempre igual (para ser reconhecido na hora)
+	if p.has("outfit"):
+		return CharacterKit.look_for(int(p["look"]), p["outfit"])
+	return CharacterPresets.rival_look(int(p["look"]), player_character)
 
 
 ## Nome(s) de quem se enfrenta.

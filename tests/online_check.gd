@@ -2,7 +2,7 @@ extends SceneTree
 ## Ferramenta de desenvolvimento: joga online de verdade, com um ou mais jogos abertos
 ## conversando pelo servidor de salas (`npx wrangler dev --port 8799` em server/relay).
 ##   Godot --path . --script res://tests/online_check.gd -- --server=ws://127.0.0.1:8799 --role=host --people=2 --file=C:/x/sala.txt
-##   (os outros com --role=guest). Opções: --shots=6, --cards, --power=whirlpool (usa esse poder em toda vez), --name=, --customize, --hold=5, --foul, --drop (cai e volta), --outfit=hat:straw_hat,skin:void, --normal (sem cartas), --eight (a 8 cai antes da hora e vira tacada de ouro), --steal (todos com a Mão Leve), --slow=16 (mira por muito tempo), --freeze=6 (trava uns segundos na vez do outro, como um celular guardado), --limit (servidor no limite do dia)
+##   (os outros com --role=guest). Opções: --shots=6, --cards, --power=whirlpool (usa esse poder em toda vez), --name=, --customize, --hold=5, --foul, --drop (cai e volta), --outfit=hat:straw_hat,skin:void, --normal (sem cartas), --eight (a 8 cai antes da hora e vira tacada de ouro), --steal (todos com a Mão Leve), --slow=16 (mira por muito tempo), --freeze=6 (trava uns segundos na vez do outro, como um celular guardado), --tilt (Mesa Torta e mão cheia em toda tacada, uma em cada três mirando a 8 antes da hora), --limit (servidor no limite do dia)
 ## Quem é host grava o código em --file. Cada jogo taca com um bot pela tela de verdade
 ## e imprime a mesa depois de cada resultado, para comparar os dois lados. No fim diz quantas
 ## tacadas a tela mostrou rolando: tem de ser igual ao número de resultados.
@@ -255,6 +255,43 @@ func _late_shot(shot: String) -> void:
 	await _save(shot)
 
 
+func _cards_text(state: MatchState) -> String:
+	var out: String = "vez=%d placar=%s mods=%s" % [state.turn_index, state.side_groups, state.modifiers.map(func(m: Dictionary) -> String: return "%s:%d" % [m["card"], int(m["shots"])])]
+	for i: int in state.players.size():
+		out += " | %d cartas, giz %d" % [CardSystem.hand(state, i).size(), CardSystem.chalk(state, i)]
+	return out
+
+
+## --tilt: mesa inclinada, mãos cheias e, conforme a tacada, bolas na boca da caçapa, a 8 antes da hora ou bolas soltas.
+func _stage_tilt(server: MatchServer) -> void:
+	var s: MatchState = server.state
+	s.is_break = false
+	s.side_groups = [1, 2]
+	s.modifiers.clear()
+	CardSystem.add_modifier(s, "tilted_table", -1, 2)
+	s.modifiers[-1]["data"] = {"side": s.shot_count * 3 % 8}
+	for slot: Dictionary in s.card_slots:
+		while (slot["hand"] as Array).size() < CardSystem.MAX_HAND:
+			slot["hand"].append("long_aim")
+		slot["chalk"] = 1
+	for b: SimBall in s.balls:
+		b.pocketed = b.id not in [0, 1, 2, 8, 9, 10]
+		b.stop()
+	s.ball(0).pos = Vector2(0.45, 0.05)
+	s.ball(1).pos = Vector2(-0.3, 0.3)
+	s.ball(9).pos = Vector2(-0.3, -0.3)
+	s.ball(2).pos = Vector2(0.1, 0.25)
+	s.ball(10).pos = Vector2(0.1, -0.25)
+	s.ball(8).pos = Vector2(-0.7, 0.0)
+	if s.shot_count % 3 == 0:
+		var mine: int = 1 if int(s.current_player()["side"]) == 0 else 9
+		s.ball(mine).pos = SimTable.pocket_aim_point(0)
+		s.ball(mine + 1).pos = SimTable.pocket_aim_point(2)
+	elif s.shot_count % 3 == 1:
+		s.ball(8).pos = SimTable.pocket_aim_point(2)
+	server.sync_all()
+
+
 func _play(online: OnlineSession, shots: int) -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 7 if _args["role"] == "host" else 8
@@ -262,10 +299,20 @@ func _play(online: OnlineSession, shots: int) -> void:
 	var dropped: bool = false
 	var fouled: bool = false
 	var frozen: int = -1
+	var staged: int = -1
+	var told: int = 0
 	while _results < shots and _main.get("_mode") == "online" and int(_main.get("phase")) != 6:
 		await process_frame
 		var state: MatchState = _main.get("state")
 		var phase: int = _main.get("phase")
+		if _args.has("tilt"):
+			if _applied > told: # as duas telas têm de imprimir o mesmo
+				told = _applied
+				print("TELA %d %s" % [_applied, _cards_text(state)])
+				await _save("%stilt%d" % [_args.get("name", ""), _applied])
+			if online.server != null and phase in [1, 2] and state.shot_count != staged and state.shot_count == online.server.state.shot_count:
+				staged = state.shot_count
+				_stage_tilt(online.server)
 		if phase == 7: # votação da tacada de ouro
 			var panel: GoldenVote = (_main.get("_hud") as Hud).golden_vote
 			if panel.get("_can_vote"):
@@ -340,6 +387,8 @@ func _play(online: OnlineSession, shots: int) -> void:
 			slow -= 0.3
 		var s: Dictionary = BotPlayer.choose_shot(state.clone(), 2, rng)
 		if _args.has("eight") and state.golden.is_empty():
+			s = {"angle": (state.ball(8).pos - state.ball(0).pos).angle(), "power": 0.4}
+		if _args.has("tilt") and state.shot_count % 3 == 1:
 			s = {"angle": (state.ball(8).pos - state.ball(0).pos).angle(), "power": 0.4}
 		if _args.has("foul") and not fouled: # primeira tacada fraca, sem acertar nada
 			fouled = true

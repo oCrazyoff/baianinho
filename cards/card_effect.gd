@@ -106,6 +106,11 @@ func modify_result(_result: Dictionary, _state: MatchState, _mod: Dictionary) ->
 	pass
 
 
+## Nesta tacada, a 8 que cairia fazendo alguém perder volta para a mesa?
+func saves_eight() -> bool:
+	return false
+
+
 ## O que muda na mira de quem é afetado. Chaves conhecidas:
 ## "guide" (1 = tracejado curto, 2 = até logo depois da batida, 3 = a tacada inteira), "one_eye", "shaky", "inverted".
 func aim_flags() -> Dictionary:

@@ -12,6 +12,8 @@ var blocked_pockets: Array[int] = []
 ## Ganchos chamados a cada batida entre bolas:
 ## func(balls: Array[SimBall], a: SimBall, b: SimBall, events: Array[Dictionary]) -> void
 var on_collision: Array[Callable] = []
+## Ganchos de cada bola que cai (a branca também; as da Chuva de Brancas, não): func(ball: SimBall) -> void
+var on_pocket: Array[Callable] = []
 ## Ganchos do primeiro instante da tacada, com a branca já batida:
 ## func(balls: Array[SimBall], events: Array[Dictionary]) -> void
 var on_start: Array[Callable] = []
@@ -24,7 +26,7 @@ var pocket_scale: Dictionary = {}
 var ghost_ids: Array[int] = []
 ## Caçapa extra no meio do pano (Vector2.INF = não tem). A branca e a 8 passam por cima.
 var hole: Vector2 = Vector2.INF
-## Para onde a mesa está torta (ZERO = reta). Só para desenhar: quem empurra é `forces`.
+## Para onde a mesa está inclinada (ZERO = reta), em m/s². Volta a ZERO no meio da tacada, quando a primeira bola cai.
 var tilt: Vector2 = Vector2.ZERO
 ## Os ganchos de `on_start` já rodaram? Um ShotParams vale para uma tacada só.
 var started: bool = false

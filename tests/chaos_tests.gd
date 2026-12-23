@@ -159,6 +159,43 @@ static func physics_cards() -> String:
 	return ""
 
 
+## Mesa Torta: a primeira bola que cai nivela a mesa e gasta a carta; a 8 volta sem votação nem derrota.
+static func tilt_is_kind() -> String:
+	var s := _match([])
+	_only(s, {0: Vector2(0.0, -0.1), 1: Vector2(0.0, 0.2), 8: Vector2(0.4, 0.3), 9: Vector2(-0.5, 0.3)})
+	CardSystem.add_modifier(s, "tilted_table", -1, 2)
+	s.modifiers[0]["data"] = {"side": 2}
+	var params := CardSystem.shot_params(s)
+	PhysicsStep.strike(s.balls, PI * 0.5, 0.4)
+	var events: Array[Dictionary] = []
+	while not _has(events, "pocket"):
+		if params.tilt == Vector2.ZERO:
+			return "ficou reta antes da hora"
+		if not PhysicsStep.tick(s.balls, events, params):
+			return "nada caiu"
+	if params.tilt != Vector2.ZERO:
+		return "continuou torta depois da primeira bola"
+	for late: bool in [false, true]: # a 8 antes da hora; a 8 na hora, mas com a branca
+		s = _match([])
+		CardSystem.add_modifier(s, "tilted_table", -1, 2)
+		s.ball(8).pocketed = true
+		var fallen: Array[Dictionary] = [{"type": "collision", "a": 0, "b": 8 if late else 1}, {"type": "pocket", "ball": 8, "pocket": 0}]
+		if late:
+			for id: int in 8:
+				s.ball(id).pocketed = true
+			fallen.append({"type": "pocket", "ball": 0, "pocket": 1})
+		var r: Dictionary = Rules.resolve_shot(s, fallen)
+		if r["game_over"] or r.has("golden") or s.ball(8).pocketed or r["foul"] != late or r["continue_turn"] or not s.modifiers.is_empty():
+			return "a 8 com a mesa torta (na hora: %s): %s" % [late, r]
+	# Na hora certa e sem falta, vence mesmo torta
+	s = _match([])
+	CardSystem.add_modifier(s, "tilted_table", -1, 2)
+	for id: int in range(1, 9):
+		s.ball(id).pocketed = true
+	Rules.resolve_shot(s, [{"type": "collision", "a": 0, "b": 8}, {"type": "pocket", "ball": 8, "pocket": 0}] as Array[Dictionary])
+	return "" if s.winner_side == 0 else "a 8 certa não venceu"
+
+
 static func legendary_shots() -> String:
 	# Meteoro: espalha mesmo com a branca indo para o outro lado
 	var s := _match(["meteor"])
@@ -303,6 +340,30 @@ static func legendary_luck() -> String:
 		s.card_slots[0]["deck"] = CardLibrary.unlocked_ids(99)
 		got += 1 if CardLibrary.is_legendary(CardSystem.hand(s, 0)[0]) else 0
 	return "" if got > 80 and got < 165 else "%d lendárias em 4000 cartas" % got
+
+
+## Acertou com a mão cheia: 1 giz por carta que não coube, até o máximo, e sem giz se deu falta.
+static func full_hand_chalk() -> String:
+	for want: Array in [[5, 1, 0, 1], [4, 1, 1, 0], [5, 5, 0, 0], [4, 1, 1, 1]]: # mão, giz, cartas, giz ganho
+		var s := _match([])
+		var cards: Array[String] = CardSystem.hand(s, 0)
+		cards.assign(CardLibrary.unlocked_ids(99).slice(0, want[0]))
+		s.card_slots[0]["chalk"] = want[1]
+		var events: Array[Dictionary] = [{"type": "collision", "a": 0, "b": 1}, {"type": "pocket", "ball": 1, "pocket": 0}]
+		s.ball(1).pocketed = true
+		if want[2] + want[3] == 2:
+			s.ball(2).pocketed = true
+			events.append({"type": "pocket", "ball": 2, "pocket": 0})
+		var result: Dictionary = NetProtocol.read_result(Rules.resolve_shot(s, events))
+		if result["cards_drawn"] != want[2] or result["chalk_gained"] != want[3] or CardSystem.chalk(s, 0) != want[1] + want[3]:
+			return "mão %d e giz %d: %d cartas, %d giz" % [want[0], want[1], result["cards_drawn"], result["chalk_gained"]]
+	var foul := _match([])
+	CardSystem.hand(foul, 0).assign(CardLibrary.unlocked_ids(99).slice(0, 5))
+	foul.card_slots[0]["chalk"] = 1
+	foul.ball(1).pocketed = true
+	foul.ball(0).pocketed = true
+	Rules.resolve_shot(foul, [{"type": "collision", "a": 0, "b": 1}, {"type": "pocket", "ball": 1, "pocket": 0}, {"type": "pocket", "ball": 0, "pocket": 1}] as Array[Dictionary])
+	return "" if CardSystem.chalk(foul, 0) == 1 else "ganhou giz com falta"
 
 
 ## A física com cada carta sempre para, nunca joga bola para fora e sai igual duas vezes.

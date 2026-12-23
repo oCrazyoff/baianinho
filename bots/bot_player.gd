@@ -49,7 +49,6 @@ class Plan:
 		_state = state
 		_difficulty = clampi(difficulty, 0, 2)
 		_rng = rng
-		_params = CardSystem.shot_params(state)
 		if state.is_break:
 			shot = {"angle": (SimTable.foot_spot() - state.ball(0).pos).angle(), "power": 1.0}
 			return
@@ -72,6 +71,7 @@ class Plan:
 				break
 			if _sim == null:
 				_sim = _state.clone()
+				_params = CardSystem.shot_params(_state) # um por tacada: a Mesa Torta e as especiais se gastam
 				_events.clear()
 				_ticks = 0
 				PhysicsStep.strike(_sim.balls, _tests[0]["angle"], _tests[0]["power"])

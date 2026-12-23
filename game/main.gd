@@ -2065,6 +2065,8 @@ func _physics_process(_delta: float) -> void:
 		moving = PhysicsStep.tick(state.balls, _events, _params)
 		steps -= 1
 	_table.sync_balls(state.balls, C.TICK_DT)
+	if _table.level_out(_params):
+		_hud.set_message("Caiu bola: a mesa voltou ao plano")
 	_fx.update_trails(state.balls)
 	_play_event_sounds()
 	if not moving:
@@ -2203,20 +2205,23 @@ func _show_result(shooter: int, shooter_side: int, result: Dictionary) -> bool:
 		_audio.play("foul", 0.7, 0.0)
 	var message: String = result["message"]
 	var drawn: int = int(result.get("cards_drawn", 0))
-	if drawn > 0:
+	var chalk: int = int(result.get("chalk_gained", 0)) # no lugar das cartas que não couberam na mão
+	if drawn > 0 or chalk > 0:
 		_audio.play("card_draw", 0.8)
 		if not (result["pocketed"] as Array).is_empty():
-			var hole: Vector2 = state.ball(int(result["pocketed"][0])).pos
-			_hud.flights.gain(drawn, _camera.unproject_position(TableView.to_world(hole)), _player_spot(shooter))
+			var hole: Vector2 = _camera.unproject_position(TableView.to_world(state.ball(int(result["pocketed"][0])).pos))
+			_hud.flights.gain(drawn, hole, _player_spot(shooter))
+			_hud.flights.chalk(chalk, hole, _player_spot(shooter), drawn * CardFlights.STAGGER)
 		if _is_local(shooter):
 			var who: String = String(state.players[shooter]["name"]) if _mode == "local_2p" else "Você"
-			_hud.announce_cards("%s ganhou" % who, CardSystem.hand(state, shooter).slice(-drawn))
+			var fresh: Array[String] = CardSystem.hand(state, shooter)
+			_hud.announce_cards("%s ganhou" % who, fresh.slice(fresh.size() - drawn), chalk)
 	elif int(result["own_pocketed"]) > 0 and not result["foul"] and CardSystem.enabled(state) and _is_local(shooter):
-		message += "  Mão cheia: nenhuma carta nova"
+		message += "  Mão cheia e giz no máximo: use uma carta"
 	if result.get("rewind", false):
 		message = "Segunda Chance! Tente de novo."
 	elif int(result.get("gold", 0)) > 0:
-		message += "  Bola Dourada: +%d cartas!" % int(result["gold"])
+		message += "  Bola Dourada!" if chalk > 0 else "  Bola Dourada: +%d cartas!" % int(result["gold"]) # com a mão cheia, o aviso das cartas diz quanto giz veio
 	if result.get("frozen", false):
 		message = (message + "  Mesa congelada!").strip_edges()
 	_hud.set_message(message)

@@ -12,6 +12,7 @@ var card: CardData
 var _width: float
 var _with_text: bool
 var _locked: bool = false
+var _legend: LegendaryFrame # só na carta lendária
 
 
 func _init(card_id: String, width: float = 200.0, with_text: bool = true, locked: bool = false) -> void:
@@ -83,6 +84,14 @@ func _ready() -> void:
 	add_theme_stylebox_override("pressed", _box(base.lightened(0.1), Color.WHITE))
 	add_theme_stylebox_override("disabled", _box(base.darkened(0.55), edge.darkened(0.45)))
 	add_theme_stylebox_override("focus", _focus_box())
+	var legendary: bool = CardLibrary.is_legendary(card.id)
+	if legendary:
+		# O contorno próprio entra no lugar da caixa arredondada das outras cartas
+		for state: String in ["normal", "hover", "pressed", "disabled", "focus"]:
+			add_theme_stylebox_override(state, StyleBoxEmpty.new())
+		_legend = LegendaryFrame.new(base, not _locked)
+		add_child(_legend)
+		draw.connect(_tint_legend.bind(base))
 
 	var box := VBoxContainer.new()
 	box.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -132,11 +141,28 @@ func _ready() -> void:
 		box.add_child(desc)
 		var foot := _text("Poder" if CardLibrary.is_power(card.id) else "%s • %s" % [card.target_name(), card.rarity_name()], _width * 0.07, Color("85849a") if _locked else UiKit.TEXT)
 		box.add_child(foot)
+	if legendary:
+		add_child(_legend.front())
 	if not _locked and not CardLibrary.is_power(card.id):
 		# Custo: um cubo de giz com o número
 		var cost := ChalkIcon.new(_width * 0.34, str(card.cost))
 		cost.position = Vector2.ONE * _width * -0.1
 		add_child(cost)
+
+
+## A lendária não tem caixa do tema: o corpo clareia com o mouse, o foco ou o clique.
+func _tint_legend(base: Color) -> void:
+	var tint: Color = base
+	match get_draw_mode():
+		DRAW_HOVER, DRAW_PRESSED, DRAW_HOVER_PRESSED:
+			tint = base.lightened(0.18)
+		DRAW_DISABLED:
+			tint = base.darkened(0.5)
+		_:
+			if has_focus():
+				tint = base.lightened(0.18)
+	if tint != _legend.body:
+		_legend.body = tint
 
 
 func _text(content: String, font_size: float, color: Color) -> Label:

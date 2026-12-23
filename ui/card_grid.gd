@@ -42,12 +42,12 @@ func _ready() -> void:
 	box.add_child(scroll)
 	var pad := MarginContainer.new()
 	for side: String in ["left", "top", "right", "bottom"]:
-		pad.add_theme_constant_override("margin_" + side, 16)
+		pad.add_theme_constant_override("margin_" + side, 34 if side in ["top", "bottom"] else 16) # cabe a coroa da lendária
 	scroll.add_child(pad)
 	_grid = GridContainer.new()
 	_grid.columns = 5
 	_grid.add_theme_constant_override("h_separation", 16)
-	_grid.add_theme_constant_override("v_separation", 20)
+	_grid.add_theme_constant_override("v_separation", 48)
 	pad.add_child(_grid)
 
 

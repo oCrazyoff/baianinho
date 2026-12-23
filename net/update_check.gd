@@ -30,6 +30,8 @@ var _downloading: bool = false
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	_http.timeout = 15.0
+	# O site manda o arquivo compactado. No navegador ele já chega aberto, e a Godot falha ao abrir de novo
+	_http.accept_gzip = not OS.has_feature("web")
 	add_child(_http)
 	_http.request_completed.connect(_on_answer)
 

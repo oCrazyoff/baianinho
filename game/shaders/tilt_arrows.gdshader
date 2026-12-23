@@ -7,6 +7,8 @@ uniform vec2 area = vec2(2.0, 1.0);
 uniform vec2 direction = vec2(1.0, 0.0);
 // Força da inclinação: 1 = a da carta. Mais forte, setas mais juntas e mais rápidas.
 uniform float strength = 1.0;
+// 1 = inclinada, 0 = já voltou ao plano.
+uniform float shown = 1.0;
 
 const float LANE = 0.3; // largura de cada fila de setas, em metros
 const float HALF = 0.095; // meia largura da seta
@@ -32,5 +34,5 @@ void fragment() {
 	float shade = low * low * 0.42;
 	float mark = max(outer * 0.6, inner * mix(0.72, 0.95, low));
 	ALBEDO = mix(dark, vec3(1.0, 0.5, 0.06), inner);
-	ALPHA = max(shade * (1.0 - inner), mark);
+	ALPHA = max(shade * (1.0 - inner), mark) * shown;
 }

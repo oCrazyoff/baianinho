@@ -19,9 +19,7 @@ var music_volume: float = 0.7
 var sfx_volume: float = 0.9
 var ui_volume: float = 0.9
 var aim_sensitivity: float = 1.0
-var cards_on: bool = true
-## Cartas no ritmo caótico (com poder e bolas especiais) ou no normal.
-var chaos: bool = true
+var cards_on: bool = true # modo Caótico (com cartas) ou Normal (só sinuca)
 ## Poder escolhido e os que a pessoa já conquistou (na história, derrotando quem tem).
 var power: String = CardLibrary.FIRST_POWER
 var won_powers: Array[String] = []
@@ -49,7 +47,6 @@ static func load_or_create() -> PlayerProfile:
 		p.ui_volume = cfg.get_value("settings", "ui_volume", p.ui_volume)
 		p.aim_sensitivity = cfg.get_value("settings", "aim_sensitivity", p.aim_sensitivity)
 		p.cards_on = cfg.get_value("settings", "cards_on", p.cards_on)
-		p.chaos = cfg.get_value("settings", "chaos", p.chaos)
 		p.map = cfg.get_value("player", "map", p.map)
 		p.power = cfg.get_value("player", "power", p.power)
 		p.won_powers.assign(cfg.get_value("player", "won_powers", []))
@@ -77,7 +74,6 @@ func save() -> void:
 	cfg.set_value("settings", "ui_volume", ui_volume)
 	cfg.set_value("settings", "aim_sensitivity", aim_sensitivity)
 	cfg.set_value("settings", "cards_on", cards_on)
-	cfg.set_value("settings", "chaos", chaos)
 	cfg.set_value("player", "map", map)
 	cfg.set_value("player", "power", power)
 	cfg.set_value("player", "won_powers", won_powers)

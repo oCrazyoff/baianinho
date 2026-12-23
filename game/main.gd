@@ -756,7 +756,6 @@ func _start_match(mode: String, difficulty: int) -> void:
 		for i: int in players.size():
 			decks.append(CardLibrary.unlocked_ids(profile.level))
 			perks.append({"power": profile.power if i == 0 else CardLibrary.power_ids().pick_random()})
-		state.pace = CardPace.of(profile.chaos)
 		CardSystem.setup(state, decks, perks, Time.get_ticks_usec())
 	_set_map(profile.map)
 	_launch_match()
@@ -1955,8 +1954,8 @@ func _setup_online() -> void:
 			_hud.toast("Tem gente demais na sala para 1 contra 1")
 			_online.server.sync_all())
 	screen.swap_requested.connect(func(a: int, b: int) -> void: _online.server.swap_slots(a, b))
-	screen.options_changed.connect(func(map: String, cards: bool, difficulty: int, chaos: bool) -> void:
-		_online.server.set_options(map, cards, difficulty, chaos))
+	screen.options_changed.connect(func(map: String, cards: bool, difficulty: int) -> void:
+		_online.server.set_options(map, cards, difficulty))
 	# Abriu o jogo por um link de convite: entra direto
 	var code: String = NetConfig.invited_code()
 	if code != "" and NetConfig.server_url() != "":

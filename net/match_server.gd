@@ -30,7 +30,6 @@ var slots: Array[int] = [1, 0]
 var map: String = "neon"
 var difficulty: int = 1
 var cards_on: bool = true
-var chaos: bool = true # cartas no ritmo caótico, com poder e bolas especiais
 var step: int = Step.LOBBY
 var state: MatchState
 
@@ -142,10 +141,9 @@ func swap_slots(a: int, b: int) -> void:
 	_send_room()
 
 
-func set_options(p_map: String, p_cards_on: bool, p_difficulty: int, p_chaos: bool = true) -> void:
+func set_options(p_map: String, p_cards_on: bool, p_difficulty: int) -> void:
 	map = p_map
 	cards_on = p_cards_on
-	chaos = p_chaos
 	difficulty = clampi(p_difficulty, 0, 2)
 	if step == Step.LOBBY:
 		_send_room()
@@ -169,7 +167,6 @@ func start() -> bool:
 		for i: int in players.size():
 			decks.append(CardLibrary.unlocked_ids(999)) # entre amigos nada fica bloqueado
 			perks.append({"power": powers[_rng.randi_range(0, powers.size() - 1)] if slots[i] == 0 else seats[slots[i]]["power"]})
-		state.pace = CardPace.of(chaos)
 		CardSystem.setup(state, decks, perks, int(_rng.randi()))
 	for seat: int in seats:
 		_send_start(seat)
@@ -199,7 +196,7 @@ func _roster() -> Array[Dictionary]:
 func _send_room() -> void:
 	for seat: int in seats:
 		out.call(seat, {"type": "room", "you": slots.find(seat), "host": seat == 1, "players": _roster(),
-			"map": map, "cards": cards_on, "chaos": chaos, "difficulty": difficulty})
+			"map": map, "cards": cards_on, "difficulty": difficulty})
 
 
 func _send_start(seat: int) -> void:

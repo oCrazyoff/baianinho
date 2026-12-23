@@ -13,7 +13,7 @@ extends RefCounted
 ##   note {text}   beat (sinal de vida, se passou uns segundos sem mandar nada)
 
 ## Suba quando mudar mensagem, regra ou física: versões diferentes não jogam juntas.
-const VERSION: int = 6
+const VERSION: int = 7
 
 const C = preload("res://simulation/constants.gd")
 
@@ -113,7 +113,6 @@ static func pack_state(state: MatchState, viewer: int) -> Dictionary:
 		specials.append([id, state.specials[id]])
 	return {
 		"specials": specials,
-		"chaos": bool(state.pace["power"]),
 		"balls": balls,
 		"turn": state.turn_index,
 		"groups": state.side_groups.duplicate(),
@@ -138,7 +137,6 @@ static func apply_state(state: MatchState, d: Dictionary, with_balls: bool = tru
 			hand.append("") # carta virada: não dá para saber qual é
 		state.card_slots.append({"deck": [] as Array[String], "hand": hand, "discard": [] as Array[String],
 			"chalk": integer(s, "chalk"), "perks": {}, "power": text(s, "power"), "charge": integer(s, "charge"), "misses": 0})
-	state.pace = CardPace.of(bool(d.get("chaos", true)))
 	var stealing: Array[int] = ints(list(d, "steal"))
 	if stealing.size() == 2 and stealing[1] >= 0 and maxi(stealing[0], stealing[1]) < state.card_slots.size():
 		state.card_slots[stealing[0]]["stealing"] = stealing[1]

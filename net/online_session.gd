@@ -126,7 +126,6 @@ func open(profile: PlayerProfile, code: String = "") -> void:
 		server = MatchServer.new(_deliver, int(Time.get_unix_time_from_system() * 1000.0))
 		server.map = profile.map
 		server.cards_on = profile.cards_on
-		server.chaos = profile.chaos
 		_client.create_room()
 	else:
 		_client.join_room(code)

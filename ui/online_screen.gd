@@ -10,7 +10,7 @@ signal start_requested
 signal size_requested(players: int)
 signal swap_requested(a: int, b: int)
 signal customize_requested
-signal options_changed(map: String, cards: bool, difficulty: int, chaos: bool)
+signal options_changed(map: String, cards: bool, difficulty: int)
 signal power_requested
 
 const KEY_COLUMNS: int = 8
@@ -234,9 +234,9 @@ func _build_room() -> Control:
 	_sizes.append(_toggle(size_row, "1 contra 1", 140, func() -> void: size_requested.emit(2)))
 	_sizes.append(_toggle(size_row, "2 contra 2", 140, func() -> void: size_requested.emit(4)))
 	var pace_row := _row(opts)
-	pace_row.add_child(UiKit.label("Cartas", 18, UiKit.SOFT))
+	pace_row.add_child(UiKit.label("Modo", 18, UiKit.SOFT))
 	for i: int in CardPace.CHOICES.size():
-		_paces.append(_toggle(pace_row, CardPace.CHOICES[i], 110, func() -> void: _change({"cards": i > 0, "chaos": i == 2})))
+		_paces.append(_toggle(pace_row, CardPace.CHOICES[i], 110, func() -> void: _change({"cards": i == 1})))
 		_paces[i].tooltip_text = CardPace.ABOUT[i]
 	var levels := _row(opts)
 	_level_row = levels
@@ -281,7 +281,7 @@ func _copy(text: String, done: String) -> void:
 
 func _change(what: Dictionary) -> void:
 	var d: Dictionary = _data.merged(what, true)
-	options_changed.emit(String(d["map"]), bool(d["cards"]), int(d["difficulty"]), bool(d["chaos"]))
+	options_changed.emit(String(d["map"]), bool(d["cards"]), int(d["difficulty"]))
 
 
 ## Mostra a sala como ela está em quem a criou (mensagem "room").
@@ -319,11 +319,11 @@ func show_room(data: Dictionary, code: String) -> void:
 	_asked_name = true
 
 
-## Cada um escolhe o próprio poder; ele só vale no ritmo caótico.
+## Cada um escolhe o próprio poder; ele só vale no Caótico.
 func refresh_power() -> void:
 	if _data.is_empty():
 		return
-	_power.visible = bool(_data["cards"]) and bool(_data["chaos"])
+	_power.visible = bool(_data["cards"])
 	_power.text = "Seu poder: %s" % CardLibrary.get_card(profile.power).title
 
 
@@ -332,7 +332,7 @@ func _refresh_options() -> void:
 	_sizes[0].set_pressed_no_signal(n == 2)
 	_sizes[1].set_pressed_no_signal(n == 4)
 	for i: int in _paces.size():
-		_paces[i].set_pressed_no_signal(i == CardPace.choice(bool(_data["cards"]), bool(_data["chaos"])))
+		_paces[i].set_pressed_no_signal(bool(_data["cards"]) == (i == 1))
 	for i: int in _maps.size():
 		var id: String = MapCatalog.MAPS[i]["id"]
 		_maps[i].set_pressed_no_signal(id == _data["map"])

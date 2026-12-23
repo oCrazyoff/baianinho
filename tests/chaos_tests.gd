@@ -230,8 +230,8 @@ static func power_bar() -> String:
 	s.card_slots[0]["charge"] = 100
 	if CardSystem.use_power(s, 0) != "master_hand" or CardSystem.charge(s, 0) != 0 or not CardSystem.aim_flags(s, 0).has("guide"):
 		return "o poder não funcionou"
-	s.pace = CardPace.CLASSIC
-	return "" if not CardSystem.has_power(s) else "poder ligado no ritmo normal"
+	s.card_slots.clear()
+	return "" if not CardSystem.has_power(s) else "poder ligado sem cartas"
 
 
 static func powers() -> String:
@@ -341,7 +341,8 @@ static func always_stops() -> String:
 static func early_eight() -> String:
 	for chaos: bool in [true, false]:
 		var s := _match([])
-		s.pace = CardPace.of(chaos)
+		if not chaos:
+			s.card_slots.clear() # modo Normal: sem cartas
 		s.side_groups = [1, 2]
 		s.ball(8).pocketed = true
 		var r: Dictionary = Rules.resolve_shot(s, [{"type": "collision", "a": 0, "b": 1}, {"type": "pocket", "ball": 8, "pocket": 0}])

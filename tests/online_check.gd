@@ -2,7 +2,7 @@ extends SceneTree
 ## Ferramenta de desenvolvimento: joga online de verdade, com um ou mais jogos abertos
 ## conversando pelo servidor de salas (`npx wrangler dev --port 8799` em server/relay).
 ##   Godot --path . --script res://tests/online_check.gd -- --server=ws://127.0.0.1:8799 --role=host --people=2 --file=C:/x/sala.txt
-##   (os outros com --role=guest). Opções: --shots=6, --cards, --power=whirlpool (usa esse poder em toda vez), --name=, --customize, --hold=5, --foul, --drop (cai e volta), --outfit=hat:straw_hat,skin:void, --steal (todos com a Mão Leve), --slow=16 (mira por muito tempo), --freeze=6 (trava uns segundos na vez do outro, como um celular guardado), --limit (servidor no limite do dia)
+##   (os outros com --role=guest). Opções: --shots=6, --cards, --power=whirlpool (usa esse poder em toda vez), --name=, --customize, --hold=5, --foul, --drop (cai e volta), --outfit=hat:straw_hat,skin:void, --normal (sem cartas), --steal (todos com a Mão Leve), --slow=16 (mira por muito tempo), --freeze=6 (trava uns segundos na vez do outro, como um celular guardado), --limit (servidor no limite do dia)
 ## Quem é host grava o código em --file. Cada jogo taca com um bot pela tela de verdade
 ## e imprime a mesa depois de cada resultado, para comparar os dois lados. No fim diz quantas
 ## tacadas a tela mostrou rolando: tem de ser igual ao número de resultados.
@@ -120,6 +120,8 @@ func _go() -> void:
 		f.close()
 		while online.server.humans() < people:
 			await process_frame
+		if _args.has("normal"): # modo Normal, sem cartas
+			online.server.set_options(online.server.map, false, 1)
 		if _args.has("size"):
 			online.server.set_size(int(_args["size"]))
 		await _wait(0.8)

@@ -628,7 +628,7 @@ func _build_room() -> Control:
 	var pace := HBoxContainer.new()
 	pace.add_theme_constant_override("separation", 8)
 	right.add_child(pace)
-	pace.add_child(UiKit.label("Cartas", 18, UiKit.SOFT))
+	pace.add_child(UiKit.label("Modo", 18, UiKit.SOFT))
 	for i: int in CardPace.CHOICES.size():
 		var b := Button.new()
 		b.text = CardPace.CHOICES[i]
@@ -665,9 +665,7 @@ func _open_room(mode: String) -> void:
 
 
 func _set_pace(i: int) -> void:
-	profile.cards_on = i > 0
-	if i > 0:
-		profile.chaos = i == 2
+	profile.cards_on = i == 1
 	profile.save()
 	refresh_modes()
 
@@ -730,10 +728,9 @@ func refresh_modes() -> void:
 		_map_buttons[i].modulate = Color.WHITE if open else Color(0.78, 0.77, 0.85)
 		_map_buttons[i].set_pressed_no_signal(profile.map == m["id"])
 	_map_preview.texture = load("res://assets/ui/maps/%s.png" % profile.map)
-	var pace: int = CardPace.choice(profile.cards_on, profile.chaos)
 	for i: int in _pace_buttons.size():
-		_pace_buttons[i].set_pressed_no_signal(i == pace)
-	_power_button.visible = pace == 2
+		_pace_buttons[i].set_pressed_no_signal(profile.cards_on == (i == 1))
+	_power_button.visible = profile.cards_on
 	_power_button.text = "Poder: %s" % CardLibrary.get_card(profile.power).title
 	if _room.visible:
 		_refresh_room_players()

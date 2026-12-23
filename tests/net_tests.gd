@@ -496,3 +496,19 @@ static func outfits() -> String:
 	t.say(2, {"type": "profile", "name": "Bia", "character": 2, "outfit": {"skin": "void"}})
 	t.server.start()
 	return "" if t.last(1, "start")["players"][1]["outfit"] == {"skin": "void"} else "a roupa não foi para a partida"
+
+
+## Só dois modos: Normal é sinuca pura e Caótico tem cartas, poder e bolas especiais.
+static func two_modes() -> String:
+	for cards: bool in [false, true]:
+		var t := Table.new(2)
+		t.server.set_options("neon", cards, 1)
+		if bool(t.last(2, "room")["cards"]) != cards:
+			return "a sala não mostrou o modo"
+		t.server.start()
+		var s := MatchState.new()
+		NetProtocol.apply_state(s, t.last(2, "turn")["state"])
+		for m: MatchState in [t.server.state, s]:
+			if CardSystem.enabled(m) != cards or CardSystem.has_power(m) != cards or m.specials.is_empty() == cards:
+				return "modo errado com cartas = %s" % cards
+	return ""

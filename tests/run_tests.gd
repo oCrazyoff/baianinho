@@ -56,7 +56,7 @@ func _initialize() -> void:
 	_run("jornada: partida salva antes das campanhas continua valendo", _test_run_old_save)
 	_run("história: atos, falas e prêmios completos", _test_story)
 	_run("campanha nova: capítulos de tamanhos diferentes até o chefe final", _test_campaign)
-	_run("ritmo das cartas: o caótico dá carta em toda vez", _test_card_pace)
+	_run("ritmo das cartas: carta e giz em toda vez", _test_card_pace)
 	_run("caos: a 8 antes da hora", ChaosTests.early_eight)
 	_run("caos: cartas que agem na hora", ChaosTests.quick_cards)
 	_run("caos: Escudo e Espelho", ChaosTests.guards)
@@ -71,6 +71,7 @@ func _initialize() -> void:
 	_run("caos: toda tacada para e sai igual", ChaosTests.always_stops)
 	_run("bots jogam a jornada toda com cartas", _test_card_bot_matches)
 	_run("online: sala, lugares e versão", NetTests.room)
+	_run("online: Normal sem cartas e Caótico com tudo", NetTests.two_modes)
 	_run("online: a roupa aparece para os amigos", NetTests.outfits)
 	_run("online: o dono dá sinal de vida para cada um", NetTests.host_beat)
 	_run("online: a física sai igual nos dois lados", NetTests.same_physics)
@@ -456,11 +457,16 @@ func _test_power_curve() -> String:
 
 # --- cartas -------------------------------------------------------------------------
 
+## Poucas cartas e pouco giz, só para os testes contarem cada um sem surpresa.
+const CALM: Dictionary = {"start_hand": 3, "start_chalk": 1, "chalk_per_turn": 1, "cards_per_turn": 0,
+	"legendary": 0.0, "power": false, "specials": false}
+
+
 ## Partida com cartas em que o jogador 0 tem exatamente `cards` na mão e giz cheio.
 func _card_match(cards: Array[String]) -> MatchState:
 	var s := MatchState.create(_two_players())
 	var filler: Array[String] = ["long_aim", "long_aim", "long_aim", "long_aim", "long_aim", "long_aim"]
-	s.pace = CardPace.CLASSIC.merged({"legendary": 0.0}, true)
+	s.pace = CALM
 	CardSystem.setup(s, [filler, filler], [], 5)
 	s.card_slots[0]["hand"] = cards.duplicate()
 	s.is_break = false
@@ -821,7 +827,7 @@ func _test_campaign() -> String:
 
 
 func _test_card_pace() -> String:
-	for pace: Dictionary in [CardPace.CLASSIC, CardPace.CHAOS]:
+	for pace: Dictionary in [CALM, CardPace.CHAOS]:
 		var s := MatchState.create(_two_players())
 		s.pace = pace.merged({"legendary": 0.0}, true)
 		CardSystem.setup(s, [CardLibrary.all_ids(), CardLibrary.all_ids()], [], 1)

@@ -8,6 +8,9 @@ O projeto segue [versionamento semântico](https://semver.org/lang/pt-BR/) e fic
 
 ## [Não lançado]
 
+### Mudado
+- **Mesa de Gelo** com cara de gelo de verdade: placa azul funda e fosca, rachaduras retas que se cruzam, riscos de patins, bolhas presas e geada branca perto das tabelas. Sem as ondas que pareciam água. As bolas, a mira e as setas da Mesa Torta continuam aparecendo por cima.
+
 ## [0.17.0] - 2026-12-23
 
 ### Mudado

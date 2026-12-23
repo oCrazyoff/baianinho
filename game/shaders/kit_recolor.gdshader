@@ -1,6 +1,6 @@
 shader_type spatial;
-// Roupa pintada: a textura da Kenney, mas os pixels do tom da camisa (nos ossos do
-// tronco e braços, COLOR.r = 1) e da calça (pernas, COLOR.g = 1) trocam de cor,
+// Roupa pintada: a textura da Kenney, mas a faixa da camisa (marcada triângulo a triângulo
+// em COLOR.r = 1) e os pixels do tom da calça (pernas, COLOR.g = 1) trocam de cor,
 // mantendo o claro/escuro pintado. Os tons são comparados em sRGB (textura crua).
 // COLOR.b escurece o triângulo (pele e cabelo mais escuros que a paleta).
 uniform sampler2D albedo_tex : source_color, filter_nearest;
@@ -42,7 +42,7 @@ vec3 to_linear(vec3 c) {
 void fragment() {
 	vec3 raw = texture(raw_tex, UV).rgb;
 	vec3 base = texture(albedo_tex, UV).rgb;
-	if (region.r > 0.5 && shirt_from.x >= 0.0 && same_tone(raw, shirt_from)) {
+	if (region.r > 0.5 && shirt_from.x >= 0.0) {
 		base = to_linear(clamp(shirt_to * rgb2hsv(raw).z / max(rgb2hsv(shirt_from).z, 0.05), 0.0, 1.0));
 	} else if (region.g > 0.5 && legs_from.x >= 0.0 && same_tone(raw, legs_from)) {
 		base = to_linear(clamp(legs_to * rgb2hsv(raw).z / max(rgb2hsv(legs_from).z, 0.05), 0.0, 1.0));

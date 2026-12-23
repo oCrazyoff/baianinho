@@ -18,6 +18,8 @@ const FILES: Dictionary = {
 	"pass": "sports_esports.svg",
 	"target": "my_location.svg",
 	"pause": "pause.svg",
+	"lock": "lock.svg",
+	"check": "check_circle.svg",
 }
 const GOLD := Color(1.0, 0.76, 0.22)
 const WHITE := Color(0.97, 0.95, 0.92)

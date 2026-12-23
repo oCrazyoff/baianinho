@@ -1,5 +1,5 @@
 extends SceneTree
-## Os adversários da história com a roupa deles (Story.PEOPLE com "outfit"), de corpo
+## Os adversários da história com a roupa deles (Story.PEOPLE com "outfit"; ou só os ids depois de --), de corpo
 ## inteiro, de lado e de perto como no diálogo. Sem --headless.
 ## Prints em user://story_cast_frente.png, _lado.png e _rosto.png
 
@@ -30,8 +30,9 @@ func _go() -> void:
 	DisplayServer.window_set_size(Vector2i(1600, 640))
 	root.size = Vector2i(1600, 640)
 	var ids: Array[String] = []
+	var who: Array = Array(OS.get_cmdline_user_args()).filter(func(a: String) -> bool: return not a.begins_with("--"))
 	for id: String in Story.PEOPLE:
-		if (Story.PEOPLE[id] as Dictionary).has("outfit"):
+		if (Story.PEOPLE[id] as Dictionary).has("outfit") and (who.is_empty() or id in who):
 			ids.append(id)
 	var made: Array[ChibiCharacter] = []
 	var n: int = ids.size()

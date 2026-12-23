@@ -119,6 +119,7 @@ var _shot_wait: float = -1.0 # tacada mandada, esperando a resposta (-1 = nenhum
 var _net_shot: Dictionary = {} # a tacada de verdade, já com as cartas
 var _net_params: ShotParams
 var _net_game: int = -1
+var _online_table: String = "" # mesa da loja que vale nesta partida online
 var _rewarded_game: int = -1
 
 # Câmera livre (andar em volta da mesa)
@@ -185,6 +186,7 @@ func _ready() -> void:
 	_hud.power_drag.connect(func(p: float) -> void: _aim.set_external_power(p))
 	_hud.power_release.connect(func(_p: float) -> void: _aim.release_power())
 	_hud.profile_changed.connect(_build_lobby_characters)
+	_hud.profile_changed.connect(_dress_table)
 	_hud.spin_changed.connect(_on_spin_changed)
 	_hud.map_changed.connect(func() -> void: _set_map(profile.map))
 	_hud.run_requested.connect(_on_run_requested)
@@ -291,7 +293,22 @@ func _set_map(id: String) -> void:
 	_sun.light_color = m["sun"]
 	_sun.light_energy = m["sun_energy"]
 	_sun.rotation_degrees = m["sun_rotation"]
-	_table.set_felt(m["felt"])
+	_dress_table()
+
+
+## A mesa comprada na loja. Sozinho vale a sua; no online, a de quem criou a sala. Sem
+## nenhuma, fica o pano do lugar.
+func _dress_table() -> void:
+	var skin: String = _online_table if _mode == "online" else str(profile.outfit.get("table", ""))
+	_table.dress(MapCatalog.get_map(_map_id)["felt"], skin)
+
+
+## A mesa desta partida: a de quem criou a sala ou, se não está jogando, a do primeiro lugar.
+static func _shared_table(players: Array) -> String:
+	for p: Dictionary in players:
+		if int(p["seat"]) == 1:
+			return str(CharacterKit.sanitize(p.get("outfit", {})).get("table", ""))
+	return "" if players.is_empty() else str(CharacterKit.sanitize(players[0].get("outfit", {})).get("table", ""))
 
 
 ## A barra de mira nunca tapa a branca. Parada, a câmera já garante isso; enquanto ela ainda
@@ -619,7 +636,7 @@ func _build_lobby_characters() -> void:
 	for i: int in mini(looks.size(), spots.size()):
 		var ch := ChibiCharacter.new(looks[i])
 		ch.idle_anim = idles[i % idles.size()]
-		ch.carry_cue = i % 2 == 1
+		ch.carry_cue = i % 2 == 1 or (i == 0 and profile.outfit.has("cue")) # mostra o taco novo
 		add_child(ch)
 		ch.position = spots[i]
 		ch.face(Vector3(-0.75, 0, 4.0) - spots[i])
@@ -749,6 +766,8 @@ func _update_cue(cue_pos: Vector2, angle: float, power: float, show: bool, _hand
 		_table.update_cue(cue_pos, angle, power, false)
 		ch.set_destination(st["pos"])
 		return
+	if state.turn_index < _player_looks.size():
+		_table.set_cue_skin(str((_player_looks[state.turn_index].get("outfit", {}) as Dictionary).get("cue", "")))
 	# O taco vai até a mão de trás (que fica ~0,4 m atrás do ombro)
 	_table.update_cue(cue_pos, angle, power, true, dist + 0.5)
 	if ch == null or not _is_shooter(state.turn_index):
@@ -827,6 +846,7 @@ func _set_up_table(first_phase: int) -> void:
 	phase = first_phase
 	_clear_characters(_lobby_characters)
 	_build_match_characters()
+	_dress_table()
 	_table.reset_balls()
 	_table.sync_balls(state.balls)
 	_table.set_specials(state.specials)
@@ -879,8 +899,11 @@ func _open_story() -> void:
 	_enter_menu_scene(Story.ACTS[act]["map"])
 	_clear_characters(_lobby_characters)
 	_hud.show_story()
-	# A chegada a cada ato é contada uma vez só, por cima do mapa
+	# A chegada a cada ato é contada uma vez só, por cima do mapa, depois da festa do anterior
 	if profile.story_intros <= act:
+		await _hud.story_map.wait_settled()
+		if not _hud.story_map.is_visible_in_tree() or profile.story_intros > act:
+			return # saiu do mapa antes de chegar
 		profile.story_intros = act + 1
 		profile.save()
 		_hud.story_map.set_quiet(true)
@@ -983,6 +1006,7 @@ func _enter_menu_scene(map_id: String) -> void:
 	_picking = -1
 	_placing = false
 	_set_map(map_id)
+	_dress_table()
 	_audio.set_music("lobby")
 	phase = Phase.MENU
 	_aim.enabled = false
@@ -2253,8 +2277,10 @@ func _give_rewards(won: bool) -> String:
 		_story_won = won
 		if not won:
 			return _reward_text(5, 15) + "\nTente de novo quando quiser"
+		var had: int = profile.new_items().size()
 		var power: String = profile.win_story(_story_fight)
-		return _reward_text(50, 60) + ("" if power == "" else "\nPoder novo: %s!" % CardLibrary.get_card(power).title)
+		var text: String = _reward_text(50, 60) + ("" if power == "" else "\nPoder novo: %s!" % CardLibrary.get_card(power).title)
+		return text + ("" if profile.new_items().size() <= had else "\nItens de %s liberados na loja!" % Story.title_of(_story_fight))
 	return _reward_text(50 if won else 10, 60 if won else 25) + _next_card_text()
 
 
@@ -2516,6 +2542,7 @@ func _start_online(d: Dictionary) -> void:
 		_on_pocket_picked(-1)
 	state = MatchState.create(players, clampi(NetProtocol.integer(d, "balls", 7), 1, 7))
 	NetProtocol.apply_state(state, d["state"])
+	_online_table = _shared_table(d["players"])
 	_set_map(MapCatalog.get_map(d["map"])["id"])
 	_hud.set_rematch_mode("online")
 	_set_up_table(Phase.REACTING)

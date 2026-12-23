@@ -25,6 +25,9 @@ var power: String = CardLibrary.FIRST_POWER
 ## Último mapa escolhido nas partidas rápidas.
 var map: String = "neon"
 var bought_maps: Array[String] = []
+## O que já comprou na loja (ids do ShopCatalog) e o que já viu lá, para o aviso de novidade.
+var owned_items: Array[String] = []
+var seen_items: Array[String] = []
 var runs_won: int = 0
 ## Próximo confronto da história (quantos já venceu, na ordem de `Story`).
 var story_step: int = 0
@@ -55,6 +58,11 @@ static func load_or_create() -> PlayerProfile:
 		p.story_step = cfg.get_value("player", "story_step", p.story_step)
 		if not p.has_power(p.power):
 			p.power = CardLibrary.FIRST_POWER # escolhido quando todos estavam liberados
+		p.seen_items.assign(cfg.get_value("player", "seen_items", []))
+		if cfg.has_section_key("player", "owned_items"):
+			p.owned_items.assign(cfg.get_value("player", "owned_items"))
+		else:
+			p.keep_worn_items()
 		p.story_intros = cfg.get_value("player", "story_intros", p.story_intros)
 		p.story_acts_done = cfg.get_value("player", "story_acts_done", p.story_acts_done)
 		p.runs_won = cfg.get_value("player", "runs_won", p.runs_won)
@@ -80,6 +88,8 @@ func save() -> void:
 	cfg.set_value("player", "map", map)
 	cfg.set_value("player", "power", power)
 	cfg.set_value("player", "bought_maps", bought_maps)
+	cfg.set_value("player", "owned_items", owned_items)
+	cfg.set_value("player", "seen_items", seen_items)
 	cfg.set_value("player", "runs_won", runs_won)
 	cfg.set_value("player", "story_step", story_step)
 	cfg.set_value("player", "story_intros", story_intros)
@@ -150,3 +160,48 @@ func buy_map(id: String) -> bool:
 	coins -= price
 	bought_maps.append(id)
 	return true
+
+
+# --- loja ------------------------------------------------------------------------
+
+## Dá para usar? Peça que não está na loja é livre.
+func owns(id: String) -> bool:
+	return id in owned_items or ShopCatalog.find(id).is_empty()
+
+
+## Quem jogava antes da loja fica com as peças que já estava usando.
+func keep_worn_items() -> void:
+	for id: Variant in outfit.values():
+		if not owns(str(id)):
+			owned_items.append(str(id))
+
+
+func buy_item(id: String) -> bool:
+	var it: Dictionary = ShopCatalog.find(id)
+	if it.is_empty() or id in owned_items or not ShopCatalog.is_open(it, story_step) or coins < int(it["price"]):
+		return false
+	coins -= int(it["price"])
+	owned_items.append(id)
+	return true
+
+
+func is_wearing(it: Dictionary) -> bool:
+	return str(outfit.get(ShopCatalog.slot_of(it), "")) == it["id"]
+
+
+## Põe (ou tira) um item que já é seu.
+func wear(it: Dictionary, on: bool) -> void:
+	if on and owns(it["id"]):
+		outfit[ShopCatalog.slot_of(it)] = it["id"]
+	elif not on:
+		outfit.erase(ShopCatalog.slot_of(it))
+	outfit = CharacterKit.sanitize(outfit)
+
+
+## Itens já liberados que a pessoa ainda não viu na loja.
+func new_items() -> Array[String]:
+	var out: Array[String] = []
+	for it: Dictionary in ShopCatalog.on_display():
+		if ShopCatalog.is_open(it, story_step) and not it["id"] in owned_items and not it["id"] in seen_items:
+			out.append(it["id"])
+	return out

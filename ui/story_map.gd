@@ -8,6 +8,7 @@ extends Control
 signal play_requested(index: int)
 signal lobby_requested
 signal power_requested
+signal settled # chegou: já andou até o lugar novo e comemorou, se era o fim de um ato
 
 const SOON_W: float = 720.0
 const BODY: float = 150.0
@@ -20,7 +21,9 @@ var _scroll: ScrollContainer
 var _land: _Land
 var _points: Array[_Point] = []
 var _bodies: Array[Portrait] = [] # os adversários, na ordem dos confrontos
+var _seconds: Dictionary = {} # confronto em dupla -> o segundo adversário
 var _me: Portrait
+var _ally: Portrait # o parceiro, ao seu lado antes de um confronto em dupla
 var _soon: Control
 var _picked: int = 0 # confronto escolhido; Story.playable() = "Em breve"
 var _faces: HBoxContainer
@@ -37,6 +40,7 @@ var _party_art: CenterContainer
 var _top: Control
 var _info: Control
 var _shown_step: int = -1 # até onde você já andou na tela
+var _busy: bool = false # andando ou comemorando
 var _walk: Tween
 
 
@@ -62,9 +66,14 @@ func _ready() -> void:
 		_points.append(p)
 	# Quem está mais ao fundo é desenhado primeiro
 	for i: int in range(Story.playable() - 1, -1, -1):
+		if (Story.fight(i)["rivals"] as Array).size() > 1:
+			_seconds[i] = Portrait.new(int(BODY), true, true)
+			_land.add_child(_seconds[i])
 		var b := Portrait.new(int(BODY), true, true)
 		_land.add_child(b)
 		_bodies.push_front(b)
+	_ally = Portrait.new(int(BODY), true, true)
+	_land.add_child(_ally)
 	_me = Portrait.new(int(BODY), true, true)
 	_land.add_child(_me)
 	_soon = _build_soon()
@@ -188,18 +197,34 @@ func open(p_profile: PlayerProfile) -> void:
 	_me.set_look(profile.look())
 	for i: int in _bodies.size():
 		_bodies[i].set_look(Story.look_of(Story.fight(i)["rivals"][0], profile.character))
+	for i: int in _seconds:
+		(_seconds[i] as Portrait).set_look(Story.look_of(Story.fight(i)["rivals"][1], profile.character))
 	var step: int = mini(profile.story_step, Story.playable())
 	var from: int = _shown_step if _shown_step >= 0 and _shown_step < step else step
 	_shown_step = from
+	_busy = true
 	_pick(step)
 	_place()
 	await get_tree().process_frame # o tamanho do mapa só existe depois de aparecer
 	_place()
-	_center_on(_spot(from).x)
+	_center_on(_my_spot(from).x)
 	if from < step:
 		await _walk_to(step)
-	if is_visible_in_tree() and step == Story.playable() and profile.story_acts_done < Story.OPEN_ACTS:
+	if is_visible_in_tree() and profile.story_acts_done < Story.acts_won(step):
 		_start_party()
+	else:
+		_settle()
+
+
+## Espera acabar a caminhada e a comemoração, se houver.
+func wait_settled() -> void:
+	if _busy:
+		await settled
+
+
+func _settle() -> void:
+	_busy = false
+	settled.emit()
 
 
 ## Só o desenho, sem botões: alguém está falando por cima.
@@ -220,6 +245,13 @@ func refresh() -> void:
 		# Quem você já venceu dá o lugar; quem ainda está trancado aparece só como sombra
 		_bodies[i].visible = i >= _shown_step
 		_bodies[i].modulate = Color.WHITE if i <= profile.story_step else Color(0.13, 0.1, 0.2, 0.92)
+		if _seconds.has(i):
+			_seconds[i].visible = _bodies[i].visible
+			_seconds[i].modulate = _bodies[i].modulate
+	var partner: String = "" if _shown_step >= total else String(Story.fight(_shown_step).get("partner", ""))
+	_ally.visible = partner != ""
+	if partner != "":
+		_ally.set_look(Story.look_of(partner, profile.character))
 
 
 ## Lugar `i` do caminho: 0 é a chegada, 1 o primeiro confronto e assim por diante.
@@ -247,31 +279,50 @@ func _place() -> void:
 	_land.act_w = _act_w()
 	_land.custom_minimum_size = Vector2(maxf(_act_w() * Story.OPEN_ACTS + SOON_W, size.x), 0)
 	_land.queue_redraw()
-	var body := Vector2.ONE * BODY * _k()
 	for i: int in _points.size():
 		var at: Vector2 = _spot(i + 1)
-		_points[i].size = PAD * 2.0 * _k() + Vector2(24, 20)
+		var zoom: float = _zoom(int(Story.locate(i)["act"]))
+		var side := Vector2(24, 7) * _k() * zoom if _seconds.has(i) else Vector2.ZERO
+		_points[i].size = PAD * 2.0 * _k() * zoom + Vector2(24, 20)
 		_points[i].position = at - _points[i].size * 0.5
-		_bodies[i].size = body
-		_bodies[i].position = _feet(at)
-	_me.size = body
+		_stand(_bodies[i], at - side, zoom)
+		if _seconds.has(i):
+			_stand(_seconds[i], at + side * Vector2(1.2, -1.0), zoom)
 	if _walk == null or not _walk.is_running():
-		_me.position = _feet(_my_spot(_shown_step))
+		_stand_me(_my_spot(_shown_step))
 	_soon.position = Vector2(_act_w() * Story.OPEN_ACTS, 0)
 	_soon.size = Vector2(_land.custom_minimum_size.x - _soon.position.x, size.y * 0.72)
 
 
-## Canto do retrato para os pés ficarem em `at`.
-func _feet(at: Vector2) -> Vector2:
-	return at - Vector2(0.5, 0.86) * BODY * _k()
+## Põe o boneco de pé em `at`, no tamanho das coisas daquele desenho.
+func _stand(body: Portrait, at: Vector2, zoom: float) -> void:
+	body.custom_minimum_size = Vector2.ZERO # pode ficar menor do que foi desenhado
+	body.size = Vector2.ONE * BODY * _k() * zoom
+	body.position = at - Vector2(0.5, 0.86) * body.size
 
 
-## Onde você fica: no lugar que acabou de vencer (ou na chegada).
+## Você (e o parceiro, logo atrás) no ponto `at` do mapa.
+func _stand_me(at: Vector2) -> void:
+	var act: int = clampi(int(at.x / _act_w()), 0, Story.OPEN_ACTS - 1)
+	_stand(_me, at, _zoom(act))
+	_stand(_ally, at + Vector2(-52, 6) * _k() * _zoom(act), _zoom(act))
+
+
+func _zoom(act: int) -> float:
+	return float(Story.ACTS[act].get("zoom", 1.0))
+
+
+## Onde você fica: no lugar que acabou de vencer ou, com o ato já comemorado, na chegada do
+## próximo.
 func _my_spot(step: int) -> Vector2:
+	var act: int = Story.acts_won(step)
+	if act > 0 and act < Story.OPEN_ACTS and step == Story.first_of(act) and profile.story_acts_done >= act:
+		return Vector2(_act_w() * act, 0) + (Story.ACTS[act]["spots"][0] as Vector2) * Vector2(_act_w(), size.y)
 	return _spot(maxi(step, 0))
 
 
 func _walk_to(step: int) -> void:
+	var start: Vector2 = _my_spot(step - 1)
 	var goal: Vector2 = _my_spot(step)
 	_shown_step = step
 	var gone: Portrait = _bodies[step - 1]
@@ -282,13 +333,25 @@ func _walk_to(step: int) -> void:
 	_walk.tween_callback(refresh)
 	_walk.tween_method(func(t: float) -> void:
 		var hop: float = absf(sin(t * PI * 4.0)) * 9.0
-		_me.position = _feet(_my_spot(step - 1).lerp(goal, t)) - Vector2(0, hop), 0.0, 1.0, WALK).set_ease(Tween.EASE_IN_OUT).set_trans(Tween.TRANS_SINE)
+		_stand_me(start.lerp(goal, t) - Vector2(0, hop)), 0.0, 1.0, WALK).set_ease(Tween.EASE_IN_OUT).set_trans(Tween.TRANS_SINE)
 	gone.visible = false
+	if _seconds.has(step - 1):
+		_seconds[step - 1].visible = false
 	await _walk.finished
 
 
 func _center_on(x: float) -> void:
-	_scroll.scroll_horizontal = int(x - size.x * 0.5)
+	_scroll.scroll_horizontal = _scroll_for(x)
+
+
+## Onde parar o mapa para ver o ponto `x`: o desenho do ato inteiro, se couber na tela (cada
+## desenho tem o canto de baixo livre para o painel).
+func _scroll_for(x: float) -> int:
+	var w: float = _act_w()
+	var left: float = floorf(x / w) * w
+	if w <= size.x + 1.0:
+		return int(left + (w - size.x) * 0.5)
+	return int(clampf(x - size.x * 0.5, left, left + w - size.x))
 
 
 func _pick(i: int) -> void:
@@ -330,14 +393,16 @@ func _show_soon() -> void:
 	create_tween().tween_property(_scroll, "scroll_horizontal", int(_land.size.x - size.x), 1.1).set_ease(Tween.EASE_IN_OUT).set_trans(Tween.TRANS_CUBIC)
 
 
-## Venceu o chefe: a comemoração aparece uma vez e, no fim, o mapa anda até o "Em breve".
+## Venceu o chefe: a comemoração aparece uma vez e, no fim, você vai para o próximo ato (ou o
+## mapa anda até o "Em breve").
 func _start_party() -> void:
-	var act: Dictionary = Story.ACTS[Story.OPEN_ACTS - 1]
-	var power: CardData = CardLibrary.get_card(Story.power_of(Story.playable() - 1))
-	_party_text.text = "Ato %d completo!" % Story.OPEN_ACTS
+	var done: int = Story.acts_won(profile.story_step)
+	var act: Dictionary = Story.ACTS[done - 1]
+	var power: CardData = CardLibrary.get_card(Story.power_of(Story.first_of(done) - 1))
+	_party_text.text = "Ato %d completo!" % done
 	UiKit.clear(_party_art)
 	_party_art.add_child(CardView.new(power.id, 170))
-	_party_note.text = "%s já conhece o seu nome. Você ganhou o poder %s e pode usar na próxima partida." % [act["name"], power.title]
+	_party_note.text = "%s já conhece o seu nome. Você ganhou o poder %s e pode usar na próxima partida." % [act["known"], power.title]
 	_party.visible = true
 	_party.modulate.a = 0.0
 	create_tween().tween_property(_party, "modulate:a", 1.0, 0.3)
@@ -346,10 +411,18 @@ func _start_party() -> void:
 
 
 func _end_party() -> void:
-	profile.story_acts_done = Story.OPEN_ACTS
+	profile.story_acts_done = Story.acts_won(profile.story_step)
 	profile.save()
 	_party.visible = false
-	_show_soon()
+	if profile.story_acts_done >= Story.OPEN_ACTS:
+		_show_soon()
+		_settle()
+		return
+	# Viaja para a chegada do próximo ato
+	_stand_me(_my_spot(profile.story_step))
+	var t := create_tween()
+	t.tween_property(_scroll, "scroll_horizontal", _scroll_for(_my_spot(profile.story_step).x), 1.4).set_ease(Tween.EASE_IN_OUT).set_trans(Tween.TRANS_CUBIC)
+	t.tween_callback(_settle)
 
 
 func _input(event: InputEvent) -> void:
@@ -380,6 +453,9 @@ class _Land extends Control:
 			draw_string(f, at, "ATO %d  •  %s" % [i + 1, act["place"]], HORIZONTAL_ALIGNMENT_LEFT, -1, 22, UiKit.YELLOW)
 			draw_string_outline(f, at + Vector2(0, 46), String(act["name"]).to_upper(), HORIZONTAL_ALIGNMENT_LEFT, -1, 46, 16, UiKit.OUTLINE)
 			draw_string(f, at + Vector2(0, 46), String(act["name"]).to_upper(), HORIZONTAL_ALIGNMENT_LEFT, -1, 46, Color.WHITE)
+		# Um desenho some no escuro antes do próximo, sem um corte seco
+		for i: int in range(1, Story.OPEN_ACTS):
+			_seam(act_w * i)
 		if Story.OPEN_ACTS >= Story.ACTS.size():
 			return
 		var x: float = act_w * Story.OPEN_ACTS
@@ -389,7 +465,9 @@ class _Land extends Control:
 		var low: Color = c.darkened(0.45)
 		draw_polygon(PackedVector2Array([area.position, area.position + Vector2(area.size.x, 0), area.end, area.end - Vector2(area.size.x, 0)]), PackedColorArray([top, top, low, low]))
 		_scenery(Story.OPEN_ACTS, area, c)
-		# A rua do boteco some no escuro, sem um corte seco
+		_seam(x)
+
+	func _seam(x: float) -> void:
 		var fade := Color(0.03, 0.02, 0.08)
 		draw_polygon(PackedVector2Array([Vector2(x - 170, 0), Vector2(x, 0), Vector2(x, size.y), Vector2(x - 170, size.y)]), PackedColorArray([Color(fade, 0), fade, fade, Color(fade, 0)]))
 		draw_polygon(PackedVector2Array([Vector2(x, 0), Vector2(x + 200, 0), Vector2(x + 200, size.y), Vector2(x, size.y)]), PackedColorArray([fade, Color(fade, 0), Color(fade, 0), fade]))

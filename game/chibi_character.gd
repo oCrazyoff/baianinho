@@ -12,6 +12,7 @@ signal arrived
 
 const MODEL_DIR := "res://assets/characters/mini/character-%s.glb"
 const SCALE: float = 1.65
+const CARRIED_CUE: float = 1.43 # comprimento do taco que ele carrega em pé
 const HEAD_MIDDLE: float = 0.16 # do pescoço ao meio da cabeça, na escala do modelo
 const HEAD_SCALE: float = 0.74 # a cabeça da Kenney é grande demais para o dono: fica 74%
 const HEAD_RADIUS: float = 0.27 * HEAD_SCALE # metade da cabeça, em metros
@@ -394,38 +395,19 @@ static func _reach(p0: Vector3, back: Vector3, shoulder: Vector3, a: float, side
 
 # --- taco carregado ---------------------------------------------------------
 
+## O taco comprado na loja ou, na história, o do adversário ("" = o comum).
+func _cue_id() -> String:
+	var outfit: Variant = look.get("outfit", {})
+	return str((outfit as Dictionary).get("cue", "")) if outfit is Dictionary else ""
+
+
 func _build_carried_cue() -> Node3D:
 	var root := Node3D.new()
 	root.top_level = true
-	var parts: Array = [
-		[0.012, 0.0062, 0.0062, Color(0.2, 0.45, 0.9)],
-		[0.02, 0.0063, 0.0064, Color(0.97, 0.96, 0.92)],
-		[0.8, 0.0064, 0.0105, Color(0.88, 0.72, 0.48)],
-		[0.025, 0.0108, 0.0108, Color(0.92, 0.75, 0.38)],
-		[0.55, 0.0108, 0.0145, Color(0.2, 0.08, 0.05)],
-		[0.02, 0.0145, 0.0135, Color(0.05, 0.05, 0.05)],
-	]
-	var total: float = 0.0
-	for p: Array in parts:
-		total += float(p[0])
-	var y: float = total * 0.5 # ponta em cima
-	for p: Array in parts:
-		var h: float = float(p[0])
-		var mi := MeshInstance3D.new()
-		var c := CylinderMesh.new()
-		c.height = h
-		c.top_radius = float(p[1])
-		c.bottom_radius = float(p[2])
-		c.radial_segments = 10
-		c.rings = 1
-		var m := StandardMaterial3D.new()
-		m.albedo_color = p[3]
-		m.roughness = 0.35
-		c.material = m
-		mi.mesh = c
-		mi.position.y = y - h * 0.5
-		y -= h
-		root.add_child(mi)
+	var total: float = CARRIED_CUE
+	var model: Node3D = CueModels.build(_cue_id(), total)
+	model.rotation.x = PI # ponta em cima
+	root.add_child(model)
 	# Brilho e faíscas da Barra de Poder (a ponta fica em cima)
 	_power_fx = CuePowerFx.new(total, 1.0)
 	root.add_child(_power_fx)

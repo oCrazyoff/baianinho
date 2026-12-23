@@ -13,6 +13,7 @@ padrão de ícones usado em muitos apps e jogos de celular, para ficarem fáceis
 | `keyboard_arrow_down.svg`, `keyboard_arrow_up.svg` | esconder e mostrar as cartas |
 | `visibility.svg` | botão de trocar a visão (de cima / andar em volta) |
 | `chat.svg` | chat |
+| `lock.svg`, `check_circle.svg` | item trancado e item seu, na loja |
 | `crown.svg` | nível no lobby |
 | `emoji_events.svg`, `group.svg`, `timer.svg`, `my_location.svg`, `sports_esports.svg` | modos de jogo |
 

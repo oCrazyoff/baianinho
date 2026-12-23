@@ -32,6 +32,9 @@ const RAIL_W: float = 0.06
 const FRAME_H: float = C.BALL_RADIUS * 1.4 + 0.025
 const FRAME_W: float = 0.13
 const EDGE_R: float = 0.028 # arredondado da borda de madeira
+const WOOD: Array[Color] = [Color(0.6, 0.3, 0.13), Color(0.4, 0.18, 0.07)]
+const WOOD_DARK: Array[Color] = [Color(0.34, 0.16, 0.07), Color(0.22, 0.1, 0.04)]
+const TRIM := Color(0.85, 0.65, 0.3)
 
 ## Comprimento atual do taco (maior quando precisa do prolongador).
 var cue_length: float = CUE_LENGTH
@@ -49,7 +52,13 @@ var _numbers: Texture2D
 var _felt_mat: ShaderMaterial
 var _cushion_mat: ShaderMaterial
 var _strip_mat: StandardMaterial3D
+var _wood_mat: ShaderMaterial
+var _wood_dark_mat: ShaderMaterial
+var _trim_mat: StandardMaterial3D
+var _trims: Array[MeshInstance3D] = []
 var _cue_pivot: Node3D
+var _cue_model: Node3D
+var _cue_skin: String = ""
 ## Brilho da Barra de Poder no taco da mesa (de quem está na vez).
 var cue_power_fx: CuePowerFx
 var _lids: Array[Node3D] = []
@@ -204,9 +213,10 @@ func _build_table() -> void:
 	cushion.shader = SH_FELT
 	_cushion_mat = cushion
 	_strip_mat = _std(Color.BLACK, 0.9)
-	set_felt(Color(0.05, 0.42, 0.28))
-	var wood := _wood(Color(0.6, 0.3, 0.13), Color(0.4, 0.18, 0.07), 34.0, 0.22)
-	var wood_dark := _wood(Color(0.34, 0.16, 0.07), Color(0.22, 0.1, 0.04), 20.0, 0.35)
+	var wood := _wood(WOOD[0], WOOD[1], 34.0, 0.22)
+	var wood_dark := _wood(WOOD_DARK[0], WOOD_DARK[1], 20.0, 0.35)
+	_wood_mat = wood
+	_wood_dark_mat = wood_dark
 	var rail_w: float = RAIL_W
 	var rail_h: float = C.BALL_RADIUS * 1.4
 	var frame_h: float = FRAME_H
@@ -308,11 +318,12 @@ func _build_table() -> void:
 			_diamond(Vector3(sx * mid_x, frame_h + 0.001, y), pearl)
 	# Saia da mesa (mais escura) com friso, e pés torneados até o chão
 	_box(Vector3(outer_l - 0.08, 0.2, outer_w - 0.08), Vector3(0, -0.15, 0), wood_dark)
-	var trim := _std(Color(0.85, 0.65, 0.3), 0.3, 0.8)
+	_trim_mat = _std(TRIM, 0.3, 0.8)
 	for sy: float in [-1.0, 1.0]:
-		_box(Vector3(outer_l - 0.06, 0.012, 0.012), Vector3(0, -0.06, sy * (outer_w * 0.5 - 0.035)), trim)
+		_trims.append(_box(Vector3(outer_l - 0.06, 0.012, 0.012), Vector3(0, -0.06, sy * (outer_w * 0.5 - 0.035)), _trim_mat))
 	for sx: float in [-1.0, 1.0]:
-		_box(Vector3(0.012, 0.012, outer_w - 0.06), Vector3(sx * (outer_l * 0.5 - 0.035), -0.06, 0), trim)
+		_trims.append(_box(Vector3(0.012, 0.012, outer_w - 0.06), Vector3(sx * (outer_l * 0.5 - 0.035), -0.06, 0), _trim_mat))
+	dress(Color(0.05, 0.42, 0.28))
 	var floor_y: float = RoomView.FLOOR_Y
 	for sx: float in [-1.0, 1.0]:
 		for sy: float in [-1.0, 1.0]:
@@ -378,37 +389,21 @@ func _build_cue() -> void:
 	add_child(cue_stick)
 	_cue_pivot = Node3D.new()
 	cue_stick.add_child(_cue_pivot)
-	var L: float = CUE_LENGTH
-	var y0: float = -L * 0.5 # ponta
-	# Haste de maple clara, junta de latão, cabo de madeira escura com empunhadura de couro
-	var maple := _wood(Color(0.93, 0.8, 0.58), Color(0.82, 0.64, 0.4), 90.0, 0.25)
-	var ebony := _wood(Color(0.25, 0.1, 0.06), Color(0.12, 0.05, 0.03), 60.0, 0.2)
-	var parts: Array = [
-		# [comprimento, raio da ponta, raio de trás, material]
-		[0.012, 0.0062, 0.0062, _std(Color(0.2, 0.45, 0.9), 0.9)], # sola com giz azul
-		[0.022, 0.0063, 0.0064, _std(Color(0.97, 0.96, 0.92), 0.25)], # anilha branca
-		[L * 0.56, 0.0064, 0.0105, maple],
-		[0.025, 0.0108, 0.0108, _std(Color(0.92, 0.75, 0.38), 0.2, 0.9)], # junta de latão
-		[L * 0.14, 0.0108, 0.0122, ebony],
-		[L * 0.18, 0.0124, 0.0136, _std(Color(0.08, 0.07, 0.08), 0.75)], # couro
-		[0.012, 0.0137, 0.0137, _std(Color(0.92, 0.75, 0.38), 0.2, 0.9)],
-		[0.0, 0.0138, 0.0145, ebony], # resto do cabo (calculado abaixo)
-		[0.02, 0.0145, 0.0135, _std(Color(0.05, 0.05, 0.05), 0.9)], # borracha do fim
-	]
-	var used: float = 0.0
-	for p: Array in parts:
-		used += float(p[0])
-	parts[7][0] = L - used
-	var y: float = y0
-	for p: Array in parts:
-		var h: float = float(p[0])
-		# CylinderMesh: top_radius fica em +y (lado do cabo)
-		var mi := _cyl(float(p[2]), float(p[1]), h, Vector3(0, y + h * 0.5, 0), p[3], 14, _cue_pivot)
-		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
-		y += h
-	cue_power_fx = CuePowerFx.new(L, -1.0)
+	_cue_model = CueModels.build("", CUE_LENGTH)
+	_cue_pivot.add_child(_cue_model)
+	cue_power_fx = CuePowerFx.new(CUE_LENGTH, -1.0)
 	_cue_pivot.add_child(cue_power_fx)
 	cue_stick.visible = false
+
+
+## Troca o taco da mesa pelo de quem vai jogar ("" = o comum).
+func set_cue_skin(id: String) -> void:
+	if id == _cue_skin:
+		return
+	_cue_skin = id
+	_cue_model.queue_free()
+	_cue_model = CueModels.build(id, CUE_LENGTH)
+	_cue_pivot.add_child(_cue_model)
 
 
 ## Posiciona o taco. `power` 0..1 puxa para trás; negativo empurra para frente
@@ -564,10 +559,22 @@ func _cue_slope(cue_pos: Vector2, angle: float) -> float:
 
 # --- Mapa e cartas ------------------------------------------------------------
 
-func set_felt(color: Color) -> void:
+## Veste a mesa: o pano do lugar ou, com `skin` (TableSkins), a mesa comprada na loja.
+func dress(felt: Color, skin: String = "") -> void:
+	var d: Dictionary = TableSkins.SKINS.get(skin, {})
+	var color: Color = d.get("felt", felt)
 	_felt_mat.set_shader_parameter("color", color)
 	_cushion_mat.set_shader_parameter("color", color.darkened(0.16))
 	_strip_mat.albedo_color = color.darkened(0.6)
+	_felt_mat.set_shader_parameter("pattern", d.get("pattern", 0))
+	_felt_mat.set_shader_parameter("ink", d.get("ink", Color.WHITE))
+	_felt_mat.set_shader_parameter("amount", d.get("amount", 0.0))
+	for pair: Array in [[_wood_mat, d.get("wood", WOOD)], [_wood_dark_mat, d.get("dark", WOOD_DARK)]]:
+		(pair[0] as ShaderMaterial).set_shader_parameter("color_a", pair[1][0])
+		(pair[0] as ShaderMaterial).set_shader_parameter("color_b", pair[1][1])
+	_trim_mat.albedo_color = d.get("trim", TRIM)
+	for t: MeshInstance3D in _trims:
+		t.material_override = CueModels.rainbow() if d.get("rainbow", false) else null
 
 
 func _build_card_props() -> void:

@@ -33,6 +33,11 @@ const STORY_MAPS: Array[Dictionary] = [
 		"ambient": Color(1.0, 0.86, 0.66), "ambient_energy": 0.5,
 		"fog": Color(0.55, 0.38, 0.2), "fog_density": 0.012,
 		"sun": Color(1.0, 0.82, 0.6), "sun_energy": 0.35, "sun_rotation": Vector3(-60, 30, 0)},
+	{"id": "arena", "name": "Arena da Liga EUA",
+		"felt": Color(0.03, 0.2, 0.46), "bg": Color(0.03, 0.05, 0.1),
+		"ambient": Color(0.74, 0.8, 1.0), "ambient_energy": 0.5,
+		"fog": Color(0.14, 0.2, 0.36), "fog_density": 0.012,
+		"sun": Color(1.0, 0.95, 0.88), "sun_energy": 0.4, "sun_rotation": Vector3(-60, 30, 0)},
 ]
 
 
@@ -53,4 +58,6 @@ static func create_room(id: String) -> RoomView:
 			return FutureRoom.new()
 		"boteco":
 			return BotecoRoom.new()
+		"arena":
+			return ArenaRoom.new()
 	return RoomView.new()

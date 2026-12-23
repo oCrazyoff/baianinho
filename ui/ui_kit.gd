@@ -255,6 +255,28 @@ static func window(alpha: float = 0.55, separation: int = 14) -> Dictionary:
 	return {"dim": dim, "box": box}
 
 
+## Selo de novidade ("3", "NOVO"), para pôr no canto de um botão. Vazio, some.
+static func badge(content: String) -> PanelContainer:
+	var p := PanelContainer.new()
+	var sb := flat(ERROR, 11)
+	sb.content_margin_left = 8
+	sb.content_margin_right = 8
+	sb.content_margin_top = 1
+	sb.content_margin_bottom = 1
+	p.add_theme_stylebox_override("panel", sb)
+	p.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var l := label(content, 14, Color.WHITE)
+	l.add_theme_constant_override("outline_size", 0)
+	p.add_child(l)
+	p.visible = content != ""
+	return p
+
+
+static func set_badge(p: Control, content: String) -> void:
+	(p.get_child(0) as Label).text = content
+	p.visible = content != ""
+
+
 ## Texto que quebra linha dentro de `width`.
 static func text(content: String, size: int, width: float, color: Color = TEXT) -> Label:
 	var l := label(content, size, color)

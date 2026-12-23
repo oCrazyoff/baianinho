@@ -31,7 +31,7 @@ sleep 25
 alive "abrir"; shot 1_aviso
 # Atualizar tem de abrir o endereço do app no navegador. O simulador é lento: tenta até o aviso aparecer
 opened=
-for i in $(seq 12); do
+for i in $(seq 40); do
 	shot 1_aviso
 	tap 738 407 4
 	opened=$(adb logcat -d | grep -E "START .*VIEW.*TacoTorto" | head -1 | cut -c1-200)

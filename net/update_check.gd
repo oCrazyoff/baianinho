@@ -14,6 +14,7 @@ signal failed
 signal ready_to_restart
 
 const EVERY: float = 120.0
+const RETRY: float = 10.0 # não respondeu: no celular o primeiro pedido pode vencer enquanto o jogo carrega
 const FILE: String = "version.json"
 const DOWNLOADS: String = "https://github.com/oCrazyoff/baianinho/releases/latest"
 
@@ -78,6 +79,8 @@ func _on_answer(result: int, code: int, _headers: PackedStringArray, body: Packe
 	_busy = false
 	if result == HTTPRequest.RESULT_SUCCESS and code == 200:
 		read(body.get_string_from_utf8())
+	else:
+		_next = RETRY
 
 
 func read(text: String) -> void:

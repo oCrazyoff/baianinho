@@ -8,6 +8,7 @@ extends Node
 var _dir: String = "user://"
 var _next: float = 0.0
 var _playing: bool = false
+var _was_flat: bool = false
 var _rng := RandomNumberGenerator.new()
 
 
@@ -25,8 +26,12 @@ func _process(delta: float) -> void:
 	if _next > 0.0 or main == null:
 		return
 	_next = 0.3
-	var auto: bool = FileAccess.file_exists(_dir + "autoplay")
-	if auto and not _playing:
+	# "rapido": o 3D, que pesa demais no simulador, só aparece com "show3d" (na hora do print)
+	var flat: bool = FileAccess.file_exists(_dir + "rapido") and not FileAccess.file_exists(_dir + "show3d")
+	if flat or _was_flat:
+		get_viewport().disable_3d = flat
+	_was_flat = flat
+	if FileAccess.file_exists(_dir + "autoplay") and not _playing:
 		_play(main)
 	var lines: PackedStringArray = [_state(main)]
 	_buttons(get_tree().root, lines)
@@ -94,13 +99,12 @@ func _text(b: Button) -> String:
 	return "?"
 
 
-## Taca pela tela de verdade, com um bot escolhendo. Sem desenhar o 3D, que no simulador pesa demais.
+## Taca pela tela de verdade, com um bot escolhendo.
 func _play(main: Node) -> void:
 	_playing = true
 	while FileAccess.file_exists(_dir + "autoplay"):
 		await get_tree().process_frame
 		var phase: int = main.get("phase")
-		get_viewport().disable_3d = phase != 0 and not FileAccess.file_exists(_dir + "show3d")
 		var vote: Object = (main.get("_hud") as Object).get("golden_vote")
 		if phase == 7 and vote.get("_can_vote"):
 			vote.call("_vote", true)
@@ -120,5 +124,4 @@ func _play(main: Node) -> void:
 		await get_tree().create_timer(0.3).timeout
 		aim.call("release_power")
 		await get_tree().create_timer(0.3).timeout
-	get_viewport().disable_3d = false
 	_playing = false

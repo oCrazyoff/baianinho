@@ -16,7 +16,7 @@ mkdir -p "$OUT"
 BAD=0
 say() { echo "[$(date +%T)] $*"; }
 bad() { echo "::error::$*"; BAD=1; }
-shot() { adb exec-out screencap -p > "$OUT/$1.png"; spy > "$OUT/$1.txt"; say "print $1 | $(head -1 "$OUT/$1.txt")"; crops "$1"; }
+shot() { adb shell touch $DATA/show3d; sleep 4; adb exec-out screencap -p > "$OUT/$1.png"; adb shell rm -f $DATA/show3d; spy > "$OUT/$1.txt"; say "print $1 | $(head -1 "$OUT/$1.txt")"; crops "$1"; }
 crops() { grep -E "^B [-0-9]+ [-0-9]+ [a-z]*[fc]" "$OUT/$1.txt" | sed "s/^/  fora da tela em $1: /" | tee -a "$OUT/fora.log"; }
 spy() { adb shell cat $DATA/spy.txt 2>/dev/null | tr -d '\r'; }
 state() { spy | head -1 | grep -o " $1=[^ ]*" | cut -d= -f2; }
@@ -55,61 +55,11 @@ ready() { # espera o lobby da abertura
 	bad "o lobby não abriu"; alive "abrir"; shot sem_lobby; finish
 }
 start_app() { adb shell rm -f $DATA/spy.txt; open_app; ready; }
-relay() {
-	(cd server/relay && npx wrangler dev --port 8799 > "../../$OUT/relay.log" 2>&1) &
-	for i in $(seq 40); do curl -s -m 2 http://127.0.0.1:8799/ > /dev/null && break; sleep 1; done
-}
-pc() { # pc nome opções... : um jogo de PC sem tela
-	local name=$1; shift
-	./godot --headless --script res://tests/online_check.gd -- --server=ws://127.0.0.1:8799 --name="$name" --file="$PWD/$OUT/sala.txt" "$@" > "$OUT/pc_$name.log" 2>&1 &
-}
-join_room() {
-	for i in $(seq 60); do [ -s "$OUT/sala.txt" ] && break; sleep 1; done
-	local code; code=$(cat "$OUT/sala.txt"); say "sala $code"
-	press "Desafie seus amigos*"
-	for i in 0 1 2 3 4; do press "${code:$i:1}" 15; done
-	shot codigo
-	press Entrar; sleep 6
-}
-
-adb root > /dev/null; adb wait-for-device; sleep 2
-adb shell wm size 720x1600
-adb shell wm density 280
-adb shell cmd overlay enable com.android.internal.display.cutout.emulation.corner
-adb shell settings put global window_animation_scale 0
-adb shell settings put secure show_ime_with_hard_keyboard 1
-adb install "${OLD:-$APK}" > /dev/null || { bad "não instalou"; exit 1; }
-sleep 25 # recém-ligado, o Android ainda troca chip e tema, e isso reabre o app no meio da carga
-adb logcat -c
-
-case $PART in
-aviso)
-	mkdir -p "$OUT/site"
-	echo '{"version": "999.0.0", "protocol": 999, "apk": "https://ocrazyoff.github.io/baianinho/TacoTorto.apk", "files": []}' > "$OUT/site/version.json"
-	python3 -m http.server 8088 --directory "$OUT/site" > "$OUT/site.log" 2>&1 &
-	relay
-	pc Dono --role=host --people=2 --shots=7
+# Quem já venceu o Ato 1 na versão anterior, tem moedas e usa uma peça que agora é da loja.
+# "rapido": o 3D só é desenhado na hora dos prints, senão o simulador fica a 1 quadro por segundo.
+seed_profile() {
 	start_app
-	press Atualizar 90; shot aviso; sleep 3
-	adb logcat -d | grep -qE "START .*VIEW dat=https:..ocrazyoff" || bad "Atualizar não abriu o endereço do app"
-	open_app; sleep 6
-	press Depois
-	press Personalizar; shot personalizar
-	press Pronto
-	join_room; shot sala
-	wait_state modo online 90 || bad "a partida não começou"
-	adb shell touch $DATA/autoplay
-	sleep 40; shot partida
-	adb shell input keyevent HOME; sleep 8; open_app; sleep 6; alive "voltar ao app"; shot retorno
-	for i in $(seq 40); do grep -q "^FIM" "$OUT/pc_Dono.log" && break; sleep 5; done
-	shot fim
-	grep -E "^(ROOM|RESULT|FIM|VISTAS)" "$OUT/pc_Dono.log" | cut -c1-90
-	grep -q "^FIM" "$OUT/pc_Dono.log" || bad "a partida não chegou ao fim"
-	;;
-historia)
-	start_app # a versão anterior
 	adb shell am force-stop $PKG
-	# Quem já venceu o Ato 1 na versão anterior, tem moedas e usa uma peça que agora é da loja
 	cat > "$OUT/antes.cfg" <<'CFG'
 [player]
 
@@ -139,7 +89,63 @@ aim_sensitivity=1.25
 cards_on=true
 CFG
 	adb push "$OUT/antes.cfg" $DATA/profile.cfg > /dev/null
-	adb shell "chown \$(stat -c %u:%g $DATA) $DATA/profile.cfg; chmod 600 $DATA/profile.cfg; restorecon $DATA/profile.cfg"
+	adb shell "chown \$(stat -c %u:%g $DATA) $DATA/profile.cfg; chmod 600 $DATA/profile.cfg; restorecon $DATA/profile.cfg; touch $DATA/rapido"
+}
+relay() {
+	(cd server/relay && npx wrangler dev --port 8799 > "../../$OUT/relay.log" 2>&1) &
+	for i in $(seq 40); do curl -s -m 2 http://127.0.0.1:8799/ > /dev/null && break; sleep 1; done
+}
+pc() { # pc nome opções... : um jogo de PC sem tela
+	local name=$1; shift
+	./godot --headless --script res://tests/online_check.gd -- --server=ws://127.0.0.1:8799 --name="$name" --file="$PWD/$OUT/sala.txt" "$@" > "$OUT/pc_$name.log" 2>&1 &
+}
+join_room() {
+	for i in $(seq 60); do [ -s "$OUT/sala.txt" ] && break; sleep 1; done
+	local code; code=$(cat "$OUT/sala.txt"); say "sala $code"
+	press "Desafie seus amigos*"
+	for i in 0 1 2 3 4; do press "${code:$i:1}" 15; done
+	shot codigo
+	press Entrar; sleep 6
+}
+
+adb root > /dev/null; adb wait-for-device; sleep 2
+adb shell wm size 720x1600
+adb shell wm density 280
+adb shell cmd overlay enable com.android.internal.display.cutout.emulation.tall
+adb shell cmd overlay list | grep -i cutout | head; adb shell dumpsys display | grep -io 'cutout[^}]*}' | sort -u | head -3
+adb shell settings put global window_animation_scale 0
+adb shell settings put secure show_ime_with_hard_keyboard 1
+adb install "${OLD:-$APK}" > /dev/null || { bad "não instalou"; exit 1; }
+sleep 25 # recém-ligado, o Android ainda troca chip e tema, e isso reabre o app no meio da carga
+adb logcat -c
+
+case $PART in
+aviso)
+	mkdir -p "$OUT/site"
+	echo '{"version": "999.0.0", "protocol": 999, "apk": "https://ocrazyoff.github.io/baianinho/TacoTorto.apk", "files": []}' > "$OUT/site/version.json"
+	python3 -m http.server 8088 --directory "$OUT/site" > "$OUT/site.log" 2>&1 &
+	relay
+	seed_profile
+	pc Dono --role=host --people=2 --shots=7
+	start_app
+	press Atualizar 200; shot aviso; sleep 3
+	adb logcat -d | grep -qE "START .*VIEW dat=https:..ocrazyoff" || bad "Atualizar não abriu o endereço do app"
+	open_app; sleep 6
+	press Depois
+	press Personalizar; shot personalizar
+	press Pronto
+	join_room; shot sala
+	wait_state modo online 90 || bad "a partida não começou"
+	adb shell touch $DATA/autoplay
+	sleep 40; shot partida
+	adb shell input keyevent HOME; sleep 8; open_app; sleep 6; alive "voltar ao app"; shot retorno
+	for i in $(seq 40); do grep -q "^FIM" "$OUT/pc_Dono.log" && break; sleep 5; done
+	shot fim
+	grep -E "^(ROOM|RESULT|FIM|VISTAS)" "$OUT/pc_Dono.log" | cut -c1-90
+	grep -q "^FIM" "$OUT/pc_Dono.log" || bad "a partida não chegou ao fim"
+	;;
+historia)
+	seed_profile # ainda na versão anterior
 	start_app; shot a1_antes
 	adb install -r "$APK" || bad "não instalou por cima"
 	start_app; shot a2_depois
@@ -164,7 +170,7 @@ CFG
 
 	press "Jogar"; shot c1_modos
 	press "Solo"; sleep 1; shot c2_solo
-	press "Modo história*"; sleep 5; shot c3_chegada
+	press "Continuar história"; sleep 5; shot c3_chegada
 	press "Pular"; sleep 5; shot c4_mapa
 	press "Jogar"; sleep 3; shot c5_conversa
 	press "Pular"
@@ -177,7 +183,7 @@ CFG
 	adb shell touch $DATA/autoplay
 	for n in $(seq 60); do
 		sleep 8
-		[ $((n % 8)) = 0 ] && { adb shell touch $DATA/show3d; sleep 4; shot "d4_jogo$n"; adb shell rm -f $DATA/show3d; }
+		[ $((n % 8)) = 0 ] && shot "d4_jogo$n"
 		[ "$(state fase)" = 6 ] && break
 	done
 	sleep 3; shot e1_fim
@@ -189,10 +195,10 @@ CFG
 	;;
 torneio)
 	relay
+	seed_profile
 	start_app
 	press "Desafie seus amigos*"
 	press "Criar sala"; sleep 5
-	[ -n "$(where Pronto)" ] && press Pronto # primeiro pede o nome
 	press "Torneio de 8" 40; sleep 2; shot a1_sala_8
 	press "Torneio de 4"; sleep 2; shot a2_sala_4
 	press "3 bolas"; press "2 x 2"; sleep 2; shot a3_sala_2x2
@@ -212,7 +218,7 @@ torneio)
 		sleep 4
 		now="$(state torneio) fase=$(state fase) eu=$(state eu) jogo=$(state jogo)"
 		key="$(state torneio)_$(state fase)_$(state eu)"
-		case $key in *_6_*|break_*|done_*|play_*_-1) [ "$key" != "$last" ] && { last=$key; adb shell touch $DATA/show3d; sleep 4; shot "c_$n"; adb shell rm -f $DATA/show3d; say "$now"; };; esac
+		case $key in *_6_*|break_*|done_*|play_*_-1) [ "$key" != "$last" ] && { last=$key; shot "c_$n"; say "$now"; };; esac
 		alive "torneio"
 		grep -q "NA SALA" "$OUT/pc_Dono.log" && break
 	done

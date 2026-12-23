@@ -34,6 +34,7 @@ var _sfx: Dictionary = {} # nome -> Array[AudioStream]
 var _last_variant: Dictionary = {} # nome -> índice usado por último (evita repetir)
 var _pool: Array[AudioStreamPlayer] = []
 var _next: int = 0
+var _voice: AudioStreamPlayer
 var _music: AudioStreamPlayer
 var _ambience: AudioStreamPlayer
 var _songs: Dictionary = {} # nome -> AudioStream já carregado
@@ -51,6 +52,11 @@ func _ready() -> void:
 		add_child(p)
 		_pool.append(p)
 	_load_sfx()
+	_voice = AudioStreamPlayer.new()
+	_voice.bus = "SFX"
+	_voice.volume_db = -9.0
+	_voice.stream = _voice_blip()
+	add_child(_voice)
 	_music = AudioStreamPlayer.new()
 	_music.bus = "Music"
 	_music.volume_db = -40.0
@@ -181,3 +187,29 @@ func play(sfx_name: String, strength: float = 1.0, pitch_jitter: float = 0.06) -
 	p.volume_db = linear_to_db(s * s * 0.7 + s * 0.3)
 	p.pitch_scale = (0.92 + 0.08 * s) * (1.0 + _rng.randf_range(-pitch_jitter, pitch_jitter))
 	p.play()
+
+
+## Sílaba da fala nos diálogos. `voice` é a afinação de quem fala (1 = normal).
+func talk(voice: float) -> void:
+	_voice.pitch_scale = maxf(voice * _rng.randf_range(0.95, 1.05), 0.1)
+	_voice.play()
+
+
+## O som da fala, gerado aqui mesmo: um "blip" curto, meio quadrado, que some rápido.
+static func _voice_blip() -> AudioStreamWAV:
+	const RATE: int = 22050
+	const LENGTH: float = 0.055
+	const NOTE: float = 330.0
+	var data := PackedByteArray()
+	var n: int = int(RATE * LENGTH)
+	data.resize(n * 2)
+	for i: int in n:
+		var t: float = float(i) / RATE
+		var wave: float = sin(TAU * NOTE * t) + sin(TAU * NOTE * 3.0 * t) / 3.0 + sin(TAU * NOTE * 5.0 * t) / 5.0
+		var fade: float = minf(i / 60.0, 1.0) * pow(1.0 - float(i) / n, 1.5)
+		data.encode_s16(i * 2, int(clampf(wave * fade * 0.7, -1.0, 1.0) * 32767.0))
+	var s := AudioStreamWAV.new()
+	s.format = AudioStreamWAV.FORMAT_16_BITS
+	s.mix_rate = RATE
+	s.data = data
+	return s

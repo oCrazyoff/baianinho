@@ -27,6 +27,8 @@ var won_powers: Array[String] = []
 var map: String = "neon"
 var bought_maps: Array[String] = []
 var runs_won: int = 0
+## Próximo confronto da história (quantos já venceu, na ordem de `Story`).
+var story_step: int = 0
 
 
 static func load_or_create() -> PlayerProfile:
@@ -51,6 +53,7 @@ static func load_or_create() -> PlayerProfile:
 		if not p.has_power(p.power):
 			p.power = CardLibrary.FIRST_POWER
 		p.bought_maps.assign(cfg.get_value("player", "bought_maps", []))
+		p.story_step = cfg.get_value("player", "story_step", p.story_step)
 		p.runs_won = cfg.get_value("player", "runs_won", p.runs_won)
 	return p
 
@@ -76,6 +79,7 @@ func save() -> void:
 	cfg.set_value("player", "won_powers", won_powers)
 	cfg.set_value("player", "bought_maps", bought_maps)
 	cfg.set_value("player", "runs_won", runs_won)
+	cfg.set_value("player", "story_step", story_step)
 	cfg.save(PATH)
 
 
@@ -119,6 +123,15 @@ func win_power(id: String) -> bool:
 		return false
 	won_powers.append(id)
 	return true
+
+
+## Venceu o confronto `index` da história: anda no mapa (se era o próximo) e ganha o poder do
+## chefe. Devolve o id do poder, ou "" se não ganhou um novo.
+func win_story(index: int) -> String:
+	if index == story_step:
+		story_step += 1
+	var prize: String = Story.fight(index).get("power", "")
+	return prize if prize != "" and win_power(prize) else ""
 
 
 func has_map(id: String) -> bool:

@@ -18,6 +18,7 @@ signal pause_changed(paused: bool)
 signal settings_changed
 ## Abrir a jornada; `restart` joga fora a que estava salva.
 signal run_requested(restart: bool)
+signal story_requested
 signal card_play_requested(index: int)
 ## Caçapa escolhida na mesa (-1 = desistiu).
 signal pocket_picked(pocket: int)
@@ -40,6 +41,7 @@ var _root: Control
 var _lobby: Control
 var _game: Control
 var _modes: Control
+var _solo: Control
 var _room: Control
 var _pause: Control
 var _asking: Control # pergunta aberta (confirm)
@@ -113,6 +115,11 @@ var online_screen: OnlineScreen
 ## Telas da jornada entre as partidas.
 var run_screen: RunScreen
 var _collection: CardGrid
+## Mapa da história e as conversas dela.
+var story_map: StoryMap
+var dialogue: DialogueBox
+var _story_button: Button
+var _story_note: Label
 var _run_button: Button
 var _run_restart: Button
 var _run_note: Label
@@ -159,6 +166,8 @@ func _ready() -> void:
 	_root.add_child(steal_picker)
 	_modes = _build_modes()
 	_root.add_child(_modes)
+	_solo = _build_solo()
+	_root.add_child(_solo)
 	_room = _build_room()
 	_root.add_child(_room)
 	_custom = _build_customize()
@@ -169,6 +178,9 @@ func _ready() -> void:
 	run_screen.audio = audio
 	run_screen.profile = profile
 	_root.add_child(run_screen)
+	story_map = StoryMap.new()
+	_root.add_child(story_map)
+	story_map.power_requested.connect(func() -> void: _power_picker.open())
 	online_screen = OnlineScreen.new()
 	online_screen.profile = profile
 	_root.add_child(online_screen)
@@ -184,6 +196,10 @@ func _ready() -> void:
 		if run_screen.visible:
 			run_screen.refresh()
 		power_changed.emit())
+	_power_picker.changed.connect(story_map.refresh)
+	dialogue = DialogueBox.new()
+	dialogue.audio = audio
+	_root.add_child(dialogue)
 	run_screen.power_requested.connect(_power_picker.open)
 	online_screen.power_requested.connect(_power_picker.open)
 	_pause = _build_pause()
@@ -436,7 +452,7 @@ func _open_settings() -> void:
 
 
 func _open_modes() -> void:
-	refresh_modes()
+	_solo.visible = false
 	_modes.visible = true
 
 
@@ -444,7 +460,7 @@ func _open_online() -> void:
 	if NetConfig.server_url() == "":
 		toast("O servidor do online ainda não está no ar")
 		return
-	_modes.visible = false
+	_close_menus()
 	online_screen.open()
 
 
@@ -464,25 +480,66 @@ func _close_customize() -> void:
 	customize_closed.emit()
 
 
+## Jogar: sozinho (o foco do jogo) ou online.
 func _build_modes() -> Control:
 	var w := UiKit.window()
 	var box: VBoxContainer = w["box"]
-	box.add_child(UiKit.title_chip("Escolha o modo", true))
+	box.add_child(UiKit.title_chip("Como você quer jogar?", true))
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 16)
+	box.add_child(row)
+	row.add_child(_way_card("trophy", "Solo", "Modo história, Jornada\ne partidas contra bots", _open_solo, true))
+	row.add_child(_way_card("duo", "Online", "Com amigos,\npor código de sala", _open_online, false))
+	var back := UiKit.paint(UiKit.button("Voltar", _close_menus, Vector2(170, 52)), UiKit.GRAY)
+	back.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	box.add_child(back)
+	return w["dim"]
 
-	# Jornada: o modo principal, em destaque
+
+func _way_card(icon: String, title: String, desc: String, cb: Callable, main: bool) -> Button:
+	var b := UiKit.button("", cb, Vector2(460, 300) if main else Vector2(300, 300))
+	b = UiKit.primary(b) if main else UiKit.paint(b, UiKit.BLUE)
+	var box := VBoxContainer.new()
+	box.set_anchors_preset(Control.PRESET_FULL_RECT)
+	box.alignment = BoxContainer.ALIGNMENT_CENTER
+	box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	b.add_child(box)
+	var ic := GameIcon.new(icon, GameIcon.WHITE)
+	ic.custom_minimum_size = Vector2.ONE * (120 if main else 90)
+	ic.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	box.add_child(ic)
+	var t := UiKit.label(title, 52 if main else 36)
+	t.add_theme_font_override("font", UiKit.font(900))
+	t.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	box.add_child(t)
+	var d := UiKit.label(desc, 19)
+	d.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	box.add_child(d)
+	return b
+
+
+func _build_solo() -> Control:
+	var w := UiKit.window()
+	var box: VBoxContainer = w["box"]
+	box.add_child(UiKit.title_chip("Solo", true))
+	_story_button = UiKit.primary(UiKit.button("Modo história", func() -> void: story_requested.emit(), Vector2(0, 96)))
+	box.add_child(_story_button)
+	_story_note = UiKit.label("", 17, UiKit.SOFT)
+	_story_note.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	box.add_child(_story_note)
+
 	var run_row := HBoxContainer.new()
 	run_row.add_theme_constant_override("separation", 12)
 	box.add_child(run_row)
-	_run_button = UiKit.primary(UiKit.button("Jornada", func() -> void: run_requested.emit(false), Vector2(0, 84)))
+	_run_button = UiKit.paint(UiKit.button("Jornada", func() -> void: run_requested.emit(false), Vector2(0, 62)), UiKit.PURPLE)
 	_run_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	run_row.add_child(_run_button)
-	_run_restart = UiKit.paint(UiKit.button("Começar\noutra", func() -> void: run_requested.emit(true), Vector2(140, 84)), UiKit.GRAY)
+	_run_restart = UiKit.paint(UiKit.button("Começar outra", func() -> void: run_requested.emit(true), Vector2(190, 62)), UiKit.GRAY)
 	run_row.add_child(_run_restart)
 	_run_note = UiKit.label("", 17, UiKit.SOFT)
 	_run_note.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	box.add_child(_run_note)
 
-	box.add_child(UiKit.paint(UiKit.button("Jogar online com amigos", _open_online, Vector2(0, 60)), UiKit.BLUE))
 	box.add_child(UiKit.label("Partida rápida", 22, UiKit.YELLOW))
 	var cards := HBoxContainer.new()
 	cards.add_theme_constant_override("separation", 12)
@@ -492,10 +549,21 @@ func _build_modes() -> Control:
 	cards.add_child(_mode_card("pass", "Lado a lado", "2 jogadores no\nmesmo aparelho", _open_room.bind("local_2p")))
 	cards.add_child(_mode_card("clock", "Tempo", "", _soon, true))
 	cards.add_child(_mode_card("target", "Desafio", "", _soon, true))
-	var back := UiKit.paint(UiKit.button("Voltar", func() -> void: _modes.visible = false, Vector2(170, 52)), UiKit.GRAY)
+	var back := UiKit.paint(UiKit.button("Voltar", _open_modes, Vector2(170, 52)), UiKit.GRAY)
 	back.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	box.add_child(back)
 	return w["dim"]
+
+
+func _open_solo() -> void:
+	refresh_modes()
+	_modes.visible = false
+	_solo.visible = true
+
+
+func _close_menus() -> void:
+	_modes.visible = false
+	_solo.visible = false
 
 
 # --- sala ------------------------------------------------------------------------
@@ -576,7 +644,7 @@ func _build_room() -> Control:
 	box.add_child(foot)
 	foot.add_child(UiKit.paint(UiKit.button("Voltar", func() -> void:
 		_room.visible = false
-		_modes.visible = true, Vector2(170, 64)), UiKit.GRAY))
+		_open_solo(), Vector2(170, 64)), UiKit.GRAY))
 	var go := UiKit.primary(UiKit.button("Começar partida", func() -> void: _start(_room_mode), Vector2(0, 64)))
 	go.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	foot.add_child(go)
@@ -585,7 +653,7 @@ func _build_room() -> Control:
 
 func _open_room(mode: String) -> void:
 	_room_mode = mode
-	_modes.visible = false
+	_close_menus()
 	_room.visible = true
 	_set_difficulty(_difficulty)
 	refresh_modes()
@@ -641,6 +709,8 @@ func refresh_modes() -> void:
 		return
 	var saved := RunState.load_saved()
 	var has_run: bool = saved != null and not saved.is_over()
+	_story_button.text = "Continuar história" if profile.story_step > 0 else "Modo história"
+	_story_note.text = "Prévia  •  Ato %d: %s  •  %d de %d vitórias" % [int(Story.locate(profile.story_step)["act"]) + 1, Story.act_of(profile.story_step)["name"], profile.story_step, Story.total()]
 	_run_button.text = "Continuar jornada" if has_run else "Jornada"
 	_run_restart.visible = has_run
 	if has_run:
@@ -718,7 +788,7 @@ func _mode_card(icon: String, title: String, desc: String, cb: Callable, soon: b
 
 
 func _start(mode: String) -> void:
-	_modes.visible = false
+	_close_menus()
 	_room.visible = false
 	start_requested.emit(mode, _difficulty)
 
@@ -1174,6 +1244,8 @@ func _unhandled_input(event: InputEvent) -> void:
 		return
 	if _settings.visible:
 		_settings.visible = false
+	elif dialogue.visible:
+		dialogue.skip_all()
 	elif _asking != null:
 		return
 	elif _picker.visible:
@@ -1186,15 +1258,19 @@ func _unhandled_input(event: InputEvent) -> void:
 		_power_picker.close()
 	elif _game.visible and not _game_over.visible:
 		set_paused(not _pause.visible)
+	elif story_map.visible:
+		story_map.lobby_requested.emit()
 	elif _custom.visible:
 		_close_customize()
 	elif online_screen.visible:
 		online_screen.go_back()
 	elif _room.visible:
 		_room.visible = false
-		_modes.visible = true
+		_open_solo()
+	elif _solo.visible:
+		_open_modes()
 	else:
-		_modes.visible = false
+		_close_menus()
 		_collection.close()
 	get_viewport().set_input_as_handled()
 
@@ -1241,11 +1317,12 @@ func show_menu() -> void:
 	set_paused(false)
 	_room.visible = false
 	run_screen.visible = false
+	story_map.visible = false
 	refresh_profile()
 	_lobby.visible = true
 	_game.visible = false
 	_game_over.visible = false
-	_modes.visible = false
+	_close_menus()
 
 
 ## Que partida o botão "Revanche" pede de novo.
@@ -1263,10 +1340,11 @@ func show_game() -> void:
 	set_paused(false)
 	_room.visible = false
 	run_screen.visible = false
+	story_map.visible = false
 	_clear_banners()
 	sync_overlay.set_text("")
 	_lobby.visible = false
-	_modes.visible = false
+	_close_menus()
 	_custom.visible = false
 	_game_over.visible = false
 	_game.visible = true
@@ -1445,13 +1523,27 @@ func show_run(run: RunState, summary: String = "") -> void:
 	set_paused(false)
 	_room.visible = false
 	_lobby.visible = false
-	_modes.visible = false
+	_close_menus()
 	_custom.visible = false
 	_game.visible = false
 	_game_over.visible = false
 	run_screen.summary = summary
 	run_screen.player_character = profile.character
 	run_screen.open(run)
+
+
+## Tira tudo da frente para a conversa: ficam os personagens e o lugar.
+func hide_for_talk() -> void:
+	story_map.visible = false
+	_game.visible = false
+	_game_over.visible = false
+
+
+## Mapa da história, no lugar do lobby e da partida.
+func show_story() -> void:
+	show_menu()
+	_lobby.visible = false
+	story_map.open(profile)
 
 
 # --- cartas na partida ---------------------------------------------------------------
@@ -1482,6 +1574,8 @@ func announce_cards(headline: String, ids: Array[String]) -> void:
 ## A sua barra de poder ("" = sem poder nesta partida).
 func set_power_meter(id: String, charge: int, why: String) -> void:
 	_power_meter.set_power(id, charge, why)
+	_partner.offset_top = -258 if id != "" else -188 # a mão do parceiro fica em cima da barra
+	_partner.offset_bottom = _partner.offset_top
 
 
 ## Um lado do placar: bolas do grupo, as que faltam e, com `cards` >= 0, cartas e giz. `charge` é

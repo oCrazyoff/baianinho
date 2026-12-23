@@ -335,3 +335,16 @@ static func always_stops() -> String:
 				if twin.ball(b.id).pos != b.pos:
 					return "%s: a mesma tacada deu diferente" % id
 	return ""
+
+
+## No caótico a 8 antes da hora é falta e ela volta; no normal acaba com a partida.
+static func early_eight() -> String:
+	for chaos: bool in [true, false]:
+		var s := _match([])
+		s.pace = CardPace.of(chaos)
+		s.side_groups = [1, 2]
+		s.ball(8).pocketed = true
+		var r: Dictionary = Rules.resolve_shot(s, [{"type": "collision", "a": 0, "b": 1}, {"type": "pocket", "ball": 8, "pocket": 0}])
+		if s.is_over() == chaos or r["foul"] != chaos or s.ball(8).pocketed == chaos:
+			return "caótico %s: %s" % [chaos, r]
+	return ""

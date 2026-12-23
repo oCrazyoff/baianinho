@@ -62,6 +62,8 @@ var _sun: DirectionalLight3D
 var _map_id: String = ""
 ## Jornada em andamento (null nas partidas rápidas).
 var _run: RunState
+var _story_fight: int = 0 # confronto da história em jogo
+var _story_won: bool = false
 ## Física da tacada atual, com as cartas ativas.
 var _params: ShotParams
 ## O que as cartas mudam na mira de quem está jogando (veja CardEffect.aim_flags).
@@ -159,6 +161,9 @@ func _ready() -> void:
 	_hud.spin_changed.connect(_on_spin_changed)
 	_hud.map_changed.connect(func() -> void: _set_map(profile.map))
 	_hud.run_requested.connect(_on_run_requested)
+	_hud.story_requested.connect(_open_story)
+	_hud.story_map.play_requested.connect(_talk_story)
+	_hud.story_map.lobby_requested.connect(_back_to_menu)
 	_hud.card_play_requested.connect(_on_card_play)
 	_hud.pocket_picked.connect(_on_pocket_picked)
 	_hud.enemy_picked.connect(_on_enemy_picked)
@@ -803,6 +808,49 @@ func _start_run_match(route: int) -> void:
 	_launch_match()
 
 
+# --- história ----------------------------------------------------------------------
+
+func _open_story() -> void:
+	_mode = "story"
+	_run = null
+	_enter_menu_scene(Story.act_of(profile.story_step)["map"])
+	_clear_characters(_lobby_characters)
+	_hud.show_story()
+
+
+## A conversa antes do confronto; quando acaba, a partida começa.
+func _talk_story(index: int) -> void:
+	_story_fight = index
+	_story_won = false
+	_set_map(Story.act_of(index)["map"])
+	_hud.hide_for_talk()
+	_hud.dialogue.open(Story.fight(index)["before"], Story.fight(index)["rivals"][0], profile)
+	await _hud.dialogue.finished
+	_start_story_match()
+
+
+func _start_story_match() -> void:
+	var f: Dictionary = Story.fight(_story_fight)
+	var players: Array[Dictionary] = Story.players(_story_fight, profile, _player_looks)
+	state = MatchState.create(players, int(f["balls"]))
+	var decks: Array = []
+	var perks: Array = []
+	for i: int in players.size():
+		decks.append(CardLibrary.unlocked_ids(profile.level))
+		perks.append({"power": profile.power if i == 0 else Story.power_of(_story_fight) if i % 2 == 1 else CardLibrary.FIRST_POWER})
+	CardSystem.setup(state, decks, perks, Time.get_ticks_usec())
+	_launch_match()
+
+
+## Fim do confronto: quem ganhou ouve o adversário e volta para o mapa.
+func _end_story_match() -> void:
+	if _story_won:
+		_hud.hide_for_talk()
+		_hud.dialogue.open(Story.fight(_story_fight)["after"], Story.fight(_story_fight)["rivals"][0], profile)
+		await _hud.dialogue.finished
+	_open_story()
+
+
 func _leave_run() -> void:
 	_run.save()
 	_run = null
@@ -820,6 +868,8 @@ func _on_game_over_closed() -> void:
 				profile.runs_won += 1
 				summary = _reward_text(200, 150)
 		_open_run(summary)
+	elif _mode == "story":
+		_end_story_match()
 	else:
 		_back_to_menu()
 
@@ -836,7 +886,10 @@ func _on_pause() -> void:
 	if _mode != "run":
 		_hud.confirm("Sair agora perde esta partida. Quer sair mesmo?", "Sair", func() -> void:
 			if state == asked:
-				_back_to_menu())
+				if _mode == "story":
+					_open_story()
+				else:
+					_back_to_menu())
 		return
 	_hud.confirm("Sair agora conta como derrota e custa 1 vida. Quer sair mesmo?", "Sair", func() -> void:
 		if state != asked or phase in [Phase.GAME_OVER, Phase.MENU]:
@@ -1764,7 +1817,7 @@ func _show_result(shooter: int, shooter_side: int, result: Dictionary) -> bool:
 		var reward: String = _give_rewards(won)
 		_hud.set_message("")
 		_hud.set_hand_visible(false)
-		_hud.show_game_over("%s\n%s venceu!\nPlacar: %d a %d\n%s" % [result["message"], winner, _score(0), _score(1), reward], _mode != "run")
+		_hud.show_game_over("%s\n%s venceu!\nPlacar: %d a %d\n%s" % [result["message"], winner, _score(0), _score(1), reward], not _mode in ["run", "story"])
 		_update_help()
 		return reacted
 	if result["foul"]:
@@ -1835,6 +1888,12 @@ func _give_rewards(won: bool) -> String:
 		if won:
 			return "+%d fichas  •  %s" % [gain["chips"], _reward_text(20 + act * 10, 40 + act * 10)] + ("" if _run.is_over() else "\nAgora escolha sua carta nova!")
 		return "Você perdeu 1 vida (restam %d)\n%s" % [_run.lives, _reward_text(5, 15)] + "\nVença para ganhar uma carta"
+	if _mode == "story":
+		_story_won = won
+		if not won:
+			return _reward_text(5, 15) + "\nTente de novo quando quiser"
+		var power: String = profile.win_story(_story_fight)
+		return _reward_text(50, 60) + ("" if power == "" else "\nPoder novo: %s!" % CardLibrary.get_card(power).title)
 	return _reward_text(50 if won else 10, 60 if won else 25) + _next_card_text()
 
 

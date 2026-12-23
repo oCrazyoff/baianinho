@@ -53,8 +53,10 @@ func _initialize() -> void:
 	_run("jornada completa, salvando a cada passo", _test_run_full)
 	_run("jornada: loja e derrota", _test_run_loss_and_shop)
 	_run("jornada: partida salva antes das campanhas continua valendo", _test_run_old_save)
+	_run("história: atos, falas e prêmios completos", _test_story)
 	_run("campanha nova: capítulos de tamanhos diferentes até o chefe final", _test_campaign)
 	_run("ritmo das cartas: o caótico dá carta em toda vez", _test_card_pace)
+	_run("caos: a 8 antes da hora", ChaosTests.early_eight)
 	_run("caos: cartas que agem na hora", ChaosTests.quick_cards)
 	_run("caos: Escudo e Espelho", ChaosTests.guards)
 	_run("caos: cartas que mexem na mesa", ChaosTests.table_cards)
@@ -747,6 +749,41 @@ func _test_run_old_save() -> String:
 
 
 ## Uma campanha só de dados, com 5 capítulos, roda do começo ao fim sem mexer no RunState.
+func _test_story() -> String:
+	if Story.ACTS.size() != 5 or Story.total() != 20:
+		return "são %d atos e %d confrontos" % [Story.ACTS.size(), Story.total()]
+	var p := PlayerProfile.new()
+	var met: Dictionary = {}
+	for i: int in Story.total():
+		var f: Dictionary = Story.fight(i)
+		var looks: Array[Dictionary] = []
+		var players: Array[Dictionary] = Story.players(i, p, looks)
+		if players.size() != (4 if f["rivals"].size() == 2 else 2) or looks.size() != players.size():
+			return "confronto %d com %d jogadores" % [i, players.size()]
+		if MatchState.create(players, int(f["balls"])).balls.size() != int(f["balls"]) * 2 + 2:
+			return "mesa errada no confronto %d" % i
+		for id: String in f["rivals"]:
+			met[id] = true
+		for line: Array in f["before"] + f["after"]:
+			if not (line[0] in ["", Story.YOU] or Story.PEOPLE.has(line[0])) or line[1] == "":
+				return "fala errada no confronto %d: %s" % [i, line]
+		if f.has("power") and not CardLibrary.is_power(f["power"]):
+			return "poder que não existe: %s" % f["power"]
+		if not MapCatalog.MAPS.any(func(m: Dictionary) -> bool: return m["id"] == Story.act_of(i)["map"]):
+			return "cenário que não existe no confronto %d" % i
+	if met.size() != Story.PEOPLE.size():
+		return "tem personagem sem confronto"
+	# O mapa só anda na ordem; o poder do chefe vem uma vez
+	p.win_story(5)
+	if p.story_step != 0:
+		return "pulou confrontos"
+	for i: int in 4:
+		var prize: String = p.win_story(i)
+		if prize != ("whirlpool" if i == 3 else ""):
+			return "prêmio errado no confronto %d: %s" % [i, prize]
+	return "" if p.story_step == 4 and p.win_story(3) == "" and p.story_step == 4 else "o progresso não andou certo"
+
+
 func _test_campaign() -> String:
 	var before: Array[Dictionary] = Opponents.ALL.duplicate()
 	var chapters: Array = []

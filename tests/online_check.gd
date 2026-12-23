@@ -2,7 +2,7 @@ extends SceneTree
 ## Ferramenta de desenvolvimento: joga online de verdade, com um ou mais jogos abertos
 ## conversando pelo servidor de salas (`npx wrangler dev --port 8799` em server/relay).
 ##   Godot --path . --script res://tests/online_check.gd -- --server=ws://127.0.0.1:8799 --role=host --people=2 --file=C:/x/sala.txt
-##   (os outros com --role=guest). Opções: --shots=6, --cards, --name=, --customize, --hold=5, --foul, --drop (cai e volta), --steal (todos com a Mão Leve), --slow=16 (mira por muito tempo), --freeze=6 (trava uns segundos na vez do outro, como um celular guardado), --limit (servidor no limite do dia)
+##   (os outros com --role=guest). Opções: --shots=6, --cards, --power=whirlpool (usa esse poder em toda vez), --name=, --customize, --hold=5, --foul, --drop (cai e volta), --steal (todos com a Mão Leve), --slow=16 (mira por muito tempo), --freeze=6 (trava uns segundos na vez do outro, como um celular guardado), --limit (servidor no limite do dia)
 ## Quem é host grava o código em --file. Cada jogo taca com um bot pela tela de verdade
 ## e imprime a mesa depois de cada resultado, para comparar os dois lados. No fim diz quantas
 ## tacadas a tela mostrou rolando: tem de ser igual ao número de resultados.
@@ -84,6 +84,7 @@ func _go() -> void:
 	profile.name = String(_args.get("name", "Dono" if host else "Amigo"))
 	profile.level = 6
 	profile.character = 0 if host else 3
+	profile.power = String(_args.get("power", CardLibrary.FIRST_POWER))
 	var hud: Hud = _main.get("_hud")
 	var online: OnlineSession = _main.get("_online")
 	online.message.connect(func(d: Dictionary) -> void:
@@ -181,9 +182,17 @@ func _play(online: OnlineSession, shots: int) -> void:
 					for e: int in CardSystem.enemies(state, _main.get("_me")):
 						if CardSystem.why_not(state, _main.get("_me"), i, e) == "":
 							enemy = e # o último a jogar que servir: testa a escolha
-					_main.call("_on_card_play", i, 1, enemy)
+					var effect: CardEffect = CardLibrary.get_card(CardSystem.hand(state, _main.get("_me"))[i]).effect
+					_main.call("_on_card_play", i, 1, enemy, effect.pick_balls(state, _main.get("_me")))
 					await _wait(0.4)
 					break
+		if _args.has("power"):
+			if online.server != null: # enche a barra de todos, para ver os poderes
+				for slot: Dictionary in online.server.state.card_slots:
+					slot["charge"] = 100
+			if phase == 1 and not _main.get("_placing") and CardSystem.why_not_power(state, _main.get("_me")) == "":
+				_main.call("_use_power")
+				await _wait(0.4)
 		if _args.has("freeze") and phase == 2 and state.shot_count != frozen and not bool(state.current_player()["is_bot"]):
 			frozen = state.shot_count
 			await _wait(1.2)

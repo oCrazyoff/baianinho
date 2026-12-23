@@ -83,6 +83,7 @@ func _clear() -> void:
 ## [centro x, centro y, zoom], com o centro de 0 a 1 no desenho.
 class _Shot extends Control:
 	const EDGE := Color(0.02, 0.01, 0.05)
+	const LEGEND: float = 0.875 # quanto da tela é desenho quando ele tem a faixa lisa
 	var _art: Texture2D
 	var _from: Vector3
 	var _to: Vector3
@@ -116,14 +117,14 @@ class _Shot extends Control:
 	func _draw() -> void:
 		var v: Vector3 = _from.lerp(_to, ease(minf(_time / _length, 1.0), 0.6))
 		# A câmera anda só na parte desenhada: a faixa de baixo fica parada na tela
-		var view := Vector2(size.x, size.y * _floor)
+		var view := Vector2(size.x, size.y * (LEGEND if _floor < 1.0 else 1.0))
 		var art: Vector2 = _art.get_size() * Vector2(1.0, _floor)
 		var seen: Vector2 = view / (maxf(view.x / art.x, view.y / art.y) * v.z)
 		var pos: Vector2 = (Vector2(v.x, v.y) * art - seen * 0.5).clamp(Vector2.ZERO, art - seen)
 		draw_rect(Rect2(Vector2.ZERO, size), EDGE)
 		draw_texture_rect_region(_art, Rect2(Vector2.ZERO, view), Rect2(pos, seen))
 		# Escurece embaixo, onde fica a legenda
-		var top: float = view.y * 0.6
+		var top: float = view.y * 0.7
 		var low := Color(EDGE, 0.85 if _floor >= 1.0 else 1.0)
 		draw_polygon(PackedVector2Array([Vector2(0, top), Vector2(size.x, top), view, Vector2(0, view.y)]),
 			PackedColorArray([Color(EDGE, 0), Color(EDGE, 0), low, low]))

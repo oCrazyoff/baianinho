@@ -28,15 +28,15 @@ const OPEN_ACTS: int = 2
 ## ela leva, e "floor", onde o desenho acaba (0 a 1), se ele tem uma faixa lisa embaixo.
 const SCENES: Dictionary = {
 	"bar_door": {"act": 0, "at": Vector2(0.28, 0.72), "floor": 0.875, "from": Vector3(0.5, 0.55, 1.0), "to": Vector3(0.52, 0.62, 1.15)},
-	"bar_stops": {"act": 0, "at": Vector2(0.72, 0.36)},
-	"ze_gift": {"act": 0, "at": Vector2(0.42, 0.45)},
-	"flight": {"act": 1, "at": Vector2(0.3, 0.75), "from": Vector3(0.4, 0.45, 1.12), "to": Vector3(0.6, 0.45, 1.12)},
-	"empty_slot": {"act": 1, "at": Vector2(0.52, 0.22)},
+	"bar_stops": {"act": 0, "at": Vector2(0.72, 0.36), "floor": 0.875, "from": Vector3(0.5, 0.5, 1.0), "to": Vector3(0.49, 0.35, 1.2)},
+	"ze_gift": {"act": 0, "at": Vector2(0.42, 0.45), "floor": 0.875, "from": Vector3(0.5, 0.5, 1.0), "to": Vector3(0.68, 1.0, 1.2)},
+	"flight": {"act": 1, "at": Vector2(0.3, 0.75), "floor": 0.875, "from": Vector3(0.3, 0.4, 1.12), "to": Vector3(0.68, 0.4, 1.12), "time": 7.0},
+	"empty_slot": {"act": 1, "at": Vector2(0.52, 0.22), "floor": 0.935, "from": Vector3(0.42, 0.3, 1.3), "to": Vector3(0.5, 1.0, 1.0)},
 	"tony_offer": {"act": 1, "at": Vector2(0.38, 0.36), "floor": 0.875, "from": Vector3(0.45, 0.55, 1.0), "to": Vector3(0.6, 0.4, 1.12)},
-	"partners": {"act": 1, "at": Vector2(0.55, 0.45)},
-	"final_faceoff": {"act": 1, "at": Vector2(0.68, 0.33)},
-	"trophy": {"act": 1, "at": Vector2(0.68, 0.25)},
-	"invite": {"act": 1, "at": Vector2(0.38, 0.36)},
+	"partners": {"act": 1, "at": Vector2(0.55, 0.45), "floor": 0.875, "from": Vector3(0.6, 0.5, 1.0), "to": Vector3(0.62, 0.42, 1.12)},
+	"final_faceoff": {"act": 1, "at": Vector2(0.68, 0.33), "floor": 0.875, "from": Vector3(0.3, 0.5, 1.12), "to": Vector3(0.7, 0.5, 1.12)},
+	"trophy": {"act": 1, "at": Vector2(0.68, 0.25), "floor": 0.875, "from": Vector3(0.5, 0.3, 1.25), "to": Vector3(0.5, 0.5, 1.0)},
+	"invite": {"act": 1, "at": Vector2(0.38, 0.36), "floor": 0.875, "from": Vector3(0.35, 0.5, 1.0), "to": Vector3(0.68, 0.7, 1.2)},
 }
 
 const PEOPLE: Dictionary = {

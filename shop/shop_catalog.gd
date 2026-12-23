@@ -75,12 +75,12 @@ static func find(id: String) -> Dictionary:
 	return {}
 
 
-## O item existe para valer? (as peças vêm do CharacterKit)
 ## Para que lado a loja vira o boneco ao mostrar a peça (a capa de corvo, de costas).
 static func view_of(it: Dictionary) -> float:
 	return float((CharacterKit.PARTS.get(it["id"], {}) as Dictionary).get("view", 0.0)) if it["type"] == PART else 0.0
 
 
+## O item existe para valer? (as peças vêm do CharacterKit)
 static func is_made(it: Dictionary) -> bool:
 	match it["type"]:
 		CUE:

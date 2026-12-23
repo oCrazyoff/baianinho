@@ -72,7 +72,8 @@ const HAIR_TONES: Dictionary = {
 	"green": [Vector2i(4, 2), 1.0, "Verde"],
 }
 
-## Catálogo de peças: osso e lugar. "view": de que lado a loja mostra a peça (PI = de costas). Cada peça é desenhada por código (poucas dezenas
+## Catálogo de peças: osso e lugar. "view": de que lado a loja mostra a peça (PI = de
+## costas). Cada peça é desenhada por código (poucas dezenas
 ## de triângulos), sempre com o contorno escuro dos bonecos.
 const PARTS: Dictionary = {
 	"straw_hat": {"bone": "head", "slot": "hat"},

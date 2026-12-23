@@ -57,6 +57,7 @@ func _initialize() -> void:
 	_run("história: atos, falas e prêmios completos", _test_story)
 	_run("campanha nova: capítulos de tamanhos diferentes até o chefe final", _test_campaign)
 	_run("ritmo das cartas: carta e giz em toda vez", _test_card_pace)
+	_run("caos: o balão da bola", ChaosTests.ball_info)
 	_run("caos: a 8 antes da hora", ChaosTests.early_eight)
 	_run("caos: cartas que agem na hora", ChaosTests.quick_cards)
 	_run("caos: Escudo e Espelho", ChaosTests.guards)

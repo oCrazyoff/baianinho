@@ -10,6 +10,7 @@ O projeto segue [versionamento semântico](https://semver.org/lang/pt-BR/) e fic
 
 ### Adicionado
 - **Taco com poder:** o taco de cada jogador brilha conforme a Barra de Poder enche. Azul no começo, roxo com faíscas quando está quase cheia e dourado pulsando, com chama na ponta, quando está cheia. Todos na mesa veem, também no online. Na sua própria tacada em primeira pessoa o brilho fica mais fraco, para não tapar a branca.
+- **Qual é essa bola?** Passar o mouse em cima de uma bola mostra um balão com o nome, o grupo e se ela é sua ou do adversário. Nas especiais, mostra também o que ela faz. No celular, é só tocar na bola; tocar fora esconde.
 
 ## [0.11.0] - 2026-12-23
 

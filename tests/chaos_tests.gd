@@ -349,3 +349,26 @@ static func early_eight() -> String:
 		if s.is_over() == chaos or r["foul"] != chaos or s.ball(8).pocketed == chaos:
 			return "caótico %s: %s" % [chaos, r]
 	return ""
+
+
+## O balão da bola diz o grupo, de quem ela é e o efeito das especiais.
+static func ball_info() -> String:
+	var s := _match([])
+	s.specials = {3: "bomb"}
+	s.side_groups = [G.NONE, G.NONE]
+	if BallBalloon.info(s, 5, 0)["owner"] != "Ainda sem dono":
+		return "mesa aberta com dono"
+	s.side_groups = [1, 2]
+	var bomb: Dictionary = BallBalloon.info(s, 3, 0)
+	if bomb["title"] != "Bola Bomba" or bomb["group"] != "Lisa 3" or not bomb["mine"] or not String(bomb["text"]).contains("explode"):
+		return "bomba: %s" % bomb
+	var theirs: Dictionary = BallBalloon.info(s, 12, 0)
+	if theirs["mine"] or theirs["group"] != "Listrada" or theirs["special"] != "" or not BallBalloon.info(s, 12, 1)["mine"]:
+		return "listrada: %s" % theirs
+	if not String(BallBalloon.info(s, 8, 0)["text"]).contains("volta"):
+		return "8 no caótico"
+	for b: SimBall in s.balls:
+		b.pocketed = MatchState.group_of(b.id) == 1
+	if not String(BallBalloon.info(s, 8, 0)["text"]).contains("vencer"):
+		return "8 por último"
+	return ""

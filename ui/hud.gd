@@ -107,6 +107,7 @@ var _can_rematch: bool = false
 var _game_over_button: Button
 var _hand: HandView
 var _tags: NameTags
+var ball_balloon: BallBalloon
 var _partner: PartnerHand
 var _one_eye: ColorRect
 var _one_eye_tween: Tween
@@ -1173,6 +1174,8 @@ func _build_game() -> Control:
 	placer = CuePlacer.new()
 	root.add_child(placer)
 	root.move_child(placer, 2)
+	ball_balloon = BallBalloon.new()
+	root.add_child(ball_balloon)
 	_partner = PartnerHand.new()
 	root.add_child(_partner)
 	_hand = HandView.new()
@@ -1518,6 +1521,12 @@ func set_tags(tags: Array[Dictionary]) -> void:
 		if box.is_visible_in_tree():
 			blocked.append(box.get_global_rect())
 	_tags.set_tags(tags, blocked)
+
+
+## O mouse está sobre a mesa (e não em cima de um botão, painel ou carta)?
+func is_over_table() -> bool:
+	var over: Control = get_viewport().gui_get_hovered_control()
+	return (over == null or over is TablePicker or over is CuePlacer) and _hand.hit(_hand.get_local_mouse_position()) < 0
 
 
 func set_partner(who: String, ids: Array[String], chalk: int) -> void:

@@ -117,6 +117,8 @@ static func apply(ch: ChibiCharacter, recipe: Dictionary) -> void:
 		return
 	var body: MeshInstance3D = sk.find_child("body-mesh", false, false)
 	var head: MeshInstance3D = sk.find_child("head-mesh", false, false)
+	# A camisa do corpo é achada com a cabeça dele mesmo (a pele do corpo é a desta cabeça)
+	var own: Dictionary = _analyze(sk, body, head) if recipe.has("head") and body != null and head != null else {}
 	# Cabeça de outro modelo: mesma malha, mesmo esqueleto
 	if recipe.has("head") and head != null:
 		var other: Node = (load(MODEL_DIR % String(recipe["head"])) as PackedScene).instantiate()
@@ -129,6 +131,12 @@ static func apply(ch: ChibiCharacter, recipe: Dictionary) -> void:
 	if body == null or head == null:
 		return
 	var info: Dictionary = _analyze(sk, body, head)
+	if not own.is_empty():
+		info["shirt_color"] = own["shirt_color"]
+		info["shirt_cell"] = own["shirt_cell"]
+		for cell: Vector2i in own["skin_cells"]:
+			if not cell in info["skin_cells"]:
+				(info["skin_cells"] as Array).append(cell)
 	if recipe.has("shirt") or recipe.has("legs") or recipe.has("skin_tone") or recipe.has("hair") or recipe.get("tank", false):
 		_paint(sk, body, recipe, info, false)
 		_paint(sk, head, recipe, info, true)

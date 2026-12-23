@@ -8,6 +8,13 @@ O projeto segue [versionamento semântico](https://semver.org/lang/pt-BR/) e fic
 
 ## [Não lançado]
 
+### Adicionado
+- **Adversários do Ato 2 com cara própria:** Kyle Vance (fone no pescoço, óculos escuros e celular), Brenda Cole (óculos e caderno), Tony "Chalk" Russo (jaqueta de couro e giz) e os irmãos Rex e Mitch Sterling, de uniforme igual: o Rex tem R no peito, 1 nas costas e a braçadeira de capitão; o Mitch, M e 2.
+- Peças novas na personalização: celular, caderno, giz, fone no pescoço, jaqueta de couro e os dois uniformes.
+
+### Corrigido
+- A cor da camisa não pinta mais a pele das mãos e dos braços quando o tom da pele parece o da roupa, nem quando o personagem usa a cabeça de outro modelo.
+
 ### Mudado
 - **Mão de Mestre** mostra a tacada inteira: o caminho da branca com as tabelas, o das bolas em que ela bate e o das que caem, até tudo parar. São fitas contínuas, dourada para a branca e da cor de cada bola, com um anel onde cada uma para. A carta Mira Longa continua com o tracejado curto, até logo depois da primeira batida.
 - **Imposto do Giz, Mão Leve e Volta dos Mortos** agora são jogadas na sua vez, e não na do adversário. Na vez dele ficam só as cartas que atrapalham a tacada dele. O Escudo de Giz e o Espelho continuam valendo contra elas.

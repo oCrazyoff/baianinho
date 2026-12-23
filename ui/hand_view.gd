@@ -243,7 +243,7 @@ func _layout() -> void:
 	_handle.icon = GameIcon.texture("down" if _open else "up")
 	_handle.reset_size()
 	_handle.position = Vector2(size.x * 0.5 + (half + SIDE_GAP if _open else -_handle.size.x * 0.5), size.y - _handle.size.y - 12.0)
-	_hint_label.text = "Mão cheia: encaçape uma bola sua, sem falta, e ganhe giz" if _views.size() >= CardSystem.MAX_HAND else "Encaçape uma bola sua, sem falta, e ganhe 1 carta"
+	_hint_label.text = "Mão cheia: encaçape uma bola sua, sem falta, e ganhe giz" if _views.size() >= CardSystem.MAX_HAND else "Encaçape uma bola sua, sem falta, e ganhe 1 carta e 1 giz"
 
 
 ## Carta embaixo do ponto (coordenadas desta tela), ou -1. Usa o lugar de repouso das

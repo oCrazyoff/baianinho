@@ -7,6 +7,7 @@ const CARD: float = 46.0
 
 var _title: Label
 var _chalk: Label
+var _chalk_icon: ChalkIcon
 var _row: HBoxContainer
 var _about: Label
 var _ids: Array[String] = []
@@ -46,6 +47,7 @@ func _ready() -> void:
 	var icon := ChalkIcon.new(18)
 	icon.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	head.add_child(icon)
+	_chalk_icon = icon
 	_chalk = UiKit.label("0", 15)
 	head.add_child(_chalk)
 	_row = HBoxContainer.new()
@@ -61,6 +63,19 @@ func set_partner(who: String, ids: Array[String], chalk: int) -> void:
 		return
 	_title.text = "Cartas de %s" % who
 	_chalk.text = str(chalk)
+	_show_cards(ids)
+
+
+## No mapa da história: as cartas que você leva para o próximo confronto.
+func set_own(ids: Array[String]) -> void:
+	visible = true
+	_title.text = "Suas cartas para a próxima partida"
+	_chalk.visible = false
+	_chalk_icon.visible = false
+	_show_cards(ids)
+
+
+func _show_cards(ids: Array[String]) -> void:
 	if ids == _ids and _row.get_child_count() > 0:
 		return
 	_ids = ids.duplicate()

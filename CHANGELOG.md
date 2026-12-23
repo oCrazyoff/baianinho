@@ -9,12 +9,19 @@ O projeto segue [versionamento semântico](https://semver.org/lang/pt-BR/) e fic
 ## [Não lançado]
 
 ### Adicionado
+- **Cutscenes na história.** Cenas desenhadas na tela toda, com câmera lenta, passagem suave de uma para a outra e legenda, ligam os confrontos dos Atos 1 e 2: a chegada ao boteco, a despedida do Seu Zé, a viagem, a vaga vazia da dupla, a oferta do Tony, a final e o convite para Neo-Tóquio. Enquanto um desenho não chega, aparece o mapa do ato de perto.
+- **Falas novas** nos dois atos: a final da Liga EUA é em dupla, você não tem parceiro, e o Tony se oferece na semifinal se perder para você.
 - **Campeonato no Solo:** você contra bots, com 4 ou 8 vagas, da chave até a final. Funciona sem internet, dá para pausar e o campeão ganha 100 moedas e 100 XP.
 - **Tamanho da partida no Solo:** 3, 5 ou 7 bolas de cada lado, como já era no online.
 
 ### Mudado
 - **Tela do Solo mais simples:** a história em destaque e, embaixo, só 1v1 com IA, 2v2 com IA e Campeonato. Saíram "Lado a lado" e os modos que ainda não existiam.
 - **Mesa de Gelo** com cara de gelo de verdade: placa azul funda e fosca, rachaduras retas que se cruzam, riscos de patins, bolhas presas e geada branca perto das tabelas. Sem as ondas que pareciam água. As bolas, a mira e as setas da Mesa Torta continuam aparecendo por cima.
+- **O seu poder agora é uma jogada máxima.** O botão ficou maior, com o desenho, o nome e um anel que enche. Quando ele fica pronto, uma faixa avisa, com som, e o botão acende com raios e uma seta até você usar. O aviso da sua vez também lembra.
+- **Cena do poder:** quando alguém usa, uma faixa com as cores, o desenho e o nome do poder atravessa a tela de todos, também no online.
+- **Poder ganho na história** com mais destaque no fim do ato, e um botão para já sair com ele escolhido.
+- **Quase sempre dá para jogar uma carta.** Se nada na sua mão serve na hora, a vez começa com uma carta que dá para jogar. Encaçapar bola sua, sem falta, rende 1 de giz além da carta, e a carta do começo da vez também vira giz quando a mão está cheia. As lendárias custam o mesmo.
+- **Na história, a mão é sua de uma partida para a outra.** Você começa com uma carta só, a Mira Longa, ganha mais encaçapando, e o que sobra vai para o próximo adversário. O mapa mostra as cartas que vão com você. Perder ou sair devolve a mão do começo daquela partida. Os adversários também começam com poucas cartas, e os chefes com mais.
 
 ## [0.17.0] - 2026-12-23
 

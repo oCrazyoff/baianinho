@@ -279,6 +279,14 @@ static func power_of(index: int) -> String:
 	return fight(index).get("power", CardLibrary.FIRST_POWER)
 
 
+## A mesa em que se joga: a do adversário, a mesma que ele libera na loja.
+static func table_of(index: int) -> String:
+	for id: String in fight(index)["rivals"]:
+		if TableSkins.SKINS.has("table_" + id):
+			return "table_" + id
+	return ""
+
+
 ## Os poderes de quem já venceu `step` confrontos: o primeiro, de todos, e os dos chefes vencidos.
 static func powers_at(step: int) -> Array[String]:
 	var out: Array[String] = [CardLibrary.FIRST_POWER]

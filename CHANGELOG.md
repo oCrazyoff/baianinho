@@ -17,6 +17,7 @@ O projeto segue [versionamento semântico](https://semver.org/lang/pt-BR/) e fic
 - **Falas novas** nos dois atos: a final da Liga EUA é em dupla, você não tem parceiro, e o Tony se oferece na semifinal se perder para você.
 
 ### Mudado
+- **Na história, a partida é na mesa do adversário**, a mesma que ele libera na loja quando você vence. A final da Liga EUA é na Mesa dos Campeões. Nos outros modos continua valendo a sua mesa.
 - **O seu poder agora é uma jogada máxima.** O botão ficou maior, com o desenho, o nome e um anel que enche. Quando ele fica pronto, uma faixa avisa, com som, e o botão acende com raios e uma seta até você usar. O aviso da sua vez também lembra.
 - **Cena do poder:** quando alguém usa, uma faixa com as cores, o desenho e o nome do poder atravessa a tela de todos, também no online.
 - **Poder ganho na história** com mais destaque no fim do ato, e um botão para já sair com ele escolhido.

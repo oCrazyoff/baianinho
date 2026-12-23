@@ -127,6 +127,9 @@ func _my_match() -> String:
 		if _me >= 0 and _me in [int(m["a"]), int(m["b"])]:
 			var other: int = int(m["b"]) if int(m["a"]) == _me else int(m["a"])
 			return "Você joga contra %s" % _cup.entrants[other]["name"]
+	# Só bots: ninguém assiste, o resultado sai na hora
+	if _cup.matches().all(func(m: Dictionary) -> bool: return int(_cup.entrants[m["a"]]["seat"]) + int(_cup.entrants[m["b"]]["seat"]) == 0):
+		return "Você está fora. Os bots decidem a %s" % Cup.round_name(_cup.matches().size()).to_lower()
 	return "%s começa" % Cup.round_name(_cup.matches().size()) if _me < 0 or _cup.rounds.size() == 1 else "Você assiste. %s começa" % Cup.round_name(_cup.matches().size())
 
 

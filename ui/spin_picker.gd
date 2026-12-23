@@ -23,7 +23,7 @@ func _ready() -> void:
 	if big:
 		return
 	custom_minimum_size = Vector2(116, 116)
-	tooltip_text = "Efeito: em cima segue, embaixo volta, nos lados muda a tabela"
+	UiKit.tip(self, "Efeito: em cima segue, embaixo volta, nos lados muda a tabela")
 
 
 func _gui_input(event: InputEvent) -> void:

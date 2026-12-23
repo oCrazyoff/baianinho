@@ -1,5 +1,5 @@
 extends SceneTree
-## Ferramenta de desenvolvimento: passa por todas as conversas com cena (cutscene) dos atos abertos
+## Ferramenta de desenvolvimento: passa por todas as conversas com cena (cutscene), também dos atos ainda fechados,
 ## e salva um print de cada cena em user://cena_<id>.png, mais um no meio de uma passagem entre duas.
 ##   Godot --path . --script res://tests/cutscene_check.gd
 ## Termina com "CENAS OK" ou diz o que faltou, e lista as cenas ainda sem desenho.
@@ -37,9 +37,8 @@ func _go() -> void:
 	layer.add_child(_box)
 	var profile := PlayerProfile.new()
 	var seen: Dictionary = {}
-	for a: int in Story.OPEN_ACTS:
-		var act: Dictionary = Story.ACTS[a]
-		var talks: Array = [[act["intro"], ""]]
+	for act: Dictionary in Story.ACTS:
+		var talks: Array = [[act.get("intro", []), ""], [act.get("outro", []), ""]]
 		for f: Dictionary in act["fights"]:
 			talks.append([f["before"], f["rivals"][0]])
 			talks.append([f["after"], f["rivals"][0]])

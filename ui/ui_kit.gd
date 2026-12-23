@@ -255,6 +255,11 @@ static func window(alpha: float = 0.55, separation: int = 14) -> Dictionary:
 	return {"dim": dim, "box": box}
 
 
+## Dica ao passar o mouse. No celular não há mouse: ela ficaria aberta por cima da tela.
+static func tip(c: Control, text: String) -> void:
+	c.tooltip_text = "" if OS.has_feature("mobile") or OS.has_feature("web_android") or OS.has_feature("web_ios") else text
+
+
 ## Selo de novidade ("3", "NOVO"), para pôr no canto de um botão. Vazio, some.
 static func badge(content: String) -> PanelContainer:
 	var p := PanelContainer.new()

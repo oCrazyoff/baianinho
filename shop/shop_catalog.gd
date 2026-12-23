@@ -48,6 +48,24 @@ const ITEMS: Array[Dictionary] = [
 	{"id": "jersey_r", "type": PART, "owner": "rex", "price": 240, "name": "Uniforme (capitão)", "about": "O do Rex. Sorriso de comercial não incluso."},
 	{"id": "jersey_m", "type": PART, "owner": "mitch", "price": 240, "name": "Uniforme", "about": "O do Mitch. Com um amigo de R, vira dupla."},
 	{"id": "table_rex", "type": TABLE, "owner": "rex", "price": 650, "name": "Mesa dos Campeões", "about": "Azul-marinho, estrela no centro e friso de ouro."},
+	# Ato 3: Neo-Tóquio (só aparece quando o ato abrir)
+	{"id": "cue_kenji", "type": CUE, "owner": "kenji", "price": 480, "name": "Bambu Apressado", "about": "Bambu claro e fita vermelha. Corta antes de pensar."},
+	{"id": "hachimaki", "type": PART, "owner": "kenji", "price": 200, "name": "Faixa de treino", "about": "Torta de propósito. Ou não."},
+	{"id": "denim_jacket", "type": PART, "owner": "kenji", "price": 260, "name": "Jaqueta jeans", "about": "Aberta, por cima da camiseta branca."},
+	{"id": "thin_blade", "type": PART, "owner": "kenji", "price": 240, "name": "Lâmina na cintura", "about": "Fina, curta e sempre na bainha."},
+	{"id": "table_kenji", "type": TABLE, "owner": "kenji", "price": 680, "name": "Mesa do Dojô", "about": "Tatame no pano e bambu na borda. Pode pisar descalço."},
+	{"id": "cue_aoi", "type": CUE, "owner": "aoi", "price": 510, "name": "Pena de Corvo", "about": "Laca preta com brilho roxo, em silêncio."},
+	{"id": "crow_cape", "type": PART, "owner": "aoi", "price": 300, "name": "Capa de corvo", "about": "Penas nos ombros e a barra recortada."},
+	{"id": "table_aoi", "type": TABLE, "owner": "aoi", "price": 720, "name": "Mesa do Corvo", "about": "Penas caídas no pano preto. Ninguém ouviu cair."},
+	{"id": "cue_ryuji", "type": CUE, "owner": "ryuji", "price": 540, "name": "Onda Roxa", "about": "Roxo, ondas brancas e cabo de borracha."},
+	{"id": "haori", "type": PART, "owner": "ryuji", "price": 300, "name": "Casaco haori", "about": "Com a onda nas costas."},
+	{"id": "round_shades", "type": PART, "owner": "ryuji", "price": 160, "name": "Óculos escuros redondos", "about": "Até na chuva. Principalmente na chuva."},
+	{"id": "umbrella", "type": PART, "owner": "ryuji", "price": 240, "name": "Guarda-chuva", "about": "Transparente, para não esconder os óculos escuros."},
+	{"id": "table_ryuji", "type": TABLE, "owner": "ryuji", "price": 760, "name": "Mesa das Ondas", "about": "Ondas brancas no pano roxo, faça chuva ou faça chuva."},
+	{"id": "cue_kurosawa", "type": CUE, "owner": "kurosawa", "price": 700, "name": "Espada do Mestre", "about": "Lâmina de aço e cabo trançado. A ponta ainda acerta a branca."},
+	{"id": "kamishimo", "type": PART, "owner": "kurosawa", "price": 360, "name": "Traje do mestre", "about": "Ombreiras duras e o brasão do clã."},
+	{"id": "topknot", "type": PART, "owner": "kurosawa", "price": 260, "name": "Coque de samurai", "about": "Amarrado do mesmo jeito há quarenta anos."},
+	{"id": "table_kurosawa", "type": TABLE, "owner": "kurosawa", "price": 950, "name": "Mesa do Clã", "about": "Areia riscada em volta do brasão, laca vermelha e ouro."},
 ]
 
 
@@ -56,6 +74,11 @@ static func find(id: String) -> Dictionary:
 		if it["id"] == id:
 			return it
 	return {}
+
+
+## Para que lado a loja vira o boneco ao mostrar a peça (a capa de corvo, de costas).
+static func view_of(it: Dictionary) -> float:
+	return float((CharacterKit.PARTS.get(it["id"], {}) as Dictionary).get("view", 0.0)) if it["type"] == PART else 0.0
 
 
 ## O item existe para valer? (as peças vêm do CharacterKit)

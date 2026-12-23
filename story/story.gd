@@ -8,15 +8,17 @@ extends RefCounted
 ##       "fights": confrontos na ordem; o último é o do chefe}.
 ## Confronto: {"rivals": 1 ou 2 ids de PEOPLE (2 = partida em dupla), "partner" (só na dupla),
 ##       "difficulty", "balls": bolas de cada grupo, "power": poder que ele usa e que você ganha,
-##       "before" e "after": falas [quem, texto]}. Quem: id, YOU ou "" (narração).
+##       "before", "after" e "lose" (você perdeu; opcional): falas [quem, texto]}. Quem: id, YOU
+##       ou "" (narração).
+## Ato aberto também tem "intro" (narração da chegada) e "spots": onde fica cada confronto no
+##       desenho do mapa, de 0 a 1; o primeiro ponto é onde você chega.
 ## Pessoa: {"name", "about", "look": personagem provisório de CharacterPresets, "voice": afinação
 ##       da fala, 1 = normal}. Com `assets/story/<id>.png`, o diálogo mostra esse desenho no lugar do 3D.
 
 const YOU := "you"
 
-## Escondido do menu até os personagens e cenários ficarem prontos (pedido do dono, 23/12/2026).
-## Para mostrar, troque para `true`.
-static var released: bool = false
+## Quantos atos já dá para jogar. O seguinte aparece no mapa como "Em breve".
+const OPEN_ACTS: int = 1
 
 const PEOPLE: Dictionary = {
 	"beto": {"name": "Beto \"Do Caixa\"", "about": "Garçom e caixa, avental manchado, sempre com a caneta atrás da orelha.", "look": 3, "voice": 1.0},
@@ -44,23 +46,29 @@ const PEOPLE: Dictionary = {
 
 const ACTS: Array[Dictionary] = [
 	{
-		"name": "O Boteco", "place": "Brasil", "map": "neon", "color": Color("d98a1f"),
+		"name": "O Boteco", "place": "Brasil", "map": "boteco", "color": Color("d98a1f"),
 		"scene": "Bar de esquina úmido, ventilador rangendo, luz amarela estourada, copo americano suado na borda da mesa, pano verde gasto com marca de queimado.",
 		"mood": "Pé no chão, zoeira leve, início de quem ninguém conhece.",
 		"cue": "Taco torto de madeira com sola gasta; giz azul barato que esfarela na mão.",
+		"spots": [Vector2(0.155, 0.9), Vector2(0.273, 0.82), Vector2(0.449, 0.648), Vector2(0.587, 0.512), Vector2(0.745, 0.36)],
+		"intro": [["", "Um boteco de esquina, ventilador rangendo, pano verde já gasto."], ["", "Aqui ninguém conhece você. Ainda."]],
 		"fights": [
 			{"rivals": ["beto"], "difficulty": 0, "balls": 3,
 				"before": [["beto", "Fecha o caixa em dez minutos, hein. Quer tirar uma antes de eu trancar?"], [YOU, "Bora."]],
-				"after": [["beto", "Tá bom, você tem mão. Chama o Seu Zé ali no fundo."]]},
+				"after": [["beto", "Tá bom, você tem mão. Chama o Seu Zé ali no fundo."]],
+				"lose": [["beto", "Acontece. O caixa ainda não fechou, tenta de novo."]]},
 			{"rivals": ["cleide"], "difficulty": 0, "balls": 3,
 				"before": [["cleide", "Não liga pra cara feia, eu só acerto de tabela."], [YOU, "Pode vir."]],
-				"after": [["cleide", "Eita. Esse giz aí tá fazendo hora extra."]]},
+				"after": [["cleide", "Eita. Esse giz aí tá fazendo hora extra."]],
+				"lose": [["cleide", "Viu só? Foi de tabela."]]},
 			{"rivals": ["juninho"], "difficulty": 0, "balls": 4,
 				"before": [["juninho", "Apostei meu lanche que você não passa daqui."], [YOU, "Fechado."]],
-				"after": [["juninho", "Tá maluco, vou ter que pedir fiado."]]},
+				"after": [["juninho", "Tá maluco, vou ter que pedir fiado."]],
+				"lose": [["juninho", "Valeu pelo lanche!"]]},
 			{"rivals": ["ze"], "difficulty": 1, "balls": 5, "power": "whirlpool",
 				"before": [["ze", "Todo mundo fala de você hoje. Vamos ver se é sorte ou régua."], [YOU, "Vamos."]],
-				"after": [["ze", "Pega o passaporte e vai pros Estados Unidos. Aqui já deu."]]},
+				"after": [["ze", "Pega o passaporte e vai pros Estados Unidos. Aqui já deu."]],
+				"lose": [["ze", "Respira e volta. A mesa não foge."]]},
 		],
 	},
 	{
@@ -150,6 +158,14 @@ static func total() -> int:
 	var n: int = 0
 	for a: Dictionary in ACTS:
 		n += (a["fights"] as Array).size()
+	return n
+
+
+## Quantos confrontos já dá para jogar.
+static func playable() -> int:
+	var n: int = 0
+	for i: int in OPEN_ACTS:
+		n += (ACTS[i]["fights"] as Array).size()
 	return n
 
 

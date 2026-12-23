@@ -785,13 +785,16 @@ func _test_story() -> String:
 			return "mesa errada no confronto %d" % i
 		for id: String in f["rivals"]:
 			met[id] = true
-		for line: Array in f["before"] + f["after"]:
+		for line: Array in f["before"] + f["after"] + f.get("lose", []):
 			if not (line[0] in ["", Story.YOU] or Story.PEOPLE.has(line[0])) or line[1] == "":
 				return "fala errada no confronto %d: %s" % [i, line]
 		if f.has("power") and not CardLibrary.is_power(f["power"]):
 			return "poder que não existe: %s" % f["power"]
-		if not MapCatalog.MAPS.any(func(m: Dictionary) -> bool: return m["id"] == Story.act_of(i)["map"]):
+		if not (MapCatalog.MAPS + MapCatalog.STORY_MAPS).any(func(m: Dictionary) -> bool: return m["id"] == Story.act_of(i)["map"]):
 			return "cenário que não existe no confronto %d" % i
+	for a: int in Story.OPEN_ACTS:
+		if (Story.ACTS[a]["spots"] as Array).size() != (Story.ACTS[a]["fights"] as Array).size() + 1:
+			return "ato %d aberto sem lugar no mapa para todos" % a
 	if met.size() != Story.PEOPLE.size():
 		return "tem personagem sem confronto"
 	# O mapa só anda na ordem; o poder do chefe vem uma vez

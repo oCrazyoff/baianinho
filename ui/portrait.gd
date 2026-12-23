@@ -6,12 +6,15 @@ var _viewport: SubViewport
 var _char: ChibiCharacter
 var _size: int = 96
 var _full_body: bool = false
+## Corpo inteiro parado (de frente), leve como o rosto: vários na mesma tela.
+var _still: bool = false
 ## Rosto pequeno se atualiza 15 vezes por segundo: cada retrato é uma cena 3D a mais.
 const FACE_STEP: float = 1.0 / 15.0
 var _wait: float = randf() * FACE_STEP
 
 
-func _init(p_size: int = 96, p_full_body: bool = false) -> void:
+func _init(p_size: int = 96, p_full_body: bool = false, p_still: bool = false) -> void:
+	_still = p_still
 	_full_body = p_full_body
 	_size = p_size
 	custom_minimum_size = Vector2(p_size, p_size)
@@ -24,7 +27,7 @@ func _ready() -> void:
 	_viewport.own_world_3d = true
 	_viewport.transparent_bg = true
 	_viewport.size = Vector2i(_size, _size)
-	_viewport.render_target_update_mode = SubViewport.UPDATE_WHEN_VISIBLE if _full_body else SubViewport.UPDATE_ONCE
+	_viewport.render_target_update_mode = SubViewport.UPDATE_WHEN_VISIBLE if _full_body and not _still else SubViewport.UPDATE_ONCE
 	add_child(_viewport)
 	var cam := Camera3D.new()
 	cam.fov = 30
@@ -52,9 +55,10 @@ func face_texture() -> Texture2D:
 
 ## Corpo inteiro gira devagar, para ver o personagem de todos os lados.
 func _process(delta: float) -> void:
-	if _full_body and is_visible_in_tree():
-		_char.rotate_y(delta * 0.6)
-	elif not _full_body:
+	if _full_body and not _still:
+		if is_visible_in_tree():
+			_char.rotate_y(delta * 0.6)
+	else:
 		_wait -= delta
 		if _wait <= 0.0 and is_visible_in_tree():
 			_wait = FACE_STEP

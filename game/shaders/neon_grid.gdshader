@@ -5,6 +5,7 @@ uniform vec3 base : source_color = vec3(0.02, 0.035, 0.09);
 uniform vec3 line : source_color = vec3(0.1, 0.7, 1.0);
 uniform float cell = 0.75;
 uniform float glow = 1.4;
+uniform float variation = 0.7; // diferença de tom entre as placas
 varying vec3 wpos;
 varying vec3 wnormal;
 
@@ -25,7 +26,7 @@ void fragment() {
 	// Pulsos de luz correndo pelas linhas
 	float pulse = smoothstep(0.93, 1.0, sin((id.x + id.y) * 1.7 - TIME * 0.9) * 0.5 + 0.5);
 	float h = hash(id);
-	ALBEDO = base * (0.7 + 0.7 * h);
+	ALBEDO = base * (1.05 + variation * (h - 0.5));
 	EMISSION = line * (ln * (0.35 + 1.2 * pulse) + 0.05 * step(0.9, h)) * glow;
 	ROUGHNESS = 0.5;
 	METALLIC = 0.35;

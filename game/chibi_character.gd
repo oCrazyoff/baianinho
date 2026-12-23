@@ -76,6 +76,7 @@ var _aim_mod: ShotPose
 var _avoid: TableAvoid
 var _power_fx: CuePowerFx
 var _power_level: float = 0.0
+var _power_id: String = ""
 var _carried: Node3D
 var _arm_l: int = -1
 var _arm_r: int = -1
@@ -406,16 +407,18 @@ func _build_carried_cue() -> Node3D:
 	# Brilho e faíscas da Barra de Poder (a ponta fica em cima)
 	_power_fx = CuePowerFx.new(total, 1.0)
 	root.add_child(_power_fx)
-	_power_fx.set_level(_power_level, true)
+	_power_fx.set_level(_power_level, _power_id)
 	root.set_meta("length", total)
 	return root
 
 
-## Barra de poder (0 a 1): o taco que o personagem carrega brilha conforme ela enche.
-func set_power_level(value: float) -> void:
+## Barra de poder (0 a 1) e o poder escolhido: com ela cheia, o taco que o personagem
+## carrega ganha o efeito daquele poder.
+func set_power_level(value: float, power_id: String = "") -> void:
 	_power_level = value
+	_power_id = power_id
 	if _power_fx != null:
-		_power_fx.set_level(value)
+		_power_fx.set_level(value, power_id)
 
 
 ## Taco em pé na mão direita, encostado no chão, um pouco inclinado para fora.

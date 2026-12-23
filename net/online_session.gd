@@ -14,7 +14,7 @@ const REASONS: Dictionary = {
 	"room_not_found": "Não achei essa sala. Confira o código.",
 	"room_full": "Essa sala já está cheia.",
 	"in_match": "A partida dessa sala já começou.",
-	"version": "As versões do jogo são diferentes. Atualizem os dois para jogar juntos.",
+	"version": "A sala está em outra versão do jogo. Quando todos atualizarem, entre de novo.",
 	"host_left": "Quem criou a sala saiu.",
 	"offline": "Não deu para conectar. Confira a internet e tente de novo.",
 	"replaced": "Você entrou nesta sala em outro lugar.",
@@ -32,6 +32,8 @@ var _client := RoomClient.new()
 var _hello: Dictionary = {}
 var _loopback: Array[Dictionary] = []
 var _entered: bool = false
+var _refused: Dictionary = {} # sala que me recusou por estar em outra versão
+var _resumed: bool = false # refiz a minha sala depois de atualizar o jogo
 var _lost: bool = false # a internet daqui caiu
 var _host_away: bool = false # a internet de quem criou a sala caiu
 var _refreshing: bool = false # ficou parado e está pedindo a partida de novo
@@ -121,14 +123,43 @@ func room_code() -> String:
 func open(profile: PlayerProfile, code: String = "") -> void:
 	leave()
 	_keep_awake(true)
-	_hello = {"type": "hello", "v": NetProtocol.VERSION, "name": profile.name, "level": profile.level, "character": profile.character, "power": profile.power, "outfit": profile.outfit}
+	_set_hello(profile)
 	if code == "":
-		server = MatchServer.new(_deliver, int(Time.get_unix_time_from_system() * 1000.0))
-		server.map = profile.map
-		server.cards_on = profile.cards_on
+		_create_server(profile.map, profile.cards_on, 1)
 		_client.create_room()
 	else:
 		_client.join_room(code)
+
+
+func _set_hello(profile: PlayerProfile) -> void:
+	_hello = {"type": "hello", "v": NetProtocol.VERSION, "name": profile.name, "level": profile.level, "character": profile.character, "power": profile.power, "outfit": profile.outfit}
+
+
+func _create_server(map: String, cards: bool, difficulty: int) -> void:
+	server = MatchServer.new(_deliver, int(Time.get_unix_time_from_system() * 1000.0))
+	server.set_options(map, cards, difficulty)
+
+
+## O que é preciso para voltar a esta sala depois de atualizar o jogo ({} = fora de sala).
+func ticket() -> Dictionary:
+	if not _entered:
+		return _refused
+	var t: Dictionary = {"code": _client.code, "token": _client.token()}
+	if server != null:
+		t.merge({"host": true, "map": server.map, "cards": server.cards_on, "difficulty": server.difficulty, "size": server.slots.size()})
+	return t
+
+
+## Volta para a sala de um `ticket`. Quem criou refaz a sala e pede para todos se apresentarem.
+func resume(profile: PlayerProfile, t: Dictionary) -> void:
+	leave()
+	_keep_awake(true)
+	_set_hello(profile)
+	if bool(t.get("host", false)):
+		_create_server(NetProtocol.text(t, "map"), bool(t.get("cards", true)), NetProtocol.integer(t, "difficulty", 1))
+		server.set_size(NetProtocol.integer(t, "size", 2))
+		_resumed = true
+	_client.resume(NetProtocol.text(t, "code"), NetProtocol.text(t, "token", 64))
 
 
 ## A pessoa mudou o nome ou o personagem com a sala aberta.
@@ -157,8 +188,10 @@ func leave() -> void:
 
 
 func _clear() -> void:
+	_refused = {}
 	server = null
 	_entered = false
+	_resumed = false
 	_lost = false
 	_host_away = false
 	_refreshing = false
@@ -171,8 +204,10 @@ func _clear() -> void:
 func _end(reason: String) -> void:
 	if reason == "daily_limit":
 		closed_until = _client.back_at
+	var room: Dictionary = {"code": _client.code, "token": _client.token()} if reason == "version" else {}
 	_client.leave()
 	_clear()
+	_refused = room
 	ended.emit(limit_text() if reason == "daily_limit" else String(REASONS.get(reason, "A conexão com a sala acabou.")))
 
 
@@ -214,6 +249,8 @@ func _on_joined(seat: int, _code: String, peers: Array[int]) -> void:
 		send(_hello) # na volta, isso também pede a partida inteira de novo
 	elif not back:
 		send(_hello)
+		if _resumed:
+			_client.send({"type": "who"})
 	else:
 		for other: int in server.seats.keys():
 			server.set_online(other, other == seat or other in peers)
@@ -245,6 +282,8 @@ func _on_message(from: int, data: Dictionary) -> void:
 		_calm_until = Time.get_unix_time_from_system() + 6.0
 	if NetProtocol.text(data, "type") == "beat":
 		return
+	elif NetProtocol.text(data, "type") == "who":
+		send(_hello)
 	elif NetProtocol.text(data, "type") == "refused":
 		_end(NetProtocol.text(data, "reason"))
 	else:

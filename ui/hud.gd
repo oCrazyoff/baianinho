@@ -101,13 +101,14 @@ var _power_meter: PowerMeter
 var _side_charges: Array[ProgressBar] = []
 var steal_picker: StealPicker
 var golden_vote: GoldenVote
+var update_notice: UpdateNotice
 ## Colocar a branca depois da falta.
 var placer: CuePlacer
 var _power_bar: PowerBar
 var _spin_picker: SpinPicker
 var _spin_box: Control
 var _game_over_label: Label
-var _game_over_note: Label
+var _game_over_note: CoinText
 var _game_over_back: Button
 var _can_rematch: bool = false
 var _game_over_button: Button
@@ -219,6 +220,8 @@ func _ready() -> void:
 	_root.add_child(_pause)
 	_settings = _build_settings()
 	_root.add_child(_settings)
+	update_notice = UpdateNotice.new()
+	_root.add_child(update_notice)
 	_toast = UiKit.label("", 22)
 	_toast.set_anchors_preset(Control.PRESET_CENTER_TOP)
 	_toast.grow_horizontal = Control.GROW_DIRECTION_BOTH
@@ -316,6 +319,11 @@ func toast(text: String) -> void:
 	_toast_tween.tween_interval(1.6)
 	_toast_tween.tween_property(_toast, "modulate:a", 0.0, 0.5)
 
+## A pessoa está no menu ou na sala, e não no meio da Jornada, da história ou de uma partida?
+func on_menu() -> bool:
+	return _lobby.visible
+
+
 ## Pergunta com dois botões. `yes` só roda se a pessoa confirmar.
 func confirm(question: String, yes_text: String, yes: Callable, no_text: String = "Continuar jogando") -> void:
 	var dim := UiKit.overlay(0.7)
@@ -330,8 +338,7 @@ func confirm(question: String, yes_text: String, yes: Callable, no_text: String 
 	var box := VBoxContainer.new()
 	box.add_theme_constant_override("separation", 20)
 	panel.add_child(box)
-	var q := UiKit.text(question, 24, 480)
-	q.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	var q := CoinText.new(question, 24, UiKit.TEXT, 480)
 	box.add_child(q)
 	var row := HBoxContainer.new()
 	row.alignment = BoxContainer.ALIGNMENT_CENTER
@@ -399,8 +406,8 @@ func _build_lobby() -> Control:
 	var crow := HBoxContainer.new()
 	crow.add_theme_constant_override("separation", 10)
 	coins.add_child(crow)
-	var coin := GameIcon.new("coins", GameIcon.GOLD)
-	coin.custom_minimum_size = Vector2(30, 30)
+	var coin := GameIcon.new("coins", Color.WHITE)
+	coin.custom_minimum_size = Vector2(36, 36)
 	crow.add_child(coin)
 	_coins_label = UiKit.label("0", 22)
 	_coins_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -738,6 +745,8 @@ func refresh_modes() -> void:
 		var m: Dictionary = MapCatalog.MAPS[i]
 		var open: bool = profile.has_map(m["id"])
 		_map_buttons[i].text = m["name"] if open else "%s\n%d moedas" % [m["name"], m["price"]]
+		_map_buttons[i].icon = null if open else GameIcon.texture("coins")
+		_map_buttons[i].add_theme_constant_override("icon_max_width", 26)
 		_map_buttons[i].add_theme_font_size_override("font_size", 15 if open else 14)
 		_map_buttons[i].modulate = Color.WHITE if open else Color(0.78, 0.77, 0.85)
 		_map_buttons[i].set_pressed_no_signal(profile.map == m["id"])
@@ -1427,6 +1436,8 @@ func _unhandled_input(event: InputEvent) -> void:
 		_settings.visible = false
 	elif dialogue.visible:
 		dialogue.skip_all()
+	elif update_notice.visible:
+		update_notice.later()
 	elif _asking != null:
 		return
 	elif _picker.visible:
@@ -1469,8 +1480,7 @@ func _build_game_over() -> Control:
 	_game_over_label = UiKit.label("", 34)
 	_game_over_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	box.add_child(_game_over_label)
-	_game_over_note = UiKit.label("", 20, UiKit.SOFT)
-	_game_over_note.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_game_over_note = CoinText.new("", 20, UiKit.SOFT)
 	box.add_child(_game_over_note)
 	var row := HBoxContainer.new()
 	row.alignment = BoxContainer.ALIGNMENT_CENTER
@@ -1543,7 +1553,7 @@ func show_game_over(text: String, rematch: bool) -> void:
 	_game_over_back.visible = rematch
 	var lines: PackedStringArray = text.split("\n")
 	_game_over_label.text = "\n".join(lines.slice(0, 2))
-	_game_over_note.text = "\n".join(lines.slice(2))
+	_game_over_note.write("\n".join(lines.slice(2)))
 	_game_over.visible = true
 
 

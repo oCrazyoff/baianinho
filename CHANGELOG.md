@@ -12,6 +12,11 @@ O projeto segue [versionamento semântico](https://semver.org/lang/pt-BR/) e fic
 - **Modo história, Ato 1: O Boteco.** Em Jogar, Solo. Você anda pelo mapa do bar e enfrenta Beto "Do Caixa", Dona Cleide, Juninho "Fio Terra" e o dono, Seu Zé, com conversa antes e depois de cada partida (e quando perde). Um confronto abre o próximo, o progresso fica salvo e dá para repetir quem você já venceu. É sempre no modo Caótico.
 - Vencer o Seu Zé dá o poder **Redemoinho** e fecha o ato. Depois dele, o mapa mostra o Ato 2 como **"Em breve"**.
 - **Cenário novo, o Boteco do Seu Zé:** barrado verde, portas de enrolar para a rua, balcão com salgados, geladeira, jukebox, ventiladores e cadeira de plástico. Por enquanto só na história.
+- **Aviso de versão nova:** se sair uma atualização enquanto você está no menu ou na sala, aparece um aviso com o número da versão e o botão **Atualizar**. O progresso continua salvo e, se você estava numa sala, volta para ela sozinho (até quem criou). Durante a partida ele espera você voltar para o menu ou para a sala.
+- **Moeda do jogo:** a moeda dourada com a bola 8 aparece no contador do lobby, no prêmio do fim da partida e nos preços dos cenários.
+
+### Mudado
+- **Ícone da guia do navegador:** agora são só as letras TT da marca, com fundo transparente, para dar para ler mesmo bem pequeno.
 
 ## [0.14.0] - 2026-12-23
 

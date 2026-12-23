@@ -319,8 +319,7 @@ func _build_end() -> void:
 	info.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	box.add_child(info)
 	if summary != "":
-		var s := UiKit.label(summary, 22, Color("86efac"))
-		s.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		var s := CoinText.new(summary, 22, Color("86efac"))
 		box.add_child(s)
 	var row := _row(box)
 	var again := UiKit.primary(UiKit.button("Nova jornada", func() -> void: new_run_requested.emit(), Vector2(280, 62)))

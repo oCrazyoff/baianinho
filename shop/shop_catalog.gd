@@ -51,7 +51,7 @@ const ITEMS: Array[Dictionary] = [
 	# Ato 3: Neo-Tóquio (só aparece quando o ato abrir)
 	{"id": "cue_kenji", "type": CUE, "owner": "kenji", "price": 480, "name": "Bambu Apressado", "about": "Bambu claro e fita vermelha. Corta antes de pensar."},
 	{"id": "hachimaki", "type": PART, "owner": "kenji", "price": 200, "name": "Faixa de treino", "about": "Torta de propósito. Ou não."},
-	{"id": "gi", "type": PART, "owner": "kenji", "price": 260, "name": "Quimono de treino", "about": "Faixa preta mal amarrada."},
+	{"id": "denim_jacket", "type": PART, "owner": "kenji", "price": 260, "name": "Jaqueta jeans", "about": "Aberta, por cima da camiseta branca."},
 	{"id": "thin_blade", "type": PART, "owner": "kenji", "price": 240, "name": "Lâmina na cintura", "about": "Fina, curta e sempre na bainha."},
 	{"id": "table_kenji", "type": TABLE, "owner": "kenji", "price": 680, "name": "Mesa do Dojô", "about": "Tatame no pano e bambu na borda. Pode pisar descalço."},
 	{"id": "cue_aoi", "type": CUE, "owner": "aoi", "price": 510, "name": "Pena de Corvo", "about": "Laca preta com brilho roxo, em silêncio."},
@@ -59,6 +59,7 @@ const ITEMS: Array[Dictionary] = [
 	{"id": "table_aoi", "type": TABLE, "owner": "aoi", "price": 720, "name": "Mesa do Corvo", "about": "Penas caídas no pano preto. Ninguém ouviu cair."},
 	{"id": "cue_ryuji", "type": CUE, "owner": "ryuji", "price": 540, "name": "Onda Roxa", "about": "Roxo, ondas brancas e cabo de borracha."},
 	{"id": "haori", "type": PART, "owner": "ryuji", "price": 300, "name": "Casaco haori", "about": "Com a onda nas costas."},
+	{"id": "round_shades", "type": PART, "owner": "ryuji", "price": 160, "name": "Óculos escuros redondos", "about": "Até na chuva. Principalmente na chuva."},
 	{"id": "umbrella", "type": PART, "owner": "ryuji", "price": 240, "name": "Guarda-chuva", "about": "Transparente, para não esconder os óculos escuros."},
 	{"id": "table_ryuji", "type": TABLE, "owner": "ryuji", "price": 760, "name": "Mesa das Ondas", "about": "Ondas brancas no pano roxo, faça chuva ou faça chuva."},
 	{"id": "cue_kurosawa", "type": CUE, "owner": "kurosawa", "price": 700, "name": "Espada do Mestre", "about": "Lâmina de aço e cabo trançado. A ponta ainda acerta a branca."},

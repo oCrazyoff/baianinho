@@ -18,6 +18,7 @@ O projeto segue [versionamento semântico](https://semver.org/lang/pt-BR/) e fic
 - **Efeito da bola no celular:** tocar no efeito abre a bola branca grande no meio da tela, com o que cada ponto faz escrito ao lado. Com o mouse continua direto na bola pequena.
 - **Tela do Solo mais simples:** a história em destaque e, embaixo, só 1v1 com IA, 2v2 com IA e Campeonato. Saíram "Lado a lado" e os modos que ainda não existiam.
 - **Mesa de Gelo** com cara de gelo de verdade: placa azul funda e fosca, rachaduras retas que se cruzam, riscos de patins, bolhas presas e geada branca perto das tabelas. Sem as ondas que pareciam água. As bolas, a mira e as setas da Mesa Torta continuam aparecendo por cima.
+- **Na história, a partida é na mesa do adversário**, a mesma que ele libera na loja quando você vence. A final da Liga EUA é na Mesa dos Campeões. Nos outros modos continua valendo a sua mesa.
 - **O seu poder agora é uma jogada máxima.** O botão ficou maior, com o desenho, o nome e um anel que enche. Quando ele fica pronto, uma faixa avisa, com som, e o botão acende com raios e uma seta até você usar. O aviso da sua vez também lembra.
 - **Cena do poder:** quando alguém usa, uma faixa com as cores, o desenho e o nome do poder atravessa a tela de todos, também no online.
 - **Poder ganho na história** com mais destaque no fim do ato, e um botão para já sair com ele escolhido.

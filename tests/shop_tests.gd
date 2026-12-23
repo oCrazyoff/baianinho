@@ -75,6 +75,14 @@ static func rival_cues() -> String:
 	return "" if ShopCatalog.cue_of("ze") == "cue_ze" and not Story.PEOPLE["ze"]["outfit"].has("cue") else "mexeu nos dados da história"
 
 
+static func rival_tables() -> String:
+	for i: int in Story.playable():
+		var table: Dictionary = ShopCatalog.find(Story.table_of(i))
+		if table.is_empty() or not table["owner"] in Story.fight(i)["rivals"]:
+			return "o confronto %d não é na mesa do adversário: %s" % [i, Story.table_of(i)]
+	return "" if Story.table_of(Story.playable() - 1) == "table_rex" else "a final não é na Mesa dos Campeões"
+
+
 static func online() -> String:
 	var o: Dictionary = CharacterKit.sanitize({"cue": "cue_ze", "table": "table_ze", "hat": "cap"})
 	if o != {"cue": "cue_ze", "table": "table_ze", "hat": "cap"}:

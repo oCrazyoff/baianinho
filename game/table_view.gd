@@ -44,6 +44,7 @@ var cue_spin: Vector2 = Vector2.ZERO
 ## Inclinação do taco escolhida pelo jogador (radianos).
 var cue_elevation: float = 0.0
 
+var skin: String = "" # o desenho da loja em uso (vazio = a mesa do lugar)
 var _balls: Dictionary = {} # id -> MeshInstance3D
 var _shadows: Dictionary = {} # id -> MeshInstance3D (sombra de contato)
 var _last_pos: Dictionary = {} # id -> Vector2
@@ -560,8 +561,9 @@ func _cue_slope(cue_pos: Vector2, angle: float) -> float:
 
 # --- Mapa e cartas ------------------------------------------------------------
 
-## Veste a mesa: o pano do lugar ou, com `skin` (TableSkins), a mesa comprada na loja.
-func dress(felt: Color, skin: String = "") -> void:
+## Veste a mesa: o pano do lugar ou, com `new_skin` (TableSkins), uma mesa da loja.
+func dress(felt: Color, new_skin: String = "") -> void:
+	skin = new_skin if TableSkins.SKINS.has(new_skin) else ""
 	var d: Dictionary = TableSkins.SKINS.get(skin, {})
 	var color: Color = d.get("felt", felt)
 	_felt_mat.set_shader_parameter("color", color)

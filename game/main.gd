@@ -73,6 +73,7 @@ var _map_id: String = ""
 var _run: RunState
 var _story_fight: int = 0 # confronto da história em jogo
 var _story_won: bool = false
+var _story_table: String = "" # mesa do adversário, da conversa até voltar para o mapa
 ## Física da tacada atual, com as cartas ativas.
 var _params: ShotParams
 ## O que as cartas mudam na mira de quem está jogando (veja CardEffect.aim_flags).
@@ -297,10 +298,14 @@ func _set_map(id: String) -> void:
 	_dress_table()
 
 
-## A mesa comprada na loja. Sozinho vale a sua; no online, a de quem criou a sala. Sem
-## nenhuma, fica o pano do lugar.
+## A mesa da loja. Sozinho vale a sua; na história, a do adversário; no online, a de quem
+## criou a sala. Sem nenhuma, fica o pano do lugar.
 func _dress_table() -> void:
-	var skin: String = _online_table if _mode == "online" else str(profile.outfit.get("table", ""))
+	var skin: String = str(profile.outfit.get("table", ""))
+	if _mode == "online":
+		skin = _online_table
+	elif _story_table != "":
+		skin = _story_table
 	_table.dress(MapCatalog.get_map(_map_id)["felt"], skin)
 
 
@@ -901,6 +906,7 @@ func _start_run_match(route: int) -> void:
 
 func _open_story() -> void:
 	_mode = "story"
+	_story_table = ""
 	_run = null
 	var act: int = Story.locate(mini(profile.story_step, Story.playable() - 1))["act"]
 	_enter_menu_scene(Story.ACTS[act]["map"])
@@ -923,7 +929,9 @@ func _open_story() -> void:
 func _talk_story(index: int) -> void:
 	_story_fight = index
 	_story_won = false
+	_story_table = Story.table_of(index)
 	_set_map(Story.act_of(index)["map"])
+	_dress_table() # no mesmo ato o lugar não muda, mas a mesa sim
 	_hud.hide_for_talk()
 	_hud.dialogue.open(Story.fight(index)["before"], Story.fight(index)["rivals"][0], profile)
 	await _hud.dialogue.finished
@@ -1009,6 +1017,7 @@ func _on_pause() -> void:
 
 
 func _back_to_menu() -> void:
+	_story_table = ""
 	_enter_menu_scene(profile.map)
 	_hud.show_menu()
 

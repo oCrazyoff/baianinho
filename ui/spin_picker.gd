@@ -2,22 +2,27 @@ class_name SpinPicker
 extends Control
 ## Escolhe onde o taco bate na branca (efeito). Toque/arraste dentro da bola.
 ## Em cima = "siga", embaixo = "puxe", lados = efeito lateral. Clique duplo
-## ou botão direito volta para o meio.
+## ou botão direito volta para o meio. No dedo, a pequena só abre a grande (SpinWindow).
 
 signal spin_changed(spin: Vector2)
+## Tocou com o dedo na bola pequena.
+signal open_requested
 
 var spin: Vector2 = Vector2.ZERO:
 	set(v):
 		spin = v.limit_length(1.0)
 		queue_redraw()
 var interactive: bool = true
+var big: bool = false # a do meio da tela: tem mira, marcas e um ponto maior
 
 var _dragging: bool = false
 
 
 func _ready() -> void:
-	custom_minimum_size = Vector2(116, 116)
 	mouse_filter = Control.MOUSE_FILTER_STOP
+	if big:
+		return
+	custom_minimum_size = Vector2(116, 116)
 	tooltip_text = "Efeito: em cima segue, embaixo volta, nos lados muda a tabela"
 
 
@@ -26,9 +31,14 @@ func _gui_input(event: InputEvent) -> void:
 		return
 	if event is InputEventMouseButton:
 		var mb := event as InputEventMouseButton
-		if mb.button_index == MOUSE_BUTTON_RIGHT and mb.pressed or mb.double_click:
+		if not big and mb.device == InputEvent.DEVICE_ID_EMULATION:
+			if mb.button_index == MOUSE_BUTTON_LEFT and mb.pressed:
+				open_requested.emit()
+			accept_event()
+			return
+		if mb.button_index == MOUSE_BUTTON_RIGHT and mb.pressed or (mb.double_click and not big):
 			_dragging = false
-			_apply(Vector2.ZERO)
+			choose(Vector2.ZERO)
 		elif mb.button_index == MOUSE_BUTTON_LEFT:
 			_dragging = mb.pressed
 			if mb.pressed:
@@ -43,10 +53,15 @@ func _set_from(p: Vector2) -> void:
 	var r: float = _radius()
 	var v: Vector2 = (p - size * 0.5) / (r * 0.8)
 	# Tela: y cresce para baixo; efeito: + em cima
-	_apply(Vector2(v.x, -v.y))
+	choose(Vector2(v.x, -v.y))
 
 
-func _apply(v: Vector2) -> void:
+## A tela fechou com o dedo ainda na bola.
+func release() -> void:
+	_dragging = false
+
+
+func choose(v: Vector2) -> void:
 	spin = v
 	spin_changed.emit(spin)
 
@@ -73,5 +88,9 @@ func _draw() -> void:
 	draw_line(c - Vector2(r * 0.8, 0), c + Vector2(r * 0.8, 0), line, 2.0)
 	draw_line(c - Vector2(0, r * 0.8), c + Vector2(0, r * 0.8), line, 2.0)
 	var dot: Vector2 = c + Vector2(spin.x, -spin.y) * r * 0.8
-	draw_circle(dot, 9.0, Color(0.9, 0.15, 0.15))
-	draw_arc(dot, 9.0, 0.0, TAU, 20, Color(0.4, 0.0, 0.0), 2.0, true)
+	var d: float = 24.0 if big else 9.0
+	if big: # até onde o taco alcança
+		draw_arc(c, r * 0.8, 0.0, TAU, 64, line, 2.0, true)
+		draw_arc(c, r * 0.4, 0.0, TAU, 48, line, 2.0, true)
+	draw_circle(dot, d, Color(0.9, 0.15, 0.15), true, -1.0, true)
+	draw_arc(dot, d, 0.0, TAU, 32, Color(0.4, 0.0, 0.0), 4.0 if big else 2.0, true)

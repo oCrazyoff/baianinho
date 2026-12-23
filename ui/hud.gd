@@ -117,6 +117,7 @@ var placer: CuePlacer
 var _power_bar: PowerBar
 var _spin_picker: SpinPicker
 var _spin_box: Control
+var _spin_window: SpinWindow
 var _game_over_label: Label
 var _game_over_note: CoinText
 var _game_over_back: Button
@@ -247,6 +248,12 @@ func _ready() -> void:
 	_root.add_child(dialogue)
 	run_screen.power_requested.connect(_power_picker.open)
 	online_screen.power_requested.connect(_power_picker.open)
+	_spin_window = SpinWindow.new()
+	_root.add_child(_spin_window)
+	_spin_window.spin_changed.connect(func(s: Vector2) -> void:
+		_spin_picker.spin = s
+		spin_changed.emit(s))
+	_spin_picker.open_requested.connect(func() -> void: _spin_window.open(_spin_picker.spin))
 	cup_view = CupView.new()
 	_root.add_child(cup_view)
 	_pause = _build_pause()
@@ -446,7 +453,7 @@ func _something_open() -> bool:
 	for c: Control in [_settings, _modes, _solo, _room, _custom, shop, online_screen, _collection, run_screen, story_map, dialogue, _pause, update_notice, cup_view]:
 		if c.visible:
 			return true
-	return _asking != null or _power_picker.is_open()
+	return _asking != null or _power_picker.is_open() or _spin_window.is_open()
 
 
 func _soon() -> void:
@@ -1625,6 +1632,8 @@ func _unhandled_input(event: InputEvent) -> void:
 		enemy_picked.emit(-1)
 	elif _ball_picker.visible:
 		balls_picked.emit([] as Array[int])
+	elif _spin_window.is_open():
+		_spin_window.close()
 	elif _power_picker.is_open():
 		_power_picker.close()
 	elif cup_view.visible:
@@ -1918,6 +1927,8 @@ func set_power_interactive(v: bool) -> void:
 ## Mostra o seletor de efeito (só na sua vez) e volta o efeito para o meio.
 func set_spin_visible(v: bool, reset: bool = false) -> void:
 	_spin_box.visible = v
+	if not v or reset:
+		_spin_window.close()
 	if reset:
 		_spin_picker.spin = Vector2.ZERO
 

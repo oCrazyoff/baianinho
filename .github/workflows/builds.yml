@@ -149,7 +149,7 @@ jobs:
             sed -i 's/^architectures\/arm\(.*\)=true/architectures\/arm\1=false/; s/^architectures\/x86_64=false/architectures\/x86_64=true/' export_presets.cfg
             ./godot --headless --export-release "Android" build/android/emulador.apk
           fi
-          rm "$key"
+          rm "$key" dist-android/*.idsig
 
       - name: Guardar o app
         uses: actions/upload-artifact@v4

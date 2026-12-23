@@ -16,6 +16,7 @@ adb shell wm size 720x1280
 adb shell wm density 240
 adb shell settings put global window_animation_scale 0
 adb install "$APK" || exit 1
+sleep 25 # recém-ligado, o Android ainda troca chip e tema, e isso reabre o app no meio da carga
 adb logcat -c
 open_app
 for i in $(seq 60); do

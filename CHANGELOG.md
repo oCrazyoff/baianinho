@@ -9,6 +9,8 @@ O projeto segue [versionamento semântico](https://semver.org/lang/pt-BR/) e fic
 ## [Não lançado]
 
 ### Adicionado
+- **Torneio online.** Quem cria a sala escolhe torneio de 4 ou de 8, com chave, final e campeão; bots completam as vagas. As partidas da mesma fase acontecem ao mesmo tempo, e quem termina assiste às outras mesas. Quem sai perde a partida, e quem cai pode voltar. Vencer o torneio dá um prêmio a mais.
+- **Tamanho da partida no online:** 3, 5 ou 7 bolas para cada um, depois a 8. Vale para 1 x 1, 2 x 2 e torneio, e todos na sala veem o que foi escolhido.
 - **Loja.** Vencer um adversário na história libera os itens dele, comprados com as moedas do jogo: 9 tacos (um de cada adversário), 8 mesas e as roupas e acessórios característicos. Tudo é só enfeite. Dá para ver o item girando em 3D antes de comprar, o jogo pergunta antes de gastar, e o que ainda não abriu mostra o cadeado e quem vencer.
 - **Cada adversário joga com o próprio taco**, o mesmo que depois aparece na loja. O seu taco aparece para todo mundo no online.
 - **Taco e mesa no Personalizar**, com o que você já comprou. A mesa comprada vale nas suas partidas; no online, vale a de quem criou a sala.
@@ -21,6 +23,8 @@ O projeto segue [versionamento semântico](https://semver.org/lang/pt-BR/) e fic
 - A cor da camisa não pinta mais a pele das mãos e dos braços quando o tom da pele parece o da roupa, nem quando o personagem usa a cabeça de outro modelo.
 
 ### Mudado
+- A **Jornada** saiu do menu. O torneio online entra no lugar dela.
+- No online, os bots pensam aos poucos e não travam mais a tela de quem criou a sala.
 - As peças que são a marca de um adversário (caneta na orelha, avental, óculos no cordão, copo de guaraná, boné virado, pano no ombro e regata) agora se compram na loja. Quem já estava usando uma delas fica com ela.
 - **Os poderes agora se ganham na história.** Todo mundo começa com a Mão de Mestre; cada chefe vencido libera o poder dele (Seu Zé, o Redemoinho). Os bloqueados aparecem com cadeado e dizem quem vencer. No online também: cada um usa os que já ganhou. Quem já venceu o Seu Zé continua com o Redemoinho.
 - **Mão de Mestre** mostra a tacada inteira: o caminho da branca com as tabelas, o das bolas em que ela bate e o das que caem, até tudo parar. São fitas contínuas, dourada para a branca e da cor de cada bola, com um anel onde cada uma para. A carta Mira Longa continua com o tracejado curto, até logo depois da primeira batida.

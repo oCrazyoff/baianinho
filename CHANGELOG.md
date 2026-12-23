@@ -8,6 +8,9 @@ O projeto segue [versionamento semântico](https://semver.org/lang/pt-BR/) e fic
 
 ## [Não lançado]
 
+### Corrigido
+- **Aviso de versão nova no navegador:** ele não aparecia, porque o jogo falhava ao ler a versão publicada no site.
+
 ## [0.16.0] - 2026-12-23
 
 ### Adicionado

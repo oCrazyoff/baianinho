@@ -6,6 +6,7 @@ extends Node
 ## Padrão SEM linha guia. Na sua vez a câmera fica atrás do taco:
 ##  - Arrastar para os LADOS gira o taco (Shift = mais fino). Subir e descer não faz nada:
 ##    para olhar a mesa existe o botão do olho (pedido do dono).
+##  - A barra de mira (`ui/aim_slider.gd`) gira o taco pelo `turn`, com ajuste fino.
 ##  - A força vem SÓ da barra da direita: puxe para baixo e solte. Arrastar na tela não
 ##    mexe nela (pedido do dono: a força mudava sem querer).
 ##  - Setas giram a mira fino. Botão direito/Esc cancela a força.
@@ -56,6 +57,12 @@ func _process(delta: float) -> void:
 	if turn != 0.0:
 		var speed: float = 0.08 if Input.is_key_pressed(KEY_SHIFT) else 0.5
 		_set_angle(angle + turn * speed * delta)
+
+
+## Giro vindo da barra de mira, em radianos.
+func turn(delta: float) -> void:
+	if enabled:
+		_set_angle(angle + delta * sensitivity)
 
 
 ## Força vinda da barra lateral (0..1).

@@ -6,6 +6,11 @@ O projeto segue [versionamento semântico](https://semver.org/lang/pt-BR/) e fic
 - **0.MINOR.0**: funcionalidade nova (uma fase do roadmap, um sistema novo).
 - **0.x.PATCH**: correção ou ajuste pequeno.
 
+## [0.10.1] - 2026-12-23
+
+### Adicionado
+- **Barra de mira:** em cima das cartas, para girar o taco para os lados sem arrastar no meio da tela. Perto do centro o ajuste é bem fino, longe gira mais rápido, e segurar na ponta continua girando. As setas dão um toquinho. Arrastar na tela continua funcionando.
+
 ## [0.10.0] - 2026-12-23
 
 ### Adicionado

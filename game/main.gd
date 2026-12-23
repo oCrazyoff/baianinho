@@ -53,6 +53,7 @@ var _aim_top: bool = false
 ## Inclinação do taco (radianos). Alta e com força, a branca pula.
 var _elevation: float = 0.0
 var _elev_slider: ElevationSlider
+var _aim_slider: AimSlider
 var _characters: Array[ChibiCharacter] = []
 var _lobby_characters: Array[ChibiCharacter] = []
 var _lobby_timer: float = 2.5
@@ -145,6 +146,16 @@ func _ready() -> void:
 	_elev_slider.visible = false
 	_elev_slider.elevation_changed.connect(_on_elevation_changed)
 	elev_layer.add_child(_elev_slider)
+	# Girar o taco para os lados: logo em cima das cartas
+	_aim_slider = AimSlider.new()
+	_aim_slider.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
+	_aim_slider.offset_left = -AimSlider.SIZE.x * 0.5
+	_aim_slider.offset_right = AimSlider.SIZE.x * 0.5
+	_aim_slider.offset_top = -238
+	_aim_slider.offset_bottom = -238 + AimSlider.SIZE.y
+	_aim_slider.visible = false
+	_aim_slider.turned.connect(_aim.turn)
+	elev_layer.add_child(_aim_slider)
 	_hud = Hud.new()
 	_hud.profile = profile
 	_hud.audio = _audio
@@ -265,6 +276,7 @@ func _set_map(id: String) -> void:
 
 func _process(delta: float) -> void:
 	_elev_slider.visible = phase == Phase.AIMING and not _aim_top and _first_person and _picking < 0
+	_aim_slider.visible = _elev_slider.visible and _aim.enabled
 	if _mode == "online":
 		_update_online(delta)
 	if phase == Phase.AIMING:
@@ -459,7 +471,7 @@ func _update_help() -> void:
 	elif phase == Phase.AIMING and _aim_top:
 		_hud.set_help("Vendo a mesa de cima • V ou o botão de câmera volta para a mira")
 	elif phase == Phase.AIMING:
-		_hud.set_help("Arraste para os lados: mirar • Barra Força: puxe e solte para tacar • Barra Ângulo: inclinar o taco")
+		_hud.set_help("Barra de baixo ou arrastar para os lados: mirar • Barra Força: puxe e solte para tacar • Barra Ângulo: inclinar o taco")
 	elif watch_mode == "free":
 		_hud.set_help("Arraste para andar em volta da mesa • Roda do mouse aproxima • V ou o botão de câmera vê de cima")
 	else:

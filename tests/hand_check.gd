@@ -1,5 +1,5 @@
 extends SceneTree
-## Ferramenta de desenvolvimento: prints da mão na sua vez e na do inimigo, da escolha da Mão
+## Ferramenta de desenvolvimento: prints da barra de mira, da mão na sua vez e na do inimigo, da escolha da Mão
 ## Leve e da branca sendo arrastada depois da falta. Salva em user://hand_*.png e mede o arraste.
 ##   Godot --path . --script res://tests/hand_check.gd
 
@@ -52,6 +52,35 @@ func _go() -> void:
 	_give(hand)
 	await _wait(0.8)
 	await _save("mine")
+	# Barra de mira, com o mouse de verdade
+	var bar: AimSlider = _main.get("_aim_slider")
+	var aim: AimController = _main.get("_aim")
+	var mid: Vector2 = bar.global_position + bar.size * 0.5
+	_mouse(mid, true, false)
+	await process_frame
+	for px: int in [10, 60, 110]:
+		_mouse(mid + Vector2(px, 0), true, true)
+		await process_frame
+		await process_frame
+		print("barra em %d px: %.2f graus" % [px, rad_to_deg(aim.angle)])
+	await _wait(0.6)
+	await _save("slider")
+	_mouse(mid + Vector2(110, 0), false, false)
+	await process_frame
+	var kept: float = aim.angle
+	await _wait(0.6)
+	print("soltou e ficou: ", kept == aim.angle, ", força: ", aim.power)
+	_mouse(mid + Vector2(-175, 0), true, false)
+	await process_frame
+	_mouse(mid + Vector2(-175, 0), false, false)
+	await process_frame
+	print("toque na seta: %.2f graus" % rad_to_deg(aim.angle - kept))
+	var few: Array[String] = ["long_aim", "one_eye"]
+	_give(few)
+	await _wait(0.8)
+	await _save("slider_few")
+	_give(hand)
+	aim.angle = 0.0
 	var s: MatchState = _main.get("state")
 	# Falta do outro: arrastar a branca em linha reta por cima do triângulo
 	s.cue_free = true

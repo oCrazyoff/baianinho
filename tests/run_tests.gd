@@ -12,6 +12,7 @@ var _log: PackedStringArray = []
 
 func _initialize() -> void:
 	_run("mira: arrastar na tela não mexe na força", AimTests.power_only_from_bar)
+	_run("mira: a barra gira o taco, fino e sem pular", AimTests.slider_turns)
 	_run("bola para por causa do atrito", _test_ball_stops)
 	_run("batida de frente transfere a velocidade", _test_head_on_collision)
 	_run("bola quica na tabela", _test_cushion_bounce)

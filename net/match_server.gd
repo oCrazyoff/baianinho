@@ -198,7 +198,11 @@ func start() -> bool:
 	if cards_on:
 		var decks: Array = []
 		var perks: Array = []
-		var powers: Array[String] = CardLibrary.power_ids()
+		var powers: Array[String] = [] # dos bots: os que alguém da sala já ganhou
+		for s: Dictionary in seats.values():
+			for id: String in Story.powers_at(s["story"]):
+				if not id in powers:
+					powers.append(id)
 		for i: int in players.size():
 			decks.append(CardLibrary.unlocked_ids(999)) # entre amigos nada fica bloqueado
 			perks.append({"power": powers[_rng.randi_range(0, powers.size() - 1)] if slots[i] == 0 else seats[slots[i]]["power"]})
@@ -363,11 +367,13 @@ func _hello(seat: int, d: Dictionary) -> void:
 		"name": _free_name(NetProtocol.text(d, "name", 16)),
 		"level": clampi(NetProtocol.integer(d, "level", 1), 1, 999),
 		"character": clampi(NetProtocol.integer(d, "character"), 0, CharacterPresets.PRESETS.size() - 1),
-		"power": _known_power(d),
+		"story": maxi(NetProtocol.integer(d, "story"), 0),
+		"power": CardLibrary.FIRST_POWER,
 		"outfit": CharacterKit.sanitize(NetProtocol.dict(d, "outfit")),
 		"online": true,
 		"away": 0.0,
 	}
+	_set_power(seat, d)
 	if not seat in slots:
 		slots[slots.find(0)] = seat
 	_send_room()
@@ -380,16 +386,16 @@ func _change_profile(seat: int, d: Dictionary) -> void:
 	seats[seat]["name"] = _free_name(NetProtocol.text(d, "name", 16), seat)
 	seats[seat]["character"] = clampi(NetProtocol.integer(d, "character"), 0, CharacterPresets.PRESETS.size() - 1)
 	if d.has("power"):
-		seats[seat]["power"] = _known_power(d)
+		_set_power(seat, d)
 	if d.has("outfit"):
 		seats[seat]["outfit"] = CharacterKit.sanitize(NetProtocol.dict(d, "outfit"))
 	_send_room()
 
 
-## Entre amigos todos os poderes valem; um que este jogo não conhece vira o primeiro.
-func _known_power(d: Dictionary) -> String:
+## Cada um usa os poderes que já ganhou na história (pedido do dono); outro vira o primeiro.
+func _set_power(seat: int, d: Dictionary) -> void:
 	var id: String = NetProtocol.text(d, "power")
-	return id if CardLibrary.is_power(id) else CardLibrary.FIRST_POWER
+	seats[seat]["power"] = id if id in Story.powers_at(seats[seat]["story"]) else CardLibrary.FIRST_POWER
 
 
 ## Dois com o mesmo nome confundem o placar: o segundo ganha um número.

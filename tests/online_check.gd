@@ -87,6 +87,7 @@ func _go() -> void:
 	if _args.has("outfit"): # --outfit=hat:straw_hat,shirt:ff8a1f
 		for piece: String in String(_args["outfit"]).split(","):
 			profile.outfit[piece.get_slice(":", 0)] = piece.get_slice(":", 1)
+	profile.story_step = Story.total() # todos os poderes, para testar
 	profile.power = String(_args.get("power", CardLibrary.FIRST_POWER))
 	var hud: Hud = _main.get("_hud")
 	var online: OnlineSession = _main.get("_online")

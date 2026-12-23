@@ -20,9 +20,8 @@ var sfx_volume: float = 0.9
 var ui_volume: float = 0.9
 var aim_sensitivity: float = 1.0
 var cards_on: bool = true # modo Caótico (com cartas) ou Normal (só sinuca)
-## Poder escolhido e os que a pessoa já conquistou (na história, derrotando quem tem).
+## Poder escolhido. Quais dá para escolher sai de `story_step` (veja `powers`).
 var power: String = CardLibrary.FIRST_POWER
-var won_powers: Array[String] = []
 ## Último mapa escolhido nas partidas rápidas.
 var map: String = "neon"
 var bought_maps: Array[String] = []
@@ -52,11 +51,10 @@ static func load_or_create() -> PlayerProfile:
 		p.cards_on = cfg.get_value("settings", "cards_on", p.cards_on)
 		p.map = cfg.get_value("player", "map", p.map)
 		p.power = cfg.get_value("player", "power", p.power)
-		p.won_powers.assign(cfg.get_value("player", "won_powers", []))
-		if not p.has_power(p.power):
-			p.power = CardLibrary.FIRST_POWER
 		p.bought_maps.assign(cfg.get_value("player", "bought_maps", []))
 		p.story_step = cfg.get_value("player", "story_step", p.story_step)
+		if not p.has_power(p.power):
+			p.power = CardLibrary.FIRST_POWER # escolhido quando todos estavam liberados
 		p.story_intros = cfg.get_value("player", "story_intros", p.story_intros)
 		p.story_acts_done = cfg.get_value("player", "story_acts_done", p.story_acts_done)
 		p.runs_won = cfg.get_value("player", "runs_won", p.runs_won)
@@ -81,7 +79,6 @@ func save() -> void:
 	cfg.set_value("settings", "cards_on", cards_on)
 	cfg.set_value("player", "map", map)
 	cfg.set_value("player", "power", power)
-	cfg.set_value("player", "won_powers", won_powers)
 	cfg.set_value("player", "bought_maps", bought_maps)
 	cfg.set_value("player", "runs_won", runs_won)
 	cfg.set_value("player", "story_step", story_step)
@@ -123,25 +120,23 @@ func add_rewards(p_coins: int, p_xp: int) -> PackedStringArray:
 	return news
 
 
+## Os poderes que dá para usar: o primeiro e os dos chefes da história já vencidos. Pedido do
+## dono: ao contrário das cartas e dos mapas, isto vale já antes da 1.0 e também no online.
+func powers() -> Array[String]:
+	return Story.powers_at(story_step)
+
+
 func has_power(id: String) -> bool:
-	return CardLibrary.is_power(id) and (Unlocks.all_open or id == CardLibrary.FIRST_POWER or id in won_powers)
-
-
-## Conquistou o poder de um adversário. Devolve true se é novidade.
-func win_power(id: String) -> bool:
-	if not CardLibrary.is_power(id) or id == CardLibrary.FIRST_POWER or id in won_powers:
-		return false
-	won_powers.append(id)
-	return true
+	return id in powers()
 
 
 ## Venceu o confronto `index` da história: anda no mapa (se era o próximo) e ganha o poder do
 ## chefe. Devolve o id do poder, ou "" se não ganhou um novo.
 func win_story(index: int) -> String:
-	if index == story_step:
-		story_step += 1
-	var prize: String = Story.fight(index).get("power", "")
-	return prize if prize != "" and win_power(prize) else ""
+	if index != story_step:
+		return ""
+	story_step += 1
+	return Story.fight(index).get("power", "")
 
 
 func has_map(id: String) -> bool:

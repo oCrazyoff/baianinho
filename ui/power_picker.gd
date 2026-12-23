@@ -72,6 +72,8 @@ func _tile(id: String) -> Button:
 	art.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	art.modulate = Color.WHITE if mine else Color(0.35, 0.32, 0.45)
 	row.add_child(art)
+	if not mine:
+		art.add_child(_padlock(96))
 	var texts := VBoxContainer.new()
 	texts.alignment = BoxContainer.ALIGNMENT_CENTER
 	texts.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -79,8 +81,35 @@ func _tile(id: String) -> Button:
 	row.add_child(texts)
 	texts.add_child(UiKit.label(card.title, 20, UiKit.YELLOW if on else UiKit.TEXT))
 	texts.add_child(UiKit.text(card.description, 15, 196, UiKit.TEXT if on else UiKit.SOFT))
-	texts.add_child(UiKit.label("Escolhido" if on else "" if mine else "Ganhe na história", 14, UiKit.YELLOW))
+	if on:
+		texts.add_child(UiKit.label("Escolhido", 14, UiKit.YELLOW))
+	elif not mine:
+		texts.add_child(UiKit.text(_how_to_win(id), 14, 196, UiKit.YELLOW))
 	return b
+
+
+## Quem vencer para liberar. O ato que ainda não abriu não conta quem é o chefe.
+static func _how_to_win(id: String) -> String:
+	var i: int = Story.owner_of(id)
+	var act: int = int(Story.locate(i)["act"]) + 1
+	if i >= Story.playable():
+		return "Em breve, no Ato %d da história" % act
+	return "Vença %s na história (Ato %d)" % [Story.title_of(i), act]
+
+
+## Cadeado por cima do desenho.
+static func _padlock(side: float) -> Control:
+	var c := Control.new()
+	c.size = Vector2.ONE * side
+	c.modulate = Color(2.8, 3.0, 2.2) # o desenho debaixo está escurecido, e a cor dele passa para cá
+	c.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	c.draw.connect(func() -> void:
+		var mid := Vector2.ONE * side * 0.5
+		c.draw_circle(mid, side * 0.3, Color(0.07, 0.06, 0.12, 0.85))
+		c.draw_arc(mid + Vector2(0, -side * 0.05), side * 0.085, PI, TAU, 16, UiKit.YELLOW, side * 0.04, true)
+		c.draw_rect(Rect2(mid + Vector2(-side * 0.125, -side * 0.05), Vector2(side * 0.25, side * 0.19)), UiKit.YELLOW)
+		c.draw_circle(mid + Vector2(0, side * 0.045), side * 0.03, Color(0.15, 0.1, 0.05)))
+	return c
 
 
 func _choose(id: String) -> void:

@@ -9,6 +9,7 @@ O projeto segue [versionamento semântico](https://semver.org/lang/pt-BR/) e fic
 ## [Não lançado]
 
 ### Mudado
+- **Os poderes agora se ganham na história.** Todo mundo começa com a Mão de Mestre; cada chefe vencido libera o poder dele (Seu Zé, o Redemoinho). Os bloqueados aparecem com cadeado e dizem quem vencer. No online também: cada um usa os que já ganhou. Quem já venceu o Seu Zé continua com o Redemoinho.
 - **Mão de Mestre** mostra a tacada inteira: o caminho da branca com as tabelas, o das bolas em que ela bate e o das que caem, até tudo parar. São fitas contínuas, dourada para a branca e da cor de cada bola, com um anel onde cada uma para. A carta Mira Longa continua com o tracejado curto, até logo depois da primeira batida.
 - **Imposto do Giz, Mão Leve e Volta dos Mortos** agora são jogadas na sua vez, e não na do adversário. Na vez dele ficam só as cartas que atrapalham a tacada dele. O Escudo de Giz e o Espelho continuam valendo contra elas.
 - **Mesa Torta** ganhou setas grandes, com contorno escuro, e uma sombra no lado mais baixo. Dá para ver para onde a mesa desce em qualquer pano, também com a Mesa de Gelo.

@@ -105,7 +105,7 @@ func _go() -> void:
 			await _save("andando")
 		await _wait(1.6)
 		await _save("mapa_%d" % (i + 1))
-	_expect("whirlpool" in _profile.won_powers, "não ganhou o poder do Seu Zé")
+	_expect(_profile.has_power("whirlpool"), "não ganhou o poder do Seu Zé")
 	_expect((_map.get("_party") as Control).visible, "não comemorou o fim do ato")
 	_map.call("_end_party")
 	await _wait(1.5)

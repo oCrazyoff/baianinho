@@ -143,6 +143,16 @@ func _test_unlocks() -> String:
 	for m: Dictionary in MapCatalog.MAPS:
 		if not p.has_map(m["id"]):
 			return "mapa trancado: %s" % m["name"]
+	if p.powers() != ["master_hand"] or p.has_power("whirlpool"):
+		return "poder liberado sem vencer ninguém: %s" % [p.powers()]
+	for id: String in CardLibrary.power_ids():
+		if id != CardLibrary.FIRST_POWER and Story.owner_of(id) < 0:
+			return "ninguém dá o poder %s" % id
+	p.story_step = Story.owner_of("whirlpool")
+	if p.win_story(p.story_step) != "whirlpool" or not p.has_power("whirlpool") or p.has_power("heist"):
+		return "vencer o Seu Zé não deu só o poder dele"
+	if p.win_story(p.story_step - 1) != "":
+		return "vencer de novo deu o poder outra vez"
 	Unlocks.all_open = false
 	var locked: bool = not p.has_map("future") and CardLibrary.unlocked_ids(1).size() < CardLibrary.unlocked_ids(99).size()
 	Unlocks.all_open = true

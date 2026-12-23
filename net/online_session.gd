@@ -142,7 +142,7 @@ func open(profile: PlayerProfile, code: String = "") -> void:
 
 
 func _set_hello(profile: PlayerProfile) -> void:
-	_hello = {"type": "hello", "v": NetProtocol.VERSION, "name": profile.name, "level": profile.level, "character": profile.character, "power": profile.power, "outfit": profile.outfit}
+	_hello = {"type": "hello", "v": NetProtocol.VERSION, "name": profile.name, "level": profile.level, "character": profile.character, "power": profile.power, "story": profile.story_step, "outfit": profile.outfit}
 
 
 func _create_server(map: String, cards: bool, difficulty: int, balls: int) -> void:

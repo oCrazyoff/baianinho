@@ -434,6 +434,10 @@ static func daily_limit() -> String:
 static func chaos_online() -> String:
 	var t := Table.new(2)
 	t.say(2, {"type": "profile", "name": "Bia", "character": 2, "power": "whirlpool"})
+	if t.server.seats[2]["power"] != "master_hand":
+		return "aceitou um poder que ela não ganhou"
+	t.server.seats[2]["story"] = 4
+	t.say(2, {"type": "profile", "name": "Bia", "character": 2, "power": "whirlpool"})
 	t.server.start()
 	var st: MatchState = t.server.state
 	if CardSystem.power(st, 0) != "master_hand" or CardSystem.power(st, 1) != "whirlpool":

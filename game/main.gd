@@ -222,6 +222,8 @@ func _ready() -> void:
 	_setup_online()
 	if OS.has_feature("web") or NetConfig.is_app():
 		get_tree().create_timer(0.5).timeout.connect(func() -> void: ShaderWarmup.run(_camera, RoomView.FLOOR_Y))
+	if MapTour.wanted():
+		MapTour.run(self)
 
 
 func _build_world() -> void:

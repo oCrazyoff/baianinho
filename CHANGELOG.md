@@ -24,6 +24,7 @@ O projeto segue [versionamento semântico](https://semver.org/lang/pt-BR/) e fic
 - **Quatro mesas do Ato 3:** a do Dojô (tatame e bambu), a do Corvo (penas no pano escuro), a das Ondas (ondas japonesas) e a do Clã (jardim zen com o brasão). Cada partida do ato é na mesa do adversário.
 
 ### Corrigido
+- **Site: a primeira partida em cada cenário abre sem a travada** de 1 a 4 segundos. Os efeitos visuais de todos os cenários agora são preparados junto com o carregamento.
 - No mapa da história, o botão do poder mostra na hora o poder que você escolheu no fim do ato.
 - No celular, a dica do botão do poder não fica mais aberta por cima da tela.
 - No Campeonato, quem perde lê que os bots decidem a final, em vez de "você assiste".

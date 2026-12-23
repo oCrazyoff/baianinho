@@ -126,19 +126,20 @@ aviso)
 	python3 -m http.server 8088 --directory "$OUT/site" > "$OUT/site.log" 2>&1 &
 	relay
 	seed_profile
-	pc Dono --role=host --people=2 --shots=7
+	pc Dono --role=host --people=2 --shots=14
 	start_app
 	press Atualizar 200; shot aviso; sleep 3
 	adb logcat -d | grep -qE "START .*VIEW dat=https:..ocrazyoff" || bad "Atualizar não abriu o endereço do app"
 	open_app; sleep 6
-	press Depois
+	[ -z "$(where Depois)" ] || bad "o aviso continuou aberto depois de Atualizar"
 	press Personalizar; shot personalizar
 	press Pronto
 	join_room; shot sala
 	wait_state modo online 90 || bad "a partida não começou"
 	adb shell touch $DATA/autoplay
-	sleep 40; shot partida
+	sleep 15; shot partida
 	adb shell input keyevent HOME; sleep 8; open_app; sleep 6; alive "voltar ao app"; shot retorno
+	[ "$(state modo)" = online ] || bad "saiu da partida ao trocar de aplicativo"
 	for i in $(seq 40); do grep -q "^FIM" "$OUT/pc_Dono.log" && break; sleep 5; done
 	shot fim
 	grep -E "^(ROOM|RESULT|FIM|VISTAS)" "$OUT/pc_Dono.log" | cut -c1-90

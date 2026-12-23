@@ -17,6 +17,6 @@ Godot --headless --path . --script res://tests/run_tests.gd
 ## Versões e builds
 - Cada mudança entra no `CHANGELOG.md` em **[Não lançado]**.
 - Para lançar uma versão: mova as notas para `## [0.X.Y] - data`, atualize `application/config/version` no `project.godot`, faça commit e crie a tag `v0.X.Y`.
-- O GitHub Actions gera os builds (Web, Windows, Linux), cria a Release e publica a versão Web.
+- O GitHub Actions gera os builds (Web, Windows, Linux e Android), cria a Release e publica a versão Web.
 
 Detalhes de arquitetura em [CLAUDE.md](CLAUDE.md).

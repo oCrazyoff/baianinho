@@ -46,6 +46,17 @@ class Table:
 		say(seat, m)
 
 
+## O app precisa saber quando está velho e quem tem de atualizar.
+static func app_update() -> String:
+	var t := Table.new(1)
+	t.say(2, {"type": "hello", "v": NetProtocol.VERSION - 1})
+	if NetProtocol.integer(t.last(2, "refused"), "v") != NetProtocol.VERSION:
+		return "a recusa não diz a versão de quem criou a sala"
+	if not "Baixe" in OnlineSession.version_text(10, 9, false) or not "Recarregue" in OnlineSession.version_text(10, 9, true) or not "Quem criou" in OnlineSession.version_text(8, 9, false):
+		return "aviso para a pessoa errada"
+	return ""
+
+
 static func room() -> String:
 	var t := Table.new(2)
 	var r: Dictionary = t.last(2, "room")

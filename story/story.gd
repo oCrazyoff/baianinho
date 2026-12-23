@@ -27,7 +27,7 @@ const OPEN_ACTS: int = 2
 ## a câmera no desenho [centro x, centro y, zoom], "time", quantos segundos
 ## ela leva, e "floor", onde o desenho acaba (0 a 1), se ele tem uma faixa lisa embaixo.
 const SCENES: Dictionary = {
-	"bar_door": {"act": 0, "at": Vector2(0.28, 0.72)},
+	"bar_door": {"act": 0, "at": Vector2(0.28, 0.72), "floor": 0.875, "from": Vector3(0.5, 0.55, 1.0), "to": Vector3(0.52, 0.62, 1.15)},
 	"bar_stops": {"act": 0, "at": Vector2(0.72, 0.36)},
 	"ze_gift": {"act": 0, "at": Vector2(0.42, 0.45)},
 	"flight": {"act": 1, "at": Vector2(0.3, 0.75), "from": Vector3(0.4, 0.45, 1.12), "to": Vector3(0.6, 0.45, 1.12)},

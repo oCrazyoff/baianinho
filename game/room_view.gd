@@ -319,6 +319,11 @@ func _build_table_lamp(shade_color: Color = Color(0.1, 0.32, 0.2), light_color: 
 		_lamps.append(_cyl(0.012, 0.012, 0.05, Vector3(x, lamp_y + 0.11, 0), brass, 6))
 	for m: Node3D in _lamps:
 		(m as GeometryInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_build_table_light(light_color)
+
+
+## Só a luz em cima da mesa, para o lugar que tem outra luminária (a treliça da arena).
+func _build_table_light(light_color: Color) -> void:
 	# Luz principal: spot quente de cima, com sombra (as bolas fazem sombra no pano)
 	var spot := SpotLight3D.new()
 	spot.position = Vector3(0, 1.6, 0)

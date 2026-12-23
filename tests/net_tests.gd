@@ -362,7 +362,7 @@ static func full_matches() -> String:
 					var s: Dictionary = BotPlayer.choose_shot(t.server.state.clone(), 1, rng)
 					t.shoot(seat, s["angle"], s["power"])
 				t.server.tick()
-				while t.server.step in [MatchServer.Step.ROLLING, MatchServer.Step.PAUSE, MatchServer.Step.BOT]:
+				while t.server.step in [MatchServer.Step.ROLLING, MatchServer.Step.PAUSE, MatchServer.Step.BOT, MatchServer.Step.VOTE]:
 					t.server.tick()
 			for seat: int in range(1, people + 1):
 				if not t.last(seat, "result")["result"]["game_over"]:

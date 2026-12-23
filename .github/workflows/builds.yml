@@ -152,7 +152,7 @@ jobs:
             PASSWORD=descartavel
             keytool -genkeypair -keystore "$key" -storetype PKCS12 -alias tacotorto -keyalg RSA -keysize 2048 -validity 60 -dname 'CN=Teste' -storepass "$PASSWORD"
             export GODOT_ANDROID_KEYSTORE_RELEASE_PASSWORD="$PASSWORD"
-            old=$(git ls-remote --tags origin 'v*' | sed 's#.*refs/tags/##' | grep -v '\^' | sort -V | tail -1)
+            old=$(git ls-remote --tags origin 'v*' | sed 's#.*refs/tags/##' | grep -v '\^' | grep -vx "v$(tools/app_version.sh json | jq -r .version)" | sort -V | tail -1)
             git fetch -q --depth 1 origin "refs/tags/$old:refs/tags/$old"
             game="$PWD/godot" spy="$PWD/tests/android_spy.gd" out="$PWD/build/android"
             for ref in "$GITHUB_SHA" "$old"; do

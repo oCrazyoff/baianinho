@@ -103,7 +103,7 @@ join_room() {
 	for i in $(seq 60); do [ -s "$OUT/sala.txt" ] && break; sleep 1; done
 	local code; code=$(cat "$OUT/sala.txt"); say "sala $code"
 	press "Desafie seus amigos*"
-	for i in 0 1 2 3 4; do press "${code:$i:1}" 15; done
+	for i in 0 1 2 3 4; do press "${code:$i:1}" 60; done
 	shot codigo
 	press Entrar; sleep 6
 }
@@ -201,7 +201,8 @@ torneio)
 	press "Desafie seus amigos*"
 	press "Criar sala"; sleep 5
 	press "Torneio de 8" 40; sleep 2; shot a1_sala_8
-	press "Torneio de 4"; sleep 2; shot a2_sala_4
+	sleep 25 # o primeiro 3D desenhado prende o simulador por vários segundos
+	press "Torneio de 4"; sleep 8; shot a2_sala_4
 	press "3 bolas"; press "2 x 2"; sleep 2; shot a3_sala_2x2
 	press "Sair da sala"; sleep 3; shot a4_saiu
 	[ -n "$(where "Criar sala")" ] && press Voltar

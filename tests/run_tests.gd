@@ -102,6 +102,10 @@ func _initialize() -> void:
 	_run("online: aviso do limite do dia", NetTests.daily_limit)
 	_run("online: qual versão é mais nova", NetTests.version_compare)
 	_run("online: a sala volta depois de atualizar", NetTests.room_ticket)
+	_run("online: tamanho da partida", NetTests.match_size)
+	_run("torneio: a chave", NetTests.cup_bracket)
+	_run("torneio: do começo ao campeão", NetTests.cup_flow)
+	_run("torneio: quem sai, quem cai e bots", NetTests.cup_leaving)
 
 	var summary := "%d passaram, %d falharam" % [_passed, _failed]
 	_log.append(summary)

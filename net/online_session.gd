@@ -145,7 +145,7 @@ func _set_hello(profile: PlayerProfile) -> void:
 	_hello = {"type": "hello", "v": NetProtocol.VERSION, "name": profile.name, "level": profile.level, "character": profile.character, "power": profile.power, "story": profile.story_step, "outfit": profile.outfit}
 
 
-func _create_server(map: String, cards: bool, difficulty: int, balls: int) -> void:
+func _create_server(map: String, cards: bool, difficulty: int, balls: int = 7) -> void:
 	server = MatchServer.new(_deliver, int(Time.get_unix_time_from_system() * 1000.0))
 	server.set_options(map, cards, difficulty, balls)
 

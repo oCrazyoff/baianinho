@@ -575,3 +575,186 @@ static func room_ticket() -> String:
 	session._clear()
 	session.free()
 	return "" if ok else "a sala voltou diferente"
+
+
+## A chave: todo mundo entra uma vez, os amigos ficam espalhados e sobra um campeão.
+static func cup_bracket() -> String:
+	var rng := RandomNumberGenerator.new()
+	for n: int in [4, 8]:
+		for humans: int in range(1, n + 1):
+			var people: Array[Dictionary] = []
+			for i: int in n:
+				people.append({"seat": i + 1 if i < humans else 0, "name": "P%d" % i, "character": i, "outfit": {}})
+			var c: Cup = Cup.create(people, rng)
+			var names: Dictionary = {}
+			for e: Dictionary in c.entrants:
+				names[e["name"]] = true
+			if names.size() != n:
+				return "alguém sumiu da chave de %d" % n
+			var bot_games: int = 0
+			for m: Dictionary in c.matches():
+				bot_games += 1 if int(c.entrants[m["a"]]["seat"]) + int(c.entrants[m["b"]]["seat"]) == 0 else 0
+			if bot_games != maxi(n / 2 - humans, 0):
+				return "%d pessoas em %d vagas: %d jogos só de bots" % [humans, n, bot_games]
+			while c.champion() < 0:
+				for m: Dictionary in c.matches():
+					m["winner"] = m["b"]
+				c.advance()
+				var back: Cup = Cup.unpack(NetProtocol.decode(NetProtocol.encode(c.pack())))
+				if back == null or back.rounds != c.rounds or back.entrants[1]["name"] != c.entrants[1]["name"]:
+					return "a chave mudou pela rede"
+			if c.rounds.size() != (3 if n == 8 else 2):
+				return "número de fases errado"
+	return "" if Cup.unpack({"entrants": [], "rounds": [[[0, 1, 9]]]}) == null else "aceitou chave quebrada"
+
+
+static func _run_cup(t: Table, until: Callable, seconds: float) -> bool:
+	for i: int in int(seconds * C.TICK_HZ):
+		if until.call():
+			return true
+		t.server.tick()
+	return until.call()
+
+
+## Torneio de 4 pessoas do começo ao fim: quem acaba assiste, a final junta todos, e o dono volta à sala.
+static func cup_flow() -> String:
+	var t := Table.new(3)
+	if not t.server.set_size(4, true) or t.server.set_size(2):
+		return "tamanho do torneio errado"
+	t.server.set_options("neon", true, 1, 3)
+	t.hello(4)
+	t.server.start()
+	var cup: CupServer = t.server.cup
+	if t.last(1, "cup").get("phase") != "break" or t.last(4, "cup")["cup"]["entrants"].size() != 4:
+		return "a chave não apareceu antes da primeira fase"
+	if not _run_cup(t, func() -> bool: return cup.phase == CupServer.Phase.PLAY, 10.0):
+		return "a primeira fase não começou"
+	var tables: Array[MatchServer] = cup.get("_tables")
+	if tables[0].state.per_group != 3 or int(t.last(1, "start")["balls"]) != 3 or tables[0].first_game == tables[1].first_game:
+		return "mesa errada"
+	var a: Array[int] = tables[0].slots.duplicate()
+	var b: Array[int] = tables[1].slots.duplicate()
+	if 0 in a or 0 in b or a[0] in b:
+		return "confrontos errados: %s %s" % [a, b]
+	var b_game: int = int(t.last(b[0], "start")["game"])
+	tables[0]._forfeit(0, "fim")
+	if not _run_cup(t, func() -> bool: return tables[0] == null, 10.0):
+		return "a mesa que acabou não fechou"
+	for seat: int in a:
+		var s: Dictionary = t.last(seat, "start")
+		if int(s["game"]) != b_game or int(s["you"]) != -1:
+			return "quem acabou não foi assistir"
+		for slot: Dictionary in s["state"]["slots"]:
+			if not (slot["hand"] as Array).is_empty():
+				return "quem assiste vê as cartas"
+	# Quem assiste não mexe em nada
+	var before: int = tables[1].state.shot_count
+	for m: Dictionary in [{"type": "power"}, {"type": "steal", "id": "long_aim"}, {"type": "golden_vote", "gold": false}, {"type": "watch"}, {"type": "rematch"}, {"type": "sync"},
+			{"type": "play_card", "index": 0, "id": "long_aim"}, {"type": "place", "cx": 0.0, "cy": 0.0}]:
+		t.say(a[1], m)
+	t.shoot(a[1], 0.0, 0.8)
+	if tables[1].state.shot_count != before or tables[1].step == MatchServer.Step.ROLLING:
+		return "quem só assiste conseguiu jogar"
+	tables[1]._forfeit(1, "fim")
+	if not _run_cup(t, func() -> bool: return cup.phase == CupServer.Phase.BREAK, 10.0) or cup.cup.matches().size() != 1:
+		return "não foi para a final"
+	if not _run_cup(t, func() -> bool: return cup.phase == CupServer.Phase.PLAY, 12.0):
+		return "a final não começou"
+	tables = cup.get("_tables")
+	if tables[0].slots != [a[0], b[1]] or tables[0].seats.size() != 4 or int(t.last(a[1], "start")["you"]) != -1:
+		return "final errada: %s" % [tables[0].slots]
+	tables[0]._forfeit(1, "fim")
+	if not _run_cup(t, func() -> bool: return cup.phase == CupServer.Phase.DONE, 10.0):
+		return "o torneio não acabou"
+	if int(cup.cup.entrants[cup.cup.champion()]["seat"]) != b[1]:
+		return "campeão errado"
+	t.say(2, {"type": "rematch"})
+	t.server.tick()
+	if t.server.step != MatchServer.Step.CUP:
+		return "um convidado levou todos para a sala"
+	t.say(1, {"type": "rematch"})
+	t.server.tick()
+	return "" if t.server.step == MatchServer.Step.LOBBY and t.last(3, "room")["cup"] and t.server.slots.size() == 4 else "não voltou para a sala"
+
+
+## Quem sai perde na hora, quem some perde depois do prazo e volta como espectador, e um bot
+## fica no lugar de quem saiu entre as fases.
+static func cup_leaving() -> String:
+	var t := Table.new(1)
+	t.server.set_size(4, true)
+	for seat: int in [2, 3, 4, 5]:
+		t.hello(seat)
+	if t.server.slots.size() != 8:
+		return "o quinto não virou torneio de 8"
+	t.server.start()
+	var cup: CupServer = t.server.cup
+	t.hello(6)
+	if t.last(6, "refused").get("reason") != "in_match":
+		return "entrou gente no meio do torneio"
+	_run_cup(t, func() -> bool: return cup.phase == CupServer.Phase.PLAY, 10.0)
+	var tables: Array[MatchServer] = cup.get("_tables")
+	var at: Dictionary = cup.get("_at")
+	t.server.set_online(2, false)
+	var lost: int = at[2]
+	var lost_game: MatchServer = tables[lost]
+	t.server.set_online(2, true)
+	t.server.handle(2, NetProtocol.decode(NetProtocol.encode({"type": "sync"})))
+	if int(t.last(2, "start")["you"]) != lost_game.slots.find(2):
+		return "voltou para o lugar errado"
+	var left: int = at[3]
+	var left_slot: int = tables[left].slots.find(3)
+	t.server.remove(3)
+	if tables[left].step != MatchServer.Step.OVER or tables[left].state.winner_side != 1 - left_slot:
+		return "quem saiu não perdeu"
+	# Some de vez quem ainda joga: perde depois do prazo, mas o lugar na sala é dele
+	t.server.set_online(2, false)
+	if lost_game.step != MatchServer.Step.OVER and not _run_cup(t, func() -> bool: return lost_game.step == MatchServer.Step.OVER, 95.0):
+		return "quem sumiu continua jogando"
+	if not t.server.seats.has(2):
+		return "quem sumiu perdeu o lugar"
+	t.hello(2)
+	if t.last(2, "cup").is_empty():
+		return "quem voltou não recebeu a chave"
+	# O dono e os outros também acabam: a fase fecha e sobra alguém
+	for table: MatchServer in tables:
+		if table != null and table.step != MatchServer.Step.OVER:
+			table._forfeit(0, "fim")
+	if not _run_cup(t, func() -> bool: return cup.phase == CupServer.Phase.BREAK, 12.0):
+		return "a fase não fechou"
+	var next: int = 0
+	for m: Dictionary in cup.cup.matches():
+		for k: String in ["a", "b"]:
+			next = maxi(next, int(cup.cup.entrants[m[k]]["seat"]))
+	if next > 1:
+		t.server.remove(next)
+		if cup.cup.entrant_of(next) >= 0:
+			return "quem saiu entre as fases continua na chave"
+	# Daqui em diante sozinho, com bots: o torneio sempre chega ao fim
+	for i: int in 4:
+		_run_cup(t, func() -> bool: return cup.phase != CupServer.Phase.BREAK, 12.0)
+		for table: MatchServer in cup.get("_tables"):
+			if table != null:
+				table._forfeit(0, "fim")
+		_run_cup(t, func() -> bool: return cup.phase != CupServer.Phase.PLAY, 12.0)
+	if cup.phase != CupServer.Phase.DONE:
+		return "travou na fase %d" % cup.phase
+	_run_cup(t, func() -> bool: return t.server.step == MatchServer.Step.LOBBY, 95.0)
+	return "" if t.server.step == MatchServer.Step.LOBBY else "ninguém voltou para a sala"
+
+
+## O tamanho escolhido chega para todos e a partida termina com menos bolas.
+static func match_size() -> String:
+	var t := Table.new(2)
+	for n: int in [3, 5, 7]:
+		t.server.set_options("neon", false, 1, n)
+		if int(t.last(2, "room")["balls"]) != n:
+			return "o convidado não vê o tamanho"
+		t.server.start()
+		if t.server.state.per_group != n or t.server.state.remaining_in_group(MatchState.Group.SOLIDS) != n or int(t.last(2, "start")["balls"]) != n:
+			return "partida com o tamanho errado"
+		var mine: MatchState = MatchState.create([{"name": "a", "side": 0, "is_bot": false, "difficulty": 0}, {"name": "b", "side": 1, "is_bot": false, "difficulty": 0}] as Array[Dictionary], n)
+		NetProtocol.apply_state(mine, t.last(2, "start")["state"])
+		if mine.balls.size() != t.server.state.balls.size():
+			return "mesas com números de bolas diferentes"
+		t.server.to_lobby()
+	return ""

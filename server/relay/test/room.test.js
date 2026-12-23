@@ -102,9 +102,8 @@ test("conta do dia: para antes do limite e zera às 00:00 UTC", async () => {
 test("sala que não existe e sala cheia", async () => {
   assert.deepEqual((await setup().join(T(1))).closed, [4404, "room_not_found"]);
   const { r } = await pair();
-  await r.join(T(3));
-  await r.join(T(4));
-  assert.deepEqual((await r.join(T(5))).closed, [4403, "room_full"]);
+  for (let i = 3; i <= 8; i++) await r.join(T(i));
+  assert.deepEqual((await r.join(T(9))).closed, [4403, "room_full"]);
 });
 
 test("caiu e voltou: mesmo assento", async () => {
@@ -126,12 +125,11 @@ test("conexão nova derruba a velha sem avisar queda", async () => {
 
 test("assento abandonado fica livre depois do prazo", async () => {
   const { r, guest } = await pair();
-  await r.join(T(3));
-  await r.join(T(4));
+  for (let i = 3; i <= 8; i++) await r.join(T(i));
   await r.drop(guest, false);
-  assert.equal((await r.join(T(5))).closed[1], "room_full");
+  assert.equal((await r.join(T(9))).closed[1], "room_full");
   r.time += GRACE_MS + 1;
-  assert.equal((await r.join(T(6))).seat(), 2);
+  assert.equal((await r.join(T(10))).seat(), 2);
 });
 
 test("dono sai: sala fecha na hora", async () => {

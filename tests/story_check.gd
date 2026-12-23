@@ -50,6 +50,11 @@ func _talk(shot: String = "") -> void:
 	_expect(box.cutscene.scene == "", "a cena ficou na tela depois da conversa")
 
 
+## O desenho que está mesmo na mesa.
+func _table_skin() -> String:
+	return (_main.get("_table") as TableView).skin
+
+
 ## Joga o confronto escolhido no mapa e termina a mesa a favor de `winner`.
 func _fight(winner: int, shot: String = "") -> void:
 	_map.call("_on_play")
@@ -58,6 +63,7 @@ func _fight(winner: int, shot: String = "") -> void:
 	await _wait(3.0)
 	_expect(CardSystem.enabled(_main.get("state")), "partida da história sem cartas")
 	_expect(_main.get("_map_id") == Story.act_of(_main.get("_story_fight"))["map"], "a partida foi em %s" % _main.get("_map_id"))
+	_expect(_table_skin() == Story.table_of(_main.get("_story_fight")), "a mesa da partida foi '%s'" % _table_skin())
 	if shot != "":
 		await _save("mesa_" + shot)
 	var end: Dictionary = {"message": "Bola 8 na caçapa!", "foul": false, "reason": "", "pocketed": [], "own_pocketed": 0, "first_hit": -1,
@@ -82,6 +88,9 @@ func _go() -> void:
 	_hud = _main.get("_hud")
 	_map = _hud.get("story_map")
 	_profile = _main.get("profile")
+	# Com uma mesa da loja em uso, a história continua na mesa de cada adversário
+	_profile.owned_items.append("table_kyle")
+	_profile.outfit["table"] = "table_kyle"
 	_hud.call("_open_solo")
 	await _wait(0.3)
 	await _save("solo")
@@ -98,7 +107,7 @@ func _go() -> void:
 	_expect(_profile.story_step == 0, "perder andou no mapa")
 	for i: int in Story.playable():
 		_map.call("_pick", i)
-		await _fight(0, {0: "beto", 3: "ze", 4: "kyle", 7: "sterling"}.get(i, ""))
+		await _fight(0, ["beto", "cleide", "juninho", "ze", "kyle", "brenda", "tony", "sterling"][i])
 		_expect(_profile.story_step == i + 1, "vencer o confronto %d não andou" % i)
 		_expect(_map.visible, "não voltou para o mapa")
 		await _wait(0.6)
@@ -118,6 +127,7 @@ func _go() -> void:
 			await _save("mapa_ato_%d" % (int(Story.locate(i + 1)["act"]) + 1))
 	await _save("em_breve")
 	_main.call("_back_to_menu")
+	_expect(_table_skin() == "table_kyle", "no menu não voltou a sua mesa")
 	await _wait(0.2)
 	_main.call("_open_story")
 	await _wait(0.6)

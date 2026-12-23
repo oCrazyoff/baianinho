@@ -165,6 +165,44 @@ const SKINS: Dictionary = {
 		[-1.0, 0.014, 0.015, [Color(0.95, 0.95, 0.97), Color(0.8, 0.1, 0.16), STARS, 38.0, 4.0, 0.2]],
 		[0.03, 0.0154, 0.0145, STEEL],
 	]},
+	# Kenji: bambu claro com nós e o cabo enrolado em fita vermelha
+	"cue_kenji": {"parts": [
+		[0.012, 0.0062, 0.0062, CHALK_TIP],
+		[0.022, 0.0063, 0.0064, IVORY],
+		[0.95, 0.0064, 0.011, [Color(0.86, 0.8, 0.52), Color(0.62, 0.55, 0.3), RINGS, 4.0, 1.0, 0.4]],
+		[0.012, 0.0112, 0.0112, [Color(0.1, 0.1, 0.12), Color.BLACK, PLAIN, 1.0, 1.0, 0.4]],
+		[-1.0, 0.0125, 0.0145, [Color(0.82, 0.12, 0.15), Color(0.55, 0.06, 0.08), DIAMONDS, 60.0, 6.0, 0.7]],
+		[0.025, 0.015, 0.0145, [Color(0.1, 0.1, 0.12), Color.BLACK, PLAIN, 1.0, 1.0, 0.4]],
+	]},
+	# Aoi: laca preta com um brilho roxo em espiral, como pena de corvo
+	"cue_aoi": {"parts": [
+		[0.012, 0.0062, 0.0062, CHALK_TIP],
+		[0.022, 0.0063, 0.0064, STEEL],
+		[0.8, 0.0064, 0.0105, [Color(0.07, 0.06, 0.1), Color(0.3, 0.22, 0.55), SPIRAL, 6.0, 1.0, 0.15]],
+		[0.02, 0.0108, 0.011, STEEL],
+		[-1.0, 0.011, 0.0148, [Color(0.05, 0.05, 0.07), Color(0.22, 0.17, 0.4), CARBON, 110.0, 8.0, 0.2]],
+		[0.03, 0.015, 0.0145, STEEL],
+	]},
+	# Ryuji: roxo com ondas brancas e o cabo preto emborrachado
+	"cue_ryuji": {"parts": [
+		[0.012, 0.0062, 0.0062, CHALK_TIP],
+		[0.022, 0.0063, 0.0064, IVORY],
+		[0.8, 0.0064, 0.0105, [Color(0.45, 0.25, 0.8), Color(0.95, 0.95, 0.97), RINGS, 14.0, 1.0, 0.3]],
+		[0.02, 0.0108, 0.011, GOLD],
+		[0.2, 0.011, 0.0125, [Color(0.35, 0.18, 0.65), Color(0.95, 0.95, 0.97), SPIRAL, 10.0, 1.0, 0.3]],
+		[-1.0, 0.0128, 0.0148, [Color(0.08, 0.08, 0.1), Color(0.2, 0.2, 0.24), LEATHER, 32.0, 1.0, 0.85]],
+		[0.03, 0.015, 0.0145, GOLD],
+	]},
+	# Mestre Kurosawa: a espada longa no lugar do taco. Lâmina de aço, guarda redonda,
+	# cabo trançado preto e branco. A ponta ainda bate na branca como a de um taco.
+	"cue_kurosawa": {"parts": [
+		[0.03, 0.0035, 0.0085, [Color(0.92, 0.94, 0.98), Color.BLACK, PLAIN, 1.0, 1.0, 0.12, 0.9]],
+		[-1.0, 0.0085, 0.0095, [Color(0.86, 0.88, 0.93), Color(0.98, 0.98, 1.0), RINGS, 3.0, 1.0, 0.12, 0.9]],
+		[0.025, 0.0105, 0.0105, GOLD],
+		[0.008, 0.0105, 0.0105, [Color(0.1, 0.08, 0.08), Color.BLACK, PLAIN, 1.0, 1.0, 0.3, 0.5]],
+		[0.3, 0.0125, 0.0135, [Color(0.06, 0.06, 0.07), Color(0.95, 0.94, 0.9), DIAMONDS, 45.0, 6.0, 0.8]],
+		[0.025, 0.0138, 0.0128, GOLD],
+	]},
 }
 
 static var _paints: Dictionary = {} # tinta -> material, dividido entre todos os tacos
@@ -221,6 +259,11 @@ static func _extras(root: Node3D, id: String, length: float) -> void:
 					_show(root, _bead(0.0037), pearl, Vector3(cos(a) * 0.0143, y, sin(a) * 0.0143))
 		"cue_juninho":
 			_show(root, _coil(0.0128, 0.0014, 0.14, 13), paint([Color(0.95, 0.5, 0.25), Color.BLACK, PLAIN, 1.0, 1.0, 0.25, 0.35]), Vector3(0, -top + 0.929, 0))
+		"cue_kurosawa":
+			# Guarda (tsuba) entre a lâmina e o cabo
+			var y: float = top - 0.3 - 0.025 - 0.004
+			_show(root, _rod(0.034, 0.034, 0.008), paint([Color(0.12, 0.1, 0.1), Color.BLACK, PLAIN, 1.0, 1.0, 0.35, 0.6]), Vector3(0, y, 0))
+			_show(root, _ring(0.03, 0.003), paint(GOLD), Vector3(0, y, 0))
 		"cue_tony":
 			for row: int in 5:
 				for i: int in 6:

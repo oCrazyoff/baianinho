@@ -20,7 +20,7 @@ func _init(area: Vector2) -> void:
 
 func show_item(it: Dictionary, look: Dictionary) -> void:
 	_item = it
-	_angle = 0.0
+	_angle = ShopCatalog.view_of(it)
 	_rest = 0.8
 	_stage.show_item(it, look)
 	_stage.frame_part(it, true)

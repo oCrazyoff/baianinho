@@ -34,7 +34,7 @@ opened=
 for i in $(seq 40); do
 	shot 1_aviso
 	tap 738 407 4
-	opened=$(adb logcat -d | grep -E "START .*VIEW.*TacoTorto" | head -1 | cut -c1-200)
+	opened=$(adb logcat -d | grep -E "START .*VIEW dat=https:..ocrazyoff" | head -1 | cut -c1-200)
 	[ -n "$opened" ] && break
 done
 adb logcat -d | grep "version.json"

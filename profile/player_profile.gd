@@ -34,6 +34,8 @@ var story_step: int = 0
 ## Quantos atos já tiveram a chegada mostrada e quantos já tiveram o final comemorado.
 var story_intros: int = 0
 var story_acts_done: int = 0
+## Até que ato o fecho ("outro") já foi contado.
+var story_outros: int = 0
 ## As cartas que você leva para o próximo confronto da história: o que sobrou na mão da última vitória.
 var story_hand: Array[String] = Story.FIRST_HAND.duplicate()
 
@@ -67,6 +69,7 @@ static func load_or_create() -> PlayerProfile:
 			p.keep_worn_items()
 		p.story_intros = cfg.get_value("player", "story_intros", p.story_intros)
 		p.story_acts_done = cfg.get_value("player", "story_acts_done", p.story_acts_done)
+		p.story_outros = cfg.get_value("player", "story_outros", p.story_outros)
 		p.runs_won = cfg.get_value("player", "runs_won", p.runs_won)
 		if cfg.has_section_key("player", "story_hand"):
 			p.story_hand.assign((cfg.get_value("player", "story_hand") as Array).filter(func(id: Variant) -> bool: return str(id) in CardLibrary.all_ids()).slice(0, CardSystem.MAX_HAND))
@@ -99,6 +102,7 @@ func save() -> void:
 	cfg.set_value("player", "story_step", story_step)
 	cfg.set_value("player", "story_intros", story_intros)
 	cfg.set_value("player", "story_acts_done", story_acts_done)
+	cfg.set_value("player", "story_outros", story_outros)
 	cfg.set_value("player", "story_hand", story_hand)
 	cfg.save(PATH)
 

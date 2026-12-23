@@ -8,9 +8,13 @@ O projeto segue [versionamento semântico](https://semver.org/lang/pt-BR/) e fic
 
 ## [Não lançado]
 
-### Adicionado (ainda fechado: o Ato 3 não abriu)
+### Adicionado: Ato 3 da história, Neo-Tóquio
+- **O Ato 3 abriu.** Depois da Liga EUA, você segue o cartão preto até um templo escondido na cidade e enfrenta Kenji, Aoi, Ryuji e o Mestre Kurosawa, que vale o poder **Corte do Samurai**. O "Em breve" agora é o Ato 4.
+- **Cenário novo, o Pátio do Templo:** tablado coberto com lanternas de papel, portal vermelho, espadas cravadas no chão molhado, o salão do mestre aceso ao fundo, prédios com neon e chuva fina que nunca cai na mesa. Por enquanto só na história.
+- **Sete cenas desenhadas e falas novas** no ato. O fecho, de volta ao boteco, é contado depois do poder novo.
+- **Mais cartas fortes no Ato 3:** quase um terço das cartas é épica, e a chance de lendária sobe de 3% para 5%.
 - **Adversários do Ato 3 com cara própria:** Kenji "Fio Curto" (faixa de treino torta, quimono e lâmina na cintura), Aoi do Corvo (capa de penas), Ryuji "Sem Bainha" (casaco haori, óculos escuros e guarda-chuva transparente) e o Mestre Kurosawa (traje com ombreiras, coque de samurai e uma espada longa no lugar do taco).
-- Peças e tacos novos para a loja, que aparecem quando o Ato 3 abrir.
+- Peças e tacos novos na loja, liberados ao vencer cada um.
 - Os quatro do Ato 3 ficaram mais parecidos com os desenhos das cenas: Kenji de cabelo espetado, faixa vermelha, jaqueta jeans e a lâmina nas costas; Aoi de cabelo comprido e gola de penas; Ryuji grisalho, de óculos redondos e casaco roxo comprido; Kurosawa de cabelo, bigode e cavanhaque brancos, coque e quimono preto com dourado.
 - O guarda-chuva do Ryuji ganhou armação e varetas escuras, para não sumir na foto, e a loja mostra a capa de corvo da Aoi de costas.
 - **Quatro mesas do Ato 3:** a do Dojô (tatame e bambu), a do Corvo (penas no pano escuro), a das Ondas (ondas japonesas) e a do Clã (jardim zen com o brasão). Cada partida do ato é na mesa do adversário.

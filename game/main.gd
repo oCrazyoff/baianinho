@@ -912,17 +912,27 @@ func _open_story() -> void:
 	_enter_menu_scene(Story.ACTS[act]["map"])
 	_clear_characters(_lobby_characters)
 	_hud.show_story()
-	# A chegada a cada ato é contada uma vez só, por cima do mapa, depois da festa do anterior
-	if profile.story_intros <= act:
-		await _hud.story_map.wait_settled()
-		if not _hud.story_map.is_visible_in_tree() or profile.story_intros > act:
-			return # saiu do mapa antes de chegar
+	await _hud.story_map.wait_settled()
+	# O fecho do ato, depois da festa e do poder novo, e a chegada ao seguinte: uma vez cada
+	var done: int = profile.story_acts_done
+	if done > profile.story_outros and _hud.story_map.is_visible_in_tree():
+		profile.story_outros = done
+		profile.save()
+		await _tell_on_map(Story.ACTS[done - 1].get("outro", []))
+	if profile.story_intros <= act and _hud.story_map.is_visible_in_tree():
 		profile.story_intros = act + 1
 		profile.save()
-		_hud.story_map.set_quiet(true)
-		_hud.dialogue.open(Story.ACTS[act]["intro"], "", profile)
-		await _hud.dialogue.finished
-		_hud.story_map.set_quiet(false)
+		await _tell_on_map(Story.ACTS[act]["intro"])
+
+
+## Conta `lines` por cima do mapa da história.
+func _tell_on_map(lines: Array) -> void:
+	if lines.is_empty():
+		return
+	_hud.story_map.set_quiet(true)
+	_hud.dialogue.open(lines, "", profile)
+	await _hud.dialogue.finished
+	_hud.story_map.set_quiet(false)
 
 
 ## A conversa antes do confronto; quando acaba, a partida começa.

@@ -4,7 +4,8 @@ extends CanvasLayer
 ## lobby com menu lateral, modos de jogo, personalização e o HUD da partida.
 ## Só mostra coisas e emite sinais; não conhece as regras.
 
-signal start_requested(mode: String, difficulty: int)
+## `balls`: de cada lado, além da 8. `places`: vagas do campeonato.
+signal start_requested(mode: String, difficulty: int, balls: int, places: int)
 signal menu_requested
 ## Quem assiste no torneio: ver a chave ou ir para a próxima mesa.
 signal cup_requested
@@ -148,6 +149,14 @@ var _map_preview: TextureRect
 var _bots_label: Label
 var _room_players: VBoxContainer
 var _room_mode: String = "vs_bot"
+var _room_title: Label
+var _go: Button
+var _size_buttons: Array[Button] = []
+var _place_buttons: Array[Button] = []
+var _places_row: HBoxContainer
+var _match_balls: Dictionary = {"vs_bot": 7, "2v2_bots": 7, "cup": 5} # o campeonato são várias partidas: começa mais curto
+var _places: int = 4
+const SOLO_MODES: Dictionary = {"vs_bot": "1v1 com IA", "2v2_bots": "2v2 com IA", "cup": "Campeonato"}
 
 
 func _ready() -> void:
@@ -640,15 +649,12 @@ func _build_solo() -> Control:
 	_story_note.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	box.add_child(_story_note)
 
-	box.add_child(UiKit.label("Partida rápida", 22, UiKit.YELLOW))
 	var cards := HBoxContainer.new()
 	cards.add_theme_constant_override("separation", 12)
 	box.add_child(cards)
-	cards.add_child(_mode_card("trophy", "Clássico", "1v1 contra\num bot", _open_room.bind("vs_bot")))
-	cards.add_child(_mode_card("duo", "2x2", "Você e um bot\ncontra 2 bots", _open_room.bind("2v2_bots")))
-	cards.add_child(_mode_card("pass", "Lado a lado", "2 jogadores no\nmesmo aparelho", _open_room.bind("local_2p")))
-	cards.add_child(_mode_card("clock", "Tempo", "", _soon, true))
-	cards.add_child(_mode_card("target", "Desafio", "", _soon, true))
+	cards.add_child(_mode_card("target", SOLO_MODES["vs_bot"], "Você contra um bot", open_room.bind("vs_bot")))
+	cards.add_child(_mode_card("duo", SOLO_MODES["2v2_bots"], "Você e um bot\ncontra 2 bots", open_room.bind("2v2_bots")))
+	cards.add_child(_mode_card("trophy", SOLO_MODES["cup"], "4 ou 8 na chave,\naté a final", open_room.bind("cup")))
 	var back := UiKit.paint(UiKit.button("Voltar", _open_modes, Vector2(170, 52)), UiKit.GRAY)
 	back.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	box.add_child(back)
@@ -673,7 +679,9 @@ func _close_menus() -> void:
 func _build_room() -> Control:
 	var w := UiKit.window()
 	var box: VBoxContainer = w["box"]
-	box.add_child(UiKit.title_chip("Sala de Jogo", true))
+	var chip := UiKit.title_chip("", true)
+	_room_title = chip.get_child(0)
+	box.add_child(chip)
 	var cols := HBoxContainer.new()
 	cols.add_theme_constant_override("separation", 20)
 	box.add_child(cols)
@@ -689,7 +697,7 @@ func _build_room() -> Control:
 	var frame := UiKit.panel(UiKit.PANEL_DARK, 14, 6)
 	right.add_child(frame)
 	_map_preview = TextureRect.new()
-	_map_preview.custom_minimum_size = Vector2(560, 180)
+	_map_preview.custom_minimum_size = Vector2(560, 116)
 	_map_preview.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	_map_preview.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
 	_map_preview.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -720,6 +728,22 @@ func _build_room() -> Control:
 		b.pressed.connect(_set_difficulty.bind(d))
 		opts.add_child(b)
 		_difficulty_buttons.append(b)
+	var sizes := HBoxContainer.new()
+	sizes.add_theme_constant_override("separation", 8)
+	right.add_child(sizes)
+	sizes.add_child(UiKit.label("Bolas de cada lado", 18, UiKit.SOFT))
+	for n: int in OnlineScreen.BALLS:
+		_size_buttons.append(_small_toggle(sizes, str(n), 64, func() -> void:
+			_match_balls[_room_mode] = n
+			refresh_modes()))
+	_places_row = HBoxContainer.new()
+	_places_row.add_theme_constant_override("separation", 8)
+	sizes.add_child(_places_row)
+	_places_row.add_child(UiKit.label("  Vagas", 18, UiKit.SOFT))
+	for n: int in [4, 8]:
+		_place_buttons.append(_small_toggle(_places_row, str(n), 64, func() -> void:
+			_places = n
+			refresh_modes()))
 	var pace := HBoxContainer.new()
 	pace.add_theme_constant_override("separation", 8)
 	right.add_child(pace)
@@ -745,13 +769,25 @@ func _build_room() -> Control:
 	foot.add_child(UiKit.paint(UiKit.button("Voltar", func() -> void:
 		_room.visible = false
 		_open_solo(), Vector2(170, 64)), UiKit.GRAY))
-	var go := UiKit.primary(UiKit.button("Começar partida", func() -> void: _start(_room_mode), Vector2(0, 64)))
-	go.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	foot.add_child(go)
+	_go = UiKit.primary(UiKit.button("Começar partida", func() -> void: _start(_room_mode), Vector2(0, 64)))
+	_go.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	foot.add_child(_go)
 	return w["dim"]
 
 
-func _open_room(mode: String) -> void:
+func _small_toggle(row: Control, text: String, width: float, cb: Callable) -> Button:
+	var b := Button.new()
+	b.text = text
+	b.toggle_mode = true
+	b.custom_minimum_size = Vector2(width, 50)
+	b.add_theme_font_size_override("font_size", 18)
+	b.pressed.connect(cb)
+	row.add_child(b)
+	return b
+
+
+## Monta uma partida do Solo (`SOLO_MODES`).
+func open_room(mode: String) -> void:
 	_room_mode = mode
 	_close_menus()
 	_room.visible = true
@@ -776,13 +812,18 @@ func _refresh_room_players() -> void:
 			list[0]["name"] = "Jogador 1"
 			list[0]["note"] = "Neste aparelho"
 			list.append({"name": "Jogador 2", "note": "Neste aparelho", "look": CharacterPresets.get_look(others[0]), "side": 1})
+		"cup":
+			for i: int in _places - 1:
+				list.append({"name": CharacterPresets.PRESETS[others[i]]["name"], "note": bot_note, "look": CharacterPresets.get_look(others[i]), "side": 1})
 		"2v2_bots":
 			for i: int in 3:
 				list.append({"name": CharacterPresets.PRESETS[others[i]]["name"], "note": bot_note, "look": CharacterPresets.get_look(others[i]), "side": (i + 1) % 2})
 		_:
 			list.append({"name": CharacterPresets.PRESETS[others[0]]["name"], "note": bot_note, "look": CharacterPresets.get_look(others[0]), "side": 1})
+	var small: bool = list.size() > 4
+	_room_players.add_theme_constant_override("separation", 4 if small else 10)
 	for p: Dictionary in list:
-		var line := UiKit.panel(UiKit.PANEL_DARK, 14, 8)
+		var line := UiKit.panel(UiKit.PANEL_DARK, 14, 2 if small else 8)
 		var accent: Color = UiKit.ORANGE if int(p["side"]) == 0 else UiKit.BLUE.lightened(0.2)
 		var sb := line.get_theme_stylebox("panel") as StyleBoxFlat
 		sb.border_color = accent
@@ -790,15 +831,15 @@ func _refresh_room_players() -> void:
 		var row := HBoxContainer.new()
 		row.add_theme_constant_override("separation", 12)
 		line.add_child(row)
-		var face := Portrait.new(68)
+		var face := Portrait.new(40 if small else 68)
 		row.add_child(face)
 		face.set_look(p["look"])
-		var texts := VBoxContainer.new()
-		texts.alignment = BoxContainer.ALIGNMENT_CENTER
-		texts.add_theme_constant_override("separation", 0)
+		var texts: BoxContainer = HBoxContainer.new() if small else VBoxContainer.new()
+		texts.alignment = BoxContainer.ALIGNMENT_BEGIN if small else BoxContainer.ALIGNMENT_CENTER
+		texts.add_theme_constant_override("separation", 12 if small else 0)
 		row.add_child(texts)
 		texts.add_child(UiKit.label(p["name"], 21))
-		texts.add_child(UiKit.label(("Time %s • " % ["A", "B"][int(p["side"])] if list.size() > 2 else "") + String(p["note"]), 15, UiKit.SOFT))
+		texts.add_child(UiKit.label(("Time %s • " % ["A", "B"][int(p["side"])] if _room_mode == "2v2_bots" else "") + String(p["note"]), 15, UiKit.SOFT))
 
 
 ## Atualiza a história, a sala, mapas liberados e o botão de cartas.
@@ -827,6 +868,13 @@ func refresh_modes() -> void:
 		_pace_buttons[i].set_pressed_no_signal(profile.cards_on == (i == 1))
 	_power_button.visible = profile.cards_on
 	_power_button.text = "Poder: %s" % CardLibrary.get_card(profile.power).title
+	for i: int in _size_buttons.size():
+		_size_buttons[i].set_pressed_no_signal(OnlineScreen.BALLS[i] == int(_match_balls.get(_room_mode, 7)))
+	_place_buttons[0].set_pressed_no_signal(_places == 4)
+	_place_buttons[1].set_pressed_no_signal(_places == 8)
+	_places_row.visible = _room_mode == "cup"
+	_room_title.text = SOLO_MODES.get(_room_mode, "Lado a lado")
+	_go.text = "Começar campeonato" if _room_mode == "cup" else "Começar partida"
 	if _room.visible:
 		_refresh_room_players()
 		for b: Button in _difficulty_buttons:
@@ -859,9 +907,9 @@ func _use_map(id: String) -> void:
 	map_changed.emit()
 
 
-func _mode_card(icon: String, title: String, desc: String, cb: Callable, soon: bool = false) -> Control:
+func _mode_card(icon: String, title: String, desc: String, cb: Callable) -> Control:
 	var b := Button.new()
-	b.custom_minimum_size = Vector2(158, 164)
+	b.custom_minimum_size = Vector2(270, 190)
 	b.pressed.connect(cb)
 	var box := VBoxContainer.new()
 	box.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -869,25 +917,23 @@ func _mode_card(icon: String, title: String, desc: String, cb: Callable, soon: b
 	box.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	b.add_child(box)
 	var ic := GameIcon.new(icon, GameIcon.GOLD if icon in ["trophy", "pass"] else GameIcon.WHITE)
-	ic.custom_minimum_size = Vector2(70, 70)
+	ic.custom_minimum_size = Vector2(84, 84)
 	ic.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	ic.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	box.add_child(ic)
-	var t := UiKit.label(title, 22)
+	var t := UiKit.label(title, 26)
 	t.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	box.add_child(t)
-	var d := UiKit.label(desc if not soon else "Em breve", 15, UiKit.SOFT)
+	var d := UiKit.label(desc, 17, UiKit.SOFT)
 	d.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	box.add_child(d)
-	if soon:
-		b.modulate = Color(1, 1, 1, 0.6)
 	return b
 
 
 func _start(mode: String) -> void:
 	_close_menus()
 	_room.visible = false
-	start_requested.emit(mode, _difficulty)
+	start_requested.emit(mode, _difficulty, int(_match_balls.get(mode, 7)), _places)
 
 
 func _set_difficulty(d: int) -> void:
@@ -1616,7 +1662,7 @@ func _build_game_over() -> Control:
 	row.add_child(_game_over_back)
 	_game_over_button = UiKit.primary(UiKit.button("Revanche", func() -> void:
 		if _can_rematch:
-			start_requested.emit(_room_mode, _difficulty)
+			start_requested.emit(_room_mode, _difficulty, int(_match_balls.get(_room_mode, 7)), _places)
 		else:
 			game_over_closed.emit(), Vector2(270, 62)))
 	row.add_child(_game_over_button)
@@ -1688,7 +1734,7 @@ func show_game_over(text: String, rematch: bool) -> void:
 ## No torneio não há revanche: do resultado se vai para a chave.
 func offer_cup() -> void:
 	_game_over_button.text = "Ver a chave"
-	_game_over_back.text = "Sair do torneio"
+	_game_over_back.text = "Sair do %s" % cup_view.word()
 
 
 func hide_game_over() -> void:

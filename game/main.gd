@@ -181,7 +181,7 @@ func _ready() -> void:
 	_hud.menu_requested.connect(_on_pause)
 	_aim.sensitivity = profile.aim_sensitivity
 	_hud.settings_changed.connect(func() -> void: _aim.sensitivity = profile.aim_sensitivity)
-	_hud.pause_changed.connect(func(paused: bool) -> void: get_tree().paused = paused and _mode != "online")
+	_hud.pause_changed.connect(func(paused: bool) -> void: get_tree().paused = paused and (_mode != "online" or _online.solo))
 	_hud.view_toggle_requested.connect(_toggle_view)
 	_hud.power_drag.connect(func(p: float) -> void: _aim.set_external_power(p))
 	_hud.power_release.connect(func(_p: float) -> void: _aim.release_power())
@@ -781,9 +781,15 @@ func _update_cue(cue_pos: Vector2, angle: float, power: float, show: bool, _hand
 
 # --- fluxo da partida ------------------------------------------------------------
 
-func _start_match(mode: String, difficulty: int) -> void:
+## `balls`: de cada lado, além da 8. `places`: vagas do campeonato.
+func _start_match(mode: String, difficulty: int, balls: int = 7, places: int = 4) -> void:
 	if mode == "online":
 		_ask_rematch()
+		return
+	if mode == "cup":
+		_rewarded_game = -1
+		_hud.cup_view.solo = true
+		_online.open_solo(profile, places, difficulty, balls)
 		return
 	_mode = mode
 	_run = null
@@ -816,7 +822,7 @@ func _start_match(mode: String, difficulty: int) -> void:
 				{"name": "Jogador 2", "side": 1, "is_bot": false, "difficulty": difficulty},
 			]
 			_player_looks = [profile.look(), CharacterPresets.get_look(others[0])]
-	state = MatchState.create(players)
+	state = MatchState.create(players, balls)
 	state.one_screen = _mode == "local_2p"
 	if profile.cards_on:
 		# Partida rápida: todo mundo joga com uma cópia de cada carta liberada, e os bots com
@@ -978,7 +984,7 @@ func _on_pause() -> void:
 		return
 	var asked: MatchState = state
 	if _mode == "online":
-		_hud.confirm(("Quer sair do torneio?" if _is_spectator() else "Sair agora é desistir %s. Quer sair mesmo?" % ("da partida" if _cup == null else "do torneio")), "Sair", _leave_online)
+		_hud.confirm(("Quer sair do %s?" % _hud.cup_view.word() if _is_spectator() else "Sair agora é desistir %s. Quer sair mesmo?" % ("da partida" if _cup == null else "do " + _hud.cup_view.word())), "Sair", _leave_online)
 		return
 	if _mode != "run":
 		_hud.confirm("Sair agora perde esta partida. Quer sair mesmo?", "Sair", func() -> void:
@@ -2343,6 +2349,7 @@ func _setup_online() -> void:
 	var room: Dictionary = UpdateCheck.room_to_resume()
 	if not room.is_empty() and NetConfig.server_url() != "":
 		_hud.online_screen.asked_name = true
+		_hud.cup_view.solo = false
 		_online.resume(profile, room)
 		_hud.online_screen.show_waiting("Voltando para a sala %s..." % NetProtocol.text(room, "code"))
 		return
@@ -2395,11 +2402,14 @@ func _open_cup() -> void:
 	_cup_paid = true
 	_audio.play("win", 1.0, 0.0)
 	if _cup.champion() == NetProtocol.integer(_cup_info, "you", -1):
-		_hud.toast("Prêmio do torneio: " + _reward_text(100, 100).replace("\n", "  "))
+		_hud.toast("Prêmio do %s: " % _hud.cup_view.word() + _reward_text(100, 100).replace("\n", "  "))
 
 
 func _on_cup_leave() -> void:
-	_hud.confirm("Quer sair do torneio?", "Sair", _leave_online)
+	if _online.solo and NetProtocol.text(_cup_info, "phase") == "done":
+		_leave_online() # já acabou: não há o que perder
+		return
+	_hud.confirm("Quer sair do %s?" % _hud.cup_view.word(), "Sair", _leave_online)
 
 
 func _close_cup() -> void:
@@ -2445,6 +2455,7 @@ func _open_online(code: String) -> void:
 		_hud.online_screen.open(_online.limit_text()) # nem tenta: ainda não voltou
 		return
 	_rewarded_game = -1
+	_hud.cup_view.solo = false
 	_online.open(profile, code)
 	_hud.online_screen.show_waiting("Criando a sala..." if code == "" else "Entrando na sala %s..." % code)
 
@@ -2498,6 +2509,10 @@ func _on_online_message(d: Dictionary) -> void:
 		"cup":
 			_on_cup_message(d)
 		"room":
+			if _online.solo: # o campeonato acabou: volta para a tela de montar outro
+				_leave_online()
+				_hud.open_room("cup")
+				return
 			_close_cup()
 			if _mode == "online":
 				_end_online()

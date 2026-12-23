@@ -8,7 +8,12 @@ O projeto segue [versionamento semântico](https://semver.org/lang/pt-BR/) e fic
 
 ## [Não lançado]
 
+### Adicionado
+- **Campeonato no Solo:** você contra bots, com 4 ou 8 vagas, da chave até a final. Funciona sem internet, dá para pausar e o campeão ganha 100 moedas e 100 XP.
+- **Tamanho da partida no Solo:** 3, 5 ou 7 bolas de cada lado, como já era no online.
+
 ### Mudado
+- **Tela do Solo mais simples:** a história em destaque e, embaixo, só 1v1 com IA, 2v2 com IA e Campeonato. Saíram "Lado a lado" e os modos que ainda não existiam.
 - **Mesa de Gelo** com cara de gelo de verdade: placa azul funda e fosca, rachaduras retas que se cruzam, riscos de patins, bolhas presas e geada branca perto das tabelas. Sem as ondas que pareciam água. As bolas, a mira e as setas da Mesa Torta continuam aparecendo por cima.
 
 ## [0.17.0] - 2026-12-23

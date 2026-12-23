@@ -26,6 +26,8 @@ const BEAT_EVERY: float = 4.0 # quem manda dá sinal de vida, se não tiver nada
 const HOST_SILENCE: float = 11.0
 
 var server: MatchServer # só para quem criou a sala
+## Campeonato contra bots: o MatchServer roda aqui e nada passa pela internet.
+var solo: bool = false
 ## Até quando o online está parado pelo limite grátis do dia (0 = funcionando).
 var closed_until: int = 0
 var _client := RoomClient.new()
@@ -59,12 +61,12 @@ func _ready() -> void:
 
 
 func is_active() -> bool:
-	return _client.is_active()
+	return solo or _client.is_active()
 
 
 ## Por que esta tela está desatualizada ("" = está em dia).
 func problem() -> String:
-	if not _entered:
+	if not _entered or solo:
 		return ""
 	if _lost:
 		return "A internet caiu. Tentando voltar..."
@@ -78,7 +80,8 @@ func problem() -> String:
 ## A tacada foi e a resposta não vem: confere se a conexão ainda vale. Se não valer, ela é
 ## refeita, e a partida inteira chega de novo.
 func check_connection() -> void:
-	_client.check_alive()
+	if not solo:
+		_client.check_alive()
 
 
 ## O jogo ficou parado (celular guardado, computador dormindo): pede a partida como está agora.
@@ -90,6 +93,8 @@ func _refresh() -> void:
 
 
 func _process(delta: float) -> void:
+	if solo:
+		return
 	var now: float = Time.get_unix_time_from_system()
 	if _entered and now - _seen_at > FREEZE_LIMIT and now > _calm_until:
 		_refresh()
@@ -141,6 +146,20 @@ func open(profile: PlayerProfile, code: String = "") -> void:
 		_client.join_room(code)
 
 
+## Campeonato contra bots, com `places` vagas (4 ou 8). Funciona sem internet.
+func open_solo(profile: PlayerProfile, places: int, difficulty: int, balls: int) -> void:
+	leave()
+	solo = true
+	_set_hello(profile)
+	_create_server(profile.map, profile.cards_on, difficulty, balls)
+	server.solo = true
+	server.set_size(places, true)
+	send(_hello)
+	_loopback.clear() # aqui não há sala para mostrar: vai direto para a chave
+	_entered = true
+	server.start()
+
+
 func _set_hello(profile: PlayerProfile) -> void:
 	_hello = {"type": "hello", "v": NetProtocol.VERSION, "name": profile.name, "level": profile.level, "character": profile.character, "power": profile.power, "story": profile.story_step, "outfit": profile.outfit}
 
@@ -152,7 +171,7 @@ func _create_server(map: String, cards: bool, difficulty: int, balls: int = 7) -
 
 ## O que é preciso para voltar a esta sala depois de atualizar o jogo ({} = fora de sala).
 func ticket() -> Dictionary:
-	if not _entered:
+	if not _entered or solo:
 		return _refused
 	var t: Dictionary = {"code": _client.code, "token": _client.token()}
 	if server != null:
@@ -174,7 +193,7 @@ func resume(profile: PlayerProfile, t: Dictionary) -> void:
 
 ## A pessoa mudou o nome ou o personagem com a sala aberta.
 func update_profile(profile: PlayerProfile) -> void:
-	if not is_active():
+	if solo or not is_active():
 		return
 	_hello["name"] = profile.name
 	_hello["character"] = profile.character
@@ -200,6 +219,7 @@ func leave() -> void:
 func _clear() -> void:
 	_refused = {}
 	server = null
+	solo = false
 	_entered = false
 	_resumed = false
 	_lost = false
@@ -308,6 +328,8 @@ func _on_message(from: int, data: Dictionary) -> void:
 
 
 func _physics_process(_delta: float) -> void:
+	if solo and get_tree().paused:
+		return
 	if server != null and _entered:
 		server.tick()
 	while not _loopback.is_empty():

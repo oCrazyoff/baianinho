@@ -20,7 +20,7 @@ var phase: int = Phase.BREAK
 var finished: bool = false # hora de voltar para a sala
 var out: Callable
 var seats: Dictionary # os mesmos assentos da sala
-var options: Dictionary # {"map", "cards", "difficulty", "balls"}
+var options: Dictionary # {"map", "cards", "difficulty", "balls", "solo"}
 var _rng := RandomNumberGenerator.new()
 var _tables: Array[MatchServer] = [] # um por confronto da fase; null = decidido e fechado
 var _over: Array[float] = [] # há quanto tempo cada mesa acabou (-1 = jogando)
@@ -84,6 +84,7 @@ func _make_table(m: Dictionary) -> MatchServer:
 	t.cards_on = options["cards"]
 	t.difficulty = options["difficulty"]
 	t.balls = options["balls"]
+	t.solo = options["solo"]
 	t.first_game = games
 	games += 1
 	t.slots = [int(two[0]["seat"]), int(two[1]["seat"])]

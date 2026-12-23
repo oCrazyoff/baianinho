@@ -136,6 +136,8 @@ Toda mensagem que chega do cliente é **validada no servidor**: se é a vez daqu
 
 ## Salas e convites
 
+- **Menu** (pedido do dono): só **Solo** e **Online**. No Solo, a história em destaque e embaixo só três opções, 1v1 com IA, 2v2 com IA e Campeonato (`Hud.SOLO_MODES`, montadas em `Hud.open_room`). `local_2p` continua no código só para os testes.
+- **Campeonato do Solo:** é o mesmo torneio, com `OnlineSession.open_solo`: o `MatchServer` roda no aparelho e nada vai para a rede (`solo` = sem relógio na vez, pausa de verdade, cartas do nível da pessoa). Confira com `tests/solo_check.gd`.
 - **Torneio** (`net/cup.gd` é a chave, só dados; `net/cup_server.gd` roda as mesas): mata-mata de 4 ou 8 numa sala só. A sala fica em `Step.CUP` e cada confronto é um `MatchServer` filho (`in_cup`). As mesas da fase correm ao mesmo tempo; quem não joga está em `seats` mas não em `slots`, recebe `you = -1` e só assiste (`_is_spectator()` no `main.gd`). Bot contra bot é sorteado na hora. A tela é `ui/cup_view.gd`.
 - **Tamanho da partida:** `MatchServer.balls` (3, 5 ou 7), vai no "room" e no "start" e vira `MatchState.per_group`.
 - O bot do `MatchServer` escolhe a tacada aos poucos (`BotPlayer.Plan`), porque a partida roda no aparelho de quem criou a sala.

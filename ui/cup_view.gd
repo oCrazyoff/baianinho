@@ -10,6 +10,9 @@ const CARD := Vector2(214, 40)
 const COLUMN: float = 262.0
 const HEIGHT: float = 400.0
 
+## No Solo é um campeonato contra bots: não há sala nem dono para esperar.
+var solo: bool = false
+
 var _title: Label
 var _note: Label
 var _bracket: Control
@@ -57,6 +60,11 @@ func _line(box: Control, font_size: int, color: Color) -> Label:
 	return l
 
 
+## O nome disto, conforme de onde veio.
+func word() -> String:
+	return "campeonato" if solo else "torneio"
+
+
 func close() -> void:
 	visible = false
 
@@ -97,12 +105,14 @@ func _refresh() -> void:
 	var done: bool = _phase == "done"
 	var champion: int = _cup.champion()
 	var stage: String = Cup.round_name(_cup.matches().size())
-	_title.text = "Fim do torneio" if done else "Torneio  •  " + stage
+	_title.text = "Fim do %s" % word() if done else "%s  •  %s" % [word().capitalize(), stage]
+	_leave.text = "Sair do %s" % word()
+	_room.text = "Jogar outro" if solo else "Voltar para a sala"
 	_back.visible = _phase == "play"
 	_room.visible = done and _host
 	_leave.visible = _phase != "play"
 	if done and champion >= 0:
-		_note.text = "Você venceu o torneio!" if champion == _me else "%s venceu o torneio!" % _cup.entrants[champion]["name"]
+		_note.text = "Você venceu o %s!" % word() if champion == _me else "%s venceu o %s!" % [_cup.entrants[champion]["name"], word()]
 		if not _host:
 			_note.text += "  Esperando quem criou a sala voltar..."
 	elif _phase == "break":

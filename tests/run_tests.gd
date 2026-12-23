@@ -112,6 +112,7 @@ func _initialize() -> void:
 	_run("online: tamanho da partida", NetTests.match_size)
 	_run("torneio: a chave", NetTests.cup_bracket)
 	_run("torneio: do começo ao campeão", NetTests.cup_flow)
+	_run("campeonato solo contra bots", NetTests.solo_cup)
 	_run("torneio: quem sai, quem cai e bots", NetTests.cup_leaving)
 
 	var summary := "%d passaram, %d falharam" % [_passed, _failed]

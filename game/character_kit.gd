@@ -104,6 +104,14 @@ const PARTS: Dictionary = {
 	"jacket": {"bone": "torso", "slot": "top"},
 	"jersey_r": {"bone": "torso", "slot": "top"},
 	"jersey_m": {"bone": "torso", "slot": "top"},
+	"hachimaki": {"bone": "head", "slot": "hat"},
+	"topknot": {"bone": "head", "slot": "hat"},
+	"gi": {"bone": "torso", "slot": "top"},
+	"thin_blade": {"bone": "torso", "slot": "body"},
+	"crow_cape": {"bone": "torso", "slot": "top"},
+	"haori": {"bone": "torso", "slot": "top"},
+	"kamishimo": {"bone": "torso", "slot": "top"},
+	"umbrella": {"bone": "arm-left", "slot": "hand"},
 	"void_core": {"bone": "head", "slot": "head"},
 	"accretion_disk": {"bone": "torso", "slot": "aura"},
 	"halo_rings": {"bone": "torso", "slot": "aura"},
@@ -848,7 +856,7 @@ static func _build_part(id: String, ctx: Dictionary) -> Node3D:
 			_add(cup, _cyl(0.047, 0.047, 0.014, 8), _mat(Color(1.0, 0.93, 0.75)), Vector3(0, 0.05, 0), false)
 			for b: Vector3 in [Vector3(0.02, -0.02, 0.03), Vector3(-0.015, 0.01, 0.035), Vector3(0.005, 0.025, 0.04)]:
 				_add(cup, _cyl(0.006, 0.006, 0.004, 6), _mat(Color(1.0, 0.85, 0.5)), b, false).rotation.x = PI * 0.5
-		"phone", "notebook", "chalk":
+		"phone", "notebook", "chalk", "umbrella":
 			# Coisas na mão esquerda, sempre em pé (somem na hora da tacada)
 			var held := Node3D.new()
 			root.add_child(held)
@@ -882,6 +890,28 @@ static func _build_part(id: String, ctx: Dictionary) -> Node3D:
 					_add(held, band, _mat(Color(0.9, 0.25, 0.2)), Vector3(0.035, 0.02, 0), false)
 					var pen := _add(held, _cyl(0.007, 0.007, 0.17, 6), _mat(Color(0.95, 0.8, 0.2)), Vector3(-0.07, 0.03, 0.01), false)
 					pen.rotation.z = 0.1
+				"umbrella":
+					# Guarda-chuva transparente do Ryuji (óculos escuros até na chuva)
+					var shaft := _add(held, _cyl(0.006, 0.006, 0.42, 6), _mat(Color(0.85, 0.85, 0.9)), Vector3(0, 0.13, 0), false)
+					var hook := TorusMesh.new()
+					hook.inner_radius = 0.02
+					hook.outer_radius = 0.03
+					hook.rings = 10
+					hook.ring_segments = 4
+					var hk := _add(held, hook, _mat(Color(0.12, 0.12, 0.15)), Vector3(0.025, -0.08, 0), false)
+					hk.rotation.x = PI * 0.5
+					var canopy := _cyl(0.005, 0.2, 0.09, 12)
+					var glass := StandardMaterial3D.new()
+					glass.albedo_color = Color(0.8, 0.9, 1.0, 0.35)
+					glass.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+					glass.roughness = 0.2
+					_add(held, canopy, glass, Vector3(0, 0.3, 0), false)
+					var rim := TorusMesh.new()
+					rim.inner_radius = 0.195
+					rim.outer_radius = 0.205
+					rim.rings = 16
+					rim.ring_segments = 3
+					_add(held, rim, _mat(Color(0.85, 0.85, 0.9)), Vector3(0, 0.255, 0), false)
 				"chalk":
 					# Giz azul de sinuca (o apelido do Tony)
 					var cube := BoxMesh.new()
@@ -986,6 +1016,151 @@ static func _build_part(id: String, ctx: Dictionary) -> Node3D:
 				cl.outline_size = 0
 				cl.position = Vector3(0, 0, 0.074)
 				band.add_child(cl)
+		"hachimaki":
+			# Faixa do Kenji: branca com o sol vermelho, torta na testa e com as pontas soltas atrás
+			var cloth := _mat(Color(0.97, 0.97, 0.95))
+			var band := Node3D.new()
+			root.add_child(band)
+			band.position = Vector3(0, 0.565, 0)
+			band.rotation.z = 0.08
+			var hb: AABB = ctx.get("box", AABB(Vector3(-HEAD_HALF, HEAD_BASE, -0.172), Vector3(HEAD_HALF * 2, 0.33, 0.34)))
+			var hx: float = maxf(-hb.position.x, hb.end.x) + 0.012
+			var zf: float = maxf(hb.end.z, FACE_Z) + 0.012
+			var zb: float = hb.position.z - 0.012
+			var zc: float = (zf + zb) * 0.5
+			for s: Array in [[Vector3(0, 0, zf), Vector3(hx * 2 + 0.025, 0.055, 0.025)],
+					[Vector3(0, 0, zb), Vector3(hx * 2 + 0.025, 0.055, 0.025)],
+					[Vector3(hx, 0, zc), Vector3(0.025, 0.055, zf - zb)],
+					[Vector3(-hx, 0, zc), Vector3(0.025, 0.055, zf - zb)]]:
+				var b := BoxMesh.new()
+				b.size = s[1]
+				_add(band, b, cloth, s[0])
+			var sun := _add(band, _cyl(0.024, 0.024, 0.006, 16), _mat(Color(0.88, 0.12, 0.15)), Vector3(0, 0, zf + 0.014), false)
+			sun.rotation.x = PI * 0.5
+			for i: int in 2:
+				var tail := BoxMesh.new()
+				tail.size = Vector3(0.035, 0.14, 0.012)
+				var t := _add(band, tail, cloth, Vector3(0.03 - i * 0.05, -0.06, zb - 0.02))
+				t.rotation = Vector3(0.5, 0.0, 0.25 - i * 0.55)
+		"topknot":
+			# Coque de samurai (chonmage) do Mestre Kurosawa, da cor do cabelo, com a amarra branca
+			var hair_m := _mat(hair)
+			var knot := _add(root, _cyl(0.035, 0.045, 0.06, 10), hair_m, Vector3(0, top + 0.005, -0.03))
+			knot.rotation.x = 0.0
+			var tip := _add(root, _cyl(0.034, 0.03, 0.09, 10), hair_m, Vector3(0, top + 0.055, 0.0))
+			tip.rotation.x = PI * 0.5
+			_add(root, _cyl(0.037, 0.037, 0.02, 10), _mat(Color(0.97, 0.97, 0.95)), Vector3(0, top + 0.035, -0.03), false)
+		"gi":
+			# Quimono de treino do Kenji: gola cruzada escura e a faixa preta amarrada torta
+			var trim := _mat(Color(0.12, 0.12, 0.16))
+			for sx: float in [-1.0, 1.0]:
+				var lapel := BoxMesh.new()
+				lapel.size = Vector3(0.03, 0.17, 0.012)
+				var l := _add(root, lapel, trim, Vector3(sx * 0.035, 0.29, CHEST_Z + 0.006))
+				l.rotation.z = -sx * 0.55
+			var belt := BoxMesh.new()
+			belt.size = Vector3(0.32, 0.06, 0.3)
+			var b := _add(root, belt, trim, Vector3(0, 0.2, -0.03))
+			b.rotation.z = 0.08
+			for i: int in 2:
+				var end := BoxMesh.new()
+				end.size = Vector3(0.028, 0.09, 0.012)
+				var e := _add(root, end, trim, Vector3(0.07 + i * 0.03, 0.17, CHEST_Z + 0.012))
+				e.rotation.z = 0.3 + i * 0.35
+		"thin_blade":
+			# A lâmina fina na bainha, presa na cintura do lado esquerdo e virada para trás
+			var saya := _mat(Color(0.12, 0.08, 0.1))
+			saya.roughness = 0.3
+			var sword := Node3D.new()
+			root.add_child(sword)
+			sword.position = Vector3(0.17, 0.21, 0.0)
+			sword.rotation = Vector3(-1.1, 0.0, 0.25)
+			_add(sword, _cyl(0.011, 0.011, 0.32, 8), saya, Vector3(0, -0.06, 0))
+			_add(sword, _cyl(0.026, 0.026, 0.008, 12), _mat(Color(0.85, 0.68, 0.3)), Vector3(0, 0.105, 0))
+			_add(sword, _cyl(0.012, 0.012, 0.09, 8), _mat(Color(0.85, 0.15, 0.2)), Vector3(0, 0.155, 0))
+		"crow_cape":
+			# Capa escura da Aoi: penas em camadas nos ombros, gola alta e o manto até as pernas
+			var dark := _mat(Color(0.08, 0.07, 0.12))
+			var sheen := _mat(Color(0.18, 0.15, 0.32))
+			sheen.roughness = 0.35
+			var back := BoxMesh.new()
+			back.size = Vector3(0.4, 0.3, 0.02)
+			var bk := _add(root, back, dark, Vector3(0, 0.215, -0.195))
+			bk.rotation.x = 0.22
+			for i: int in 6:
+				var tip := BoxMesh.new()
+				tip.size = Vector3(0.06, 0.09, 0.018)
+				var tp := _add(root, tip, sheen if i % 2 == 0 else dark, Vector3(-0.17 + i * 0.068, 0.06, -0.225))
+				tp.rotation = Vector3(0.22, 0.0, 0.785)
+			for sx: float in [-1.0, 1.0]:
+				var side := BoxMesh.new()
+				side.size = Vector3(0.02, 0.26, 0.16)
+				var sd := _add(root, side, dark, Vector3(sx * 0.2, 0.22, -0.11))
+				sd.rotation.z = sx * 0.12
+			var collar := BoxMesh.new()
+			collar.size = Vector3(0.3, 0.08, 0.025)
+			var co := _add(root, collar, dark, Vector3(0, 0.38, -0.15))
+			co.rotation.x = -0.3
+			for row: int in 2:
+				for i: int in 5:
+					var f := BoxMesh.new()
+					f.size = Vector3(0.075, 0.025, 0.1)
+					var x: float = -0.16 + i * 0.08
+					var m: StandardMaterial3D = sheen if (i + row) % 2 == 0 else dark
+					var fe := _add(root, f, m, Vector3(x, 0.355 - row * 0.035, -0.06 - row * 0.03))
+					fe.rotation = Vector3(0.25, 0.0, -x * 2.2)
+			var clasp := _add(root, _cyl(0.02, 0.02, 0.008, 10), _mat(Color(0.75, 0.75, 0.8)), Vector3(0, 0.33, CHEST_Z + 0.01), false)
+			clasp.rotation.x = PI * 0.5
+		"haori":
+			# Casaco aberto do Ryuji: faixas escuras na frente e o brasão de onda nas costas
+			var band := _mat(Color(0.1, 0.1, 0.13))
+			for sx: float in [-1.0, 1.0]:
+				var strip := BoxMesh.new()
+				strip.size = Vector3(0.035, 0.2, 0.012)
+				_add(root, strip, band, Vector3(sx * 0.05, 0.26, CHEST_Z + 0.006))
+				var knob := SphereMesh.new()
+				knob.radius = 0.012
+				knob.height = 0.024
+				_add(root, knob, _mat(Color(0.95, 0.85, 0.4)), Vector3(sx * 0.03, 0.27, CHEST_Z + 0.016), false)
+			var hem := BoxMesh.new()
+			hem.size = Vector3(0.33, 0.05, 0.31)
+			_add(root, hem, band, Vector3(0, 0.2, -0.03))
+			var crest := _add(root, _cyl(0.055, 0.055, 0.008, 18), _mat(Color(0.97, 0.97, 0.95)), Vector3(0, 0.29, -0.17), false)
+			crest.rotation.x = PI * 0.5
+			for i: int in 3:
+				var wave := TorusMesh.new()
+				wave.inner_radius = 0.012 + i * 0.012
+				wave.outer_radius = 0.018 + i * 0.012
+				wave.rings = 16
+				wave.ring_segments = 4
+				var wv := _add(root, wave, band, Vector3(0, 0.275, -0.177), false)
+				wv.rotation.x = PI * 0.5
+		"kamishimo":
+			# Traje do Mestre Kurosawa: ombreiras largas e duras (kataginu) e o brasão do clã no peito
+			var navy := _mat(Color(0.1, 0.1, 0.16))
+			var mon := _mat(Color(0.97, 0.97, 0.95))
+			for sx: float in [-1.0, 1.0]:
+				var wing := BoxMesh.new()
+				wing.size = Vector3(0.15, 0.03, 0.27)
+				var wg := _add(root, wing, navy, Vector3(sx * 0.13, 0.36, -0.03))
+				wg.rotation.z = sx * 0.18
+				var front := BoxMesh.new()
+				front.size = Vector3(0.07, 0.17, 0.012)
+				var fr := _add(root, front, navy, Vector3(sx * 0.085, 0.27, CHEST_Z + 0.006))
+				fr.rotation.z = sx * -0.12
+				var dot := _add(root, _cyl(0.022, 0.022, 0.006, 14), mon, Vector3(sx * 0.085, 0.31, CHEST_Z + 0.014), false)
+				dot.rotation.x = PI * 0.5
+			var lapel := BoxMesh.new()
+			lapel.size = Vector3(0.05, 0.13, 0.01)
+			_add(root, lapel, mon, Vector3(0, 0.29, CHEST_Z + 0.003), false)
+			# Cintura da hakama, por cima do cinto do modelo
+			var waist := BoxMesh.new()
+			waist.size = Vector3(0.32, 0.06, 0.3)
+			_add(root, waist, _mat(Color(0.35, 0.36, 0.42)), Vector3(0, 0.2, -0.03))
+			var back_mon := _add(root, _cyl(0.05, 0.05, 0.008, 18), mon, Vector3(0, 0.29, -0.172), false)
+			back_mon.rotation.x = PI * 0.5
+			var inner := _add(root, _cyl(0.028, 0.028, 0.009, 18), _mat(Color(0.75, 0.12, 0.12)), Vector3(0, 0.29, -0.175), false)
+			inner.rotation.x = PI * 0.5
 		"belly":
 			# Barriga do Seu Zé: um volume redondo na parte de baixo do tronco, da cor da camisa
 			var s := SphereMesh.new()
@@ -1122,12 +1297,12 @@ class _Spin extends MeshInstance3D:
 
 ## Peças que o jogador escolhe, por lugar. "" = nada.
 const OUTFIT_SLOTS: Dictionary = {
-	"hat": ["", "straw_hat", "cap", "cap_back", "beanie", "top_hat", "cowboy", "crown", "headband", "horns"],
+	"hat": ["", "straw_hat", "cap", "cap_back", "beanie", "top_hat", "cowboy", "crown", "headband", "horns", "hachimaki", "topknot"],
 	"face": ["", "glasses", "sunglasses", "mustache", "beard", "pen_ear"],
 	"neck": ["", "bow_tie", "chain", "scarf", "towel", "glasses_cord", "headset"],
-	"top": ["", "tank", "apron", "jacket", "jersey_r", "jersey_m"],
-	"body": ["", "belly"],
-	"hand": ["", "guarana", "phone", "notebook", "chalk"],
+	"top": ["", "tank", "apron", "jacket", "jersey_r", "jersey_m", "gi", "crow_cape", "haori", "kamishimo"],
+	"body": ["", "belly", "thin_blade"],
+	"hand": ["", "guarana", "phone", "notebook", "chalk", "umbrella"],
 	"aura": ["", "halo_rings"],
 	"skin": ["", "void"],
 }
@@ -1144,6 +1319,8 @@ const SLOT_NAMES: Dictionary = {
 	"guarana": "Copo de guaraná",
 	"phone": "Celular", "notebook": "Caderno", "chalk": "Giz", "headset": "Fone no pescoço", "jacket": "Jaqueta de couro",
 	"jersey_r": "Uniforme (capitão)", "jersey_m": "Uniforme",
+	"hachimaki": "Faixa de treino", "topknot": "Coque de samurai", "gi": "Quimono de treino", "thin_blade": "Lâmina na cintura",
+	"crow_cape": "Capa de corvo", "haori": "Casaco haori", "kamishimo": "Traje do mestre", "umbrella": "Guarda-chuva",
 }
 ## Cores para camisa e calça (o guia de design pede cores fortes).
 const COLORS: Array[String] = [

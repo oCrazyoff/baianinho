@@ -48,6 +48,19 @@ const ITEMS: Array[Dictionary] = [
 	{"id": "jersey_r", "type": PART, "owner": "rex", "price": 240, "name": "Uniforme (capitão)", "about": "O do Rex. Sorriso de comercial não incluso."},
 	{"id": "jersey_m", "type": PART, "owner": "mitch", "price": 240, "name": "Uniforme", "about": "O do Mitch. Com um amigo de R, vira dupla."},
 	{"id": "table_rex", "type": TABLE, "owner": "rex", "price": 650, "name": "Mesa dos Campeões", "about": "Azul-marinho, estrela no centro e friso de ouro."},
+	# Ato 3: Neo-Tóquio (só aparece quando o ato abrir)
+	{"id": "cue_kenji", "type": CUE, "owner": "kenji", "price": 360, "name": "Bambu Apressado", "about": "Bambu claro e fita vermelha. Corta antes de pensar."},
+	{"id": "hachimaki", "type": PART, "owner": "kenji", "price": 160, "name": "Faixa de treino", "about": "Torta de propósito. Ou não."},
+	{"id": "gi", "type": PART, "owner": "kenji", "price": 220, "name": "Quimono de treino", "about": "Faixa preta mal amarrada."},
+	{"id": "thin_blade", "type": PART, "owner": "kenji", "price": 200, "name": "Lâmina na cintura", "about": "Fina, curta e sempre na bainha."},
+	{"id": "cue_aoi", "type": CUE, "owner": "aoi", "price": 400, "name": "Pena de Corvo", "about": "Laca preta com brilho roxo, em silêncio."},
+	{"id": "crow_cape", "type": PART, "owner": "aoi", "price": 260, "name": "Capa de corvo", "about": "Penas nos ombros e a barra recortada."},
+	{"id": "cue_ryuji", "type": CUE, "owner": "ryuji", "price": 420, "name": "Onda Roxa", "about": "Roxo, ondas brancas e cabo de borracha."},
+	{"id": "haori", "type": PART, "owner": "ryuji", "price": 240, "name": "Casaco haori", "about": "Com a onda nas costas."},
+	{"id": "umbrella", "type": PART, "owner": "ryuji", "price": 180, "name": "Guarda-chuva", "about": "Transparente, para não esconder os óculos escuros."},
+	{"id": "cue_kurosawa", "type": CUE, "owner": "kurosawa", "price": 700, "name": "Espada do Mestre", "about": "Lâmina de aço e cabo trançado. A ponta ainda acerta a branca."},
+	{"id": "kamishimo", "type": PART, "owner": "kurosawa", "price": 300, "name": "Traje do mestre", "about": "Ombreiras duras e o brasão do clã."},
+	{"id": "topknot", "type": PART, "owner": "kurosawa", "price": 180, "name": "Coque de samurai", "about": "Amarrado do mesmo jeito há quarenta anos."},
 ]
 
 

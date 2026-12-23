@@ -8,6 +8,10 @@ O projeto segue [versionamento semântico](https://semver.org/lang/pt-BR/) e fic
 
 ## [Não lançado]
 
+### Adicionado (ainda fechado: o Ato 3 não abriu)
+- **Adversários do Ato 3 com cara própria:** Kenji "Fio Curto" (faixa de treino torta, quimono e lâmina na cintura), Aoi do Corvo (capa de penas), Ryuji "Sem Bainha" (casaco haori, óculos escuros e guarda-chuva transparente) e o Mestre Kurosawa (traje com ombreiras, coque de samurai e uma espada longa no lugar do taco).
+- Peças e tacos novos para a loja, que aparecem quando o Ato 3 abrir.
+
 ### Adicionado
 - **Cutscenes na história.** Cenas desenhadas na tela toda, com câmera lenta, passagem suave de uma para a outra e legenda, ligam os confrontos dos Atos 1 e 2: a chegada ao boteco, a despedida do Seu Zé, a viagem, a vaga vazia da dupla, a oferta do Tony, a final e o convite para Neo-Tóquio. Enquanto um desenho não chega, aparece o mapa do ato de perto.
 - **Falas novas** nos dois atos: a final da Liga EUA é em dupla, você não tem parceiro, e o Tony se oferece na semifinal se perder para você.

@@ -15,3 +15,14 @@ body { background-color: #150b26; }
 #status-progress:not([value])::-moz-progress-bar { background: transparent; }
 @keyframes pulse { from { opacity: .35; } to { opacity: 1; } }
 #status-text { margin-top: 12px; min-height: 24px; padding: 0 16px; text-align: center; color: #fff; font: 600 17px 'Trebuchet MS', sans-serif; }
+/* Convite para o app, só no Android (android_app.js) */
+#app-offer {
+	position: fixed; inset: 0; z-index: 10; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px;
+	padding: 16px; overflow: auto; text-align: center; color: #fff; font: 600 17px 'Trebuchet MS', sans-serif;
+	background: radial-gradient(circle at 50% 42%, #4a2478 0%, #241240 45%, #150b26 100%);
+}
+#app-offer img { width: min(70vw, 60vh, 420px); }
+#app-offer p { margin: 0; max-width: 460px; }
+#app-offer .code { color: #ffd24a; }
+#app-offer .main { padding: 14px 28px; border-radius: 14px; background: #ff9500; color: #fff; font-size: 20px; text-decoration: none; }
+#app-offer button { padding: 12px 20px; border: 0; border-radius: 12px; background: #4a4a5c; color: #fff; font: inherit; }

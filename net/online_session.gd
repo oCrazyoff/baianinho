@@ -119,6 +119,16 @@ func room_code() -> String:
 	return _client.code
 
 
+## Por que as versões não combinam e quem precisa atualizar. `theirs`: protocolo de quem criou a
+## sala (0 = versão antiga, que ainda não dizia).
+static func version_text(theirs: int, mine: int, web: bool) -> String:
+	if theirs > mine:
+		return "Seu jogo está desatualizado. " + ("Recarregue a página para jogar." if web else "Baixe a versão nova para jogar.")
+	if theirs > 0:
+		return "Quem criou a sala está com uma versão antiga e precisa atualizar o jogo."
+	return String(REASONS["version"])
+
+
 ## Cria uma sala ou, com `code`, entra na de alguém.
 func open(profile: PlayerProfile, code: String = "") -> void:
 	leave()
@@ -201,13 +211,16 @@ func _clear() -> void:
 	_keep_awake(false)
 
 
-func _end(reason: String) -> void:
+func _end(reason: String, text: String = "") -> void:
 	if reason == "daily_limit":
 		closed_until = _client.back_at
 	var room: Dictionary = {"code": _client.code, "token": _client.token()} if reason == "version" else {}
 	_client.leave()
 	_clear()
 	_refused = room
+	if text != "":
+		ended.emit(text)
+		return
 	ended.emit(limit_text() if reason == "daily_limit" else String(REASONS.get(reason, "A conexão com a sala acabou.")))
 
 
@@ -285,7 +298,11 @@ func _on_message(from: int, data: Dictionary) -> void:
 	elif NetProtocol.text(data, "type") == "who":
 		send(_hello)
 	elif NetProtocol.text(data, "type") == "refused":
-		_end(NetProtocol.text(data, "reason"))
+		var why: String = NetProtocol.text(data, "reason")
+		if why == "version":
+			_end(why, version_text(NetProtocol.integer(data, "v"), NetProtocol.VERSION, OS.has_feature("web")))
+		else:
+			_end(why)
 	else:
 		message.emit(data)
 

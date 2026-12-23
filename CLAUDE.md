@@ -119,6 +119,14 @@ Toda mensagem que chega do cliente é **validada no servidor**: se é a vez daqu
 - **Aba escondida:** `tools/web_warmup/keepalive.js` faz o jogo andar por um Worker enquanto a sala está aberta. No celular o sistema congela tudo; na volta o jogo pede a partida de novo.
 - O jogo online não pausa: o menu de pausa abre, mas a partida segue.
 
+## App Android
+
+- O PC joga no navegador e o celular pelo app (pedido do dono). O `.apk` sai no job `android` do `builds.yml`, sem Gradle, junto com cada tag. Link fixo: `NetConfig.APP_DOWNLOAD`; o `version.json` do site diz a versão no ar (`tools/app_version.sh`).
+- **Nunca mude** o `package/unique_name` (`com.ocrazyoff.tacotorto`) nem a chave de assinatura: o app deixaria de atualizar por cima e o progresso se perderia. A chave é criada por `tools/android_key.ps1` e mora no PC do dono e nos segredos do GitHub, nunca no repositório.
+- Testar sem publicar: `gh workflow run builds.yml --ref <branch> -f emulador=true` abre o app num Android simulado e entra numa sala de verdade (`tools/android_test.sh`); os prints ficam no artefato `android-teste`.
+- Ícone: `assets/app_icon/`, refeito por `tools/app_icon.gd` a partir do desenho do dono.
+- `NetConfig.is_app()` separa o que é só do app. `Hud._fit_phone` afasta os controles do furo da câmera.
+
 ## Salas e convites
 
 - Código de sala com 4 a 5 caracteres, sem os ambíguos (0/O, 1/I).

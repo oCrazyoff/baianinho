@@ -6,8 +6,15 @@ extends RefCounted
 ## na Web, com `?servidor=`, só quando a página está no próprio computador.
 
 const WEB_GAME: String = "https://ocrazyoff.github.io/baianinho/"
+## Sempre a última versão do app Android, publicada junto com o site.
+const APP_DOWNLOAD: String = WEB_GAME + "TacoTorto.apk"
 const CODE_LENGTH: int = 5
 const ALPHABET: String = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
+
+
+## No app do celular (hoje só existe o de Android).
+static func is_app() -> bool:
+	return OS.get_name() == "Android"
 
 
 ## "" = o online ainda não tem servidor.

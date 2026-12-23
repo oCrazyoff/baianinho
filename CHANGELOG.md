@@ -16,9 +16,13 @@ O projeto segue [versionamento semântico](https://semver.org/lang/pt-BR/) e fic
 - **Moeda do jogo:** a moeda dourada com a bola 8 aparece no contador do lobby, no prêmio do fim da partida e nos preços dos cenários.
 - **Adversários do Ato 1 da história:** Beto "Do Caixa" com avental manchado e caneta atrás da orelha, Dona Cleide de cabelo grisalho com os óculos no cordão e o copo de guaraná na mão, Juninho "Fio Terra" com o boné vermelho virado e camisa amarela, e Seu Zé careca, de barba grisalha, regata, pano no ombro e barriguinha. Eles aparecem iguais na mesa e no retrato da conversa.
 - **Peças novas na personalização:** Roupa (regata e avental), caneta na orelha, óculos no cordão e copo de guaraná na mão (que some na hora da tacada).
+- **App para Android:** o jogo em um .apk para instalar no celular, com ícone próprio, tela cheia deitada e o mesmo progresso a cada atualização. Joga online com quem está no site. O link para baixar é sempre o mesmo.
+- **No site, pelo celular Android:** antes de carregar o jogo aparece o convite para baixar o app, com o código da sala se a pessoa veio por um convite. Dá para continuar no navegador.
+- **Botão "voltar" do Android** fecha a janela aberta ou pausa a partida, e só sai do jogo no menu.
 
 ### Mudado
 - **Ícone da guia do navegador:** agora são só as letras TT da marca, com fundo transparente, para dar para ler mesmo bem pequeno.
+- Ao entrar numa sala com versão diferente, o jogo diz quem precisa atualizar.
 
 ## [0.14.0] - 2026-12-23
 

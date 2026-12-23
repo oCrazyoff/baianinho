@@ -33,6 +33,8 @@ signal power_use_requested
 ## Escolheu outro poder no perfil.
 signal power_changed
 signal game_over_closed
+## Celular: quanto os controles se afastam dos lados.
+signal side_margin_changed(margin: float)
 
 var profile: PlayerProfile
 var audio: GameAudio
@@ -153,6 +155,9 @@ func _ready() -> void:
 	_root.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_root.theme = UiKit.make_theme()
 	add_child(_root)
+	if NetConfig.is_app():
+		_fit_phone.call_deferred()
+		get_viewport().size_changed.connect(_fit_phone)
 	_lobby = _build_lobby()
 	_root.add_child(_lobby)
 	_game = _build_game()
@@ -354,6 +359,66 @@ func confirm(question: String, yes_text: String, yes: Callable, no_text: String 
 		dim.queue_free()
 		_asking = null
 		yes.call(), Vector2(170, 58)), UiKit.GRAY))
+
+
+## Celular: afasta dos lados o que ficaria embaixo do furo da câmera ou da borda curva. Vale o
+## maior recuo nos dois lados, porque a tela pode virar.
+func _fit_phone() -> void:
+	var full: Vector2 = Vector2(DisplayServer.screen_get_size())
+	var safe: Rect2i = DisplayServer.get_display_safe_area()
+	if full.x < full.y or safe.size.x <= 0:
+		return # ainda abrindo, em pé
+	var cut: float = maxf(safe.position.x, full.x - safe.end.x) * _root.size.x / full.x
+	side_margin_changed.emit(clampf(cut, 0.0, 90.0))
+	for page: Control in [_lobby, _game]:
+		push_from_sides(page, clampf(cut, 0.0, 90.0))
+
+
+## Move para dentro os filhos presos à esquerda ou à direita de `page`.
+static func push_from_sides(page: Control, margin: float) -> void:
+	for node: Node in page.get_children():
+		var c := node as Control
+		if c == null or c.anchor_left != c.anchor_right:
+			continue
+		var side: float = 1.0 if c.anchor_left == 0.0 else (-1.0 if c.anchor_left == 1.0 else 0.0)
+		var move: float = side * (margin - float(c.get_meta("side_margin", 0.0)))
+		c.set_meta("side_margin", margin)
+		c.offset_left += move
+		c.offset_right += move
+
+
+## No Android o teclado cobre metade da tela: a janela sobe para o campo continuar à vista.
+func _process(_delta: float) -> void:
+	if not NetConfig.is_app():
+		set_process(false)
+		return
+	var up: float = 0.0
+	var keyboard: int = DisplayServer.virtual_keyboard_get_height()
+	var field := get_viewport().gui_get_focus_owner() as LineEdit
+	if keyboard > 0 and field != null:
+		var free: float = _root.size.y * (1.0 - float(keyboard) / DisplayServer.screen_get_size().y)
+		up = minf(0.0, free - 16.0 - (field.get_global_rect().end.y - _root.position.y))
+	_root.position.y = up
+
+
+## "Voltar" do Android: o mesmo que Esc. No lobby, sem nada aberto, sai do jogo.
+func _notification(what: int) -> void:
+	if what != NOTIFICATION_WM_GO_BACK_REQUEST:
+		return
+	if _lobby.visible and not _something_open():
+		get_tree().quit()
+		return
+	var esc := InputEventAction.new()
+	esc.action = "ui_cancel"
+	esc.pressed = true
+	Input.parse_input_event(esc)
+
+
+func _something_open() -> bool:
+	for c: Control in [_settings, _modes, _solo, _room, _custom, online_screen, _collection, run_screen, story_map, dialogue, _pause, update_notice]:
+		if c.visible:
+			return true
+	return _asking != null or _power_picker.is_open()
 
 
 func _soon() -> void:

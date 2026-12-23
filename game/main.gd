@@ -167,6 +167,9 @@ func _ready() -> void:
 	_aim_slider.turned.connect(_aim.turn)
 	elev_layer.add_child(_aim_slider)
 	_hud = Hud.new()
+	_hud.side_margin_changed.connect(func(margin: float) -> void:
+		_elev_slider.offset_left = -172 - margin
+		_elev_slider.offset_right = -112 - margin)
 	_hud.profile = profile
 	_hud.audio = _audio
 	add_child(_hud)
@@ -210,7 +213,7 @@ func _ready() -> void:
 	_cam_smoothed = _cam_target
 	_camera.transform = _cam_target
 	_setup_online()
-	if OS.has_feature("web"):
+	if OS.has_feature("web") or NetConfig.is_app():
 		get_tree().create_timer(0.5).timeout.connect(func() -> void: ShaderWarmup.run(_camera, RoomView.FLOOR_Y))
 
 

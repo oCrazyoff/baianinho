@@ -304,7 +304,7 @@ func _cue_place(type: String) -> Dictionary:
 
 func _hello(seat: int, d: Dictionary) -> void:
 	if NetProtocol.integer(d, "v") != NetProtocol.VERSION:
-		out.call(seat, {"type": "refused", "reason": "version"})
+		out.call(seat, {"type": "refused", "reason": "version", "v": NetProtocol.VERSION})
 		return
 	if seats.has(seat):
 		set_online(seat, true)

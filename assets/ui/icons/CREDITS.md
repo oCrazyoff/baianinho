@@ -13,5 +13,7 @@ padrão de ícones usado em muitos apps e jogos de celular, para ficarem fáceis
 | `keyboard_arrow_down.svg`, `keyboard_arrow_up.svg` | esconder e mostrar as cartas |
 | `visibility.svg` | botão de trocar a visão (de cima / andar em volta) |
 | `chat.svg` | chat |
-| `crown.svg`, `monetization_on.svg` | nível e moedas no lobby |
+| `crown.svg` | nível no lobby |
 | `emoji_events.svg`, `group.svg`, `timer.svg`, `my_location.svg`, `sports_esports.svg` | modos de jogo |
+
+`coin.png` não é do Material Symbols: é a **moeda oficial do jogo**, arte enviada pelo dono do projeto em 23/12/2026, recortada aqui no disco e com fundo transparente. Tem cores próprias, então não é tingida.

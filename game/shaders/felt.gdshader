@@ -7,6 +7,13 @@ uniform float ice : hint_range(0.0, 1.0) = 0.0;
 // Rachaduras do gelo: mais apagadas quando há outro desenho no pano (Mesa Torta)
 uniform float cracks : hint_range(0.0, 1.0) = 1.0;
 
+// Desenho das mesas da loja (game/table_skins.gd), sempre discreto para as bolas e as cartas se
+// lerem por cima. 0 liso, 1 xadrez, 2 flores, 3 raios, 4 gasto, 5 grade, 6 linhas de torneio,
+// 7 acolchoado, 8 estrelas.
+uniform int pattern = 0;
+uniform vec3 ink : source_color = vec3(1.0);
+uniform float amount : hint_range(0.0, 1.0) = 0.0;
+
 varying vec3 wpos;
 
 float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
@@ -17,13 +24,74 @@ float noise(vec2 p) {
 	return mix(mix(hash(i), hash(i + vec2(1.0, 0.0)), f.x), mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0, 1.0)), f.x), f.y);
 }
 
+float star(vec2 c, float size) {
+	float seg = 6.2832 / 5.0;
+	float a = abs(mod(atan(c.x, -c.y) + seg * 0.5, seg) - seg * 0.5) / (seg * 0.5);
+	return length(c) - mix(size, size * 0.42, a);
+}
+
+// Quanto da segunda cor vai em cada ponto do pano (metros, centro da mesa em 0,0)
+float drawing(vec2 p) {
+	float w = fwidth(p.x) + fwidth(p.y) + 0.0005;
+	if (pattern == 1) {
+		vec2 s = step(0.5, fract(p / 0.16));
+		return (s.x + s.y) * 0.5;
+	} else if (pattern == 2) {
+		vec2 q = p / 0.17;
+		q.x += mod(floor(q.y), 2.0) * 0.5;
+		vec2 c = (fract(q) - 0.5) * 0.17;
+		float turn = hash(floor(q)) * 6.2832;
+		float d = length(c);
+		float petals = 0.019 + 0.011 * cos(atan(c.y, c.x) * 5.0 + turn);
+		return (1.0 - smoothstep(petals - w, petals + w, d)) * smoothstep(0.006 - w, 0.006 + w, d);
+	} else if (pattern == 3) {
+		float zig = abs(fract(p.x / 0.22) - 0.5) * 0.16;
+		float d = abs(fract((p.y + zig) / 0.2) - 0.5) * 0.2;
+		return 1.0 - smoothstep(0.004, 0.004 + w, d);
+	} else if (pattern == 4) {
+		float worn = smoothstep(0.45, 0.8, noise(p * 3.2 + 4.0) * 0.7 + noise(p * 13.0) * 0.3);
+		return worn * 0.8;
+	} else if (pattern == 5) {
+		vec2 g = abs(fract(p / 0.12) - 0.5) * 0.12;
+		float line = max(smoothstep(0.057 - w, 0.0585, g.x), smoothstep(0.057 - w, 0.0585, g.y));
+		return line;
+	} else if (pattern == 6) {
+		float line = 1.0 - smoothstep(0.0025, 0.0025 + w, abs(p.x + 0.5));
+		float half_ring = (1.0 - smoothstep(0.0025, 0.0025 + w, abs(length(p - vec2(-0.5, 0.0)) - 0.15))) * step(p.x, -0.5);
+		return max(line, half_ring);
+	} else if (pattern == 7) {
+		vec2 q = vec2(p.x + p.y, p.x - p.y) / 0.17;
+		vec2 g = abs(fract(q) - 0.5);
+		float seam = smoothstep(0.42, 0.5, max(g.x, g.y));
+		return seam;
+	} else if (pattern == 8) {
+		float big = star(p, 0.2);
+		float ring = abs(length(p) - 0.24) - 0.004;
+		vec2 q = p / 0.3;
+		q.x += mod(floor(q.y), 2.0) * 0.5;
+		float small = star((fract(q) - 0.5) * 0.3, 0.022);
+		float far = step(0.32, length(p));
+		return max(1.0 - smoothstep(-w, w, min(big, ring)), (1.0 - smoothstep(-w, w, small)) * far * 0.7);
+	}
+	return 0.0;
+}
+
 void vertex() {
 	wpos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 }
 
 void fragment() {
 	float n = noise(wpos.xz * 220.0) * 0.5 + noise(wpos.xz * 35.0) * 0.5;
-	vec3 c = color * (0.9 + 0.16 * n);
+	vec3 cloth = color;
+	if (pattern > 0) {
+		cloth = mix(color, ink, drawing(wpos.xz) * amount);
+		if (pattern == 4) {
+			// Duas marcas de cigarro, perto da tabela
+			float burn = min(length(wpos.xz - vec2(0.62, -0.38)), length(wpos.xz - vec2(-0.78, 0.33)));
+			cloth *= mix(0.45, 1.0, smoothstep(0.004, 0.02, burn));
+		}
+	}
+	vec3 c = cloth * (0.9 + 0.16 * n);
 	// Gelo: camada azul clara com rachaduras finas e brilho
 	float crack = abs(noise(wpos.xz * 9.0) - noise(wpos.zx * 13.0 + 7.0));
 	vec3 sheet = mix(color, vec3(0.1, 0.36, 0.6), 0.85) + 0.05 * n;

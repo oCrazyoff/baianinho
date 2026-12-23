@@ -107,7 +107,7 @@ func _go() -> void:
 	_expect(_profile.story_step == 0, "perder andou no mapa")
 	for i: int in Story.playable():
 		_map.call("_pick", i)
-		await _fight(0, ["beto", "cleide", "juninho", "ze", "kyle", "brenda", "tony", "sterling"][i])
+		await _fight(0, ["beto", "cleide", "juninho", "ze", "kyle", "brenda", "tony", "sterling", "kenji", "aoi", "ryuji", "kurosawa"][i])
 		_expect(_profile.story_step == i + 1, "vencer o confronto %d não andou" % i)
 		_expect(_map.visible, "não voltou para o mapa")
 		await _wait(0.6)

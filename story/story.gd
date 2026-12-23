@@ -6,6 +6,8 @@ extends RefCounted
 ## Ato: {"name", "place", "map" (id do MapCatalog, provisório até o cenário existir), "color",
 ##       "scene", "mood", "cue": descrições para quem for fazer o cenário e o taco,
 ##       "best_card": a melhor raridade que sai nas partidas do ato (as cartas melhoram conforme você avança),
+##       "epics": quantas cópias de cada épica entram no baralho (1), "legendary": chance de cada carta
+##       comprada ser lendária (a do `CardPace.STORY`),
 ##       "fights": confrontos na ordem; o último é o do chefe}.
 ## Confronto: {"rivals": 1 ou 2 ids de PEOPLE (2 = partida em dupla), "partner" (só na dupla),
 ##       "difficulty", "balls": bolas de cada grupo, "power": poder que ele usa e que você ganha,
@@ -21,7 +23,7 @@ extends RefCounted
 const YOU := "you"
 
 ## Quantos atos já dá para jogar. O seguinte aparece no mapa como "Em breve".
-const OPEN_ACTS: int = 2
+const OPEN_ACTS: int = 3
 
 ## Cenas desenhadas (cutscenes): `assets/story/scenes/<id>.png`, 16:9. "act" e "at": sem o desenho,
 ## aparece o mapa daquele ato (0 = o primeiro) de perto, nesse ponto. Opcionais: "from" e "to",
@@ -172,10 +174,16 @@ const ACTS: Array[Dictionary] = [
 		],
 	},
 	{
-		"name": "Neo-Tóquio", "place": "Os Espadachins", "map": "neon", "color": Color("c2307f"), "best_card": CardData.Rarity.LEGENDARY,
+		"name": "Neo-Tóquio", "place": "Os Espadachins", "map": "temple", "color": Color("c2307f"), "best_card": CardData.Rarity.LEGENDARY,
 		"scene": "Pátio de templo sob chuva fina e letreiros neon refletindo no pano escuro; mesas baixas cercadas por lâminas cravadas no chão.",
-		"mood": "Absurdo estilizado, quase paródia séria de anime: todo mundo age como se sinuca de espada fosse normal.",
+		"mood": "Absurdo estilizado, quase paródia séria de anime: todo mundo age como se sinuca de espada fosse normal.", "known": "Neo-Tóquio inteira",
 		"cue": "Katana-taco de aço escovado com guarda simples; giz branco de alta densidade.",
+		"zoom": 0.75, "epics": 2, "legendary": 0.05,
+		"spots": [Vector2(0.251, 0.857), Vector2(0.423, 0.701), Vector2(0.576, 0.562), Vector2(0.734, 0.356), Vector2(0.602, 0.238)],
+		"intro": [
+			["", "Chuva fina, neon, e um portão que não aparece no mapa."],
+			["", "Aqui, sinuca se joga com espada. E ninguém acha isso estranho."],
+		],
 		"fights": [
 			{"rivals": ["kenji"], "difficulty": 1, "balls": 4,
 				"before": [["kenji", "Vimos seu campeonato na TV. Você parece digno do primeiro corte."], [YOU, "Beleza."]],
@@ -310,15 +318,21 @@ static func owner_of(id: String) -> int:
 	return -1
 
 
-## As cartas que saem no confronto `index`, uma de cada: até a raridade do ato (`best_card`).
+## As cartas que saem no confronto `index`: uma de cada, até a raridade do ato (`best_card`), e mais
+## cópias das épicas nos atos que pedem (`epics`).
 static func deck(index: int, level: int) -> Array[String]:
 	var best: int = act_of(index)["best_card"]
-	return CardLibrary.unlocked_ids(level).filter(func(id: String) -> bool: return CardLibrary.get_card(id).rarity <= best)
+	var out: Array[String] = CardLibrary.unlocked_ids(level).filter(func(id: String) -> bool: return CardLibrary.get_card(id).rarity <= best)
+	var epics: Array[String] = out.filter(func(id: String) -> bool: return CardLibrary.get_card(id).rarity == CardData.Rarity.EPIC)
+	for i: int in int(act_of(index).get("epics", 1)) - 1:
+		out.append_array(epics)
+	return out
 
 
 ## O ritmo do confronto: a sorte de vir uma lendária só existe nos atos que têm lendárias.
 static func pace(index: int) -> Dictionary:
 	var out: Dictionary = CardPace.STORY.duplicate()
+	out["legendary"] = act_of(index).get("legendary", out["legendary"])
 	if int(act_of(index)["best_card"]) < CardData.Rarity.LEGENDARY:
 		out["legendary"] = 0.0
 	return out
@@ -336,7 +350,9 @@ static func hand_for(index: int, kept: Array[String], level: int) -> Array[Strin
 	var pool: Array[String] = deck(index, level).filter(func(id: String) -> bool: return not id in kept)
 	pool.shuffle()
 	while out.size() < START_HAND and not pool.is_empty():
-		out.append(pool.pop_back())
+		var id: String = pool.pop_back()
+		if not id in out:
+			out.append(id)
 	return out
 
 

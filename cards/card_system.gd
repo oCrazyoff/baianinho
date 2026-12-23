@@ -48,6 +48,7 @@ static func setup(state: MatchState, decks: Array, perks: Array, seed_value: int
 			"power": String(perk.get("power", CardLibrary.FIRST_POWER)),
 			"charge": 0,
 			"misses": 0,
+			"played": false, # já teve a primeira vez dele
 		})
 		draw(state, i, int(state.pace["start_hand"]) + int(perk.get("hand", 0)))
 	if state.pace["specials"]:
@@ -478,7 +479,9 @@ static func begin_turn(state: MatchState) -> void:
 	if not state.turn_started:
 		state.turn_started = true
 		add_chalk(state, me, int(state.pace["chalk_per_turn"]) + int(state.card_slots[me]["perks"].get("chalk_gain", 0)))
-		var due: int = int(state.pace["cards_per_turn"])
+		var slot: Dictionary = state.card_slots[me]
+		var due: int = int(state.pace["cards_per_turn"]) if slot["played"] else 0
+		slot["played"] = true
 		if not _can_play_any(state, me) and _draw_playable(state, me):
 			due -= 1
 		due -= draw(state, me, due)

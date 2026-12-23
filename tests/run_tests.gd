@@ -76,6 +76,8 @@ func _initialize() -> void:
 	_run("caos: a Mesa Torta para na primeira bola e devolve a 8", ChaosTests.tilt_is_kind)
 	_run("caos: quem começa a vez sempre tem o que jogar", ChaosTests.always_something)
 	_run("caos: a mão da história passa de uma partida para a outra", ChaosTests.story_hand)
+	_run("caos: na história as cartas melhoram por ato", ChaosTests.story_rarities)
+	_run("caos: ninguém começa de mão cheia", ChaosTests.room_to_win)
 	_run("caos: a 8 antes da hora", ChaosTests.early_eight)
 	_run("caos: cartas que agem na hora", ChaosTests.quick_cards)
 	_run("caos: Escudo e Espelho", ChaosTests.guards)
@@ -880,6 +882,7 @@ func _test_card_pace() -> String:
 		CardSystem.setup(s, [CardLibrary.all_ids(), CardLibrary.all_ids()], [], 1)
 		var cards: int = CardSystem.hand(s, 0).size()
 		var chalk: int = CardSystem.chalk(s, 0)
+		s.card_slots[0]["played"] = true # a primeira vez de cada um não dá carta
 		CardSystem.begin_turn(s)
 		CardSystem.begin_turn(s) # a mesma vez não paga duas vezes
 		if cards != int(pace["start_hand"]) or CardSystem.hand(s, 0).size() - cards != int(pace["cards_per_turn"]):

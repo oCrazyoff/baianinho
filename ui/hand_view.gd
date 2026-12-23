@@ -176,7 +176,6 @@ func _match_views(ids: Array[String]) -> void:
 			view.focus_mode = Control.FOCUS_NONE
 			view.mouse_filter = Control.MOUSE_FILTER_IGNORE
 			_cards_root.add_child(view)
-			view.add_theme_stylebox_override("normal", view.get_theme_stylebox("hover"))
 			view.pivot_offset = Vector2(CARD_W * 0.5, CARD_H)
 			view.position = Vector2(480 + arriving * 90, -40) - view.pivot_offset # entra voando da direita
 			view.scale = Vector2.ONE * 0.5

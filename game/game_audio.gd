@@ -1,6 +1,6 @@
 class_name GameAudio
 extends Node
-## Sons gravados (CC0 e Pixabay) e música de fundo. Volumes nos barramentos "Music", "SFX" e "UI" (botões).
+## Sons gravados (CC0), sons feitos para o jogo (tools/make_*.mjs) e música de fundo. Volumes nos barramentos "Music", "SFX" e "UI" (botões).
 ## Créditos e licenças em assets/audio/CREDITS.md.
 
 const POOL_SIZE: int = 12

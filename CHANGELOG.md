@@ -22,6 +22,7 @@ O projeto segue [versionamento semântico](https://semver.org/lang/pt-BR/) e fic
 - Peças novas, à venda na loja: celular, caderno, giz, fone no pescoço, jaqueta de couro e os dois uniformes.
 
 ### Corrigido
+- **Som de vitória novo:** uma fanfarra curta com palmas. O antigo eram cliques secos que pareciam alguém digitando.
 - A cor da camisa não pinta mais a pele das mãos e dos braços quando o tom da pele parece o da roupa, nem quando o personagem usa a cabeça de outro modelo.
 
 ### Mudado

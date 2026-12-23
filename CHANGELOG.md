@@ -8,6 +8,10 @@ O projeto segue [versionamento semântico](https://semver.org/lang/pt-BR/) e fic
 
 ## [Não lançado]
 
+### Adicionado
+- **Cutscenes na história.** Cenas desenhadas na tela toda, com câmera lenta, passagem suave de uma para a outra e legenda, ligam os confrontos dos Atos 1 e 2: a chegada ao boteco, a despedida do Seu Zé, a viagem, a vaga vazia da dupla, a oferta do Tony, a final e o convite para Neo-Tóquio. Enquanto um desenho não chega, aparece o mapa do ato de perto.
+- **Falas novas** nos dois atos: a final da Liga EUA é em dupla, você não tem parceiro, e o Tony se oferece na semifinal se perder para você.
+
 ### Mudado
 - **O seu poder agora é uma jogada máxima.** O botão ficou maior, com o desenho, o nome e um anel que enche. Quando ele fica pronto, uma faixa avisa, com som, e o botão acende com raios e uma seta até você usar. O aviso da sua vez também lembra.
 - **Cena do poder:** quando alguém usa, uma faixa com as cores, o desenho e o nome do poder atravessa a tela de todos, também no online.

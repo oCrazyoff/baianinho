@@ -103,6 +103,7 @@ var _enemy_picker: EnemyPicker
 var _ball_picker: BallPicker
 var _power_picker: PowerPicker
 var _power_meter: PowerMeter
+var power_scene: PowerScene # o poder pronto e o poder usado
 var _side_charges: Array[ProgressBar] = []
 var steal_picker: StealPicker
 var golden_vote: GoldenVote
@@ -1330,9 +1331,11 @@ func _build_game() -> Control:
 	# Barra de poder, em cima do efeito da branca
 	_power_meter = PowerMeter.new()
 	_power_meter.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
-	_power_meter.position = Vector2(24, -250)
+	_power_meter.position = Vector2(24, -290)
 	_power_meter.pressed.connect(func() -> void: power_use_requested.emit())
 	_power_meter.visible = false
+	_power_meter.filled.connect(func(id: String) -> void:
+		_announce(func() -> void: power_scene.open_ready(id, _power_meter.spot() - _root.global_position)))
 	root.add_child(_power_meter)
 
 	_tags = NameTags.new()
@@ -1353,6 +1356,11 @@ func _build_game() -> Control:
 	_play_notice.finished.connect(_show_waiting_cards)
 	_play_notice.opened.connect(func(play: Dictionary) -> void: play_shown.emit(play))
 	root.add_child(_play_notice)
+	power_scene = PowerScene.new()
+	power_scene.finished.connect(_show_waiting_cards)
+	power_scene.released.connect(func(play: Dictionary) -> void: play_shown.emit(play))
+	power_scene.landed.connect(_power_meter.bump)
+	root.add_child(power_scene)
 	flights = CardFlights.new()
 	root.add_child(flights)
 	_turn_banner = TurnBanner.new()
@@ -1783,6 +1791,9 @@ func show_turn_banner(title: String, note: String, side: int, mine: bool) -> voi
 	var unread: Dictionary = _play_notice.interrupt()
 	if not unread.is_empty():
 		_cards_waiting.push_front(_play_notice.open.bind(unread["play"], unread["players"], unread["me"]))
+	var scene: Dictionary = power_scene.interrupt()
+	if not scene.is_empty():
+		_cards_waiting.push_front(power_scene.reopen.bind(scene))
 	_turn_banner.open(title, note, _portraits[side].face_texture(), UiKit.ORANGE if side == 0 else UiKit.BLUE.lightened(0.2), mine)
 
 
@@ -1794,6 +1805,7 @@ func _show_waiting_cards() -> void:
 func _clear_banners() -> void:
 	_cards_waiting.clear()
 	_play_notice.interrupt()
+	power_scene.interrupt()
 	flights.clear()
 	_turn_banner.close()
 	_hand.clear_banner()
@@ -1929,7 +1941,7 @@ func take_card(id: String) -> Vector2:
 
 ## De onde sai o poder do jogador deste aparelho.
 func power_spot() -> Vector2:
-	return _power_meter.get_global_rect().get_center()
+	return _power_meter.spot()
 
 
 ## O rosto do placar deste lado.
@@ -1942,18 +1954,30 @@ func announce_play(play: Dictionary, players: Array[Dictionary], me: int) -> voi
 	_announce(_play_notice.open.bind(play, players, me))
 
 
+## Alguém usou um poder: a cena grande, para todos. A do próprio jogador não espera na fila.
+func announce_power(play: Dictionary, top: String, note: String, side: int, mine: bool) -> void:
+	var show_it: Callable = func() -> void: power_scene.open_used(play, top, note, _portraits[side].face_texture())
+	if mine:
+		_hand.clear_banner()
+		_play_notice.interrupt()
+		_turn_banner.close()
+		show_it.call()
+	else:
+		_announce(show_it)
+
+
 ## Um aviso de cartas por vez, e nenhum por cima da faixa da vez.
 func _announce(show_it: Callable) -> void:
-	if _turn_banner.visible or _hand.is_announcing() or _play_notice.visible:
+	if _turn_banner.visible or _hand.is_announcing() or _play_notice.visible or power_scene.visible:
 		_cards_waiting.append(show_it)
 	else:
 		show_it.call()
 
 
 ## A sua barra de poder ("" = sem poder nesta partida).
-func set_power_meter(id: String, charge: int, why: String) -> void:
-	_power_meter.set_power(id, charge, why)
-	_partner.offset_top = -258 if id != "" else -188 # a mão do parceiro fica em cima da barra
+func set_power_meter(id: String, charge: int, why: String, who: int) -> void:
+	_power_meter.set_power(id, charge, why, who)
+	_partner.offset_top = -298 if id != "" else -188 # a mão do parceiro fica em cima da barra
 	_partner.offset_bottom = _partner.offset_top
 
 

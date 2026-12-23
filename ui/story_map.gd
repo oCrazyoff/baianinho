@@ -37,6 +37,8 @@ var _party: Control # comemoração do fim do ato
 var _party_text: Label
 var _party_note: Label
 var _party_art: CenterContainer
+var _party_power: Label # o nome do poder ganho, bem grande
+var _party_use: Button # já sai com ele escolhido
 var _top: Control
 var _info: Control
 var _shown_step: int = -1 # até onde você já andou na tela
@@ -179,14 +181,29 @@ func _build_party() -> void:
 	_party_text.add_theme_font_override("font", UiKit.font(900))
 	_party_text.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	box.add_child(_party_text)
+	var fresh := UiKit.label("Novo poder", 22, UiKit.TEXT)
+	fresh.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	box.add_child(fresh)
 	_party_art = CenterContainer.new()
+	_party_art.custom_minimum_size.y = 236
 	box.add_child(_party_art)
-	_party_note = UiKit.text("", 21, 560)
+	_party_power = UiKit.label("", 46)
+	_party_power.add_theme_font_override("font", UiKit.font(900))
+	_party_power.add_theme_constant_override("outline_size", 12)
+	_party_power.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	box.add_child(_party_power)
+	_party_note = UiKit.text("", 20, 620)
 	_party_note.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	box.add_child(_party_note)
-	var ok := UiKit.primary(UiKit.button("Continuar", _end_party, Vector2(280, 64)))
-	ok.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-	box.add_child(ok)
+	var row := HBoxContainer.new()
+	row.alignment = BoxContainer.ALIGNMENT_CENTER
+	row.add_theme_constant_override("separation", 14)
+	box.add_child(row)
+	row.add_child(UiKit.paint(UiKit.button("Continuar", _end_party, Vector2(200, 60)), UiKit.GRAY))
+	_party_use = UiKit.primary(UiKit.button("Usar este poder", func() -> void:
+		profile.power = _party_use.get_meta("power")
+		_end_party(), Vector2(280, 60)))
+	row.add_child(_party_use)
 
 
 ## Abre o mapa. Se você venceu desde a última vez, o personagem anda até o novo lugar.
@@ -401,13 +418,23 @@ func _start_party() -> void:
 	var power: CardData = CardLibrary.get_card(Story.power_of(Story.first_of(done) - 1))
 	_party_text.text = "Ato %d completo!" % done
 	UiKit.clear(_party_art)
-	_party_art.add_child(CardView.new(power.id, 170))
-	_party_note.text = "%s já conhece o seu nome. Você ganhou o poder %s e pode usar na próxima partida." % [act["known"], power.title]
+	var emblem := PowerEmblem.new(180.0, power.id)
+	emblem.lit = true
+	_party_art.add_child(emblem)
+	emblem.scale = Vector2.ONE * 0.2
+	emblem.create_tween().tween_property(emblem, "scale", Vector2.ONE, 0.7).set_delay(0.25).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_ELASTIC)
+	_party_power.text = power.title.to_upper()
+	_party_power.add_theme_color_override("font_color", PowerEmblem.colors(power.id)[0].lerp(Color.WHITE, 0.6))
+	_party_power.add_theme_color_override("font_outline_color", PowerEmblem.colors(power.id)[1].darkened(0.7))
+	_party_use.set_meta("power", power.id)
+	_party_use.visible = profile.power != power.id
+	_party_note.text = "%s\n%s já conhece o seu nome." % [power.description, act["known"]]
 	_party.visible = true
 	_party.modulate.a = 0.0
 	create_tween().tween_property(_party, "modulate:a", 1.0, 0.3)
 	if audio != null:
 		audio.play("win", 0.8)
+		audio.play("power_ready", 0.9, 0.0)
 
 
 func _end_party() -> void:

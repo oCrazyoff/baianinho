@@ -340,6 +340,14 @@ func set_react(left: float) -> void:
 
 # --- efeitos ativos e anúncios --------------------------------------------------------
 
+## Onde as etiquetas dos efeitos estão na tela.
+func effect_rects() -> Array[Rect2]:
+	var out: Array[Rect2] = []
+	for c: Control in _effects.get_children():
+		out.append(c.get_global_rect())
+	return out
+
+
 ## `list`: [{"id", "who"}], uma etiqueta para cada efeito ativo.
 func set_effects(list: Array[Dictionary]) -> void:
 	UiKit.clear(_effects)

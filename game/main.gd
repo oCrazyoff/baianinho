@@ -931,16 +931,21 @@ func _refresh_side_info() -> void:
 			CardSystem.hand(state, side).size() if show_cards else -1, CardSystem.chalk(state, side) if show_cards else 0)
 
 
-## Nome em cima de cada personagem. Some enquanto você mira, para não atrapalhar.
+## Nome apontando para a cabeça de cada personagem. Some enquanto você mira, para não atrapalhar.
 func _update_tags() -> void:
 	var tags: Array[Dictionary] = []
 	if phase not in [Phase.MENU, Phase.GAME_OVER] and state != null and not _first_person and _picking < 0:
 		for i: int in mini(_characters.size(), state.players.size()):
-			var head: Vector3 = _characters[i].global_position + Vector3(0.0, 1.22, 0.0)
+			var head: Vector3 = _characters[i].head_center()
 			if not _characters[i].visible or _camera.is_position_behind(head):
 				continue
 			var mine: bool = i == _viewer() and _mode != "local_2p"
-			tags.append({"at": _camera.unproject_position(head), "text": "Você" if mine else String(state.players[i]["name"]),
+			var at: Vector2 = _camera.unproject_position(head)
+			var radius: float = at.distance_to(_camera.unproject_position(head + _camera.global_basis.y * ChibiCharacter.HEAD_RADIUS))
+			var screen := Rect2(Vector2.ZERO, get_viewport().get_visible_rect().size)
+			if i != state.turn_index and not screen.grow(radius * 0.5).has_point(at):
+				continue # fora da tela: só quem está na vez continua marcado, na borda
+			tags.append({"id": i, "head": at, "radius": radius, "text": "Você" if mine else String(state.players[i]["name"]),
 				"side": i % 2, "active": i == state.turn_index})
 	_hud.set_tags(tags)
 

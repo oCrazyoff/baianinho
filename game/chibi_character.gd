@@ -12,6 +12,8 @@ signal arrived
 
 const MODEL_DIR := "res://assets/characters/mini/character-%s.glb"
 const SCALE: float = 1.65
+const HEAD_MIDDLE: float = 0.16 # do pescoço ao meio da cabeça, na escala do modelo
+const HEAD_RADIUS: float = 0.27 # metade da cabeça, em metros
 const RUN_SPEED: float = 1.6
 ## Ombro esquerdo no espaço do modelo (sem escala); o direito é o espelho em X.
 const SHOULDER := Vector3(0.0999, 0.28775, -0.01725)
@@ -68,6 +70,7 @@ static var _outlined: Dictionary = {} # material original -> cópia com contorno
 
 var _model: Node3D
 var _skeleton: Skeleton3D
+var _head: BoneAttachment3D # acompanha a cabeça na pose final (animação + tacada)
 var _anim: AnimationPlayer
 var _aim_mod: ShotPose
 var _avoid: TableAvoid
@@ -120,6 +123,9 @@ func rebuild() -> void:
 	_avoid.arm_l = _arm_l
 	_avoid.arm_r = _arm_r
 	_skeleton.add_child(_avoid)
+	_head = BoneAttachment3D.new()
+	_skeleton.add_child(_head)
+	_head.bone_name = "head"
 	_carried = _build_carried_cue()
 	add_child(_carried)
 	_carried.visible = false
@@ -258,6 +264,11 @@ func walk_to(path: PackedVector3Array) -> void:
 
 func is_walking() -> bool:
 	return not _path.is_empty()
+
+
+## Meio da cabeça no mundo, onde ela aparece agora.
+func head_center() -> Vector3:
+	return _head.global_transform * Vector3(0.0, HEAD_MIDDLE, 0.0)
 
 
 ## Troca o fim do caminho (o lugar da tacada muda enquanto você mira).

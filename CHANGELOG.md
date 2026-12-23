@@ -6,6 +6,11 @@ O projeto segue [versionamento semântico](https://semver.org/lang/pt-BR/) e fic
 - **0.MINOR.0**: funcionalidade nova (uma fase do roadmap, um sistema novo).
 - **0.x.PATCH**: correção ou ajuste pequeno.
 
+## [0.9.1] - 2026-12-22
+
+### Corrigido
+- **Setinha do nome:** agora aponta sempre para a cabeça da pessoa certa. Se em cima da cabeça não couber (placar, borda da tela, painéis), a etiqueta vai para o lado ou para baixo e a seta vira junto.
+
 ## [0.9.0] - 2026-12-22
 
 ### Adicionado

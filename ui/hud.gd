@@ -1215,7 +1215,11 @@ func set_active_player(side: int, place: int, look: Dictionary) -> void:
 
 
 func set_tags(tags: Array[Dictionary]) -> void:
-	_tags.set_tags(tags)
+	var blocked: Array[Rect2] = _hand.effect_rects()
+	for box: Control in [_help_box, _message_box, _partner]:
+		if box.is_visible_in_tree():
+			blocked.append(box.get_global_rect())
+	_tags.set_tags(tags, blocked)
 
 
 func set_partner(who: String, ids: Array[String], chalk: int) -> void:

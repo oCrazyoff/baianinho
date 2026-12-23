@@ -176,7 +176,7 @@ static func play(state: MatchState, player: int, index: int, pocket: int = -1, e
 	if card.rarity != CardData.Rarity.LEGENDARY: # lendária é sorte: usou, foi embora
 		(slot["discard"] as Array[String]).append(card.id)
 	slot["chalk"] = int(slot["chalk"]) - card.cost
-	state.last_play = {"id": card.id, "by": player, "on": target_player(state, player, card, enemy), "how": "", "extra": []}
+	state.last_play = _new_play(card.id, player, enemy, target_player(state, player, card, enemy))
 	var by: int = player
 	if enemy >= 0:
 		var how: String = _spend_guard(state, enemy)
@@ -190,9 +190,14 @@ static func play(state: MatchState, player: int, index: int, pocket: int = -1, e
 			enemy = player
 			state.last_play["on"] = player
 			if not card.effect.can_play(state, by, enemy):
+				state.last_play["hit"] = false
 				return card.id # não há o que devolver (roubar de quem não tem carta, por exemplo)
 	_apply(state, card, by, enemy, pocket, balls)
 	return card.id
+
+
+static func _new_play(id: String, by: int, to: int, on: int) -> Dictionary:
+	return {"id": id, "by": by, "to": to, "on": on, "how": "", "hit": true, "taken": [], "extra": [], "extra_on": []}
 
 
 static func _balls_valid(state: MatchState, card: CardData, balls: Array[int]) -> bool:
@@ -315,9 +320,14 @@ static func use_power(state: MatchState, player: int) -> String:
 		return ""
 	var card: CardData = CardLibrary.get_card(power(state, player))
 	state.card_slots[player]["charge"] = 0
-	state.last_play = {"id": card.id, "by": player, "on": player, "how": "", "extra": []}
+	state.last_play = _new_play(card.id, player, power_victim(state, player, card.id), player)
 	_apply(state, card, player, next_enemy(state, player))
 	return card.id
+
+
+## Em quem cai o poder `id` de `player` (-1 = não é contra ninguém).
+static func power_victim(state: MatchState, player: int, id: String) -> int:
+	return next_enemy(state, player) if CardLibrary.get_card(id).effect.hits_enemy() else -1
 
 
 static func _already_active(state: MatchState, who: int, card: CardData) -> bool:
@@ -543,7 +553,7 @@ static func bot_play(state: MatchState, difficulty: int, rng: RandomNumberGenera
 
 
 ## Começou a vez de alguém: os bots do outro time podem atrapalhar, no máximo uma carta cada.
-## Devolve [{"player", "id", "how"}], na ordem ("how" como em `MatchState.last_play`).
+## Devolve as jogadas na ordem, como em `MatchState.last_play`, com "player" (quem jogou).
 static func bots_react(state: MatchState, difficulty: int, rng: RandomNumberGenerator) -> Array[Dictionary]:
 	var played: Array[Dictionary] = []
 	if not enabled(state):
@@ -565,5 +575,6 @@ static func bots_react(state: MatchState, difficulty: int, rng: RandomNumberGene
 				enemy = -1 if effect.random_enemy() else state.turn_index
 		if best >= 0:
 			var id: String = play(state, bot, best, -1, enemy)
-			played.append({"player": bot, "id": id, "how": state.last_play["how"]})
+			if id != "":
+				played.append(state.last_play.merged({"player": bot}))
 	return played

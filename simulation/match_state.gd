@@ -30,7 +30,9 @@ var specials: Dictionary = {}
 ## Onde as bolas estavam antes desta tacada: [id, posição, encaçapada] (Segunda Chance).
 var before_shot: Array[Array] = []
 ## A última carta ou poder usado, para a tela contar o que houve:
-## {"id", "by", "on", "how": "" | "blocked" | "reflected", "extra": ids soltos pelo Baralho Maluco}
+## {"id", "by", "to": inimigo em quem ela foi jogada (-1 = em ninguém), "on": quem ficou com o efeito,
+##  "how": "" | "blocked" | "reflected", "hit": false = voltou e não teve efeito, "taken": cartas roubadas,
+##  "extra": ids soltos pelo Baralho Maluco, "extra_on": em quem caiu cada um}
 var last_play: Dictionary = {}
 ## Tacada de ouro: a 8 caiu antes da hora (veja GoldenShot). {} = partida normal.
 var golden: Dictionary = {}

@@ -84,6 +84,7 @@ static func resolve_shot(state: MatchState, events: Array[Dictionary]) -> Dictio
 	}
 
 	# Bola 8
+	var early_eight := false
 	if 8 in pocketed:
 		if was_break:
 			var eight := state.ball(8)
@@ -91,13 +92,13 @@ static func resolve_shot(state: MatchState, events: Array[Dictionary]) -> Dictio
 			eight.pos = SimTable.free_spot(state.balls, SimTable.foot_spot(), 8)
 			pocketed.erase(8)
 		elif not group_cleared_before and not CardSystem.can_rewind(state):
-			GoldenShot.start(state, side)
+			# Vale como falta e ela volta para a mesa: é assim que o jogo continua se a disputa salvar
+			early_eight = true
+			foul = true
 			result["foul"] = true
-			result["golden"] = "start"
-			result["message"] = "A 8 caiu antes da hora!"
-			state.is_break = false
-			state.shot_count += 1
-			return result
+			state.ball(8).pocketed = false
+			state.ball(8).stop()
+			state.ball(8).pos = SimTable.free_spot(state.balls, SimTable.foot_spot(), 8)
 		elif not foul and group_cleared_before or not CardSystem.can_rewind(state):
 			var wins: bool = not foul
 			state.winner_side = side if wins else 1 - side
@@ -147,11 +148,19 @@ static func resolve_shot(state: MatchState, events: Array[Dictionary]) -> Dictio
 	if not result.get("rewind", false):
 		SpecialBalls.after_shot(state, events, result)
 
+	if early_eight: # nenhuma carta perdoa
+		result["foul"] = true
+		result["continue_turn"] = false
+
 	if not result["continue_turn"]:
 		state.turn_index = (state.turn_index + 1) % state.players.size()
-		state.cue_free = result["foul"]
+		state.cue_free = 0 in pocketed if early_eight else result["foul"]
 
 	state.is_break = false
 	state.shot_count += 1
 	CardSystem.after_shot(state, shooter, result)
+	if early_eight:
+		result["golden"] = "start"
+		result["message"] = "A 8 caiu antes da hora!"
+		GoldenShot.start(state, side)
 	return result

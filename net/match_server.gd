@@ -410,15 +410,13 @@ func _use_power(me: int) -> void:
 
 ## Conta para todos a carta ou o poder que acabou de ser usado.
 func _tell_play() -> void:
-	var p: Dictionary = state.last_play
 	for seat: int in seats:
-		out.call(seat, {"type": "card", "player": p["by"], "id": p["id"], "target": p["on"], "how": p["how"], "extra": p["extra"],
-			"state": NetProtocol.pack_state(state, slots.find(seat))})
+		out.call(seat, {"type": "card", "play": state.last_play, "state": NetProtocol.pack_state(state, slots.find(seat))})
 
 
 ## A carta não valeu: devolve a mão certa.
 func _send_cards(me: int) -> void:
-	out.call(slots[me], {"type": "card", "player": me, "id": "", "target": -1, "how": "", "extra": [], "state": NetProtocol.pack_state(state, me)})
+	out.call(slots[me], {"type": "card", "play": {}, "state": NetProtocol.pack_state(state, me)})
 
 
 func _vote(seat: int) -> void:
@@ -513,8 +511,9 @@ func _steal(me: int, id: String) -> void:
 	for i: int in slots.size():
 		if slots[i] > 0:
 			_send_cards(i)
-	if got != "" and slots[from] > 0:
-		out.call(slots[from], {"type": "note", "text": "%s roubou sua carta %s" % [state.players[me]["name"], CardLibrary.get_card(got).title]})
+	if got != "":
+		for seat: int in seats:
+			out.call(seat, {"type": "stole", "player": me, "from": from, "id": got})
 
 
 func _is_away(player: int) -> bool:

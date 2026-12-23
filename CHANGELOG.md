@@ -9,12 +9,15 @@ O projeto segue [versionamento semântico](https://semver.org/lang/pt-BR/) e fic
 ## [Não lançado]
 
 ### Adicionado
-- **Tacada de ouro:** quando a bola 8 cai antes da hora, a mesa vota entre acabar a partida (a vitória fica com o outro lado) e tentar a tacada de ouro. Nela todos jogam a mesma jogada, só com a branca e a 8, no mesmo lugar e com a mesma mira inicial, e vence quem encaçapar. Empatou, todos votam de novo. No 2 contra 2 contam os acertos da dupla. Vale nos modos Normal e Caótico, também no online.
+- **Tacada de ouro:** quando a bola 8 cai antes da hora, a mesa vota entre acabar a partida (a vitória fica com o outro lado) e tentar a tacada de ouro. Nela todos jogam a mesma jogada, só com a branca e a 8, no mesmo lugar e com a mesma mira inicial, e vence quem encaçapar. Se o outro lado vence, a partida é dele; se quem derrubou a 8 vence, o jogo volta de onde estava, com as bolas e as cartas no lugar. Empatou, todos votam de novo. No 2 contra 2 contam os acertos da dupla. Vale nos modos Normal e Caótico, também no online.
+- **Aviso grande nas jogadas de carta e poder:** mostra os rostos, a carta e em quem caiu. Se a sua carta é bloqueada ou invertida, ela bate no Escudo ou no Espelho na sua frente, com "Bloqueou", "Inverteu" e "Pegou" em cima de cada rosto. Vermelho é ruim para você, verde é você se livrando. Todos na mesa veem, também no online.
+- **Animação de roubo:** a mão da Mão Leve entra na tela, agarra a sua carta e leva embora. Quando é você quem rouba, ela traz a carta para você.
+- **Outras animações de carta:** a carta de atrapalhar voa até o inimigo, os cubos de giz passam de um jogador para o outro no Imposto do Giz, o poder sai da barra e vai até a mesa ou o alvo, as cartas ganhas voam da caçapa até a mão, e o giz pula quando entra e pisca em vermelho quando sai.
+- **Baralho Maluco** mostra as cartas que saíram e quem pegou cada uma.
 
 ### Mudado
 - No Caótico a 8 que cai antes da hora não volta mais como falta: agora vai para a votação.
 - **Mais tempo para atrapalhar:** quem tem carta contra o bot agora tem 6 segundos para usar antes da tacada dele (eram 2,8).
-### Mudou
 - **Taco com poder:** o taco só ganha efeito quando a Barra de Poder está cheia, e cada poder tem o seu. No Fogo do Inferno o taco pega fogo. A Mão de Mestre brilha dourada com estrelinhas, o Redemoinho gira água em espiral e o Corte do Samurai solta uma lâmina de luz com pétalas de cerejeira. A Maldição treme com fumaça roxa e verde, e o Assalto brilha roxo com pó de giz azul. Todos na mesa veem, também no online.
 
 ## [0.12.0] - 2026-12-23

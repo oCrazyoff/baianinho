@@ -197,7 +197,7 @@ static func choose_enemy() -> String:
 		if CardSystem.hand(s, 0).is_empty():
 			return "deixou jogar contra a própria dupla"
 		t.say(1, {"type": "play_card", "index": 0, "id": "one_eye", "pocket": -1, "enemy": enemy})
-		if int(t.last(2, "card")["target"]) != enemy or not CardSystem.aim_flags(s, enemy).has("one_eye"):
+		if int(t.last(2, "card")["play"]["on"]) != enemy or not CardSystem.aim_flags(s, enemy).has("one_eye"):
 			return "a carta não caiu no jogador %d" % enemy
 		if enemy == 3 and CardSystem.aim_flags(s, 1).has("one_eye"):
 			return "a carta caiu nos dois"
@@ -238,6 +238,9 @@ static func steal_choice() -> String:
 		t.say(1, {"type": "steal", "id": want})
 		if CardSystem.hand(s, 0) != ([want] as Array[String]) or want in CardSystem.hand(s, from):
 			return "não roubou a escolhida"
+		var stole: Dictionary = t.last(from + 1, "stole") if t.server.slots[from] > 0 else t.last(1, "stole")
+		if stole.get("id") != want or stole["player"] != 0 or stole["from"] != from:
+			return "não avisou quem foi roubado: %s" % stole
 	if victims.size() < 2:
 		return "nunca sorteou um dos inimigos"
 	# Ninguém com carta: não dá para usar. Demorou para escolher: leva uma qualquer
@@ -311,7 +314,7 @@ static func cards_online() -> String:
 	t.say(2, {"type": "play_card", "index": 0, "id": "blocked_pocket", "pocket": 4})
 	t.say(2, {"type": "play_card", "index": 0, "id": "inverted_cue"})
 	var c: Dictionary = t.last(1, "card")
-	if c.get("id") != "inverted_cue" or int(c["target"]) != 0:
+	if c["play"].get("id") != "inverted_cue" or int(c["play"]["to"]) != 0:
 		return "a carta não chegou no outro: %s" % c
 	var s := MatchState.new()
 	NetProtocol.apply_state(s, c["state"], false)
@@ -438,15 +441,24 @@ static func chaos_online() -> String:
 	t.say(1, {"type": "power"})
 	var c: Dictionary = t.last(2, "card")
 	NetProtocol.apply_state(s, c["state"])
-	if c["id"] != "master_hand" or CardSystem.charge(s, 0) != 0 or not CardSystem.aim_flags(s, 0).has("guide"):
+	if c["play"]["id"] != "master_hand" or CardSystem.charge(s, 0) != 0 or not CardSystem.aim_flags(s, 0).has("guide"):
 		return "o poder não chegou no outro: %s" % c
 	# Carta barrada: todo mundo fica sabendo
 	CardSystem.add_modifier(st, "chalk_shield", 0, -1)
 	st.card_slots[1]["hand"] = ["shaky_hand"] as Array[String]
 	st.card_slots[1]["chalk"] = 5
 	t.say(2, {"type": "play_card", "index": 0, "id": "shaky_hand"})
-	if t.last(1, "card")["how"] != "blocked":
-		return "o aviso do Escudo não chegou"
+	var told: Dictionary = NetProtocol.read_play(t.last(1, "card")["play"], 2)
+	if told.get("how") != "blocked" or told["by"] != 1 or told["to"] != 0:
+		return "o aviso do Escudo não chegou: %s" % told
+	# Carta devolvida: os dois sabem quem inverteu e quem ficou com o efeito
+	CardSystem.add_modifier(st, "mirror", 0, -1)
+	st.card_slots[1]["hand"] = ["shaky_hand"] as Array[String]
+	t.say(2, {"type": "play_card", "index": 0, "id": "shaky_hand"})
+	for seat: int in [1, 2]:
+		told = NetProtocol.read_play(t.last(seat, "card")["play"], 2)
+		if told.get("how") != "reflected" or told["by"] != 1 or told["to"] != 0 or told["on"] != 1 or not told["hit"]:
+			return "o aviso do Espelho não chegou: %s" % told
 	return ""
 
 

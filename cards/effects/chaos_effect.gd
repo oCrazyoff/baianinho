@@ -18,6 +18,7 @@ func on_play(state: MatchState, player: int, _victim: int = -1) -> void:
 		var id: String = pool.pop_at(state.card_rng.randi_range(0, pool.size() - 1))
 		CardSystem.apply_free(state, id, player, enemy)
 		(state.last_play["extra"] as Array).append(id)
+		(state.last_play["extra_on"] as Array).append(CardSystem.target_player(state, player, CardLibrary.get_card(id), enemy))
 
 
 func bot_value(_state: MatchState, _player: int) -> float:

@@ -12,6 +12,7 @@ var _charge: float = 0.0 # 0 a 1
 var _shown: float = 0.0 # a barra enche deslizando
 var _ready_now: bool = false
 var _time: float = 0.0
+var _pop: float = 0.0 # acabou de encher: dá um pulo e brilha
 var _art: Control
 
 
@@ -42,6 +43,8 @@ func set_power(id: String, charge: int, why: String) -> void:
 		var picture: Control = CardView.art_view(id, 58)
 		_art.add_child(picture)
 		picture.size = _art.size
+	if charge >= 100 and _charge < 1.0 and _id != "":
+		_pop = 1.0
 	_charge = charge / 100.0
 	_ready_now = why == ""
 	mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND if _ready_now else Control.CURSOR_ARROW
@@ -58,7 +61,8 @@ func _process(delta: float) -> void:
 		return
 	_time += delta
 	_shown = lerpf(_shown, _charge, 1.0 - exp(-delta * 5.0))
-	scale = Vector2.ONE * (1.0 + (sin(_time * 5.0) * 0.02 + 0.02 if _ready_now else 0.0))
+	_pop = move_toward(_pop, 0.0, delta * 1.8)
+	scale = Vector2.ONE * (1.0 + 0.16 * sin(_pop * PI) + (sin(_time * 5.0) * 0.02 + 0.02 if _ready_now else 0.0))
 	queue_redraw()
 
 
@@ -68,6 +72,8 @@ func _draw() -> void:
 	frame.border_color = UiKit.YELLOW if _ready_now else FILL_TO if full else Color(1, 1, 1, 0.12)
 	frame.set_border_width_all(3 if full else 2)
 	draw_style_box(frame, Rect2(Vector2.ZERO, SIZE))
+	if _pop > 0.0:
+		draw_style_box(UiKit.flat(Color(FILL_TO, _pop * 0.5), 16), Rect2(Vector2.ZERO, SIZE).grow(10.0 * (1.0 - _pop)))
 	var x: float = 74.0
 	var w: float = SIZE.x - x - 12.0
 	var f: Font = UiKit.font(700)

@@ -56,6 +56,11 @@ func _go() -> void:
 		var phase: int = _main.get("phase")
 		if phase == 6:
 			break
+		if votes > 0 and s.golden.is_empty() and phase in [1, 2]:
+			await _wait(2.0)
+			await _save("back")
+			print("o jogo voltou: vez %d, 8 em %s, cartas %s" % [s.turn_index, s.ball(8).pos, CardSystem.hand(s, 0)])
+			break
 		if phase == 7 and hud.golden_vote.get("_can_vote"):
 			await _wait(0.7)
 			await _save("vote%d" % votes)

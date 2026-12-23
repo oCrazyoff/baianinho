@@ -3,14 +3,16 @@ extends RefCounted
 ## Tacada de ouro (pedido do dono): a 8 caiu antes da hora. Em vez de a partida acabar ali,
 ## todos votam entre acabar (vence o outro lado de quem derrubou) e uma disputa de pênaltis:
 ## cada um joga a mesma tacada, só com a branca e a 8, saindo do mesmo lugar e com a mesma
-## mira inicial. Vence o lado que encaçapar mais. Empatou, todos votam de novo.
+## mira inicial. Se o outro lado encaçapar mais, vence a partida; se for o de quem derrubou a 8,
+## o jogo volta de onde estava. Empatou, todos votam de novo.
 ##
 ## Empate na votação, ou voto que não veio, vale tacada de ouro.
 ## Mora em `MatchState.golden` ({} = não está acontecendo). As cartas saem de cena. Código puro.
 ##   {"stage": "vote" | "shoot", "loser": lado que derrubou a 8, "round": int,
 ##    "votes": por jogador (-1 = não votou, 0 = acabar, 1 = tacada de ouro),
 ##    "shots": por jogador (-1 = falta jogar, 0 = errou, 1 = acertou),
-##    "left": bolas de grupo que estavam na mesa, "cue" e "eight": Vector2}
+##    "left": bolas de grupo que estavam na mesa, "cue" e "eight": Vector2,
+##    "saved": o jogo que ficou parado (só no aparelho que roda a partida)}
 
 const C = preload("res://simulation/constants.gd")
 const TRY_POWER: float = 0.45
@@ -24,18 +26,44 @@ static func shooting(state: MatchState) -> bool:
 	return state.golden.get("stage", "") == "shoot"
 
 
-## A 8 caiu antes da hora na tacada do lado `loser`: abre a votação.
+## A 8 caiu antes da hora na tacada do lado `loser`: guarda o jogo e abre a votação.
 static func start(state: MatchState, loser: int) -> void:
 	var left: Array[int] = []
 	for b: SimBall in state.balls:
 		if not b.pocketed and MatchState.group_of(b.id) != MatchState.Group.NONE:
 			left.append(b.id)
+	var saved: Dictionary = _save(state)
+	state.ball(8).pocketed = true # até a disputa decidir
 	state.golden = {"stage": "vote", "loser": loser, "round": 1, "votes": _blank(state), "shots": _blank(state),
-		"left": left, "cue": Vector2.ZERO, "eight": Vector2.ZERO}
-	state.card_slots.clear()
-	state.modifiers.clear()
-	state.specials.clear()
+		"left": left, "cue": Vector2.ZERO, "eight": Vector2.ZERO, "saved": saved}
+	state.card_slots = []
+	state.modifiers = []
+	state.specials = {}
 	state.cue_free = false
+
+
+static func _save(state: MatchState) -> Dictionary:
+	var balls: Array = []
+	for b: SimBall in state.balls:
+		balls.append([b.id, b.pos, b.pocketed])
+	return {"balls": balls, "slots": state.card_slots, "modifiers": state.modifiers, "specials": state.specials,
+		"cue_free": state.cue_free, "turn": state.turn_index}
+
+
+## Quem derrubou a 8 se salvou: tudo volta para onde estava.
+static func _resume(state: MatchState) -> void:
+	var saved: Dictionary = state.golden["saved"]
+	state.golden = {}
+	state.balls.clear()
+	for v: Array in saved["balls"]:
+		var b := SimBall.new(int(v[0]), v[1])
+		b.pocketed = v[2]
+		state.balls.append(b)
+	state.card_slots = saved["slots"]
+	state.modifiers = saved["modifiers"]
+	state.specials = saved["specials"]
+	state.cue_free = saved["cue_free"]
+	state.turn_index = saved["turn"]
 
 
 static func _blank(state: MatchState) -> Array[int]:
@@ -143,6 +171,9 @@ static func finish_shot(state: MatchState, pocketed: Array[int]) -> Dictionary:
 		var score: Array[int] = hits(state)
 		if score[0] != score[1]:
 			var winner: int = 0 if score[0] > score[1] else 1
+			if winner == int(state.golden["loser"]):
+				_resume(state)
+				return _result("saved", "Tacada de ouro: %d a %d! O jogo continua de onde estava" % [score[winner], score[1 - winner]], pocketed)
 			return _over(state, winner, "Tacada de ouro: %d a %d!" % [score[winner], score[1 - winner]], pocketed)
 		state.golden["stage"] = "vote"
 		state.golden["round"] = int(state.golden["round"]) + 1
@@ -171,7 +202,8 @@ static func _result(golden: String, message: String, pocketed: Array[int]) -> Di
 static func pack(state: MatchState) -> Dictionary:
 	if state.golden.is_empty():
 		return {}
-	var d: Dictionary = state.golden.duplicate(true)
+	var d: Dictionary = state.golden.duplicate()
+	d.erase("saved")
 	for k: String in ["cue", "eight"]:
 		d[k] = [state.golden[k].x, state.golden[k].y]
 	return d

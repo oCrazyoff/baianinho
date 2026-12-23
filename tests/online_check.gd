@@ -98,7 +98,7 @@ func _go() -> void:
 				balls += "%d:%.4f,%.4f,%d " % [int(b[0]), b[1], b[2], int(b[3])]
 			print("RESULT %d %s | %s" % [_results, d["result"]["message"], balls])
 		elif d["type"] == "card":
-			print("CARD %s de %d" % [d["id"], int(d["player"])]))
+			print("CARD %s" % [d["play"]]))
 	hud.call("_open_online")
 	await _wait(0.4)
 	await _save("entry")

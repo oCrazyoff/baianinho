@@ -372,3 +372,38 @@ static func ball_info() -> String:
 	if not String(BallBalloon.info(s, 8, 0)["text"]).contains("vencer"):
 		return "8 por último"
 	return ""
+
+
+## O aviso de cada jogada diz, para cada um na mesa, quem fez o quê e quem pegou o efeito.
+static func play_notice() -> String:
+	var names: Array[String] = ["Ana", "Rubi", "Davi", "Zeca"]
+	var s := _match(["inverted_cue", "light_fingers"])
+	CardSystem.add_modifier(s, "mirror", 1, -1)
+	s.turn_index = 1
+	CardSystem.play(s, 0, 0)
+	for want: Array in [[0, "Rubi inverteu a jogada!", "foi você", PlayNotice.Tone.BAD], [1, "Você inverteu a jogada!", "foi Ana", PlayNotice.Tone.GOOD],
+			[2, "Rubi inverteu a jogada!", "foi Ana", PlayNotice.Tone.NEUTRAL], [-1, "Rubi inverteu a jogada!", "foi Ana", PlayNotice.Tone.NEUTRAL]]:
+		var d: Dictionary = PlayNotice.describe(s.last_play, names, want[0])
+		if d["title"] != want[1] or not String(d["note"]).contains(want[2]) or d["tone"] != want[3]:
+			return "Espelho para %d: %s" % [want[0], d]
+	# Voltou, mas não há o que fazer em quem jogou
+	CardSystem.add_modifier(s, "mirror", 1, -1)
+	CardSystem.play(s, 0, 0)
+	if s.last_play["hit"] or not String(PlayNotice.describe(s.last_play, names, 0)["note"]).contains("não teve efeito em você"):
+		return "devolvida sem efeito: %s" % s.last_play
+	# Bot rouba na hora: diz qual carta foi
+	s = _match(["light_fingers"])
+	s.turn_index = 1
+	s.players[0]["is_bot"] = true
+	s.card_slots[1]["hand"] = ["turbo"] as Array[String]
+	CardSystem.play(s, 0, 0)
+	if PlayNotice.describe(s.last_play, names, 1)["note"] != "Ana levou uma carta de você: Turbo.":
+		return "roubo: %s" % PlayNotice.describe(s.last_play, names, 1)
+	# Poder contra alguém também diz em quem pegou
+	s = _match([])
+	s.card_slots[0]["power"] = "curse"
+	s.card_slots[0]["charge"] = 100
+	CardSystem.use_power(s, 0)
+	if PlayNotice.describe(s.last_play, names, 1)["title"] != "Ana usou o poder em você!":
+		return "poder: %s" % s.last_play
+	return ""

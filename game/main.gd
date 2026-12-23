@@ -193,6 +193,7 @@ func _ready() -> void:
 		_online.update_profile(profile))
 	_hud.steal_picker.chosen.connect(_on_steal_chosen)
 	_hud.golden_vote.voted.connect(_on_golden_voted)
+	_hud.play_shown.connect(_animate_play)
 	_hud.placer.moved.connect(func(at: Vector2) -> void: _move_cue_ball(_table_point(at)))
 	_hud.placer.nudged.connect(func(by: Vector2) -> void: _move_cue_ball(state.ball(0).pos + by))
 	_hud.placer.confirmed.connect(_finish_placing)
@@ -1099,7 +1100,8 @@ func _refresh_hand() -> void:
 	var effects: Array[Dictionary] = []
 	for m: Dictionary in state.modifiers:
 		var everyone: bool = CardLibrary.get_card(m["card"]).effect.target == CardEffect.Target.EVERYONE
-		effects.append({"id": m["card"], "who": _player_name(-1 if everyone else int(m["player"]))})
+		effects.append({"id": m["card"], "who": _player_name(-1 if everyone else int(m["player"])),
+			"bad": CardLibrary.get_card(m["card"]).is_attack() and int(m["player"]) == me and _mode != "local_2p"})
 	_hud.set_effects(effects)
 
 
@@ -1179,27 +1181,93 @@ func _after_play() -> void:
 func _tell_play(p: Dictionary) -> void:
 	var card: CardData = CardLibrary.get_card(String(p["id"]))
 	var by: int = int(p["by"])
-	var on: String = _player_name(int(p["on"]))
-	var who: String = _player_name(by)
 	var power: bool = CardLibrary.is_power(card.id)
 	_audio.play("boom" if power else "card", 0.5 if power else 0.9)
 	if power and by < _characters.size():
 		_fx.appear(TableView.to_world(state.ball(0).pos))
-	match String(p["how"]):
-		"blocked":
-			_hud.set_message("O Escudo de %s bloqueou %s!" % [on, card.title])
-		"reflected":
-			_hud.set_message("Espelho! %s voltou para %s" % [card.title, who])
-		_:
-			if by == _viewer():
-				_hud.set_message("%s em %s!" % [card.title, on] if card.is_attack() else "%s!" % card.title)
-	if by != _viewer():
-		var ids: Array[String] = [card.id]
-		_hud.announce_cards("%s usou o poder" % who if power else "%s usou" % who, ids)
-	var extra: Array[String] = []
-	extra.assign(p["extra"])
-	if not extra.is_empty():
-		_hud.announce_cards("%s soltou" % card.title, extra)
+	# A sua carta que pegou onde você queria só precisa da mensagem; o resto ganha o aviso grande
+	if by == _viewer() and p["how"] == "" and (p["extra"] as Array).is_empty() and (p["taken"] as Array).is_empty():
+		_hud.set_message("%s em %s!" % [card.title, _player_name(int(p["to"]))] if int(p["to"]) >= 0 else "%s!" % card.title)
+		_animate_play(p)
+		return
+	_announce_play(p)
+
+
+## O aviso grande de uma jogada: quem usou, em quem e no que deu.
+func _announce_play(p: Dictionary) -> void:
+	_mark_stolen(p)
+	if int(p["by"]) == _viewer() and p.get("how", "") != "stolen":
+		_hud.take_card(p["id"]) # o aviso já mostra a carta: ela não precisa voar também
+	var players: Array[Dictionary] = []
+	for i: int in state.players.size():
+		players.append({"name": String(state.players[i]["name"]), "look": _player_looks[i], "side": int(state.players[i]["side"])})
+	_hud.announce_play(p.duplicate(true), players, -1 if _mode == "local_2p" else _viewer())
+
+
+## Quem perdeu carta nesta jogada (-1 = ninguém).
+func _loser(p: Dictionary) -> int:
+	if p.get("how", "") == "stolen" or not (p.get("taken", []) as Array).is_empty():
+		return int(p["by"]) if p.get("how", "") == "reflected" else int(p["to"])
+	return -1
+
+
+## As cartas roubadas de uma jogada.
+func _loot(p: Dictionary) -> Array:
+	return [p["id"]] if p.get("how", "") == "stolen" else p.get("taken", [])
+
+
+## Roubaram de você: guarda onde as cartas estavam, antes de a mão na tela mudar.
+func _mark_stolen(p: Dictionary) -> void:
+	if p.has("spots") or _loser(p) < 0 or _loser(p) != _viewer():
+		return
+	p["spots"] = _loot(p).map(func(id: String) -> Vector2: return _hud.take_card(id))
+
+
+## Onde o jogador está na tela: a sua mão, a cabeça do personagem ou o rosto no placar.
+func _player_spot(i: int) -> Vector2:
+	var screen: Vector2 = get_viewport().get_visible_rect().size
+	if i == _viewer():
+		return Vector2(screen.x * 0.5, screen.y - 70.0)
+	if i < _characters.size() and _characters[i].visible:
+		var head: Vector3 = _characters[i].head_center()
+		var at: Vector2 = _camera.unproject_position(head)
+		if not _camera.is_position_behind(head) and Rect2(Vector2.ZERO, screen).grow(-40.0).has_point(at):
+			return at
+	return _hud.face_spot(int(state.players[i]["side"]))
+
+
+## A animação de uma jogada, junto com o aviso (que já mostra bloqueio e devolução).
+func _animate_play(p: Dictionary) -> void:
+	if p.get("flown", false) or _characters.is_empty():
+		return
+	p["flown"] = true
+	var by: int = int(p["by"])
+	var to: int = int(p.get("to", -1))
+	var how: String = p.get("how", "")
+	var loser: int = _loser(p)
+	if CardLibrary.is_power(p["id"]):
+		var from: Vector2 = _hud.power_spot() if by == _viewer() else _player_spot(by)
+		_hud.flights.power(p["id"], from, _player_spot(to) if to >= 0 else _camera.unproject_position(TableView.to_world(state.ball(0).pos)))
+	if loser >= 0:
+		var thief: int = to if how == "reflected" else by
+		var spots: Array = p.get("spots", [])
+		var loot: Array = _loot(p)
+		for i: int in loot.size():
+			var spot: Vector2 = spots[i] if i < spots.size() else _player_spot(loser)
+			_hud.flights.steal(loot[i], spot, _player_spot(thief), i * CardFlights.STAGGER)
+	elif how == "" and to >= 0 and not CardLibrary.is_power(p["id"]):
+		var wait: float = 0.3
+		if by == _viewer():
+			# A sua carta sai da mão, sobe até o meio e só então voa no inimigo
+			_hud.flights.attack(p["id"], Vector2(get_viewport().get_visible_rect().size.x * 0.5, 310.0), _player_spot(to), wait)
+		if CardLibrary.get_card(p["id"]).effect is TaxEffect:
+			_hud.flights.chalk((CardLibrary.get_card(p["id"]).effect as TaxEffect).amount, _player_spot(to), _player_spot(by), wait + 0.45)
+
+
+## Mão Leve: a carta escolhida trocou de mão.
+func _tell_stolen(by: int, from: int, id: String) -> void:
+	_audio.play("card", 0.9)
+	_announce_play({"id": id, "by": by, "to": from, "how": "stolen"})
 
 
 ## Uma carta mexeu nas bolas: leva a tela para o lugar novo, com um brilho em cada uma.
@@ -1283,9 +1351,9 @@ func _on_steal_chosen(id: String) -> void:
 	if _mode == "online":
 		_online.send({"type": "steal", "id": id})
 		return
+	var from: int = CardSystem.stealing_from(state, _viewer())
 	if CardSystem.steal(state, _viewer(), id) != "":
-		_audio.play("card", 0.9)
-		_hud.set_message("Você roubou %s!" % CardLibrary.get_card(id).title)
+		_tell_stolen(_viewer(), from, id)
 	_refresh_hand()
 
 
@@ -1546,13 +1614,22 @@ func _open_vote() -> void:
 
 func _vote_note() -> String:
 	var side: int = 1 - int(state.golden["loser"])
+	var names: PackedStringArray = _side_names(side)
+	var other: String = " e ".join(_side_names(1 - side))
+	var whose: String = "de " + " e ".join(names)
+	if _mode != "local_2p" and int(state.players[_viewer()]["side"]) == side:
+		whose = "sua" if names.size() == 1 else "da sua dupla"
+	elif _mode != "local_2p":
+		other = "você" if names.size() == 1 else "a sua dupla"
+	return "Acabar agora: a vitória é %s\nTacada de ouro: se %s ganhar, o jogo volta de onde estava" % [whose, other]
+
+
+func _side_names(side: int) -> PackedStringArray:
 	var names: PackedStringArray = []
 	for p: Dictionary in state.players:
 		if int(p["side"]) == side:
 			names.append(p["name"])
-	if _mode != "local_2p" and int(state.players[_viewer()]["side"]) == side:
-		return "Se a partida acabar agora, a vitória é %s" % ("sua" if names.size() == 1 else "da sua dupla")
-	return "Se a partida acabar agora, a vitória é de %s" % " e ".join(names)
+	return names
 
 
 ## Quem vota agora neste aparelho (-1 = ninguém).
@@ -1624,9 +1701,10 @@ func _bot_level() -> int:
 
 
 ## Prepara a tela para a vez que está em `state`. `played`: cartas que o bot jogou ao começar;
-## `attacks`: as que os bots do outro time jogaram contra ele, [{"player", "id"}].
+## `attacks`: as que os bots do outro time jogaram contra ele, como em `MatchState.last_play`.
 func _show_turn(played: Array[String] = [], attacks: Array = []) -> void:
 	_hud.golden_vote.close()
+	_hud.set_cards_enabled(CardSystem.enabled(state)) # na tacada de ouro elas saem de cena
 	_sway = 0.0
 	# Toda vez começa em primeira pessoa e com o taco deitado
 	_aim_top = false
@@ -1636,16 +1714,28 @@ func _show_turn(played: Array[String] = [], attacks: Array = []) -> void:
 	_placing = state.cue_free
 	_place_to = Vector2.INF
 	_hud.placer.close()
+	var powers: Array[Dictionary] = []
+	for id: String in played:
+		if CardLibrary.is_power(id):
+			var to: int = CardSystem.power_victim(state, state.turn_index, id)
+			var robbed: bool = to == _viewer() and CardLibrary.get_card(id).effect is HeistEffect
+			powers.append({"id": id, "by": state.turn_index, "to": to, "taken": _missing_cards() if robbed else []})
+	for list: Array in [powers, attacks]:
+		for play: Dictionary in list:
+			_mark_stolen(play) # antes de a mão na tela mudar
 	_refresh_hud()
 	var new_player: bool = _announce_turn()
-	if not played.is_empty():
-		_audio.play("card", 0.9)
-		_hud.announce_cards("%s usou" % state.current_player()["name"], played)
+	var helped: Array[String] = []
+	for id: String in played:
+		if not CardLibrary.is_power(id):
+			helped.append(id)
+	for p: Dictionary in powers:
+		_announce_play(p)
+	_hud.announce_cards("%s usou" % state.current_player()["name"], helped)
 	for a: Dictionary in attacks:
-		var ids: Array[String] = [String(a["id"])]
+		_announce_play(a)
+	if not played.is_empty() or not attacks.is_empty():
 		_audio.play("card", 0.9)
-		var how: String = {"blocked": ", mas o Escudo bloqueou", "reflected": ", mas o Espelho devolveu"}.get(String(a.get("how", "")), "")
-		_hud.announce_cards("%s usou em %s%s" % [state.players[int(a["player"])]["name"], _player_name(state.turn_index), how], ids)
 	_hud.set_hand_visible(true)
 	_table.hide_guide()
 	var angle: float = _first_angle()
@@ -1672,6 +1762,14 @@ func _show_turn(played: Array[String] = [], attacks: Array = []) -> void:
 			_start_placing()
 		else:
 			_start_aiming(angle)
+
+
+## Cartas que ainda estão na mão da tela e já saíram da mão de verdade (o Assalto de um bot).
+func _missing_cards() -> Array:
+	var gone: Array = _hud.hand_ids().duplicate()
+	for id: String in CardSystem.hand(state, _viewer()):
+		gone.erase(id)
+	return gone
 
 
 ## Faixa no meio da tela e som quando muda quem joga (quem joga de novo já tem a mensagem).
@@ -2060,6 +2158,9 @@ func _show_result(shooter: int, shooter_side: int, result: Dictionary) -> bool:
 	var drawn: int = int(result.get("cards_drawn", 0))
 	if drawn > 0:
 		_audio.play("card_draw", 0.8)
+		if not (result["pocketed"] as Array).is_empty():
+			var hole: Vector2 = state.ball(int(result["pocketed"][0])).pos
+			_hud.flights.gain(drawn, _camera.unproject_position(TableView.to_world(hole)), _player_spot(shooter))
 		if _is_local(shooter):
 			var who: String = String(state.players[shooter]["name"]) if _mode == "local_2p" else "Você"
 			_hud.announce_cards("%s ganhou" % who, CardSystem.hand(state, shooter).slice(-drawn))
@@ -2092,8 +2193,8 @@ func _react_to_shot(shooter: int, shooter_side: int, result: Dictionary) -> bool
 				_characters[i].react(["Idle_No", "Hit_Knockback"].pick_random())
 		return true
 	var me: ChibiCharacter = _characters[shooter]
-	if result.get("golden", "") in ["hit", "miss"]:
-		me.react("Jump" if result["golden"] == "hit" else "Idle_No")
+	if result.get("golden", "") in ["hit", "miss", "saved"]:
+		me.react("Idle_No" if result["golden"] == "miss" else "Jump")
 		return true
 	if result["foul"]:
 		me.react(["Idle_No", "Hit_Chest"].pick_random())
@@ -2377,6 +2478,11 @@ func _read_inbox(delta: float) -> void:
 				_apply_place(d)
 			"card":
 				_apply_card(d)
+			"stole":
+				var by: int = NetProtocol.integer(d, "player")
+				var from: int = NetProtocol.integer(d, "from")
+				if CardLibrary.get_card(NetProtocol.text(d, "id")) != null and mini(by, from) >= 0 and maxi(by, from) < state.players.size():
+					_tell_stolen(by, from, NetProtocol.text(d, "id"))
 			"shot":
 				_apply_shot(d)
 			"golden":
@@ -2392,7 +2498,12 @@ func _apply_turn(d: Dictionary) -> void:
 	_aim_sent = {}
 	NetProtocol.apply_state(state, d["state"])
 	_show_table_changes()
-	_show_turn(NetProtocol.strings(d["played"]), NetProtocol.list(d, "attacks"))
+	var attacks: Array = []
+	for a: Variant in NetProtocol.list(d, "attacks"):
+		var play: Dictionary = NetProtocol.read_play(a, state.players.size()) if a is Dictionary else {}
+		if not play.is_empty():
+			attacks.append(play)
+	_show_turn(NetProtocol.strings(d["played"]), attacks)
 
 
 ## Outra pessoa (ou um bot) vai tacar: o personagem vai até a bola e segue a mira dela.
@@ -2486,12 +2597,13 @@ func _follow_remote_aim(delta: float) -> void:
 
 
 func _apply_card(d: Dictionary) -> void:
-	var card: CardData = CardLibrary.get_card(NetProtocol.text(d, "id"))
+	var play: Dictionary = NetProtocol.read_play(NetProtocol.dict(d, "play"), state.players.size())
+	var card: CardData = CardLibrary.get_card(play.get("id", ""))
 	# Só carta que mexe na mesa traz as bolas: as outras não podem atrapalhar uma tacada na tela
 	var moves: bool = card != null and card.effect.changes_table() and phase not in [Phase.STRIKING, Phase.ROLLING]
 	NetProtocol.apply_state(state, d["state"], moves)
 	if card != null:
-		_tell_play({"id": card.id, "by": int(d["player"]), "on": int(d["target"]), "how": NetProtocol.text(d, "how"), "extra": NetProtocol.strings(d["extra"])})
+		_tell_play(play)
 	if moves:
 		_show_table_changes()
 	if phase in [Phase.STRIKING, Phase.ROLLING, Phase.REACTING]:

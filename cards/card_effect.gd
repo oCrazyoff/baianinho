@@ -30,6 +30,11 @@ func needs_enemy() -> bool:
 	return target == Target.ENEMY
 
 
+## Pega num inimigo, mesmo sem ser carta de atrapalhar? (os poderes contra alguém)
+func hits_enemy() -> bool:
+	return needs_enemy()
+
+
 ## O inimigo é sorteado, em vez de escolhido por quem joga?
 func random_enemy() -> bool:
 	return false

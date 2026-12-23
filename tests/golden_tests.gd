@@ -60,7 +60,48 @@ static func flow() -> String:
 	var last: Dictionary = {}
 	for i: int in 4:
 		last = Rules.resolve_shot(s, EIGHT_IN if s.turn_index != 1 else MISS)
-	return "" if last["game_over"] and s.winner_side == 0 and last["message"] == "Tacada de ouro: 2 a 1!" else "fim errado: %s" % last
+	if last["game_over"] or last["golden"] != "saved" or not s.golden.is_empty():
+		return "quem derrubou a 8 ganhou: o jogo devia continuar: %s" % last
+	return ""
+
+
+## Quem derrubou a 8 ganha a disputa: bolas, cartas, giz e poder voltam como estavam.
+static func resume() -> String:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 9
+	for cue_fell: bool in [false, true]:
+		for loser_wins: bool in [true, false]:
+			var s := _match(2)
+			var deck: Array[String] = CardLibrary.unlocked_ids(99)
+			CardSystem.setup(s, [deck, deck], [{}, {}], 4)
+			s.ball(3).pocketed = true
+			s.ball(5).pos = Vector2(0.3, 0.21)
+			var hand: Array[String] = CardSystem.hand(s, 0).duplicate()
+			var events: Array[Dictionary] = [{"type": "collision", "a": 0, "b": 1}, {"type": "pocket", "ball": 8, "pocket": 0}]
+			if cue_fell:
+				s.ball(0).pocketed = true
+				events.append({"type": "pocket", "ball": 0, "pocket": 1})
+			Rules.resolve_shot(s, events)
+			var chalk: int = int(s.golden["saved"]["slots"][0]["chalk"])
+			GoldenShot.vote(s, 0, true)
+			GoldenShot.vote(s, 1, true)
+			GoldenShot.close_vote(s, rng)
+			var copy: MatchState = s.clone() # quem roda a partida também simula em cópias
+			copy.golden["saved"]["balls"].clear()
+			var last: Dictionary = {}
+			for i: int in 2:
+				last = Rules.resolve_shot(s, EIGHT_IN if (s.turn_index == 0) == loser_wins else MISS)
+			if not loser_wins:
+				if not last["game_over"] or s.winner_side != 1 or last["message"] != "Tacada de ouro: 1 a 0!":
+					return "o outro lado devia vencer: %s" % last
+				continue
+			if s.is_over() or s.turn_index != 1 or s.cue_free != cue_fell or s.ball(8).pocketed or s.ball(0).pocketed:
+				return "voltou errado: vez %d, branca livre %s" % [s.turn_index, s.cue_free]
+			if not s.ball(3).pocketed or s.ball(5).pos != Vector2(0.3, 0.21) or s.balls.size() != 16:
+				return "as bolas não voltaram"
+			if CardSystem.hand(s, 0) != hand or CardSystem.chalk(s, 0) != chalk or not CardSystem.has_power(s):
+				return "as cartas não voltaram"
+	return ""
 
 
 ## Os bots mostram a dificuldade: acertam às vezes, então a disputa decide.
@@ -123,7 +164,9 @@ static func online() -> String:
 				return "vez errada"
 			var mirror := MatchState.create(t.server.state.players)
 			NetProtocol.apply_state(mirror, turn)
-			if mirror.golden != t.server.state.golden or not GoldenShot.shooting(mirror):
+			var seen: Dictionary = t.server.state.golden.duplicate()
+			seen.erase("saved")
+			if mirror.golden != seen or not GoldenShot.shooting(mirror):
 				return "a tela recebeu outra coisa: %s" % mirror.golden
 			spots.append([mirror.ball(0).pos, mirror.ball(8).pos])
 			var angle: float = 0.0 # um joga para o nada, o outro acerta
@@ -143,10 +186,12 @@ static func online() -> String:
 				t.run_until(MatchServer.Step.HUMAN, 5.0)
 		if spots[0] != spots[1]:
 			return "lugares diferentes: %s" % [spots]
-		if not t.run_until(MatchServer.Step.OVER) or t.server.state.winner_side != 0:
-			return "não acabou: %s" % t.last(1, "result").get("result")
-		if t.last(2, "result")["result"]["message"] != "Tacada de ouro: 1 a 0!":
-			return "mensagem: %s" % t.last(2, "result")["result"]["message"]
+		if not t.run_until(MatchServer.Step.PAUSE) or t.last(2, "result")["result"].get("golden") != "saved":
+			return "devia voltar ao jogo: %s" % t.last(1, "result").get("result")
+		if not t.run_until(MatchServer.Step.HUMAN, 5.0) or t.server.state.turn_index != 1 or CardSystem.enabled(t.server.state) != cards:
+			return "o jogo não continuou"
+		if t.last(2, "turn")["state"]["golden"] != {} or t.server.state.ball(1).pos != Vector2(-0.6, 0.3):
+			return "a tela não voltou para o jogo"
 	return ""
 
 

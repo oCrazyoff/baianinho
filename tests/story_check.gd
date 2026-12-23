@@ -56,7 +56,7 @@ func _fight(winner: int, shot: String = "") -> void:
 	await _talk("fala_" + shot if shot != "" else "")
 	await _wait(3.0)
 	_expect(CardSystem.enabled(_main.get("state")), "partida da história sem cartas")
-	_expect(_main.get("_map_id") == "boteco", "a partida não foi no boteco")
+	_expect(_main.get("_map_id") == Story.act_of(_main.get("_story_fight"))["map"], "a partida foi em %s" % _main.get("_map_id"))
 	if shot != "":
 		await _save("mesa_" + shot)
 	var end: Dictionary = {"message": "Bola 8 na caçapa!", "foul": false, "reason": "", "pocketed": [], "own_pocketed": 0, "first_hit": -1,
@@ -97,7 +97,7 @@ func _go() -> void:
 	_expect(_profile.story_step == 0, "perder andou no mapa")
 	for i: int in Story.playable():
 		_map.call("_pick", i)
-		await _fight(0, "beto" if i == 0 else "ze" if i == 3 else "")
+		await _fight(0, {0: "beto", 3: "ze", 4: "kyle", 7: "sterling"}.get(i, ""))
 		_expect(_profile.story_step == i + 1, "vencer o confronto %d não andou" % i)
 		_expect(_map.visible, "não voltou para o mapa")
 		await _wait(0.6)
@@ -105,10 +105,16 @@ func _go() -> void:
 			await _save("andando")
 		await _wait(1.6)
 		await _save("mapa_%d" % (i + 1))
-	_expect(_profile.has_power("whirlpool"), "não ganhou o poder do Seu Zé")
-	_expect((_map.get("_party") as Control).visible, "não comemorou o fim do ato")
-	_map.call("_end_party")
-	await _wait(1.5)
+		var last: bool = Story.locate(i)["boss"]
+		_expect((_map.get("_party") as Control).visible == last, "comemoração na hora errada, confronto %d" % i)
+		if not last:
+			continue
+		_expect(_profile.has_power(Story.fight(i)["power"]), "não ganhou o poder do chefe %d" % i)
+		_map.call("_end_party")
+		await _wait(1.7)
+		if i + 1 < Story.playable():
+			await _talk("chegada_%d" % (int(Story.locate(i + 1)["act"]) + 1))
+			await _save("mapa_ato_%d" % (int(Story.locate(i + 1)["act"]) + 1))
 	await _save("em_breve")
 	_main.call("_back_to_menu")
 	await _wait(0.2)

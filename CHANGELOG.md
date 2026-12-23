@@ -8,6 +8,10 @@ O projeto segue [versionamento semântico](https://semver.org/lang/pt-BR/) e fic
 
 ## [Não lançado]
 
+### Adicionado
+- **Modo história, Ato 2: Liga EUA.** Depois do Seu Zé, você viaja para a arena e enfrenta Kyle Vance, Brenda Cole e Tony "Chalk" Russo. O Tony vira seu parceiro na final em dupla contra os Irmãos Sterling, que vale o poder **Assalto**. O "Em breve" agora é o Ato 3.
+- **Cenário novo, a Arena da Liga EUA:** arquibancada com torcida, telões, grades, câmeras de TV, bandeiras e a treliça de holofotes em cima da mesa. Por enquanto só na história.
+
 ### Mudado
 - **Os poderes agora se ganham na história.** Todo mundo começa com a Mão de Mestre; cada chefe vencido libera o poder dele (Seu Zé, o Redemoinho). Os bloqueados aparecem com cadeado e dizem quem vencer. No online também: cada um usa os que já ganhou. Quem já venceu o Seu Zé continua com o Redemoinho.
 - **Mão de Mestre** mostra a tacada inteira: o caminho da branca com as tabelas, o das bolas em que ela bate e o das que caem, até tudo parar. São fitas contínuas, dourada para a branca e da cor de cada bola, com um anel onde cada uma para. A carta Mira Longa continua com o tracejado curto, até logo depois da primeira batida.

@@ -876,8 +876,11 @@ func _open_story() -> void:
 	_enter_menu_scene(Story.ACTS[act]["map"])
 	_clear_characters(_lobby_characters)
 	_hud.show_story()
-	# A chegada a cada ato é contada uma vez só, por cima do mapa
+	# A chegada a cada ato é contada uma vez só, por cima do mapa, depois da festa do anterior
 	if profile.story_intros <= act:
+		await _hud.story_map.wait_settled()
+		if not _hud.story_map.is_visible_in_tree() or profile.story_intros > act:
+			return # saiu do mapa antes de chegar
 		profile.story_intros = act + 1
 		profile.save()
 		_hud.story_map.set_quiet(true)

@@ -11,14 +11,15 @@ extends RefCounted
 ##       "before", "after" e "lose" (você perdeu; opcional): falas [quem, texto]}. Quem: id, YOU
 ##       ou "" (narração).
 ## Ato aberto também tem "intro" (narração da chegada) e "spots": onde fica cada confronto no
-##       desenho do mapa, de 0 a 1; o primeiro ponto é onde você chega.
+##       desenho do mapa, de 0 a 1; o primeiro ponto é onde você chega. "zoom": tamanho das
+##       pessoas e dos círculos naquele desenho (1 = o do Ato 1). "known": quem já conhece você no fim.
 ## Pessoa: {"name", "about", "look": personagem de CharacterPresets, "outfit" (opcional, roupa do CharacterKit), "voice": afinação
 ##       da fala, 1 = normal}. Com `assets/story/<id>.png`, o diálogo mostra esse desenho no lugar do 3D.
 
 const YOU := "you"
 
 ## Quantos atos já dá para jogar. O seguinte aparece no mapa como "Em breve".
-const OPEN_ACTS: int = 1
+const OPEN_ACTS: int = 2
 
 const PEOPLE: Dictionary = {
 	"beto": {"name": "Beto \"Do Caixa\"", "about": "Garçom e caixa, avental manchado, sempre com a caneta atrás da orelha.", "look": 11, "outfit": {"shirt": "e23b3b", "legs": "2b2b33", "hair": "black", "top": "apron", "face": "pen_ear"}, "voice": 1.0},
@@ -48,7 +49,7 @@ const ACTS: Array[Dictionary] = [
 	{
 		"name": "O Boteco", "place": "Brasil", "map": "boteco", "color": Color("d98a1f"),
 		"scene": "Bar de esquina úmido, ventilador rangendo, luz amarela estourada, copo americano suado na borda da mesa, pano verde gasto com marca de queimado.",
-		"mood": "Pé no chão, zoeira leve, início de quem ninguém conhece.",
+		"mood": "Pé no chão, zoeira leve, início de quem ninguém conhece.", "known": "O Boteco inteiro",
 		"cue": "Taco torto de madeira com sola gasta; giz azul barato que esfarela na mão.",
 		"spots": [Vector2(0.155, 0.9), Vector2(0.273, 0.82), Vector2(0.449, 0.648), Vector2(0.587, 0.512), Vector2(0.745, 0.36)],
 		"intro": [["", "Um boteco de esquina, ventilador rangendo, pano verde já gasto."], ["", "Aqui ninguém conhece você. Ainda."]],
@@ -72,23 +73,30 @@ const ACTS: Array[Dictionary] = [
 		],
 	},
 	{
-		"name": "Liga EUA", "place": "Estados Unidos", "map": "future", "color": Color("2f6fd6"),
+		"name": "Liga EUA", "place": "Estados Unidos", "map": "arena", "color": Color("2f6fd6"),
 		"scene": "Ginásios e arenas de TV com carpete azul e vinho, placar digital piscando, cheiro de carpete novo e câmera em cima da mesa.",
-		"mood": "Competitivo, televisivo: você vira a novidade da transmissão.",
+		"mood": "Competitivo, televisivo: você vira a novidade da transmissão.", "known": "A Liga EUA inteira",
 		"cue": "Taco de fibra com empunhadura emborrachada; giz de competição seco.",
+		"zoom": 0.7,
+		"spots": [Vector2(0.245, 0.792), Vector2(0.361, 0.683), Vector2(0.475, 0.579), Vector2(0.578, 0.483), Vector2(0.686, 0.372)],
+		"intro": [["", "Arena lotada, placar piscando, câmera em cima da mesa."], ["", "Do outro lado do mundo, você é a novidade da transmissão."]],
 		"fights": [
 			{"rivals": ["kyle"], "difficulty": 1, "balls": 4,
 				"before": [["kyle", "Brasil? Legal. Só tenta não travar a câmera."], [YOU, "Tanto faz."]],
-				"after": [["kyle", "Ok, cliparam isso."]]},
+				"after": [["kyle", "Ok, cliparam isso."]],
+				"lose": [["kyle", "Esse corte vai bombar. Quer revanche ao vivo?"]]},
 			{"rivals": ["brenda"], "difficulty": 1, "balls": 4,
 				"before": [["brenda", "Você lê bem a mesa, mas aguenta relógio?"], [YOU, "A gente vê."]],
-				"after": [["brenda", "Nada mal pra estreia."]]},
+				"after": [["brenda", "Nada mal pra estreia."]],
+				"lose": [["brenda", "Anotei onde você errou. Volta quando corrigir."]]},
 			{"rivals": ["tony"], "difficulty": 1, "balls": 5,
 				"before": [["tony", "Última chave antes da final. Se ganhar, eu entro no seu canto."], [YOU, "Combinado."]],
-				"after": [["tony", "Você carrega o ângulo, eu seguro a pressão. Bora pro título."]]},
+				"after": [["tony", "Você carrega o ângulo, eu seguro a pressão. Bora pro título."]],
+				"lose": [["tony", "Ainda não, garoto. Passa giz e tenta de novo."]]},
 			{"rivals": ["rex", "mitch"], "partner": "tony", "difficulty": 1, "balls": 7, "power": "heist",
 				"before": [["rex", "Dois contra um era fácil. Em dupla, só vai doer mais."], [YOU, "Vamos nessa."]],
-				"after": [["rex", "Vocês levaram o troféu... e o radar do mundo inteiro."]]},
+				"after": [["rex", "Vocês levaram o troféu... e o radar do mundo inteiro."]],
+				"lose": [["mitch", "Sorria pra câmera. O título continua em família."], ["tony", "Cabeça erguida, parceiro. A gente volta."]]},
 		],
 	},
 	{
@@ -163,8 +171,21 @@ static func total() -> int:
 
 ## Quantos confrontos já dá para jogar.
 static func playable() -> int:
+	return first_of(OPEN_ACTS)
+
+
+## Quantos atos abertos já acabou quem venceu `step` confrontos.
+static func acts_won(step: int) -> int:
 	var n: int = 0
-	for i: int in OPEN_ACTS:
+	while n < OPEN_ACTS and step >= first_of(n + 1):
+		n += 1
+	return n
+
+
+## O primeiro confronto do ato `act` (contando do começo).
+static func first_of(act: int) -> int:
+	var n: int = 0
+	for i: int in mini(act, ACTS.size()):
 		n += (ACTS[i]["fights"] as Array).size()
 	return n
 
@@ -241,6 +262,6 @@ static func players(index: int, profile: PlayerProfile, looks: Array[Dictionary]
 	looks.clear()
 	for i: int in ids.size():
 		var me: bool = ids[i] == YOU
-		out.append({"name": profile.name if me else short_name(ids[i]), "side": i % 2, "is_bot": not me, "difficulty": 0 if me else int(f["difficulty"])})
+		out.append({"name": profile.name if me else short_name(ids[i]) if rivals.size() == 1 else short_name(ids[i]).get_slice(" ", 0), "side": i % 2, "is_bot": not me, "difficulty": 0 if me else int(f["difficulty"])})
 		looks.append(profile.look() if me else look_of(ids[i], profile.character))
 	return out

@@ -38,6 +38,13 @@ const SCENES: Dictionary = {
 	"final_faceoff": {"act": 1, "at": Vector2(0.68, 0.33), "floor": 0.875, "from": Vector3(0.3, 0.5, 1.12), "to": Vector3(0.7, 0.5, 1.12)},
 	"trophy": {"act": 1, "at": Vector2(0.68, 0.25), "floor": 0.875, "from": Vector3(0.5, 0.3, 1.25), "to": Vector3(0.5, 0.5, 1.0)},
 	"invite": {"act": 1, "at": Vector2(0.38, 0.36), "floor": 0.875, "from": Vector3(0.35, 0.5, 1.0), "to": Vector3(0.68, 0.7, 1.2)},
+	"neon_gate": {"act": 2, "at": Vector2(0.16, 0.8), "floor": 0.875, "from": Vector3(0.5, 0.5, 1.0), "to": Vector3(0.53, 0.55, 1.3)},
+	"crow_roof": {"act": 2, "at": Vector2(0.5, 0.5), "floor": 0.875, "from": Vector3(0.5, 0.3, 1.4), "to": Vector3(0.55, 0.5, 1.0)},
+	"rain_shades": {"act": 2, "at": Vector2(0.6, 0.4), "floor": 0.875, "from": Vector3(0.35, 0.5, 1.12), "to": Vector3(0.6, 0.5, 1.15)},
+	"two_cushions": {"act": 2, "at": Vector2(0.75, 0.3), "floor": 0.875, "from": Vector3(0.35, 0.65, 1.3), "to": Vector3(0.68, 0.5, 1.3)},
+	"reverence": {"act": 2, "at": Vector2(0.75, 0.3), "floor": 0.875, "from": Vector3(0.4, 0.5, 1.0), "to": Vector3(0.52, 0.5, 1.18)},
+	"tell_ze": {"act": 0, "at": Vector2(0.42, 0.45), "floor": 0.875, "from": Vector3(0.55, 0.4, 1.25), "to": Vector3(0.5, 0.5, 1.0)},
+	"rift": {"act": 0, "at": Vector2(0.72, 0.36), "floor": 0.875, "from": Vector3(0.5, 0.5, 1.0), "to": Vector3(0.55, 0.45, 1.22)},
 }
 
 const PEOPLE: Dictionary = {
@@ -176,19 +183,66 @@ const ACTS: Array[Dictionary] = [
 		"scene": "Pátio de templo sob chuva fina e letreiros neon refletindo no pano escuro; mesas baixas cercadas por lâminas cravadas no chão.",
 		"mood": "Absurdo estilizado, quase paródia séria de anime: todo mundo age como se sinuca de espada fosse normal.",
 		"cue": "Katana-taco de aço escovado com guarda simples; giz branco de alta densidade.",
+		"intro": [
+			["", "O cartão preto só tinha um desenho. O taxista não perguntou nada.", "neon_gate"],
+			["", "Chuva fina, neon, e um portão que não aparece no mapa."],
+			["", "Aqui, sinuca se joga com espada. E ninguém acha isso estranho."],
+		],
 		"fights": [
 			{"rivals": ["kenji"], "difficulty": 1, "balls": 4,
-				"before": [["kenji", "Vimos seu campeonato na TV. Você parece digno do primeiro corte."], [YOU, "Beleza."]],
-				"after": [["kenji", "A lâmina não mentiu... próximo."]]},
+				"before": [
+					["kenji", "Vimos seu campeonato na TV. O mestre mandou a caixa. Eu era contra."],
+					[YOU, "Por quê?"],
+					["kenji", "Porque o primeiro corte é sempre meu."],
+				],
+				"after": [
+					["kenji", "A lâmina não mentiu... Sobe. A Aoi já está te olhando faz tempo."],
+				],
+				"lose": [["kenji", "Cortou torto. Arruma o pulso e volta."]]},
 			{"rivals": ["aoi"], "difficulty": 1, "balls": 5,
-				"before": [["aoi", "Poucos atravessam o mar só pra errar aqui."], [YOU, "Vamos ver."]],
-				"after": [["aoi", "Silêncio limpo. Suba."]]},
+				"before": [
+					["", "No telhado, uma dúzia de corvos. Nenhum faz barulho.", "crow_roof"],
+					["aoi", "Poucos atravessam o mar só pra errar aqui."],
+					[YOU, "Vamos ver."],
+				],
+				"after": [
+					["aoi", "Silêncio limpo. O mestre espera alguém do Brasil há trinta anos."],
+					[YOU, "Espera quem?"],
+					["aoi", "Pergunte a ele."],
+				],
+				"lose": [["aoi", "Barulho demais. De novo."]]},
 			{"rivals": ["ryuji"], "difficulty": 1, "balls": 5,
-				"before": [["ryuji", "O torneio inteiro gritou seu nome. Mostre se aguenta o peso."], [YOU, "Pode mandar."]],
-				"after": [["ryuji", "Não sobrou nem o reflexo."]]},
+				"before": [
+					["ryuji", "O torneio inteiro gritou seu nome. Mostre se aguenta o peso.", "rain_shades"],
+					[YOU, "Óculos escuros? De noite? Na chuva?"],
+					["ryuji", "O neon me dá dor de cabeça. Joga."],
+				],
+				"after": [
+					["ryuji", "Não sobrou nem o reflexo. Pode entrar. E tira o sapato."],
+				],
+				"lose": [["ryuji", "Nem precisei tirar os óculos."]]},
 			{"rivals": ["kurosawa"], "difficulty": 2, "balls": 7, "power": "samurai_cut",
-				"before": [["kurosawa", "Você venceu o aço. Agora veja onde o chão se abre."], [YOU, "Estou pronto."]],
-				"after": [["kurosawa", "A fenda se abriu... e o cheiro de enxofre subiu."]]},
+				"before": [
+					["", "Uma mesa e duas almofadas. Uma delas está vazia há trinta anos.", "two_cushions"],
+					["kurosawa", "Esperei um brasileiro numa final. Ele nunca apareceu."],
+					[YOU, "Seu Zé."],
+					["kurosawa", "Então foi ele quem mandou você. Sente. Vamos terminar aquela partida."],
+				],
+				"after": [
+					["kurosawa", "Trinta anos de espera, e perco para um taco torto. Valeu cada dia.", "reverence"],
+					["kurosawa", "Leve minha espada para ele. Diga que a almofada ainda é dele."],
+					["kurosawa", "E cuidado com o chão. Quando o aço se cala, alguém lá embaixo escuta."],
+					# O final: de volta ao boteco e a fenda. Para trocar o final, troque só daqui para baixo
+					["", "Um avião, dois ônibus e a mesma esquina de sempre.", "tell_ze"],
+					["ze", "E aí? Perdeu?"],
+					[YOU, "Ganhei. E tem um mestre que te esperou trinta anos."],
+					["ze", "O Kurosawa? Ele... guardou o meu lugar?"],
+					[YOU, "Mandou a espada. Disse que a almofada ainda é sua."],
+					["ze", "Beto, larga esse caixa. Juninho, pega os tacos. Hoje este bar não fecha."],
+					["", "Quando a última luz se apagou, uma bola continuou rolando.", "rift"],
+					["", "Sozinha. Na direção de uma fenda que não estava ali."],
+				],
+				"lose": [["kurosawa", "Você joga com pressa. Eu tenho trinta anos de paciência."]]},
 		],
 	},
 	{

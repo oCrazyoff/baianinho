@@ -8,9 +8,16 @@ O projeto segue [versionamento semântico](https://semver.org/lang/pt-BR/) e fic
 
 ## [Não lançado]
 
+## [0.15.0] - 2026-12-23
+
 ### Adicionado
+- **Modo história, Ato 1: O Boteco.** Em Jogar, Solo. Você anda pelo mapa do bar e enfrenta Beto "Do Caixa", Dona Cleide, Juninho "Fio Terra" e o dono, Seu Zé, com conversa antes e depois de cada partida (e quando perde). Um confronto abre o próximo, o progresso fica salvo e dá para repetir quem você já venceu. É sempre no modo Caótico.
+- Vencer o Seu Zé dá o poder **Redemoinho** e fecha o ato. Depois dele, o mapa mostra o Ato 2 como **"Em breve"**.
+- **Cenário novo, o Boteco do Seu Zé:** barrado verde, portas de enrolar para a rua, balcão com salgados, geladeira, jukebox, ventiladores e cadeira de plástico. Por enquanto só na história.
 - **Aviso de versão nova:** se sair uma atualização enquanto você está no menu ou na sala, aparece um aviso com o número da versão e o botão **Atualizar**. O progresso continua salvo e, se você estava numa sala, volta para ela sozinho (até quem criou). Durante a partida ele espera você voltar para o menu ou para a sala.
 - **Moeda do jogo:** a moeda dourada com a bola 8 aparece no contador do lobby, no prêmio do fim da partida e nos preços dos cenários.
+- **Adversários do Ato 1 da história:** Beto "Do Caixa" com avental manchado e caneta atrás da orelha, Dona Cleide de cabelo grisalho com os óculos no cordão e o copo de guaraná na mão, Juninho "Fio Terra" com o boné vermelho virado e camisa amarela, e Seu Zé careca, de barba grisalha, regata, pano no ombro e barriguinha. Eles aparecem iguais na mesa e no retrato da conversa.
+- **Peças novas na personalização:** Roupa (regata e avental), caneta na orelha, óculos no cordão e copo de guaraná na mão (que some na hora da tacada).
 - **App para Android:** o jogo em um .apk para instalar no celular, com ícone próprio, tela cheia deitada e o mesmo progresso a cada atualização. Joga online com quem está no site. O link para baixar é sempre o mesmo.
 - **No site, pelo celular Android:** antes de carregar o jogo aparece o convite para baixar o app, com o código da sala se a pessoa veio por um convite. Dá para continuar no navegador.
 - **Botão "voltar" do Android** fecha a janela aberta ou pausa a partida, e só sai do jogo no menu.

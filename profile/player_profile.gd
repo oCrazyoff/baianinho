@@ -29,6 +29,9 @@ var bought_maps: Array[String] = []
 var runs_won: int = 0
 ## Próximo confronto da história (quantos já venceu, na ordem de `Story`).
 var story_step: int = 0
+## Quantos atos já tiveram a chegada mostrada e quantos já tiveram o final comemorado.
+var story_intros: int = 0
+var story_acts_done: int = 0
 
 
 static func load_or_create() -> PlayerProfile:
@@ -54,6 +57,8 @@ static func load_or_create() -> PlayerProfile:
 			p.power = CardLibrary.FIRST_POWER
 		p.bought_maps.assign(cfg.get_value("player", "bought_maps", []))
 		p.story_step = cfg.get_value("player", "story_step", p.story_step)
+		p.story_intros = cfg.get_value("player", "story_intros", p.story_intros)
+		p.story_acts_done = cfg.get_value("player", "story_acts_done", p.story_acts_done)
 		p.runs_won = cfg.get_value("player", "runs_won", p.runs_won)
 	return p
 
@@ -80,6 +85,8 @@ func save() -> void:
 	cfg.set_value("player", "bought_maps", bought_maps)
 	cfg.set_value("player", "runs_won", runs_won)
 	cfg.set_value("player", "story_step", story_step)
+	cfg.set_value("player", "story_intros", story_intros)
+	cfg.set_value("player", "story_acts_done", story_acts_done)
 	cfg.save(PATH)
 
 

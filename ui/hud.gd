@@ -197,6 +197,7 @@ func _ready() -> void:
 	run_screen.profile = profile
 	_root.add_child(run_screen)
 	story_map = StoryMap.new()
+	story_map.audio = audio
 	_root.add_child(story_map)
 	story_map.power_requested.connect(func() -> void: _power_picker.open())
 	online_screen = OnlineScreen.new()
@@ -572,7 +573,7 @@ func _build_modes() -> Control:
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 16)
 	box.add_child(row)
-	row.add_child(_way_card("trophy", "Solo", "Modo história, Jornada\ne partidas contra bots" if Story.released else "Jornada e partidas\ncontra bots", _open_solo, true))
+	row.add_child(_way_card("trophy", "Solo", "Modo história, Jornada\ne partidas contra bots", _open_solo, true))
 	row.add_child(_way_card("duo", "Online", "Com amigos,\npor código de sala", _open_online, false))
 	var back := UiKit.paint(UiKit.button("Voltar", _close_menus, Vector2(170, 52)), UiKit.GRAY)
 	back.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
@@ -607,11 +608,9 @@ func _build_solo() -> Control:
 	var box: VBoxContainer = w["box"]
 	box.add_child(UiKit.title_chip("Solo", true))
 	_story_button = UiKit.primary(UiKit.button("Modo história", func() -> void: story_requested.emit(), Vector2(0, 96)))
-	_story_button.visible = Story.released
 	box.add_child(_story_button)
 	_story_note = UiKit.label("", 17, UiKit.SOFT)
 	_story_note.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_story_note.visible = Story.released
 	box.add_child(_story_note)
 
 	var run_row := HBoxContainer.new()
@@ -793,8 +792,14 @@ func refresh_modes() -> void:
 		return
 	var saved := RunState.load_saved()
 	var has_run: bool = saved != null and not saved.is_over()
-	_story_button.text = "Continuar história" if profile.story_step > 0 else "Modo história"
-	_story_note.text = "Prévia  •  Ato %d: %s  •  %d de %d vitórias" % [int(Story.locate(profile.story_step)["act"]) + 1, Story.act_of(profile.story_step)["name"], profile.story_step, Story.total()]
+	var fights: int = Story.playable()
+	var at: int = mini(profile.story_step, fights)
+	_story_button.text = "Continuar história" if at > 0 and at < fights else "Modo história"
+	if at < fights:
+		var where: Dictionary = Story.locate(at)
+		_story_note.text = "Ato %d: %s  •  %d de %d vitórias" % [int(where["act"]) + 1, Story.act_of(at)["name"], at, fights]
+	else:
+		_story_note.text = "Ato %d completo  •  o próximo vem em breve" % Story.OPEN_ACTS
 	_run_button.text = "Continuar jornada" if has_run else "Jornada"
 	_run_restart.visible = has_run
 	if has_run:

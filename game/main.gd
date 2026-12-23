@@ -871,9 +871,18 @@ func _start_run_match(route: int) -> void:
 func _open_story() -> void:
 	_mode = "story"
 	_run = null
-	_enter_menu_scene(Story.act_of(profile.story_step)["map"])
+	var act: int = Story.locate(mini(profile.story_step, Story.playable() - 1))["act"]
+	_enter_menu_scene(Story.ACTS[act]["map"])
 	_clear_characters(_lobby_characters)
 	_hud.show_story()
+	# A chegada a cada ato é contada uma vez só, por cima do mapa
+	if profile.story_intros <= act:
+		profile.story_intros = act + 1
+		profile.save()
+		_hud.story_map.set_quiet(true)
+		_hud.dialogue.open(Story.ACTS[act]["intro"], "", profile)
+		await _hud.dialogue.finished
+		_hud.story_map.set_quiet(false)
 
 
 ## A conversa antes do confronto; quando acaba, a partida começa.
@@ -900,11 +909,14 @@ func _start_story_match() -> void:
 	_launch_match()
 
 
-## Fim do confronto: quem ganhou ouve o adversário e volta para o mapa.
+## Fim do confronto: o adversário fala, ganhando ou perdendo, e você volta para o mapa.
 func _end_story_match() -> void:
-	if _story_won:
+	var lines: Array = Story.fight(_story_fight).get("after" if _story_won else "lose", [])
+	if not lines.is_empty():
+		_enter_menu_scene(_map_id) # a mesa vazia no fundo, como na conversa de antes
+		_clear_characters(_lobby_characters)
 		_hud.hide_for_talk()
-		_hud.dialogue.open(Story.fight(_story_fight)["after"], Story.fight(_story_fight)["rivals"][0], profile)
+		_hud.dialogue.open(lines, Story.fight(_story_fight)["rivals"][0], profile)
 		await _hud.dialogue.finished
 	_open_story()
 

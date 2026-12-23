@@ -87,9 +87,9 @@ func _ready() -> void:
 func open(lines: Array, rival: String, profile: PlayerProfile) -> void:
 	_lines = lines
 	_profile = profile
-	_right_id = ""
+	_right_id = rival
 	_set_face(0, Story.YOU)
-	_set_right(rival)
+	_set_face(1, rival)
 	visible = true
 	modulate.a = 0.0
 	create_tween().tween_property(self, "modulate:a", 1.0, 0.25)
@@ -110,6 +110,8 @@ func _set_right(id: String) -> void:
 
 func _set_face(side: int, id: String) -> void:
 	UiKit.clear(_faces[side])
+	if id == "":
+		return # narração: ninguém do outro lado
 	var path: String = "res://assets/story/%s.png" % id
 	if ResourceLoader.exists(path):
 		var r := TextureRect.new()

@@ -8,21 +8,23 @@ extends RefCounted
 ##       "fights": confrontos na ordem; o último é o do chefe}.
 ## Confronto: {"rivals": 1 ou 2 ids de PEOPLE (2 = partida em dupla), "partner" (só na dupla),
 ##       "difficulty", "balls": bolas de cada grupo, "power": poder que ele usa e que você ganha,
-##       "before" e "after": falas [quem, texto]}. Quem: id, YOU ou "" (narração).
-## Pessoa: {"name", "about", "look": personagem provisório de CharacterPresets, "voice": afinação
+##       "before", "after" e "lose" (você perdeu; opcional): falas [quem, texto]}. Quem: id, YOU
+##       ou "" (narração).
+## Ato aberto também tem "intro" (narração da chegada) e "spots": onde fica cada confronto no
+##       desenho do mapa, de 0 a 1; o primeiro ponto é onde você chega.
+## Pessoa: {"name", "about", "look": personagem de CharacterPresets, "outfit" (opcional, roupa do CharacterKit), "voice": afinação
 ##       da fala, 1 = normal}. Com `assets/story/<id>.png`, o diálogo mostra esse desenho no lugar do 3D.
 
 const YOU := "you"
 
-## Escondido do menu até os personagens e cenários ficarem prontos (pedido do dono, 23/12/2026).
-## Para mostrar, troque para `true`.
-static var released: bool = false
+## Quantos atos já dá para jogar. O seguinte aparece no mapa como "Em breve".
+const OPEN_ACTS: int = 1
 
 const PEOPLE: Dictionary = {
-	"beto": {"name": "Beto \"Do Caixa\"", "about": "Garçom e caixa, avental manchado, sempre com a caneta atrás da orelha.", "look": 3, "voice": 1.0},
-	"cleide": {"name": "Dona Cleide", "about": "Freguesa antiga, óculos pendurado no cordão, copo de guaraná.", "look": 4, "voice": 1.25},
-	"juninho": {"name": "Juninho \"Fio Terra\"", "about": "Moleque do bairro, boné virado, fala rápido.", "look": 9, "voice": 1.5},
-	"ze": {"name": "Seu Zé", "about": "Dono do bar, camiseta regata, pano no ombro, respeito silencioso.", "look": 12, "voice": 0.75},
+	"beto": {"name": "Beto \"Do Caixa\"", "about": "Garçom e caixa, avental manchado, sempre com a caneta atrás da orelha.", "look": 11, "outfit": {"shirt": "e23b3b", "legs": "2b2b33", "hair": "black", "top": "apron", "face": "pen_ear"}, "voice": 1.0},
+	"cleide": {"name": "Dona Cleide", "about": "Freguesa antiga, óculos pendurado no cordão, copo de guaraná.", "look": 6, "outfit": {"shirt": "ff6fb0", "legs": "8a4fe0", "hair": "gray", "neck": "glasses_cord", "hand": "guarana"}, "voice": 1.25},
+	"juninho": {"name": "Juninho \"Fio Terra\"", "about": "Moleque do bairro, boné virado, fala rápido.", "look": 0, "outfit": {"head": "male-d", "skin_tone": "light", "shirt": "ffd23f", "legs": "3b6fe2", "hat": "cap_back"}, "voice": 1.5},
+	"ze": {"name": "Seu Zé", "about": "Dono do bar, camiseta regata, pano no ombro, respeito silencioso.", "look": 3, "outfit": {"shirt": "f2f2ee", "legs": "1f3a8a", "hair": "gray", "top": "tank", "neck": "towel", "body": "belly"}, "voice": 0.75},
 	"kyle": {"name": "Kyle Vance", "about": "Ex-amador de streaming, headset no pescoço, pose de influencer.", "look": 5, "voice": 1.15},
 	"brenda": {"name": "Brenda Cole", "about": "Jogadora de circuito regional, postura séria, caderno de anotações.", "look": 1, "voice": 1.2},
 	"tony": {"name": "Tony \"Chalk\" Russo", "about": "Veterano de salão, jaqueta de couro. Vira seu parceiro no fim.", "look": 7, "voice": 0.8},
@@ -44,23 +46,29 @@ const PEOPLE: Dictionary = {
 
 const ACTS: Array[Dictionary] = [
 	{
-		"name": "O Boteco", "place": "Brasil", "map": "neon", "color": Color("d98a1f"),
+		"name": "O Boteco", "place": "Brasil", "map": "boteco", "color": Color("d98a1f"),
 		"scene": "Bar de esquina úmido, ventilador rangendo, luz amarela estourada, copo americano suado na borda da mesa, pano verde gasto com marca de queimado.",
 		"mood": "Pé no chão, zoeira leve, início de quem ninguém conhece.",
 		"cue": "Taco torto de madeira com sola gasta; giz azul barato que esfarela na mão.",
+		"spots": [Vector2(0.155, 0.9), Vector2(0.273, 0.82), Vector2(0.449, 0.648), Vector2(0.587, 0.512), Vector2(0.745, 0.36)],
+		"intro": [["", "Um boteco de esquina, ventilador rangendo, pano verde já gasto."], ["", "Aqui ninguém conhece você. Ainda."]],
 		"fights": [
 			{"rivals": ["beto"], "difficulty": 0, "balls": 3,
 				"before": [["beto", "Fecha o caixa em dez minutos, hein. Quer tirar uma antes de eu trancar?"], [YOU, "Bora."]],
-				"after": [["beto", "Tá bom, você tem mão. Chama o Seu Zé ali no fundo."]]},
+				"after": [["beto", "Tá bom, você tem mão. Chama o Seu Zé ali no fundo."]],
+				"lose": [["beto", "Acontece. O caixa ainda não fechou, tenta de novo."]]},
 			{"rivals": ["cleide"], "difficulty": 0, "balls": 3,
 				"before": [["cleide", "Não liga pra cara feia, eu só acerto de tabela."], [YOU, "Pode vir."]],
-				"after": [["cleide", "Eita. Esse giz aí tá fazendo hora extra."]]},
+				"after": [["cleide", "Eita. Esse giz aí tá fazendo hora extra."]],
+				"lose": [["cleide", "Viu só? Foi de tabela."]]},
 			{"rivals": ["juninho"], "difficulty": 0, "balls": 4,
 				"before": [["juninho", "Apostei meu lanche que você não passa daqui."], [YOU, "Fechado."]],
-				"after": [["juninho", "Tá maluco, vou ter que pedir fiado."]]},
+				"after": [["juninho", "Tá maluco, vou ter que pedir fiado."]],
+				"lose": [["juninho", "Valeu pelo lanche!"]]},
 			{"rivals": ["ze"], "difficulty": 1, "balls": 5, "power": "whirlpool",
 				"before": [["ze", "Todo mundo fala de você hoje. Vamos ver se é sorte ou régua."], [YOU, "Vamos."]],
-				"after": [["ze", "Pega o passaporte e vai pros Estados Unidos. Aqui já deu."]]},
+				"after": [["ze", "Pega o passaporte e vai pros Estados Unidos. Aqui já deu."]],
+				"lose": [["ze", "Respira e volta. A mesa não foge."]]},
 		],
 	},
 	{
@@ -153,6 +161,14 @@ static func total() -> int:
 	return n
 
 
+## Quantos confrontos já dá para jogar.
+static func playable() -> int:
+	var n: int = 0
+	for i: int in OPEN_ACTS:
+		n += (ACTS[i]["fights"] as Array).size()
+	return n
+
+
 ## Em que ato cai o confronto `index` (contando do começo) e qual é ele lá dentro.
 static func locate(index: int) -> Dictionary:
 	var left: int = clampi(index, 0, total() - 1)
@@ -177,7 +193,11 @@ static func power_of(index: int) -> String:
 
 
 static func look_of(id: String, player_character: int) -> Dictionary:
-	return CharacterPresets.rival_look(int(PEOPLE[id]["look"]), player_character)
+	var p: Dictionary = PEOPLE[id]
+	# Quem já tem roupa própria é sempre igual (para ser reconhecido na hora)
+	if p.has("outfit"):
+		return CharacterKit.look_for(int(p["look"]), p["outfit"])
+	return CharacterPresets.rival_look(int(p["look"]), player_character)
 
 
 ## Nome(s) de quem se enfrenta.

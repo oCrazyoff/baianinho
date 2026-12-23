@@ -26,9 +26,18 @@ const MAPS: Array[Dictionary] = [
 		"sun": Color(0.7, 0.85, 1.0), "sun_energy": 0.3, "sun_rotation": Vector3(-65, 30, 0)},
 ]
 
+## Lugares que só existem na história: não aparecem na Sala de Jogo nem à venda.
+const STORY_MAPS: Array[Dictionary] = [
+	{"id": "boteco", "name": "Boteco do Seu Zé",
+		"felt": Color(0.1, 0.36, 0.16), "bg": Color(0.12, 0.08, 0.05),
+		"ambient": Color(1.0, 0.86, 0.66), "ambient_energy": 0.5,
+		"fog": Color(0.55, 0.38, 0.2), "fog_density": 0.012,
+		"sun": Color(1.0, 0.82, 0.6), "sun_energy": 0.35, "sun_rotation": Vector3(-60, 30, 0)},
+]
+
 
 static func get_map(id: String) -> Dictionary:
-	for m: Dictionary in MAPS:
+	for m: Dictionary in MAPS + STORY_MAPS:
 		if m["id"] == id:
 			return m
 	return MAPS[0]
@@ -42,4 +51,6 @@ static func create_room(id: String) -> RoomView:
 			return CabinRoom.new()
 		"future":
 			return FutureRoom.new()
+		"boteco":
+			return BotecoRoom.new()
 	return RoomView.new()

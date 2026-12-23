@@ -40,6 +40,9 @@ const MOUTH_Y: float = 0.42
 const HEAD_HALF: float = 0.227
 const HEAD_BASE: float = 0.343
 const CHEST_Z: float = 0.105
+## Ombro esquerdo e comprimento do braço (até o meio da mão), como em ChibiCharacter.
+const SHOULDER_L := Vector3(0.0999, 0.28775, -0.01725)
+const HAND_LEN: float = 0.235
 
 ## Tons de pele: [faixa da paleta (coluna, linha), brilho, nome].
 const SKIN_TONES: Dictionary = {
@@ -90,6 +93,10 @@ const PARTS: Dictionary = {
 	"scarf": {"bone": "torso", "slot": "neck"},
 	"towel": {"bone": "torso", "slot": "neck"},
 	"belly": {"bone": "torso", "slot": "body"},
+	"pen_ear": {"bone": "head", "slot": "face"},
+	"glasses_cord": {"bone": "torso", "slot": "neck"},
+	"apron": {"bone": "torso", "slot": "top"},
+	"guarana": {"bone": "arm-left", "slot": "hand"},
 	"void_core": {"bone": "head", "slot": "head"},
 	"accretion_disk": {"bone": "torso", "slot": "aura"},
 	"halo_rings": {"bone": "torso", "slot": "aura"},
@@ -115,7 +122,7 @@ static func apply(ch: ChibiCharacter, recipe: Dictionary) -> void:
 	if body == null or head == null:
 		return
 	var info: Dictionary = _analyze(sk, body, head)
-	if recipe.has("shirt") or recipe.has("legs") or recipe.has("skin_tone") or recipe.has("hair"):
+	if recipe.has("shirt") or recipe.has("legs") or recipe.has("skin_tone") or recipe.has("hair") or recipe.get("tank", false):
 		_paint(sk, body, recipe, info, false)
 		_paint(sk, head, recipe, info, true)
 	# Cores que as peças usam (barba da cor do cabelo, barriga e boné da cor da camisa)
@@ -323,6 +330,28 @@ static func _paint(sk: Skeleton3D, mi: MeshInstance3D, recipe: Dictionary, info:
 				uv[t + j] += shift
 				colors[t + j].b = float(to[1])
 			break
+	# Regata: as mangas viram pele (o braço inteiro fica de fora)
+	var bare: Dictionary = {}
+	if not is_head and recipe.get("tank", false) and not (info["skin_cells"] as Array).is_empty():
+		var arms: Array[int] = [sk.find_bone("arm-left"), sk.find_bone("arm-right")]
+		var to_cell: Vector2i = info["skin_cells"][0]
+		var bright: float = 1.0
+		if recipe.has("skin_tone"):
+			to_cell = SKIN_TONES[recipe["skin_tone"]][0]
+			bright = float(SKIN_TONES[recipe["skin_tone"]][1])
+		for t: int in range(0, uv.size(), 3):
+			if not bones[t * k] in arms:
+				continue
+			var cell: Vector2i = _cell((uv[t] + uv[t + 1] + uv[t + 2]) / 3.0)
+			if cell in info["skin_cells"] or (recipe.has("skin_tone") and cell == to_cell):
+				for j: int in 3:
+					bare[t + j] = true # mão: já é pele, não é camisa
+				continue
+			var shift: Vector2 = Vector2(to_cell - cell) * CELL
+			for j: int in 3:
+				uv[t + j] += shift
+				colors[t + j].b = bright
+				bare[t + j] = true
 	# Camisa e calça: marca a região pelos ossos; o shader troca o tom pixel a pixel
 	var from_to: Dictionary = {}
 	if not is_head:
@@ -334,7 +363,7 @@ static func _paint(sk: Skeleton3D, mi: MeshInstance3D, recipe: Dictionary, info:
 			from_to["legs"] = [_main_tone(sk, mi, ["leg-left", "leg-right"], info["skin_cells"]), recipe["legs"]]
 		for v: int in uv.size():
 			var b: int = bones[v * k]
-			if recipe.has("shirt") and b in shirt_bones:
+			if recipe.has("shirt") and b in shirt_bones and not bare.has(v):
 				colors[v].r = 1.0
 			elif recipe.has("legs") and b in leg_bones:
 				colors[v].g = 1.0
@@ -440,13 +469,21 @@ static func _build_part(id: String, ctx: Dictionary) -> Node3D:
 				_add(root, ring, dark, Vector3(0, hat_y + 0.012, 0), false)
 		"cap", "cap_back":
 			var col: Color = shirt if bool(ctx.get("shirt_set", false)) else Color(0.85, 0.15, 0.15)
+			if id == "cap_back":
+				col = Color(0.85, 0.15, 0.15) # boné virado: sempre vermelho, com a frente branca
 			var dome := SphereMesh.new()
 			dome.radius = w * 0.55
 			dome.height = w * 0.55
 			dome.is_hemisphere = true
 			dome.radial_segments = 18
 			dome.rings = 5
-			_add(root, dome, _mat(col), Vector3(0, hat_y - 0.06, 0))
+			var dm := _add(root, dome, _mat(col), Vector3(0, hat_y - 0.06, 0))
+			dm.scale = Vector3(1.0, 0.78, 1.0)
+			if id == "cap_back":
+				# Fecho de trás, que agora fica na testa: abertura com a tira por cima
+				var strap := BoxMesh.new()
+				strap.size = Vector3(w * 0.38, 0.03, 0.02)
+				_add(root, strap, _mat(Color(0.95, 0.95, 0.92)), Vector3(0, hat_y - 0.03, w * 0.55 + 0.006), false)
 			var visor := BoxMesh.new()
 			visor.size = Vector3(w * 0.72, 0.024, 0.22)
 			var z: float = -1.0 if id == "cap_back" else 1.0
@@ -664,6 +701,100 @@ static func _build_part(id: String, ctx: Dictionary) -> Node3D:
 					var s := BoxMesh.new()
 					s.size = Vector3(0.152, 0.02, 0.032)
 					_add(root, s, blue, Vector3(x, sy, z), false)
+		"pen_ear":
+			# Caneta atrás da orelha direita (lado -X), deitada no cabelo, tampa azul
+			var body := _mat(Color(0.95, 0.95, 0.92))
+			var cap := _mat(Color(0.15, 0.3, 0.85))
+			var pen := Node3D.new()
+			root.add_child(pen)
+			pen.position = Vector3(-(HEAD_HALF + 0.012), EYE_Y + 0.03, -0.03)
+			pen.rotation = Vector3(0.0, 0.0, 0.0)
+			pen.rotation = Vector3(PI * 0.5 - 0.35, 0.0, 0.0) # ponta para a frente e para baixo
+			_add(pen, _cyl(0.011, 0.011, 0.13, 8), body, Vector3.ZERO)
+			_add(pen, _cyl(0.0125, 0.0125, 0.04, 8), cap, Vector3(0, -0.05, 0))
+			var clip := BoxMesh.new()
+			clip.size = Vector3(0.006, 0.035, 0.008)
+			_add(pen, clip, cap, Vector3(0.012, -0.045, 0), false)
+			_add(pen, _cyl(0.002, 0.009, 0.02, 8), _mat(Color(0.25, 0.25, 0.28)), Vector3(0, 0.075, 0), false)
+		"glasses_cord":
+			# Óculos pendurados no peito por um cordão em volta do pescoço
+			var cord := _mat(Color(0.75, 0.2, 0.35))
+			var frame := _mat(Color(0.55, 0.3, 0.15))
+			for sx: float in [-1.0, 1.0]:
+				var c := BoxMesh.new()
+				c.size = Vector3(0.008, 0.09, 0.008)
+				var ci := _add(root, c, cord, Vector3(sx * 0.075, 0.31, CHEST_Z + 0.006), false)
+				ci.rotation.z = sx * 0.6
+				var back := BoxMesh.new()
+				back.size = Vector3(0.008, 0.008, 0.26)
+				_add(root, back, cord, Vector3(sx * 0.1, 0.342, -0.03), false)
+			var g := Node3D.new()
+			root.add_child(g)
+			g.position = Vector3(0, 0.275, CHEST_Z + 0.014)
+			g.rotation.z = 0.12
+			for sx: float in [-1.0, 1.0]:
+				var rim := TorusMesh.new()
+				rim.inner_radius = 0.03
+				rim.outer_radius = 0.04
+				rim.rings = 14
+				rim.ring_segments = 6
+				var r := _add(g, rim, frame, Vector3(sx * 0.042, 0, 0), false)
+				r.rotation.x = PI * 0.5
+				var lens := _glow_mat(Color(0.8, 0.92, 1.0), 0.7)
+				lens.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+				lens.albedo_color.a = 0.35
+				var l := _add(g, _cyl(0.031, 0.031, 0.003, 14), lens, Vector3(sx * 0.042, 0, 0), false)
+				l.rotation.x = PI * 0.5
+			var bridge := BoxMesh.new()
+			bridge.size = Vector3(0.025, 0.008, 0.008)
+			_add(g, bridge, frame, Vector3(0, 0.012, 0), false)
+		"apron":
+			# Avental de garçom: peitilho, saia até a coxa, alça no pescoço e manchas
+			var cloth := _mat(Color(0.95, 0.93, 0.86))
+			var bib := BoxMesh.new()
+			bib.size = Vector3(0.17, 0.12, 0.014)
+			_add(root, bib, cloth, Vector3(0, 0.275, CHEST_Z + 0.008))
+			var skirt := BoxMesh.new()
+			skirt.size = Vector3(0.28, 0.13, 0.014)
+			_add(root, skirt, cloth, Vector3(0, 0.15, CHEST_Z + 0.032))
+			var waist := BoxMesh.new()
+			waist.size = Vector3(0.315, 0.022, 0.27)
+			_add(root, waist, cloth, Vector3(0, 0.205, -0.03))
+			for sx: float in [-1.0, 1.0]:
+				var strap := BoxMesh.new()
+				strap.size = Vector3(0.022, 0.02, 0.27)
+				_add(root, strap, cloth, Vector3(sx * 0.085, 0.346, -0.03))
+			# Laço da cintura na frente (tapa a fivela do cinto)
+			var tie := BoxMesh.new()
+			tie.size = Vector3(0.29, 0.03, 0.02)
+			_add(root, tie, cloth, Vector3(0, 0.212, CHEST_Z + 0.045))
+			var pocket := BoxMesh.new()
+			pocket.size = Vector3(0.13, 0.06, 0.006)
+			_add(root, pocket, _mat(Color(0.86, 0.83, 0.75)), Vector3(0, 0.13, CHEST_Z + 0.041), false)
+			# Manchas de café, molho e gordura (discos achatados)
+			for s: Array in [[Vector3(0.045, 0.29, 0.0), 0.018, Color(0.62, 0.45, 0.3)], [Vector3(-0.085, 0.17, 0.024), 0.022, Color(0.72, 0.38, 0.28)],
+					[Vector3(0.1, 0.105, 0.024), 0.013, Color(0.66, 0.52, 0.36)]]:
+				var d := _add(root, _cyl(s[1], s[1] * 0.8, 0.003, 10), _mat(s[2]), s[0] + Vector3(0, 0, CHEST_Z + 0.016), false)
+				d.rotation.x = PI * 0.5
+				d.scale = Vector3(1.0, 1.0, 0.7)
+		"guarana":
+			# Copo americano de guaraná na mão esquerda (some na hora da tacada)
+			var glass := StandardMaterial3D.new()
+			glass.albedo_color = Color(0.85, 0.95, 1.0, 0.45)
+			glass.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+			glass.roughness = 0.1
+			var soda := _mat(Color(0.86, 0.44, 0.1))
+			var hand := SHOULDER_L + Vector3(HAND_LEN, 0, 0)
+			var cup := Node3D.new()
+			root.add_child(cup)
+			cup.position = hand + Vector3(0.04, 0.0, 0.12)
+			cup.set_meta("upright", true) # ChibiCharacter deixa o copo em pé a cada quadro
+			cup.scale = Vector3.ONE * 1.3
+			_add(cup, _cyl(0.052, 0.042, 0.14, 8), glass, Vector3.ZERO, true)
+			_add(cup, _cyl(0.046, 0.038, 0.11, 8), soda, Vector3(0, -0.01, 0), false)
+			_add(cup, _cyl(0.047, 0.047, 0.014, 8), _mat(Color(1.0, 0.93, 0.75)), Vector3(0, 0.05, 0), false)
+			for b: Vector3 in [Vector3(0.02, -0.02, 0.03), Vector3(-0.015, 0.01, 0.035), Vector3(0.005, 0.025, 0.04)]:
+				_add(cup, _cyl(0.006, 0.006, 0.004, 6), _mat(Color(1.0, 0.85, 0.5)), b, false).rotation.x = PI * 0.5
 		"belly":
 			# Barriga do Seu Zé: um volume redondo na parte de baixo do tronco, da cor da camisa
 			var s := SphereMesh.new()
@@ -801,14 +932,16 @@ class _Spin extends MeshInstance3D:
 ## Peças que o jogador escolhe, por lugar. "" = nada.
 const OUTFIT_SLOTS: Dictionary = {
 	"hat": ["", "straw_hat", "cap", "cap_back", "beanie", "top_hat", "cowboy", "crown", "headband", "horns"],
-	"face": ["", "glasses", "sunglasses", "mustache", "beard"],
-	"neck": ["", "bow_tie", "chain", "scarf", "towel"],
+	"face": ["", "glasses", "sunglasses", "mustache", "beard", "pen_ear"],
+	"neck": ["", "bow_tie", "chain", "scarf", "towel", "glasses_cord"],
+	"top": ["", "tank", "apron"],
 	"body": ["", "belly"],
+	"hand": ["", "guarana"],
 	"aura": ["", "halo_rings"],
 	"skin": ["", "void"],
 }
 const SLOT_TITLES: Dictionary = {
-	"hat": "Cabeça", "face": "Rosto", "neck": "Pescoço", "body": "Corpo", "aura": "Efeito", "skin": "Skin",
+	"hat": "Cabeça", "face": "Rosto", "neck": "Pescoço", "top": "Roupa", "body": "Corpo", "hand": "Na mão", "aura": "Efeito", "skin": "Skin",
 }
 const SLOT_NAMES: Dictionary = {
 	"": "Nada", "straw_hat": "Chapéu de palha", "cap": "Boné", "cap_back": "Boné virado", "beanie": "Gorro",
@@ -816,6 +949,8 @@ const SLOT_NAMES: Dictionary = {
 	"glasses": "Óculos", "sunglasses": "Óculos escuros", "mustache": "Bigode", "beard": "Barba",
 	"bow_tie": "Gravata-borboleta", "chain": "Corrente", "scarf": "Cachecol", "towel": "Pano no ombro",
 	"belly": "Barriga", "halo_rings": "Anéis de luz", "void": "Vazio",
+	"pen_ear": "Caneta na orelha", "glasses_cord": "Óculos no cordão", "tank": "Regata", "apron": "Avental",
+	"guarana": "Copo de guaraná",
 }
 ## Cores para camisa e calça (o guia de design pede cores fortes).
 const COLORS: Array[String] = [
@@ -864,8 +999,10 @@ static func recipe(outfit: Dictionary) -> Dictionary:
 	for part: String in ["shirt", "legs"]:
 		if o.has(part):
 			r[part] = Color.html(o[part])
-	for slot: String in ["hat", "face", "neck", "body", "aura"]:
-		if o.has(slot):
+	if str(o.get("top", "")) == "tank":
+		r["tank"] = true
+	for slot: String in ["hat", "face", "neck", "top", "body", "hand", "aura"]:
+		if o.has(slot) and o[slot] != "tank":
 			(r["parts"] as Array).append(o[slot])
 	return r
 

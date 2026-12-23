@@ -3,6 +3,7 @@ extends Control
 ## Conversa no estilo RPG: os dois personagens em cima da caixa e o texto saindo letra por
 ## letra, com um som curto de fala. Clique, toque, Espaço ou Enter: escreve mais rápido e,
 ## com a fala completa, passa para a próxima. Só mostra e emite `finished`.
+## Uma fala com terceiro item, [quem, texto, cena], troca o desenho de trás (CutsceneView).
 
 signal finished
 
@@ -12,13 +13,18 @@ const PAUSES: Dictionary = {".": 0.22, "!": 0.22, "?": 0.22, ",": 0.1, ":": 0.12
 const FACE: int = 250
 const BOX_H: float = 184.0
 const BOX_W: float = 1080.0
+const SCENE_BOX_H: float = 132.0 # legenda mais baixa, para não tapar a cena
 
 var audio: GameAudio
+var cutscene: CutsceneView # opcional: sem ela, só a conversa
 var _lines: Array = []
 var _at: int = 0
 var _profile: PlayerProfile
 var _faces: Array[Control] = [] # você à esquerda, o outro à direita
 var _right_id: String = ""
+var _shade: ColorRect
+var _box: PanelContainer
+var _box_h: float = BOX_H
 var _name_box: PanelContainer
 var _name: Label
 var _text: Label
@@ -36,6 +42,7 @@ func _init() -> void:
 
 func _ready() -> void:
 	var shade := ColorRect.new()
+	_shade = shade
 	shade.color = Color(0.03, 0.02, 0.07, 0.55)
 	shade.set_anchors_preset(Control.PRESET_FULL_RECT)
 	shade.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -50,6 +57,7 @@ func _ready() -> void:
 		add_child(spot)
 		_faces.append(spot)
 	var box := UiKit.panel(UiKit.PANEL_DARK, 18, 26)
+	_box = box
 	(box.get_theme_stylebox("panel") as StyleBoxFlat).border_color = Color.WHITE
 	(box.get_theme_stylebox("panel") as StyleBoxFlat).set_border_width_all(4)
 	box.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
@@ -90,6 +98,7 @@ func open(lines: Array, rival: String, profile: PlayerProfile) -> void:
 	_right_id = rival
 	_set_face(0, Story.YOU)
 	_set_face(1, rival)
+	_wear_scene("", true)
 	visible = true
 	modulate.a = 0.0
 	create_tween().tween_property(self, "modulate:a", 1.0, 0.25)
@@ -99,7 +108,27 @@ func open(lines: Array, rival: String, profile: PlayerProfile) -> void:
 func skip_all() -> void:
 	if visible:
 		visible = false
+		if cutscene != null:
+			cutscene.close()
 		finished.emit()
+
+
+## Mostra a cena `id` atrás da conversa ("" = volta para a mesa). Com o desenho pronto, quem fala
+## já está nele: os retratos saem e a caixa vira uma legenda.
+func _wear_scene(id: String, at_once: bool = false) -> void:
+	if cutscene == null:
+		return
+	cutscene.show_scene(id)
+	var drawn: bool = id != "" and CutsceneView.has_art(id)
+	for f: Control in _faces:
+		f.visible = not drawn
+	_box_h = SCENE_BOX_H if drawn else BOX_H
+	_box.offset_top = -_box_h - 24.0
+	var dark: float = 0.0 if id != "" else 1.0
+	if at_once:
+		_shade.modulate.a = dark
+	else:
+		create_tween().tween_property(_shade, "modulate:a", dark, 0.4)
 
 
 func _set_right(id: String) -> void:
@@ -131,6 +160,8 @@ func _show_line(i: int) -> void:
 	_at = i
 	_fast = false
 	_wait = 0.15
+	if (_lines[i] as Array).size() > 2:
+		_wear_scene(_lines[i][2], i == 0)
 	var who: String = _lines[i][0]
 	_text.text = _lines[i][1]
 	_text.visible_characters = 0
@@ -141,7 +172,7 @@ func _show_line(i: int) -> void:
 		_name.text = _profile.name if who == Story.YOU else String(Story.PEOPLE[who]["name"])
 		_name_box.reset_size()
 		var left: bool = who == Story.YOU
-		_name_box.position = Vector2(size.x * 0.5 + (-BOX_W * 0.5 + 24.0 if left else BOX_W * 0.5 - 24.0 - _name_box.size.x), size.y - BOX_H - 48.0)
+		_name_box.position = Vector2(size.x * 0.5 + (-BOX_W * 0.5 + 24.0 if left else BOX_W * 0.5 - 24.0 - _name_box.size.x), size.y - _box_h - 48.0)
 	for side: int in 2:
 		var on: bool = who == (Story.YOU if side == 0 else _right_id)
 		var tw := create_tween().set_parallel()

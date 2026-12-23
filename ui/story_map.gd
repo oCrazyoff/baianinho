@@ -421,6 +421,13 @@ func _end_party() -> void:
 	# Viaja para a chegada do próximo ato
 	_stand_me(_my_spot(profile.story_step))
 	var t := create_tween()
+	# Se a chegada tem cena, ela cobre a viagem do mapa
+	var intro: Array = Story.ACTS[profile.story_acts_done]["intro"]
+	if (intro[0] as Array).size() > 2 and profile.story_intros <= profile.story_acts_done:
+		_settle()
+		t.tween_interval(CutsceneView.FADE_IN)
+		t.tween_property(_scroll, "scroll_horizontal", _scroll_for(_my_spot(profile.story_step).x), 0.1)
+		return
 	t.tween_property(_scroll, "scroll_horizontal", _scroll_for(_my_spot(profile.story_step).x), 1.4).set_ease(Tween.EASE_IN_OUT).set_trans(Tween.TRANS_CUBIC)
 	t.tween_callback(_settle)
 

@@ -47,6 +47,7 @@ func _talk(shot: String = "") -> void:
 		taps += 1
 		await _wait(0.3)
 	_expect(not box.visible, "a conversa não acabou")
+	_expect(box.cutscene.scene == "", "a cena ficou na tela depois da conversa")
 
 
 ## Joga o confronto escolhido no mapa e termina a mesa a favor de `winner`.

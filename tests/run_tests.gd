@@ -813,6 +813,8 @@ func _test_story() -> String:
 		for line: Array in f["before"] + f["after"] + f.get("lose", []):
 			if not (line[0] in ["", Story.YOU] or Story.PEOPLE.has(line[0])) or line[1] == "":
 				return "fala errada no confronto %d: %s" % [i, line]
+			if line.size() > 2 and line[2] != "" and not Story.SCENES.has(line[2]):
+				return "cena que não existe no confronto %d: %s" % [i, line[2]]
 		if f.has("power") and not CardLibrary.is_power(f["power"]):
 			return "poder que não existe: %s" % f["power"]
 		if not (MapCatalog.MAPS + MapCatalog.STORY_MAPS).any(func(m: Dictionary) -> bool: return m["id"] == Story.act_of(i)["map"]):

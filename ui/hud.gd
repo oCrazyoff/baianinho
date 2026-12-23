@@ -229,8 +229,11 @@ func _ready() -> void:
 			run_screen.refresh()
 		power_changed.emit())
 	_power_picker.changed.connect(story_map.refresh)
+	var cutscene := CutsceneView.new()
+	_root.add_child(cutscene)
 	dialogue = DialogueBox.new()
 	dialogue.audio = audio
+	dialogue.cutscene = cutscene
 	_root.add_child(dialogue)
 	run_screen.power_requested.connect(_power_picker.open)
 	online_screen.power_requested.connect(_power_picker.open)

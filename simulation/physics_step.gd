@@ -322,6 +322,9 @@ static func _check_pockets(b: SimBall, events: Array[Dictionary], params: ShotPa
 		b.pos = params.hole
 		events.append({"type": "pocket", "ball": b.id, "pocket": SimTable.pockets().size()})
 		return
+	# Caçapa aumentada (carta, poder, amuleto) é só para as coloridas: a branca cai no tamanho
+	# normal. Bola parada nem chega aqui, então ninguém é engolido sem ter sido tocado.
+	var normal_size: bool = is_cue(b.id)
 	# Todas as caçapas ficam além das tabelas compridas: no meio da mesa não há o que testar
 	if absf(b.pos.y) < C.HALF_W + C.CORNER_POCKET_OFFSET - C.CORNER_CAPTURE * params.max_capture() - 0.001 and absf(b.pos.x) < C.HALF_L:
 		return
@@ -333,7 +336,7 @@ static func _check_pockets(b: SimBall, events: Array[Dictionary], params: ShotPa
 		if params.is_blocked(i):
 			continue
 		var d: float = b.pos.distance_to(pockets[i])
-		if d < SimTable.pocket_capture(i) * params.capture_of(i) or out_of_table:
+		if d < SimTable.pocket_capture(i) * (1.0 if normal_size else params.capture_of(i)) or out_of_table:
 			if d < best_dist:
 				best_dist = d
 				best = i

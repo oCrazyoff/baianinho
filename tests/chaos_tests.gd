@@ -45,7 +45,6 @@ static func quick_cards() -> String:
 		return "Reciclagem não trocou a mão"
 	s = _match(["chalk_tax"])
 	s.card_slots[0]["chalk"] = 1
-	s.turn_index = 1
 	if CardSystem.play(s, 0, 0) != "chalk_tax" or CardSystem.chalk(s, 0) != 2 or CardSystem.chalk(s, 1) != 3:
 		return "Imposto cobrou errado: %d e %d" % [CardSystem.chalk(s, 0), CardSystem.chalk(s, 1)]
 	s = _match(["swap_fate"])
@@ -73,6 +72,7 @@ static func guards() -> String:
 	if s.last_play["how"] != "reflected" or not CardSystem.aim_flags(s, 0).has("shaky") or CardSystem.aim_flags(s, 1).has("shaky"):
 		return "Espelho não devolveu"
 	CardSystem.add_modifier(s, "mirror", 1, -1)
+	s.turn_index = 0
 	CardSystem.play(s, 0, 0)
 	return "" if CardSystem.stealing_from(s, 1) == 0 and CardSystem.stealing_from(s, 0) < 0 else "Espelho não devolveu a Mão Leve"
 
@@ -86,7 +86,6 @@ static func table_cards() -> String:
 			return "aceitou trocar as bolas %s" % [wrong]
 	if CardSystem.play(s, 0, 0, -1, -1, [1, 9] as Array[int]) != "ball_swap" or s.ball(1).pos != p9 or s.ball(9).pos != p1:
 		return "Troca-Troca não trocou"
-	s.turn_index = 1
 	if CardSystem.why_not(s, 0, 0) == "":
 		return "Volta dos Mortos sem bola para voltar"
 	for id: int in [9, 10, 11]:
@@ -388,12 +387,12 @@ static func play_notice() -> String:
 			return "Espelho para %d: %s" % [want[0], d]
 	# Voltou, mas não há o que fazer em quem jogou
 	CardSystem.add_modifier(s, "mirror", 1, -1)
+	s.turn_index = 0
 	CardSystem.play(s, 0, 0)
 	if s.last_play["hit"] or not String(PlayNotice.describe(s.last_play, names, 0)["note"]).contains("não teve efeito em você"):
 		return "devolvida sem efeito: %s" % s.last_play
 	# Bot rouba na hora: diz qual carta foi
 	s = _match(["light_fingers"])
-	s.turn_index = 1
 	s.players[0]["is_bot"] = true
 	s.card_slots[1]["hand"] = ["turbo"] as Array[String]
 	CardSystem.play(s, 0, 0)
@@ -407,3 +406,119 @@ static func play_notice() -> String:
 	if PlayNotice.describe(s.last_play, names, 1)["title"] != "Ana usou o poder em você!":
 		return "poder: %s" % s.last_play
 	return ""
+
+
+## Caçapas Gulosas com a Mão de Mestre: a branca parada dentro da área aumentada não é sugada,
+## a colorida que passa por lá cai, e a que ninguém tocou fica onde está.
+static func greedy_cue() -> String:
+	for cards: Array in [["greedy_pockets"], ["giant_pocket"], ["master_hand"], ["greedy_pockets", "master_hand", "giant_pocket"]]:
+		var s := _match([])
+		s.is_break = false
+		for id: String in cards:
+			CardSystem.add_modifier(s, id, 0, 1)
+		for m: Dictionary in s.modifiers:
+			if m["card"] == "giant_pocket":
+				m["data"] = {"pocket": 0}
+		var corner: Vector2 = SimTable.pockets()[0]
+		var inward := Vector2(-signf(corner.x), -signf(corner.y)).normalized()
+		var params := CardSystem.shot_params(s)
+		if params.capture_of(0) < 1.4:
+			return "%s não aumentou a caçapa" % [cards]
+		var edge: float = C.CORNER_CAPTURE * params.capture_of(0)
+		for b: SimBall in s.balls:
+			b.pocketed = not b.id in [0, 8]
+		s.ball(8).pos = Vector2(0.3, 0.0)
+		s.ball(0).pos = corner + inward * lerpf(C.CORNER_CAPTURE, edge, 0.5)
+		# Sai da área aumentada para o meio da mesa
+		PhysicsStep.strike(s.balls, inward.angle(), 0.4, Vector2.ZERO)
+		var events := PhysicsStep.simulate_to_rest(s.balls, 40, params) # só a saída: depois pode cair em outra
+		if events.any(func(e: Dictionary) -> bool: return e["type"] == "pocket" and int(e["ball"]) == 0):
+			return "%s sugou a branca" % [cards]
+		# Direto no buraco ela ainda cai; e a colorida no mesmo lugar é engolida ao se mexer
+		for id: int in [0, 1]:
+			var t := _match([])
+			for b: SimBall in t.balls:
+				b.pocketed = b.id != id
+			var b: SimBall = t.ball(id)
+			b.pos = corner + inward * lerpf(C.CORNER_CAPTURE, edge, 0.5)
+			params = CardSystem.shot_params(s)
+			PhysicsStep.tick(t.balls, [] as Array[Dictionary], params)
+			if b.pocketed:
+				return "bola %d parada foi engolida" % id
+			b.vel = (-inward if id == 0 else inward) * 0.8
+			PhysicsStep.simulate_to_rest(t.balls, C.MAX_SIM_TICKS, params)
+			if not b.pocketed:
+				return "bola %d devia cair com %s" % [id, cards]
+	return ""
+
+
+## O que a linha promete é o que acontece: mesmo fim para a branca e para as bolas, mesmo com a
+## branca parada na área das Caçapas Gulosas (o caso que sumia com a linha).
+static func master_hand_line() -> String:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 4
+	for i: int in 12:
+		var s := _match([])
+		s.is_break = false
+		s.ball(0).pos = Vector2(-1.03, 0.47) if i % 2 == 0 else Vector2(-0.6, 0.1)
+		CardSystem.add_modifier(s, "master_hand", 0, 1)
+		if i % 3 != 2:
+			CardSystem.add_modifier(s, "greedy_pockets", 0, 1)
+		var angle: float = rng.randf_range(-0.6, 0.3)
+		var power: float = rng.randf_range(0.3, 1.0)
+		var spin := Vector2(rng.randf_range(-0.5, 0.5), rng.randf_range(-0.5, 0.5))
+		var level: int = int(CardSystem.aim_flags(s, 0)["guide"])
+		var parts := ShotPreview.new(s, angle, power, spin, level)
+		while not parts.advance(1000):
+			pass
+		var line: Dictionary = parts.result()
+		var shot: Dictionary = CardSystem.resolve_intent(s, angle, power, spin)
+		PhysicsStep.strike(s.balls, shot["angle"], shot["power"], shot["spin"])
+		var events := PhysicsStep.simulate_to_rest(s.balls, C.MAX_SIM_TICKS, CardSystem.shot_params(s))
+		if (line["cue"] as PackedVector2Array).size() < 20:
+			return "linha curta demais: %d pontos" % line["cue"].size()
+		if line["cue"][-1].distance_to(s.ball(0).pos) > 0.02 or line["cue_pocketed"] != s.ball(0).pocketed:
+			return "a branca parou em outro lugar na tacada %d" % i
+		var shown: Array[int] = []
+		for b: Dictionary in line["balls"]:
+			shown.append(b["id"])
+			if (b["path"] as PackedVector2Array)[-1].distance_to(s.ball(b["id"]).pos) > 0.02 or b["pocketed"] != s.ball(b["id"]).pocketed:
+				return "a bola %d parou em outro lugar na tacada %d" % [b["id"], i]
+		for e: Dictionary in events:
+			if e["type"] == "pocket" and int(e["ball"]) != 0 and not int(e["ball"]) in shown:
+				return "a bola %d caiu e a linha não mostrou" % e["ball"]
+	return ""
+
+
+## Pedido do dono: na vez do inimigo, só o que atrapalha a tacada dele. Tirar algo dele é jogada
+## da própria vez, e o Escudo continua segurando.
+static func taking_turn() -> String:
+	for id: String in ["chalk_tax", "light_fingers", "living_dead"]:
+		var s := _match([id])
+		s.card_slots[0]["chalk"] = 5
+		s.card_slots[1]["hand"] = ["turbo"] as Array[String]
+		s.ball(9).pocketed = true
+		s.turn_index = 1
+		if CardSystem.why_not(s, 0, 0) != "Só na sua vez" or CardLibrary.get_card(id).is_attack():
+			return "%s valeu na vez do inimigo" % id
+		s.turn_index = 0
+		CardSystem.add_modifier(s, "chalk_shield", 1, -1)
+		if CardSystem.play(s, 0, 0) != id or s.last_play["how"] != "blocked":
+			return "%s na própria vez: %s" % [id, s.last_play]
+	for id: String in CardLibrary.all_ids():
+		var card: CardData = CardLibrary.get_card(id)
+		if card.is_attack() != (card.effect.target == CardEffect.Target.ENEMY):
+			return "%s está no grupo errado" % id
+	# O bot rouba na vez dele, e a jogada diz de quem
+	var s := _match([])
+	s.players[1]["is_bot"] = true
+	s.turn_index = 1
+	s.card_slots[0]["hand"] = ["turbo"] as Array[String]
+	s.card_slots[1]["hand"] = ["light_fingers"] as Array[String]
+	s.card_slots[1]["chalk"] = 5
+	var rng := RandomNumberGenerator.new()
+	for i: int in 30:
+		var played := CardSystem.bot_play(s, 2, rng)
+		if not played.is_empty():
+			return "" if played[0]["id"] == "light_fingers" and int(played[0]["to"]) == 0 and played[0]["taken"] == ["turbo"] else "bot: %s" % [played]
+	return "bot nunca roubou"

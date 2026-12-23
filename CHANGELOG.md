@@ -8,6 +8,18 @@ O projeto segue [versionamento semântico](https://semver.org/lang/pt-BR/) e fic
 
 ## [Não lançado]
 
+### Mudado
+- **Mão de Mestre** mostra a tacada inteira: o caminho da branca com as tabelas, o das bolas em que ela bate e o das que caem, até tudo parar. São fitas contínuas, dourada para a branca e da cor de cada bola, com um anel onde cada uma para. A carta Mira Longa continua com o tracejado curto, até logo depois da primeira batida.
+- **Imposto do Giz, Mão Leve e Volta dos Mortos** agora são jogadas na sua vez, e não na do adversário. Na vez dele ficam só as cartas que atrapalham a tacada dele. O Escudo de Giz e o Espelho continuam valendo contra elas.
+- **Mesa Torta** ganhou setas grandes, com contorno escuro, e uma sombra no lado mais baixo. Dá para ver para onde a mesa desce em qualquer pano, também com a Mesa de Gelo.
+- **Mesa de Gelo** mais azul e sem o clarão branco das luzes.
+- O tamanho da partida, no mapa da história e na Jornada, vem por extenso: "Partida curta: 4 bolas para cada um, depois a bola 8".
+- Quando um bot usa na vez dele uma carta contra você, aparece o aviso grande dizendo em quem pegou.
+
+### Corrigido
+- **Caçapas aumentadas não puxam mais a bola branca.** Com as Caçapas Gulosas, a Caçapa Gigante, a Mão de Mestre ou o Pé de Coelho, a branca parada perto da caçapa era engolida na hora da tacada. Agora ela só cai no tamanho normal; as coloridas continuam com a ajuda.
+- As linhas da Mão de Mestre sumiam quando a branca estava nessa área.
+
 ## [0.15.0] - 2026-12-23
 
 ### Adicionado

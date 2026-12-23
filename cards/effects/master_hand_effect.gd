@@ -1,6 +1,6 @@
 class_name MasterHandEffect
 extends CardEffect
-## Poder Mão de Mestre: tracejado completo e caçapas maiores.
+## Poder Mão de Mestre: o caminho inteiro da tacada e caçapas maiores.
 
 
 @export var scale: float = 1.5
@@ -11,7 +11,7 @@ func modify_params(params: ShotParams, _state: MatchState, _mod: Dictionary) -> 
 
 
 func aim_flags() -> Dictionary:
-	return {"guide": 2}
+	return {"guide": ShotPreview.WHOLE}
 
 
 func bot_error_scale() -> float:

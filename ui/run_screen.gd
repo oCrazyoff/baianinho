@@ -155,7 +155,7 @@ func _opponent_card(index: int) -> Control:
 	var n := UiKit.label(o["name"], 28)
 	n.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	box.add_child(n)
-	box.add_child(UiKit.label("%s • %s" % [BotPlayer.difficulty_name(int(o["difficulty"])), _balls_text()], 17, UiKit.SOFT))
+	box.add_child(UiKit.text("%s • %s" % [BotPlayer.difficulty_name(int(o["difficulty"])), _balls_text()], 17, 290, UiKit.SOFT))
 	box.add_child(UiKit.label(quirk["title"], 19, UiKit.YELLOW))
 	var desc := UiKit.text(quirk["desc"], 17, 290)
 	desc.custom_minimum_size.y = 48
@@ -177,7 +177,7 @@ func _opponent_card(index: int) -> Control:
 
 
 func _balls_text() -> String:
-	return "%d bolas de cada um + a 8" % run.balls_per_group()
+	return UiKit.match_size(run.balls_per_group())
 
 
 func _counter() -> Control:

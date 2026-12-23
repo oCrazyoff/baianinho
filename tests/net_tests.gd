@@ -221,6 +221,12 @@ static func steal_choice() -> String:
 	t.server.start()
 	var s: MatchState = t.server.state
 	s.turn_index = 1
+	s.card_slots[0]["hand"] = ["light_fingers"] as Array[String]
+	s.card_slots[0]["chalk"] = 5
+	t.say(1, {"type": "play_card", "index": 0, "id": "light_fingers", "pocket": -1, "enemy": 1})
+	if CardSystem.stealing_from(s, 0) >= 0:
+		return "roubou na vez do inimigo"
+	s.turn_index = 0
 	var victims: Array[int] = []
 	for i: int in 12:
 		s.card_slots[0]["hand"] = ["light_fingers"] as Array[String]

@@ -64,6 +64,14 @@ func _play(who: int, enemy: int) -> void:
 	_main.call("_after_play")
 
 
+## Começa a vez do bot, e ele joga a primeira carta da mão em você.
+func _bot_turn() -> void:
+	_state.turn_index = 1
+	if CardSystem.play(_state, 1, 0, -1, 0) == "":
+		print("ERRO  o bot não jogou: ", CardSystem.why_not(_state, 1, 0, 0))
+	_main.call("_show_turn", [_state.last_play] as Array[Dictionary])
+
+
 func _go() -> void:
 	PlayerProfile.persist = false
 	RunState.persist = false
@@ -102,14 +110,14 @@ func _go() -> void:
 			_play(0, 1),
 		"roubo": func() -> void:
 			await _deal(1, "light_fingers")
-			_play(1, 0),
+			_bot_turn(),
 		"roubei": func() -> void:
 			await _deal(0, "light_fingers")
 			_play(0, 1)
 			_main.call("_on_steal_chosen", "magnet"),
 		"imposto": func() -> void:
 			await _deal(1, "chalk_tax")
-			_play(1, 0),
+			_bot_turn(),
 		"poder": func() -> void:
 			await _deal(0, "")
 			_state.card_slots[0]["power"] = "hellfire"

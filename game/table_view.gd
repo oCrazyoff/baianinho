@@ -24,6 +24,10 @@ const BALL_COLORS: Array[Color] = [
 ## Brilho de cada tipo de bola especial (SpecialBalls.KINDS).
 const SPECIAL_COLORS: Dictionary = {"gold": Color(1.0, 0.76, 0.15), "bomb": Color(1.0, 0.22, 0.08), "ice": Color(0.25, 0.8, 1.0)}
 const CUE_LENGTH: float = 1.45
+const TILT_PULL: float = 0.4 # puxão da carta Mesa Torta: a força "normal" das setas
+const GUIDE_PIECES: int = 1200
+const MASTER_GOLD := Color(1.0, 0.76, 0.18) # caminho da branca na Mão de Mestre
+const SHADE := Color(0.05, 0.03, 0.1, 0.55) # contorno das fitas, para aparecer em qualquer pano
 const RAIL_W: float = 0.06
 const FRAME_H: float = C.BALL_RADIUS * 1.4 + 0.025
 const FRAME_W: float = 0.13
@@ -52,6 +56,7 @@ var _lids: Array[Node3D] = []
 var _greedy_rings: Array[MeshInstance3D] = []
 var _guide: MultiMeshInstance3D
 var _guide_ring: MeshInstance3D
+var _guide_rings: MultiMesh # anéis da Mão de Mestre
 var _specials: Dictionary = {} # id -> tipo, como em MatchState.specials
 var _halos: Dictionary = {} # id -> MeshInstance3D (anel no pano)
 var _hole: MeshInstance3D
@@ -605,6 +610,8 @@ func _build_card_props() -> void:
 		_greedy_rings.append(ring)
 	_hole = _felt_quad(Vector2.ONE * C.HOLE_CAPTURE * 4.0, "black_hole")
 	_tilt = _felt_quad(Vector2(C.TABLE_LENGTH, C.TABLE_WIDTH), "tilt_arrows")
+	# Um desenho por cima do outro, sempre na mesma ordem: setas, buraco e bolas especiais, mira
+	_quad_material(_tilt).render_priority = -1
 	_quad_material(_tilt).set_shader_parameter("area", Vector2(C.TABLE_LENGTH, C.TABLE_WIDTH))
 	# Tracejado da mira: tracinhos deitados no pano
 	var dash := QuadMesh.new()
@@ -614,12 +621,13 @@ func _build_card_props() -> void:
 	dm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	dm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	dm.vertex_color_use_as_albedo = true
+	dm.render_priority = 1
 	dash.material = dm
 	var mm := MultiMesh.new()
 	mm.transform_format = MultiMesh.TRANSFORM_3D
 	mm.use_colors = true
 	mm.mesh = dash
-	mm.instance_count = 200
+	mm.instance_count = GUIDE_PIECES
 	mm.visible_instance_count = 0
 	_guide = MultiMeshInstance3D.new()
 	_guide.multimesh = mm
@@ -642,6 +650,23 @@ func _build_card_props() -> void:
 	_guide_ring.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_guide_ring.visible = false
 	add_child(_guide_ring)
+	var rt := gt.duplicate() as TorusMesh
+	var rm := gm.duplicate() as StandardMaterial3D
+	rm.vertex_color_use_as_albedo = true
+	rt.inner_radius = 0.8
+	rt.outer_radius = 1.0
+	rt.material = rm
+	_guide_rings = MultiMesh.new()
+	_guide_rings.transform_format = MultiMesh.TRANSFORM_3D
+	_guide_rings.use_colors = true
+	_guide_rings.mesh = rt
+	_guide_rings.instance_count = 40
+	_guide_rings.visible_instance_count = 0
+	var rings := MultiMeshInstance3D.new()
+	rings.multimesh = _guide_rings
+	rings.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	rings.custom_aabb = _guide.custom_aabb
+	add_child(rings)
 
 
 ## Mostra na mesa o que as cartas mudaram na física desta tacada.
@@ -659,7 +684,11 @@ func show_shot_params(params: ShotParams) -> void:
 	if _hole.visible:
 		_hole.position = Vector3(params.hole.x, 0.0014, params.hole.y)
 	_tilt.visible = params.tilt != Vector2.ZERO
-	_quad_material(_tilt).set_shader_parameter("direction", params.tilt.normalized())
+	if _tilt.visible:
+		_quad_material(_tilt).set_shader_parameter("direction", params.tilt.normalized())
+		_quad_material(_tilt).set_shader_parameter("strength", params.tilt.length() / TILT_PULL)
+	for m: ShaderMaterial in [_felt_mat, _cushion_mat]:
+		m.set_shader_parameter("cracks", 0.0 if _tilt.visible else 1.0)
 	var ice: float = 1.0 if params.friction_scale < 0.9 else 0.0
 	if ice != _ice:
 		if _ice_tween:
@@ -678,17 +707,87 @@ func set_cue_flipped(v: bool) -> void:
 
 func hide_guide() -> void:
 	_guide.multimesh.visible_instance_count = 0
+	_guide_rings.visible_instance_count = 0
 	_guide_ring.visible = false
 
 
 ## Desenha o traçado do ShotPreview.
 func show_guide(trace: Dictionary) -> void:
+	if trace.get("whole", false):
+		_show_whole(trace)
+		return
+	_guide_rings.visible_instance_count = 0
 	var n: int = _dash_path(trace["cue"], Color(1, 1, 1, 0.95), 0, trace.get("cue_z", PackedFloat32Array()))
 	n = _dash_path(trace["target"], Color(1.0, 0.82, 0.3, 0.95), n)
 	_guide.multimesh.visible_instance_count = n
 	_guide_ring.visible = trace["hit"] != null
 	if trace["hit"] != null:
 		_guide_ring.position = to_world(trace["hit"], 0.004)
+
+
+## Mão de Mestre: a tacada inteira em fitas contínuas, dourada com miolo claro para a branca e da cor de cada
+## bola, com um anel onde cada uma para e um maior na caçapa em que ela cai.
+func _show_whole(trace: Dictionary) -> void:
+	_guide_ring.visible = false
+	var cue: PackedVector2Array = trace["cue"]
+	var balls: Array[Dictionary] = trace["balls"]
+	var n: int = _ribbon(cue, SHADE, 0.032, 0, trace["cue_z"])
+	for b: Dictionary in balls:
+		n = _ribbon(b["path"], SHADE, 0.022, n)
+	for b: Dictionary in balls:
+		n = _ribbon(b["path"], _path_color(b["id"]), 0.013, n)
+	n = _ribbon(cue, MASTER_GOLD, 0.022, n, trace["cue_z"])
+	for p: Vector2 in trace["bounces"]:
+		n = _piece(n, Basis(Vector3.UP, PI / 4.0).scaled_local(Vector3(0.036, 1.0, 0.036)), to_world(p, 0.006), MASTER_GOLD)
+	n = _ribbon(cue, Color(1.0, 0.98, 0.9), 0.008, n, trace["cue_z"])
+	_guide.multimesh.visible_instance_count = n
+	var r: int = 0
+	if trace["hit"] != null:
+		r = _ring(r, trace["hit"], C.BALL_RADIUS, Color.WHITE)
+	r = _ring(r, cue[-1], 0.06 if trace["cue_pocketed"] else C.BALL_RADIUS, UiKit.ERROR if trace["cue_pocketed"] else MASTER_GOLD)
+	for b: Dictionary in balls:
+		r = _ring(r, (b["path"] as PackedVector2Array)[-1], 0.06 if b["pocketed"] else C.BALL_RADIUS, _path_color(b["id"]))
+	_guide_rings.visible_instance_count = r
+
+
+## A cor da bola, clareada para aparecer no pano (a preta vira cinza-claro).
+static func _path_color(id: int) -> Color:
+	return Color(0.82, 0.82, 0.88) if id == 8 else ball_color(id).lightened(0.25)
+
+
+func _ring(n: int, at: Vector2, radius: float, color: Color) -> int:
+	if n >= _guide_rings.instance_count:
+		return n
+	_guide_rings.set_instance_transform(n, Transform3D(Basis.from_scale(Vector3(radius, 0.006, radius)), to_world(at, 0.005)))
+	_guide_rings.set_instance_color(n, color)
+	return n + 1
+
+
+func _piece(n: int, basis: Basis, at: Vector3, color: Color) -> int:
+	if n >= _guide.multimesh.instance_count:
+		return n
+	_guide.multimesh.set_instance_transform(n, Transform3D(basis, at))
+	_guide.multimesh.set_instance_color(n, color)
+	return n + 1
+
+
+## Fita contínua pelo caminho, juntando em um pedaço só os trechos retos.
+func _ribbon(path: PackedVector2Array, color: Color, width: float, n: int, heights: PackedFloat32Array = PackedFloat32Array()) -> int:
+	const STRAIGHT: float = 0.9995 # cosseno: até uns 2 graus é a mesma reta
+	var from: int = 0
+	while from < path.size() - 1:
+		var h: float = heights[from] if heights.size() == path.size() else 0.0
+		var to: int = from + 1
+		var dir: Vector2 = path[from].direction_to(path[to])
+		while h <= 0.0 and to + 1 < path.size() and path[to].direction_to(path[to + 1]).dot(dir) > STRAIGHT:
+			if heights.size() == path.size() and heights[to + 1] > 0.0:
+				break
+			to += 1
+		var seg: Vector2 = path[to] - path[from]
+		var basis := Basis(Vector3.UP, -seg.angle()).scaled_local(Vector3(seg.length() + width * 0.5, 1.0, width))
+		n = _piece(n, basis, to_world((path[from] + path[to]) * 0.5, 0.004 if h <= 0.0 else C.BALL_RADIUS + h), color)
+		from = to
+	return n
 
 
 ## Tracinhos ao longo do caminho, a partir da instância `n`. Devolve a próxima livre.

@@ -1,5 +1,5 @@
 class_name ReviveEffect
-extends InstantAttackEffect
+extends TakeEffect
 ## Bolas que o inimigo já encaçapou voltam para a mesa.
 
 

@@ -20,7 +20,8 @@ func can_play(_state: MatchState, _player: int, _victim: int = -1) -> bool:
 	return true
 
 
-## É jogada na vez do inimigo, e não na sua? As que atrapalham, sim.
+## É jogada na vez do inimigo, e não na sua? Só as que atrapalham a tacada dele: tirar algo
+## dele para você (TakeEffect) é jogada da sua vez.
 func can_react() -> bool:
 	return target == Target.ENEMY
 
@@ -106,7 +107,7 @@ func modify_result(_result: Dictionary, _state: MatchState, _mod: Dictionary) ->
 
 
 ## O que muda na mira de quem é afetado. Chaves conhecidas:
-## "guide" (tracejado: 1 = curto, 2 = completo), "one_eye", "shaky", "inverted".
+## "guide" (1 = tracejado curto, 2 = até logo depois da batida, 3 = a tacada inteira), "one_eye", "shaky", "inverted".
 func aim_flags() -> Dictionary:
 	return {}
 

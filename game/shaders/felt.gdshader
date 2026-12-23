@@ -4,6 +4,8 @@ shader_type spatial;
 uniform vec3 color : source_color = vec3(0.05, 0.42, 0.28);
 // 0 = pano normal, 1 = mesa de gelo
 uniform float ice : hint_range(0.0, 1.0) = 0.0;
+// Rachaduras do gelo: mais apagadas quando há outro desenho no pano (Mesa Torta)
+uniform float cracks : hint_range(0.0, 1.0) = 1.0;
 
 varying vec3 wpos;
 
@@ -24,10 +26,12 @@ void fragment() {
 	vec3 c = color * (0.9 + 0.16 * n);
 	// Gelo: camada azul clara com rachaduras finas e brilho
 	float crack = abs(noise(wpos.xz * 9.0) - noise(wpos.zx * 13.0 + 7.0));
-	vec3 frozen = mix(vec3(0.95, 0.98, 1.0), mix(color, vec3(0.5, 0.78, 0.95), 0.72) + 0.08 * n, smoothstep(0.0, 0.035, crack));
+	vec3 sheet = mix(color, vec3(0.1, 0.36, 0.6), 0.85) + 0.05 * n;
+	vec3 frozen = mix(sheet, vec3(0.8, 0.92, 1.0), (1.0 - smoothstep(0.0, 0.03, crack)) * mix(0.18, 0.75, cracks));
 	ALBEDO = mix(c, frozen, ice);
-	ROUGHNESS = mix(0.95, 0.12, ice);
-	SPECULAR = mix(0.15, 0.6, ice);
+	// Liso, mas não espelho: as luzes da mesa viravam um clarão branco
+	ROUGHNESS = mix(0.95, 0.38, ice);
+	SPECULAR = mix(0.15, 0.3, ice);
 	// Brilho aveludado de tecido
 	RIM = 0.35 * (1.0 - ice);
 	RIM_TINT = 0.6;

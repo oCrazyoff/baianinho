@@ -1551,9 +1551,15 @@ func _update_aim_effects(delta: float) -> void:
 		_guide_dirty = false
 		var power: float = _aim.power if _aim.power > 0.05 else 0.55
 		_preview = ShotPreview.new(state, _aim.angle + _sway, power, _spin, int(_flags["guide"]), _elevation)
-	if _preview != null and _preview.advance(GUIDE_BUDGET_USEC):
+	if _preview == null:
+		return
+	var whole: bool = int(_flags["guide"]) == ShotPreview.WHOLE
+	var done: bool = _preview.advance(GUIDE_BUDGET_USEC * (2 if whole else 1))
+	# A tacada inteira é longa: mostra o começo logo e vai crescendo, ou recomeça se a mira andou
+	if done or (whole and _preview.has_enough()):
 		_table.show_guide(_preview.result())
-		_preview = null
+		if done or _guide_dirty:
+			_preview = null
 
 
 ## Próximo quadro com o jogo andando (na pausa, espera).
@@ -1578,7 +1584,7 @@ func _begin_turn() -> void:
 		return
 	if GoldenShot.shooting(state):
 		GoldenShot.place(state)
-	var played: Array[String] = []
+	var played: Array[Dictionary] = []
 	CardSystem.begin_turn(state)
 	var p: Dictionary = state.current_player()
 	if bool(p["is_bot"]):
@@ -1720,7 +1726,7 @@ func _bot_level() -> int:
 
 ## Prepara a tela para a vez que está em `state`. `played`: cartas que o bot jogou ao começar;
 ## `attacks`: as que os bots do outro time jogaram contra ele, como em `MatchState.last_play`.
-func _show_turn(played: Array[String] = [], attacks: Array = []) -> void:
+func _show_turn(played: Array[Dictionary] = [], attacks: Array[Dictionary] = []) -> void:
 	_hud.golden_vote.close()
 	_hud.set_cards_enabled(CardSystem.enabled(state)) # na tacada de ouro elas saem de cena
 	_sway = 0.0
@@ -1732,23 +1738,18 @@ func _show_turn(played: Array[String] = [], attacks: Array = []) -> void:
 	_placing = state.cue_free
 	_place_to = Vector2.INF
 	_hud.placer.close()
-	var powers: Array[Dictionary] = []
-	for id: String in played:
-		if CardLibrary.is_power(id):
-			var to: int = CardSystem.power_victim(state, state.turn_index, id)
-			var robbed: bool = to == _viewer() and CardLibrary.get_card(id).effect is HeistEffect
-			powers.append({"id": id, "by": state.turn_index, "to": to, "taken": _missing_cards() if robbed else []})
-	for list: Array in [powers, attacks]:
+	for list: Array[Dictionary] in [played, attacks]:
 		for play: Dictionary in list:
 			_mark_stolen(play) # antes de a mão na tela mudar
 	_refresh_hud()
 	var new_player: bool = _announce_turn()
+	# O que pegou em alguém (ou soltou mais efeitos) ganha o aviso grande; o resto, só a lista
 	var helped: Array[String] = []
-	for id: String in played:
-		if not CardLibrary.is_power(id):
-			helped.append(id)
-	for p: Dictionary in powers:
-		_announce_play(p)
+	for play: Dictionary in played:
+		if CardLibrary.is_power(play["id"]) or int(play["to"]) >= 0 or not (play["extra"] as Array).is_empty():
+			_announce_play(play)
+		else:
+			helped.append(play["id"])
 	_hud.announce_cards("%s usou" % state.current_player()["name"], helped)
 	for a: Dictionary in attacks:
 		_announce_play(a)
@@ -1780,14 +1781,6 @@ func _show_turn(played: Array[String] = [], attacks: Array = []) -> void:
 			_start_placing()
 		else:
 			_start_aiming(angle)
-
-
-## Cartas que ainda estão na mão da tela e já saíram da mão de verdade (o Assalto de um bot).
-func _missing_cards() -> Array:
-	var gone: Array = _hud.hand_ids().duplicate()
-	for id: String in CardSystem.hand(state, _viewer()):
-		gone.erase(id)
-	return gone
 
 
 ## Faixa no meio da tela e som quando muda quem joga (quem joga de novo já tem a mensagem).
@@ -2555,12 +2548,8 @@ func _apply_turn(d: Dictionary) -> void:
 	_aim_sent = {}
 	NetProtocol.apply_state(state, d["state"])
 	_show_table_changes()
-	var attacks: Array = []
-	for a: Variant in NetProtocol.list(d, "attacks"):
-		var play: Dictionary = NetProtocol.read_play(a, state.players.size()) if a is Dictionary else {}
-		if not play.is_empty():
-			attacks.append(play)
-	_show_turn(NetProtocol.strings(d["played"]), attacks)
+	var n: int = state.players.size()
+	_show_turn(NetProtocol.read_plays(d, "played", n), NetProtocol.read_plays(d, "attacks", n))
 
 
 ## Outra pessoa (ou um bot) vai tacar: o personagem vai até a bola e segue a mira dela.

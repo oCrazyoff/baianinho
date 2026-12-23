@@ -1,16 +1,8 @@
 class_name StealEffect
-extends CardEffect
+extends TakeEffect
 ## Mostra a mão de um inimigo para quem jogou a carta escolher qual roubar. No 2 contra 2 o
 ## inimigo é sorteado entre os que têm carta. A escolha fica em card_slots[...]["stealing"]
 ## até CardSystem.steal; bot escolhe na hora.
-
-
-func can_react() -> bool:
-	return true
-
-
-func needs_enemy() -> bool:
-	return true
 
 
 func random_enemy() -> bool:

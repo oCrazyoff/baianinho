@@ -521,14 +521,15 @@ static func after_shot(state: MatchState, shooter: int, result: Dictionary) -> v
 
 # --- bots ---------------------------------------------------------------------------
 
-## O bot joga as cartas dele. Devolve os ids jogados, na ordem.
-static func bot_play(state: MatchState, difficulty: int, rng: RandomNumberGenerator) -> Array[String]:
-	var played: Array[String] = []
+## O bot joga as cartas dele. Devolve as jogadas na ordem, como em `MatchState.last_play`.
+static func bot_play(state: MatchState, difficulty: int, rng: RandomNumberGenerator) -> Array[Dictionary]:
+	var played: Array[Dictionary] = []
 	if not enabled(state):
 		return played
 	var me: int = state.turn_index
 	if why_not_power(state, me) == "" and CardLibrary.get_card(power(state, me)).effect.bot_value(state, me) > 0.0:
-		played.append(use_power(state, me))
+		use_power(state, me)
+		played.append(state.last_play)
 	var max_cards: int = 1 if difficulty == 0 else 2
 	var eagerness: float = [0.45, 0.7, 0.9][clampi(difficulty, 0, 2)]
 	var used: int = 0
@@ -545,10 +546,9 @@ static func bot_play(state: MatchState, difficulty: int, rng: RandomNumberGenera
 		if best < 0:
 			break
 		used += 1
-		var id: String = play(state, me, best)
-		if id == "":
+		if play(state, me, best) == "":
 			break
-		played.append(id)
+		played.append(state.last_play)
 	return played
 
 

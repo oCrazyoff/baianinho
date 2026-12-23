@@ -9,6 +9,8 @@ const SHADERS: Array[Shader] = [
 	preload("res://game/shaders/kit_recolor.gdshader"),
 	preload("res://game/shaders/void_skin.gdshader"),
 	preload("res://game/shaders/accretion_disk.gdshader"),
+	preload("res://game/shaders/tilt_arrows.gdshader"),
+	preload("res://game/shaders/black_hole.gdshader"),
 ]
 
 

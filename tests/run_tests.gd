@@ -44,6 +44,9 @@ func _initialize() -> void:
 	_run("cartas contra o inimigo valem na vez dele", _test_card_react)
 	_run("Caçapa Fechada fecha a caçapa escolhida", _test_card_pocket_choice)
 	_run("carta Mira Longa liga o tracejado", _test_card_guide)
+	_run("caos: caçapa aumentada não puxa a branca", ChaosTests.greedy_cue)
+	_run("caos: a linha da Mão de Mestre é a tacada de verdade", ChaosTests.master_hand_line)
+	_run("caos: tirar do inimigo é na própria vez", ChaosTests.taking_turn)
 	_run("tracejado mostra a tacada de verdade", _test_shot_preview)
 	_run("carta Taco Invertido troca a força do inimigo", _test_card_inverted)
 	_run("caçapa fechada vira tabela", _test_card_blocked_pocket)
@@ -671,7 +674,6 @@ func _test_card_results() -> String:
 func _test_card_draws() -> String:
 	var s := _card_match(["light_fingers", "card_up_sleeve"])
 	var theirs: int = CardSystem.hand(s, 1).size()
-	s.turn_index = 1
 	CardSystem.play(s, 0, 0)
 	if CardSystem.stealing_from(s, 0) != 1 or CardSystem.hand(s, 1).size() != theirs:
 		return "roubou sem deixar escolher"
@@ -679,7 +681,6 @@ func _test_card_draws() -> String:
 		return "roubou uma carta que o inimigo não tem"
 	if CardSystem.steal(s, 0, "long_aim") != "long_aim" or CardSystem.stealing_from(s, 0) != -1:
 		return "não roubou a escolhida"
-	s.turn_index = 0
 	if CardSystem.hand(s, 1).size() != theirs - 1 or CardSystem.hand(s, 0).size() != 2:
 		return "não roubou"
 	CardSystem.play(s, 0, 0)
@@ -882,8 +883,8 @@ func _test_card_bot_matches() -> String:
 		while not s.is_over() and shots < 150:
 			shots += 1
 			CardSystem.begin_turn(s)
-			for id: String in CardSystem.bot_play(s, 2, rng):
-				played_ids[id] = true
+			for play: Dictionary in CardSystem.bot_play(s, 2, rng):
+				played_ids[play["id"]] = true
 			for a: Dictionary in CardSystem.bots_react(s, 2, rng):
 				if a["id"] == "" or int(a["player"]) == s.turn_index:
 					return "bot atrapalhou errado: %s" % a

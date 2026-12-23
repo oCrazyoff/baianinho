@@ -1,6 +1,6 @@
 class_name GuideEffect
 extends CardEffect
-## Mostra o tracejado da tacada.
+## Mostra o tracejado da tacada até logo depois da primeira batida.
 
 
 func aim_flags() -> Dictionary:

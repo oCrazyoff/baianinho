@@ -268,3 +268,8 @@ static func clear(node: Node) -> void:
 	for c: Node in node.get_children():
 		node.remove_child(c)
 		c.queue_free()
+
+
+## O tamanho da partida, por extenso: quantas bolas cada um tem antes da 8.
+static func match_size(balls: int) -> String:
+	return "%s: %d bolas para cada um, depois a bola 8" % ["Partida completa" if balls >= 7 else "Partida curta", balls]

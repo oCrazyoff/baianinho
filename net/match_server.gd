@@ -569,7 +569,7 @@ func _begin_turn() -> void:
 		GoldenShot.place(state)
 	CardSystem.begin_turn(state)
 	var me: int = state.turn_index
-	var played: Array[String] = []
+	var played: Array[Dictionary] = []
 	var bot: bool = slots[me] == 0
 	if bot:
 		played = CardSystem.bot_play(state, difficulty, _rng)
@@ -586,7 +586,7 @@ func _begin_turn() -> void:
 		_start_bot(true)
 
 
-func _send_turn(seat: int, played: Array[String], attacks: Array[Dictionary] = []) -> void:
+func _send_turn(seat: int, played: Array[Dictionary], attacks: Array[Dictionary] = []) -> void:
 	out.call(seat, {"type": "turn", "played": played, "attacks": attacks, "state": NetProtocol.pack_state(state, slots.find(seat))})
 
 

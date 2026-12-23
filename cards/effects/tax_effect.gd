@@ -1,5 +1,5 @@
 class_name TaxEffect
-extends InstantAttackEffect
+extends TakeEffect
 ## Tira giz do inimigo e dá para quem jogou.
 
 

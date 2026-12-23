@@ -13,6 +13,10 @@ on:
         description: Testar o app num Android simulado
         type: boolean
         default: false
+      anterior:
+        description: Tag instalada antes, para testar a atualização (vazio = a última)
+        type: string
+        default: ""
 
 env:
   GODOT_VERSION: "4.8"
@@ -123,6 +127,7 @@ jobs:
           KEYSTORE: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
           PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
           EMULADOR: ${{ inputs.emulador }}
+          ANTERIOR: ${{ inputs.anterior }}
         run: |
           mkdir -p build/android dist-android
           touch build/.gdignore
@@ -152,7 +157,7 @@ jobs:
             PASSWORD=descartavel
             keytool -genkeypair -keystore "$key" -storetype PKCS12 -alias tacotorto -keyalg RSA -keysize 2048 -validity 60 -dname 'CN=Teste' -storepass "$PASSWORD"
             export GODOT_ANDROID_KEYSTORE_RELEASE_PASSWORD="$PASSWORD"
-            old=$(git ls-remote --tags origin 'v*' | sed 's#.*refs/tags/##' | grep -v '\^' | grep -vx "v$(tools/app_version.sh json | jq -r .version)" | sort -V | tail -1)
+            old=${ANTERIOR:-$(git ls-remote --tags origin 'v*' | sed 's#.*refs/tags/##' | grep -v '\^' | sort -V | tail -1)}
             git fetch -q --depth 1 origin "refs/tags/$old:refs/tags/$old"
             game="$PWD/godot" spy="$PWD/tests/android_spy.gd" out="$PWD/build/android"
             for ref in "$GITHUB_SHA" "$old"; do
@@ -193,7 +198,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        parte: [aviso, historia, torneio]
+        parte: [aviso, historia, torneio, cartas]
     steps:
       - uses: actions/download-artifact@v4
         with:

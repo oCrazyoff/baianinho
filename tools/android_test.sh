@@ -3,6 +3,7 @@
 #   aviso     aviso de versão nova, nome, sala com um jogo de PC e troca de aplicativo
 #   historia  instala por cima da versão anterior com progresso, loja, mapa e partida do Ato 2
 #   torneio   tela da sala com os botões do torneio e um torneio de 8 com três jogos de PC
+#   cartas    cartas lendárias na mão e na escolha, aviso de giz com a mão cheia e Mesa Torta
 # Uso: android_test.sh <parte> <app.apk> [app da versão anterior.apk]. Prints e registros em $OUT.
 # Os toques procuram o botão pelo texto, em spy.txt (tests/android_spy.gd). Tela de celular 20:9.
 set -uo pipefail
@@ -227,6 +228,33 @@ torneio)
 	sleep 3; shot d1_final
 	grep -hE "^(ROOM|TORNEIO|NA SALA|PESO)" "$OUT/pc_Dono.log" | cut -c1-160
 	grep -q "NA SALA" "$OUT/pc_Dono.log" || bad "o torneio não chegou ao fim"
+	;;
+cartas)
+	seed_profile
+	start_app
+	for scene in torta torta8 lendarias; do
+		echo $scene > "$OUT/cena"
+		adb push "$OUT/cena" $DATA/cena > /dev/null; adb shell chmod 666 $DATA/cena
+		end=$((SECONDS + 200))
+		until adb shell cat $DATA/cena.log 2>/dev/null | tr -d '\r' | grep -qx "pronta $scene"; do
+			[ $SECONDS -gt $end ] && { bad "a cena não acabou: $scene"; break; }
+			alive "cena $scene"; sleep 2
+		done
+		say "cena $scene"
+	done
+	shot a1_mao
+	press "Parar o Tempo"; shot a2_balao # no toque, o primeiro mostra o balão
+	press "Mão Leve"; sleep 1; press "Mão Leve"; sleep 3; shot a3_escolha
+	press "Troca de Destino*" 20; sleep 2; shot a4_roubou
+	press "Buraco Negro"; sleep 1; press "Buraco Negro"; sleep 1; shot a5_jogou
+	adb shell cat $DATA/cena.log | tr -d '\r' | tee "$OUT/cena.log"
+	for f in $(adb shell ls $DATA | tr -d '\r' | grep "^cena_"); do adb exec-out cat $DATA/$f > "$OUT/$f"; done
+	grep -q '^torta: viu \["caiu", "volta", "reta", "aviso", "turno"\] | giz 2, cartas 5, mesa torta ativa false' "$OUT/cena.log" || bad "Mesa Torta ou aviso de giz diferente do esperado"
+	grep -q '^torta8: .*8 na mesa true, fase [12]$' "$OUT/cena.log" || bad "a 8 não voltou para a mesa com a Mesa Torta"
+	adb shell am force-stop $PKG
+	start_app
+	press "Cartas"; sleep 4; shot b1_colecao
+	for n in 2 3 4 5; do adb shell input swipe 800 600 800 150 900; sleep 3; shot b${n}_colecao; done
 	;;
 esac
 alive "fim"

@@ -4,7 +4,8 @@ extends CanvasLayer
 ## lobby com menu lateral, modos de jogo, personalização e o HUD da partida.
 ## Só mostra coisas e emite sinais; não conhece as regras.
 
-signal start_requested(mode: String, difficulty: int)
+## `balls`: de cada lado, além da 8. `places`: vagas do campeonato.
+signal start_requested(mode: String, difficulty: int, balls: int, places: int)
 signal menu_requested
 ## Quem assiste no torneio: ver a chave ou ir para a próxima mesa.
 signal cup_requested
@@ -103,6 +104,7 @@ var _enemy_picker: EnemyPicker
 var _ball_picker: BallPicker
 var _power_picker: PowerPicker
 var _power_meter: PowerMeter
+var power_scene: PowerScene # o poder pronto e o poder usado
 var _side_charges: Array[ProgressBar] = []
 var steal_picker: StealPicker
 var golden_vote: GoldenVote
@@ -115,6 +117,7 @@ var placer: CuePlacer
 var _power_bar: PowerBar
 var _spin_picker: SpinPicker
 var _spin_box: Control
+var _spin_window: SpinWindow
 var _game_over_label: Label
 var _game_over_note: CoinText
 var _game_over_back: Button
@@ -148,6 +151,14 @@ var _map_preview: TextureRect
 var _bots_label: Label
 var _room_players: VBoxContainer
 var _room_mode: String = "vs_bot"
+var _room_title: Label
+var _go: Button
+var _size_buttons: Array[Button] = []
+var _place_buttons: Array[Button] = []
+var _places_row: HBoxContainer
+var _match_balls: Dictionary = {"vs_bot": 7, "2v2_bots": 7, "cup": 5} # o campeonato são várias partidas: começa mais curto
+var _places: int = 4
+const SOLO_MODES: Dictionary = {"vs_bot": "1v1 com IA", "2v2_bots": "2v2 com IA", "cup": "Campeonato"}
 
 
 func _ready() -> void:
@@ -229,11 +240,20 @@ func _ready() -> void:
 			run_screen.refresh()
 		power_changed.emit())
 	_power_picker.changed.connect(story_map.refresh)
+	var cutscene := CutsceneView.new()
+	_root.add_child(cutscene)
 	dialogue = DialogueBox.new()
 	dialogue.audio = audio
+	dialogue.cutscene = cutscene
 	_root.add_child(dialogue)
 	run_screen.power_requested.connect(_power_picker.open)
 	online_screen.power_requested.connect(_power_picker.open)
+	_spin_window = SpinWindow.new()
+	_root.add_child(_spin_window)
+	_spin_window.spin_changed.connect(func(s: Vector2) -> void:
+		_spin_picker.spin = s
+		spin_changed.emit(s))
+	_spin_picker.open_requested.connect(func() -> void: _spin_window.open(_spin_picker.spin))
 	cup_view = CupView.new()
 	_root.add_child(cup_view)
 	_pause = _build_pause()
@@ -433,7 +453,7 @@ func _something_open() -> bool:
 	for c: Control in [_settings, _modes, _solo, _room, _custom, shop, online_screen, _collection, run_screen, story_map, dialogue, _pause, update_notice, cup_view]:
 		if c.visible:
 			return true
-	return _asking != null or _power_picker.is_open()
+	return _asking != null or _power_picker.is_open() or _spin_window.is_open()
 
 
 func _soon() -> void:
@@ -640,15 +660,12 @@ func _build_solo() -> Control:
 	_story_note.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	box.add_child(_story_note)
 
-	box.add_child(UiKit.label("Partida rápida", 22, UiKit.YELLOW))
 	var cards := HBoxContainer.new()
 	cards.add_theme_constant_override("separation", 12)
 	box.add_child(cards)
-	cards.add_child(_mode_card("trophy", "Clássico", "1v1 contra\num bot", _open_room.bind("vs_bot")))
-	cards.add_child(_mode_card("duo", "2x2", "Você e um bot\ncontra 2 bots", _open_room.bind("2v2_bots")))
-	cards.add_child(_mode_card("pass", "Lado a lado", "2 jogadores no\nmesmo aparelho", _open_room.bind("local_2p")))
-	cards.add_child(_mode_card("clock", "Tempo", "", _soon, true))
-	cards.add_child(_mode_card("target", "Desafio", "", _soon, true))
+	cards.add_child(_mode_card("target", SOLO_MODES["vs_bot"], "Você contra um bot", open_room.bind("vs_bot")))
+	cards.add_child(_mode_card("duo", SOLO_MODES["2v2_bots"], "Você e um bot\ncontra 2 bots", open_room.bind("2v2_bots")))
+	cards.add_child(_mode_card("trophy", SOLO_MODES["cup"], "4 ou 8 na chave,\naté a final", open_room.bind("cup")))
 	var back := UiKit.paint(UiKit.button("Voltar", _open_modes, Vector2(170, 52)), UiKit.GRAY)
 	back.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	box.add_child(back)
@@ -673,7 +690,9 @@ func _close_menus() -> void:
 func _build_room() -> Control:
 	var w := UiKit.window()
 	var box: VBoxContainer = w["box"]
-	box.add_child(UiKit.title_chip("Sala de Jogo", true))
+	var chip := UiKit.title_chip("", true)
+	_room_title = chip.get_child(0)
+	box.add_child(chip)
 	var cols := HBoxContainer.new()
 	cols.add_theme_constant_override("separation", 20)
 	box.add_child(cols)
@@ -689,7 +708,7 @@ func _build_room() -> Control:
 	var frame := UiKit.panel(UiKit.PANEL_DARK, 14, 6)
 	right.add_child(frame)
 	_map_preview = TextureRect.new()
-	_map_preview.custom_minimum_size = Vector2(560, 180)
+	_map_preview.custom_minimum_size = Vector2(560, 116)
 	_map_preview.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	_map_preview.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
 	_map_preview.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -720,6 +739,22 @@ func _build_room() -> Control:
 		b.pressed.connect(_set_difficulty.bind(d))
 		opts.add_child(b)
 		_difficulty_buttons.append(b)
+	var sizes := HBoxContainer.new()
+	sizes.add_theme_constant_override("separation", 8)
+	right.add_child(sizes)
+	sizes.add_child(UiKit.label("Bolas de cada lado", 18, UiKit.SOFT))
+	for n: int in OnlineScreen.BALLS:
+		_size_buttons.append(_small_toggle(sizes, str(n), 64, func() -> void:
+			_match_balls[_room_mode] = n
+			refresh_modes()))
+	_places_row = HBoxContainer.new()
+	_places_row.add_theme_constant_override("separation", 8)
+	sizes.add_child(_places_row)
+	_places_row.add_child(UiKit.label("  Vagas", 18, UiKit.SOFT))
+	for n: int in [4, 8]:
+		_place_buttons.append(_small_toggle(_places_row, str(n), 64, func() -> void:
+			_places = n
+			refresh_modes()))
 	var pace := HBoxContainer.new()
 	pace.add_theme_constant_override("separation", 8)
 	right.add_child(pace)
@@ -745,13 +780,25 @@ func _build_room() -> Control:
 	foot.add_child(UiKit.paint(UiKit.button("Voltar", func() -> void:
 		_room.visible = false
 		_open_solo(), Vector2(170, 64)), UiKit.GRAY))
-	var go := UiKit.primary(UiKit.button("Começar partida", func() -> void: _start(_room_mode), Vector2(0, 64)))
-	go.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	foot.add_child(go)
+	_go = UiKit.primary(UiKit.button("Começar partida", func() -> void: _start(_room_mode), Vector2(0, 64)))
+	_go.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	foot.add_child(_go)
 	return w["dim"]
 
 
-func _open_room(mode: String) -> void:
+func _small_toggle(row: Control, text: String, width: float, cb: Callable) -> Button:
+	var b := Button.new()
+	b.text = text
+	b.toggle_mode = true
+	b.custom_minimum_size = Vector2(width, 50)
+	b.add_theme_font_size_override("font_size", 18)
+	b.pressed.connect(cb)
+	row.add_child(b)
+	return b
+
+
+## Monta uma partida do Solo (`SOLO_MODES`).
+func open_room(mode: String) -> void:
 	_room_mode = mode
 	_close_menus()
 	_room.visible = true
@@ -776,13 +823,18 @@ func _refresh_room_players() -> void:
 			list[0]["name"] = "Jogador 1"
 			list[0]["note"] = "Neste aparelho"
 			list.append({"name": "Jogador 2", "note": "Neste aparelho", "look": CharacterPresets.get_look(others[0]), "side": 1})
+		"cup":
+			for i: int in _places - 1:
+				list.append({"name": CharacterPresets.PRESETS[others[i]]["name"], "note": bot_note, "look": CharacterPresets.get_look(others[i]), "side": 1})
 		"2v2_bots":
 			for i: int in 3:
 				list.append({"name": CharacterPresets.PRESETS[others[i]]["name"], "note": bot_note, "look": CharacterPresets.get_look(others[i]), "side": (i + 1) % 2})
 		_:
 			list.append({"name": CharacterPresets.PRESETS[others[0]]["name"], "note": bot_note, "look": CharacterPresets.get_look(others[0]), "side": 1})
+	var small: bool = list.size() > 4
+	_room_players.add_theme_constant_override("separation", 4 if small else 10)
 	for p: Dictionary in list:
-		var line := UiKit.panel(UiKit.PANEL_DARK, 14, 8)
+		var line := UiKit.panel(UiKit.PANEL_DARK, 14, 2 if small else 8)
 		var accent: Color = UiKit.ORANGE if int(p["side"]) == 0 else UiKit.BLUE.lightened(0.2)
 		var sb := line.get_theme_stylebox("panel") as StyleBoxFlat
 		sb.border_color = accent
@@ -790,15 +842,15 @@ func _refresh_room_players() -> void:
 		var row := HBoxContainer.new()
 		row.add_theme_constant_override("separation", 12)
 		line.add_child(row)
-		var face := Portrait.new(68)
+		var face := Portrait.new(40 if small else 68)
 		row.add_child(face)
 		face.set_look(p["look"])
-		var texts := VBoxContainer.new()
-		texts.alignment = BoxContainer.ALIGNMENT_CENTER
-		texts.add_theme_constant_override("separation", 0)
+		var texts: BoxContainer = HBoxContainer.new() if small else VBoxContainer.new()
+		texts.alignment = BoxContainer.ALIGNMENT_BEGIN if small else BoxContainer.ALIGNMENT_CENTER
+		texts.add_theme_constant_override("separation", 12 if small else 0)
 		row.add_child(texts)
 		texts.add_child(UiKit.label(p["name"], 21))
-		texts.add_child(UiKit.label(("Time %s • " % ["A", "B"][int(p["side"])] if list.size() > 2 else "") + String(p["note"]), 15, UiKit.SOFT))
+		texts.add_child(UiKit.label(("Time %s • " % ["A", "B"][int(p["side"])] if _room_mode == "2v2_bots" else "") + String(p["note"]), 15, UiKit.SOFT))
 
 
 ## Atualiza a história, a sala, mapas liberados e o botão de cartas.
@@ -827,6 +879,13 @@ func refresh_modes() -> void:
 		_pace_buttons[i].set_pressed_no_signal(profile.cards_on == (i == 1))
 	_power_button.visible = profile.cards_on
 	_power_button.text = "Poder: %s" % CardLibrary.get_card(profile.power).title
+	for i: int in _size_buttons.size():
+		_size_buttons[i].set_pressed_no_signal(OnlineScreen.BALLS[i] == int(_match_balls.get(_room_mode, 7)))
+	_place_buttons[0].set_pressed_no_signal(_places == 4)
+	_place_buttons[1].set_pressed_no_signal(_places == 8)
+	_places_row.visible = _room_mode == "cup"
+	_room_title.text = SOLO_MODES.get(_room_mode, "Lado a lado")
+	_go.text = "Começar campeonato" if _room_mode == "cup" else "Começar partida"
 	if _room.visible:
 		_refresh_room_players()
 		for b: Button in _difficulty_buttons:
@@ -859,9 +918,9 @@ func _use_map(id: String) -> void:
 	map_changed.emit()
 
 
-func _mode_card(icon: String, title: String, desc: String, cb: Callable, soon: bool = false) -> Control:
+func _mode_card(icon: String, title: String, desc: String, cb: Callable) -> Control:
 	var b := Button.new()
-	b.custom_minimum_size = Vector2(158, 164)
+	b.custom_minimum_size = Vector2(270, 190)
 	b.pressed.connect(cb)
 	var box := VBoxContainer.new()
 	box.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -869,25 +928,23 @@ func _mode_card(icon: String, title: String, desc: String, cb: Callable, soon: b
 	box.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	b.add_child(box)
 	var ic := GameIcon.new(icon, GameIcon.GOLD if icon in ["trophy", "pass"] else GameIcon.WHITE)
-	ic.custom_minimum_size = Vector2(70, 70)
+	ic.custom_minimum_size = Vector2(84, 84)
 	ic.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	ic.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	box.add_child(ic)
-	var t := UiKit.label(title, 22)
+	var t := UiKit.label(title, 26)
 	t.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	box.add_child(t)
-	var d := UiKit.label(desc if not soon else "Em breve", 15, UiKit.SOFT)
+	var d := UiKit.label(desc, 17, UiKit.SOFT)
 	d.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	box.add_child(d)
-	if soon:
-		b.modulate = Color(1, 1, 1, 0.6)
 	return b
 
 
 func _start(mode: String) -> void:
 	_close_menus()
 	_room.visible = false
-	start_requested.emit(mode, _difficulty)
+	start_requested.emit(mode, _difficulty, int(_match_balls.get(mode, 7)), _places)
 
 
 func _set_difficulty(d: int) -> void:
@@ -1330,9 +1387,11 @@ func _build_game() -> Control:
 	# Barra de poder, em cima do efeito da branca
 	_power_meter = PowerMeter.new()
 	_power_meter.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
-	_power_meter.position = Vector2(24, -250)
+	_power_meter.position = Vector2(24, -290)
 	_power_meter.pressed.connect(func() -> void: power_use_requested.emit())
 	_power_meter.visible = false
+	_power_meter.filled.connect(func(id: String) -> void:
+		_announce(func() -> void: power_scene.open_ready(id, _power_meter.spot() - _root.global_position)))
 	root.add_child(_power_meter)
 
 	_tags = NameTags.new()
@@ -1353,6 +1412,11 @@ func _build_game() -> Control:
 	_play_notice.finished.connect(_show_waiting_cards)
 	_play_notice.opened.connect(func(play: Dictionary) -> void: play_shown.emit(play))
 	root.add_child(_play_notice)
+	power_scene = PowerScene.new()
+	power_scene.finished.connect(_show_waiting_cards)
+	power_scene.released.connect(func(play: Dictionary) -> void: play_shown.emit(play))
+	power_scene.landed.connect(_power_meter.bump)
+	root.add_child(power_scene)
 	flights = CardFlights.new()
 	root.add_child(flights)
 	_turn_banner = TurnBanner.new()
@@ -1568,6 +1632,8 @@ func _unhandled_input(event: InputEvent) -> void:
 		enemy_picked.emit(-1)
 	elif _ball_picker.visible:
 		balls_picked.emit([] as Array[int])
+	elif _spin_window.is_open():
+		_spin_window.close()
 	elif _power_picker.is_open():
 		_power_picker.close()
 	elif cup_view.visible:
@@ -1616,7 +1682,7 @@ func _build_game_over() -> Control:
 	row.add_child(_game_over_back)
 	_game_over_button = UiKit.primary(UiKit.button("Revanche", func() -> void:
 		if _can_rematch:
-			start_requested.emit(_room_mode, _difficulty)
+			start_requested.emit(_room_mode, _difficulty, int(_match_balls.get(_room_mode, 7)), _places)
 		else:
 			game_over_closed.emit(), Vector2(270, 62)))
 	row.add_child(_game_over_button)
@@ -1688,7 +1754,7 @@ func show_game_over(text: String, rematch: bool) -> void:
 ## No torneio não há revanche: do resultado se vai para a chave.
 func offer_cup() -> void:
 	_game_over_button.text = "Ver a chave"
-	_game_over_back.text = "Sair do torneio"
+	_game_over_back.text = "Sair do %s" % cup_view.word()
 
 
 func hide_game_over() -> void:
@@ -1783,6 +1849,9 @@ func show_turn_banner(title: String, note: String, side: int, mine: bool) -> voi
 	var unread: Dictionary = _play_notice.interrupt()
 	if not unread.is_empty():
 		_cards_waiting.push_front(_play_notice.open.bind(unread["play"], unread["players"], unread["me"]))
+	var scene: Dictionary = power_scene.interrupt()
+	if not scene.is_empty():
+		_cards_waiting.push_front(power_scene.reopen.bind(scene))
 	_turn_banner.open(title, note, _portraits[side].face_texture(), UiKit.ORANGE if side == 0 else UiKit.BLUE.lightened(0.2), mine)
 
 
@@ -1794,6 +1863,7 @@ func _show_waiting_cards() -> void:
 func _clear_banners() -> void:
 	_cards_waiting.clear()
 	_play_notice.interrupt()
+	power_scene.interrupt()
 	flights.clear()
 	_turn_banner.close()
 	_hand.clear_banner()
@@ -1857,6 +1927,8 @@ func set_power_interactive(v: bool) -> void:
 ## Mostra o seletor de efeito (só na sua vez) e volta o efeito para o meio.
 func set_spin_visible(v: bool, reset: bool = false) -> void:
 	_spin_box.visible = v
+	if not v or reset:
+		_spin_window.close()
 	if reset:
 		_spin_picker.spin = Vector2.ZERO
 
@@ -1929,7 +2001,7 @@ func take_card(id: String) -> Vector2:
 
 ## De onde sai o poder do jogador deste aparelho.
 func power_spot() -> Vector2:
-	return _power_meter.get_global_rect().get_center()
+	return _power_meter.spot()
 
 
 ## O rosto do placar deste lado.
@@ -1942,18 +2014,30 @@ func announce_play(play: Dictionary, players: Array[Dictionary], me: int) -> voi
 	_announce(_play_notice.open.bind(play, players, me))
 
 
+## Alguém usou um poder: a cena grande, para todos. A do próprio jogador não espera na fila.
+func announce_power(play: Dictionary, top: String, note: String, side: int, mine: bool) -> void:
+	var show_it: Callable = func() -> void: power_scene.open_used(play, top, note, _portraits[side].face_texture())
+	if mine:
+		_hand.clear_banner()
+		_play_notice.interrupt()
+		_turn_banner.close()
+		show_it.call()
+	else:
+		_announce(show_it)
+
+
 ## Um aviso de cartas por vez, e nenhum por cima da faixa da vez.
 func _announce(show_it: Callable) -> void:
-	if _turn_banner.visible or _hand.is_announcing() or _play_notice.visible:
+	if _turn_banner.visible or _hand.is_announcing() or _play_notice.visible or power_scene.visible:
 		_cards_waiting.append(show_it)
 	else:
 		show_it.call()
 
 
 ## A sua barra de poder ("" = sem poder nesta partida).
-func set_power_meter(id: String, charge: int, why: String) -> void:
-	_power_meter.set_power(id, charge, why)
-	_partner.offset_top = -258 if id != "" else -188 # a mão do parceiro fica em cima da barra
+func set_power_meter(id: String, charge: int, why: String, who: int) -> void:
+	_power_meter.set_power(id, charge, why, who)
+	_partner.offset_top = -298 if id != "" else -188 # a mão do parceiro fica em cima da barra
 	_partner.offset_bottom = _partner.offset_top
 
 

@@ -8,6 +8,29 @@ O projeto segue [versionamento semântico](https://semver.org/lang/pt-BR/) e fic
 
 ## [Não lançado]
 
+### Adicionado
+- **Cutscenes na história.** Cenas desenhadas na tela toda, com câmera lenta, passagem suave de uma para a outra e legenda, ligam os confrontos dos Atos 1 e 2: a chegada ao boteco, a despedida do Seu Zé, a viagem, a vaga vazia da dupla, a oferta do Tony, a final e o convite para Neo-Tóquio. Enquanto um desenho não chega, aparece o mapa do ato de perto.
+- **Falas novas** nos dois atos: a final da Liga EUA é em dupla, você não tem parceiro, e o Tony se oferece na semifinal se perder para você.
+- **Campeonato no Solo:** você contra bots, com 4 ou 8 vagas, da chave até a final. Funciona sem internet, dá para pausar e o campeão ganha 100 moedas e 100 XP.
+- **Site: botão "Clique para jogar"** depois do carregamento. O navegador só deixa tocar som depois de um clique; agora a música e os efeitos começam junto com ele.
+- **Tamanho da partida no Solo:** 3, 5 ou 7 bolas de cada lado, como já era no online.
+
+### Mudado
+- **Efeito da bola no celular:** tocar no efeito abre a bola branca grande no meio da tela, com o que cada ponto faz escrito ao lado. Com o mouse continua direto na bola pequena.
+- **Tela do Solo mais simples:** a história em destaque e, embaixo, só 1v1 com IA, 2v2 com IA e Campeonato. Saíram "Lado a lado" e os modos que ainda não existiam.
+- **Mesa de Gelo** com cara de gelo de verdade: placa azul funda e fosca, rachaduras retas que se cruzam, riscos de patins, bolhas presas e geada branca perto das tabelas. Sem as ondas que pareciam água. As bolas, a mira e as setas da Mesa Torta continuam aparecendo por cima.
+- **Na história, a partida é na mesa do adversário**, a mesma que ele libera na loja quando você vence. A final da Liga EUA é na Mesa dos Campeões. Nos outros modos continua valendo a sua mesa.
+- **O seu poder agora é uma jogada máxima.** O botão ficou maior, com o desenho, o nome e um anel que enche. Quando ele fica pronto, uma faixa avisa, com som, e o botão acende com raios e uma seta até você usar. O aviso da sua vez também lembra.
+- **Cena do poder:** quando alguém usa, uma faixa com as cores, o desenho e o nome do poder atravessa a tela de todos, também no online.
+- **Poder ganho na história** com mais destaque no fim do ato, e um botão para já sair com ele escolhido.
+- **Quase sempre dá para jogar uma carta.** Se nada na sua mão serve na hora, a vez começa com uma carta que dá para jogar. Encaçapar bola sua, sem falta, rende 1 de giz além da carta, e a carta do começo da vez também vira giz quando a mão está cheia. As lendárias custam o mesmo.
+- **Na história, a mão é sua de uma partida para a outra.** Você começa com 3 cartas, ganha mais encaçapando, e o que sobra vai para o próximo adversário. Se sobrarem menos de 3, a mão é completada. O mapa mostra as cartas que vão com você. Perder ou sair devolve a mão do começo daquela partida. Os adversários também começam com 3, e os chefes com 4.
+- **As cartas da história melhoram por ato:** no Boteco só saem comuns e raras, para você e para os adversários. As épicas e, com pouca chance, as lendárias aparecem a partir da Liga EUA. Nos outros modos continua tudo liberado.
+- **Ninguém começa mais de mão cheia:** toda partida com cartas começa com 3, e a primeira bola certa já dá uma carta nova em vez de giz.
+- **Cada raridade tem a sua cara:** a comum é um cartão simples, a rara tem borda dupla de metal azul e um reflexo, a épica tem joia, aura roxa e luzes correndo pela borda, e a lendária continua acima de todas. O balão da carta também diz a raridade.
+
+## [0.17.0] - 2026-12-23
+
 ### Mudado
 - **Cartas lendárias com formato próprio:** coroa com joia em cima, pontas dos lados e embaixo, borda que troca de cor, raios girando atrás e um reflexo que passa pela carta. Vale na mão, na escolha, na carta jogada e na coleção.
 - **Mão cheia agora rende giz:** encaçapar bola sua com 5 cartas na mão dá 1 de giz por carta que não coube, com aviso na tela. Antes não vinha nada. Vale para todos, inclusive os bots.

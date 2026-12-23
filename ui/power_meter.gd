@@ -1,11 +1,17 @@
 class_name PowerMeter
 extends Button
-## Barra de poder na partida: o desenho do poder, o nome e quanto falta para encher. Cheia e
-## na sua vez, ela pulsa e um clique (ou Q) usa o poder. Só mostra e emite `pressed`.
+## O seu poder na partida: o escudo com o desenho e o anel que enche, o nome e quanto falta. Cheio e na
+## sua vez, vira um botão aceso, com raios, e uma seta aponta para ele até ser usado: um clique (ou
+## Q) usa o poder. Só mostra e emite `pressed`; `filled` avisa que ele acabou de encher.
 
-const SIZE := Vector2(250, 74)
+signal filled(id: String)
+
+const SIZE := Vector2(278, 112)
 const FILL_FROM := Color("7c3aed")
 const FILL_TO := Color("f472b6")
+const EMBLEM: float = 104.0
+const PLATE_X: float = 54.0
+const TEXT_X: float = 118.0
 
 var _id: String = ""
 var _charge: float = 0.0 # 0 a 1
@@ -13,40 +19,44 @@ var _shown: float = 0.0 # a barra enche deslizando
 var _ready_now: bool = false
 var _time: float = 0.0
 var _pop: float = 0.0 # acabou de encher: dá um pulo e brilha
-var _art: Control
+var _told: Dictionary = {} # de quem já foi contado que encheu (dois no mesmo aparelho)
+var _emblem: PowerEmblem
+var _touch: bool = DisplayServer.is_touchscreen_available()
 
 
 func _init() -> void:
 	custom_minimum_size = SIZE
 	size = SIZE
-	pivot_offset = SIZE * 0.5
+	pivot_offset = SIZE * Vector2(0.2, 0.5) # cresce para a direita: não sai da tela
 	focus_mode = Control.FOCUS_NONE
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	for s: String in ["normal", "hover", "pressed", "disabled", "focus", "hover_pressed"]:
 		add_theme_stylebox_override(s, StyleBoxEmpty.new())
-	_art = Control.new()
-	_art.position = Vector2(8, 8)
-	_art.size = Vector2(58, 58)
-	_art.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	add_child(_art)
+	_emblem = PowerEmblem.new(EMBLEM)
+	_emblem.position = Vector2(0, (SIZE.y - EMBLEM) * 0.5)
+	add_child(_emblem)
 
 
-## `why` diz por que não dá para usar agora ("" = pode).
-func set_power(id: String, charge: int, why: String) -> void:
+## `why` diz por que não dá para usar agora ("" = pode). `who` é o dono da barra.
+func set_power(id: String, charge: int, why: String, who: int = 0) -> void:
 	visible = id != ""
 	if id == "":
 		return
 	if id != _id:
 		_id = id
 		_shown = charge / 100.0
-		UiKit.clear(_art)
-		var picture: Control = CardView.art_view(id, 58)
-		_art.add_child(picture)
-		picture.size = _art.size
-	if charge >= 100 and _charge < 1.0 and _id != "":
-		_pop = 1.0
+		_emblem.set_power(id)
 	_charge = charge / 100.0
 	_ready_now = why == ""
+	_emblem.lit = _charge >= 1.0
+	_emblem.hush = 1.0 if _ready_now else 0.45
+	_emblem.set_dimmed(_charge < 1.0)
+	if _charge < 1.0:
+		_told.erase(who)
+	elif not _told.has(who):
+		_told[who] = true
+		_pop = 1.0
+		filled.emit(id)
 	mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND if _ready_now else Control.CURSOR_ARROW
 	var card: CardData = CardLibrary.get_card(id)
 	tooltip_text = "%s: %s%s" % [card.title, card.description, "" if _ready_now else "\n" + why]
@@ -56,36 +66,77 @@ func is_ready_now() -> bool:
 	return _ready_now
 
 
+## O meio do escudo, na tela.
+func spot() -> Vector2:
+	return _emblem.get_global_rect().get_center()
+
+
+## O poder chegou voando no botão: ele dá um pulo.
+func bump() -> void:
+	_pop = 1.0
+
+
 func _process(delta: float) -> void:
 	if not is_visible_in_tree():
 		return
 	_time += delta
 	_shown = lerpf(_shown, _charge, 1.0 - exp(-delta * 5.0))
+	_emblem.level = _shown if _charge < 1.0 else 1.0
 	_pop = move_toward(_pop, 0.0, delta * 1.8)
-	scale = Vector2.ONE * (1.0 + 0.16 * sin(_pop * PI) + (sin(_time * 5.0) * 0.02 + 0.02 if _ready_now else 0.0))
+	scale = Vector2.ONE * (1.0 + 0.16 * sin(_pop * PI))
+	_emblem.scale = Vector2.ONE * (1.04 + 0.05 * sin(_time * 5.0) if _ready_now else 1.0)
 	queue_redraw()
 
 
 func _draw() -> void:
+	if _id == "":
+		return
 	var full: bool = _charge >= 1.0
-	var frame := UiKit.flat(UiKit.PANEL_DARK if not _ready_now else Color("4c1d95"), 16)
-	frame.border_color = UiKit.YELLOW if _ready_now else FILL_TO if full else Color(1, 1, 1, 0.12)
-	frame.set_border_width_all(3 if full else 2)
-	draw_style_box(frame, Rect2(Vector2.ZERO, SIZE))
-	if _pop > 0.0:
-		draw_style_box(UiKit.flat(Color(FILL_TO, _pop * 0.5), 16), Rect2(Vector2.ZERO, SIZE).grow(10.0 * (1.0 - _pop)))
-	var x: float = 74.0
-	var w: float = SIZE.x - x - 12.0
+	var look: Array[Color] = PowerEmblem.colors(_id)
 	var f: Font = UiKit.font(700)
-	draw_string(f, Vector2(x, 28), CardLibrary.get_card(_id).title if _id != "" else "", HORIZONTAL_ALIGNMENT_LEFT, w, 16, Color.WHITE)
-	var bar := Rect2(x, 40, w, 20)
+	var plate := Rect2(PLATE_X, 10, SIZE.x - PLATE_X, SIZE.y - 20)
+	var frame := UiKit.flat(look[1].darkened(0.62) if full else UiKit.PANEL_DARK, 18)
+	frame.border_color = UiKit.YELLOW if _ready_now else look[0] if full else Color(1, 1, 1, 0.14)
+	frame.set_border_width_all(4 if _ready_now else 3 if full else 2)
+	if _ready_now:
+		frame.shadow_color = Color(look[0], 0.35 + 0.2 * sin(_time * 5.0))
+		frame.shadow_size = 14
+	draw_style_box(frame, plate)
+	if _pop > 0.0:
+		draw_style_box(UiKit.flat(Color(look[0], _pop * 0.5), 20), plate.grow(16.0 * (1.0 - _pop)))
+	var w: float = SIZE.x - TEXT_X - 14.0
+	draw_string(f, Vector2(TEXT_X, 32), "SEU PODER", HORIZONTAL_ALIGNMENT_LEFT, w, 12, look[0].lightened(0.35))
+	var title: String = CardLibrary.get_card(_id).title
+	var fit: int = 19
+	while fit > 13 and f.get_string_size(title, HORIZONTAL_ALIGNMENT_LEFT, -1, fit).x > w:
+		fit -= 1
+	draw_string(f, Vector2(TEXT_X, 53), title, HORIZONTAL_ALIGNMENT_LEFT, w, fit, Color.WHITE)
+	var bar := Rect2(TEXT_X, 63, w, 28)
+	if _ready_now:
+		var glow: float = 0.5 + 0.5 * sin(_time * 5.0)
+		draw_style_box(UiKit.flat(UiKit.ORANGE.lightened(0.25 * glow), 10), bar)
+		_centered(f, "USAR" if _touch else "USAR  (Q)", bar, 18, Color("2a1500"), false)
+		_draw_arrow(plate)
+		return
 	draw_style_box(UiKit.flat(Color("12121c"), 10), bar)
-	var fill: float = maxf((w - 4.0) * _shown, 0.0)
+	var fill: float = (w - 6.0) * (_shown if not full else 1.0)
 	if fill > 8.0:
-		var glow: float = (0.5 + 0.5 * sin(_time * 6.0)) * 0.35 if full else 0.0
-		draw_style_box(UiKit.flat(FILL_FROM.lerp(FILL_TO, _shown).lightened(glow), 8), Rect2(x + 2, 42, fill, 16))
-	var text: String = "USAR PODER!" if _ready_now else "CHEIO" if full else "%d%%" % roundi(_charge * 100.0)
-	var tw: float = f.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, 14).x
-	var at := Vector2(x + (w - tw) * 0.5, 55)
-	draw_string_outline(f, at, text, HORIZONTAL_ALIGNMENT_LEFT, -1, 14, 5, UiKit.OUTLINE)
-	draw_string(f, at, text, HORIZONTAL_ALIGNMENT_LEFT, -1, 14, Color.WHITE)
+		draw_style_box(UiKit.flat(look[1].lerp(look[0], _shown * 0.6).darkened(0.15), 8), Rect2(bar.position + Vector2(3, 3), Vector2(fill, bar.size.y - 6.0)))
+	_centered(f, "PRONTO!" if full else "%d%%" % roundi(_charge * 100.0), bar, 16, Color.WHITE, true)
+
+
+func _centered(f: Font, text: String, area: Rect2, height: int, color: Color, outlined: bool) -> void:
+	var tw: float = f.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, height).x
+	var at := Vector2(area.position.x + (area.size.x - tw) * 0.5, area.get_center().y + height * 0.36)
+	if outlined:
+		draw_string_outline(f, at, text, HORIZONTAL_ALIGNMENT_LEFT, -1, height, 5, UiKit.OUTLINE)
+	draw_string(f, at, text, HORIZONTAL_ALIGNMENT_LEFT, -1, height, color)
+
+
+## Seta que vai e volta ao lado, apontando para o botão.
+func _draw_arrow(plate: Rect2) -> void:
+	var tip := Vector2(plate.end.x + 12.0 + 8.0 * absf(sin(_time * 4.0)), plate.get_center().y)
+	var shape := PackedVector2Array([tip, tip + Vector2(26, -22), tip + Vector2(26, -9), tip + Vector2(48, -9), tip + Vector2(48, 9), tip + Vector2(26, 9), tip + Vector2(26, 22)])
+	draw_colored_polygon(shape, UiKit.YELLOW)
+	shape.append(shape[0])
+	draw_polyline(shape, UiKit.OUTLINE, 3.0, true)

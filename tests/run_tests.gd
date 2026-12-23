@@ -67,12 +67,17 @@ func _initialize() -> void:
 	_run("loja: só compra o que venceu, sem perder moeda", ShopTests.buying)
 	_run("loja: quem já jogava fica com o que usava", ShopTests.old_save)
 	_run("loja: adversários jogam com o próprio taco", ShopTests.rival_cues)
+	_run("loja: cada confronto na mesa do adversário", ShopTests.rival_tables)
 	_run("loja: taco e mesa aparecem no online", ShopTests.online)
 	_run("campanha nova: capítulos de tamanhos diferentes até o chefe final", _test_campaign)
 	_run("ritmo das cartas: carta e giz em toda vez", _test_card_pace)
 	_run("caos: avisos dizem quem fez o quê com quem", ChaosTests.play_notice)
 	_run("caos: o balão da bola", ChaosTests.ball_info)
 	_run("caos: a Mesa Torta para na primeira bola e devolve a 8", ChaosTests.tilt_is_kind)
+	_run("caos: quem começa a vez sempre tem o que jogar", ChaosTests.always_something)
+	_run("caos: a mão da história passa de uma partida para a outra", ChaosTests.story_hand)
+	_run("caos: na história as cartas melhoram por ato", ChaosTests.story_rarities)
+	_run("caos: ninguém começa de mão cheia", ChaosTests.room_to_win)
 	_run("caos: a 8 antes da hora", ChaosTests.early_eight)
 	_run("caos: cartas que agem na hora", ChaosTests.quick_cards)
 	_run("caos: Escudo e Espelho", ChaosTests.guards)
@@ -112,6 +117,7 @@ func _initialize() -> void:
 	_run("online: tamanho da partida", NetTests.match_size)
 	_run("torneio: a chave", NetTests.cup_bracket)
 	_run("torneio: do começo ao campeão", NetTests.cup_flow)
+	_run("campeonato solo contra bots", NetTests.solo_cup)
 	_run("torneio: quem sai, quem cai e bots", NetTests.cup_leaving)
 
 	var summary := "%d passaram, %d falharam" % [_passed, _failed]
@@ -508,9 +514,9 @@ func _card_match(cards: Array[String]) -> MatchState:
 	var filler: Array[String] = ["long_aim", "long_aim", "long_aim", "long_aim", "long_aim", "long_aim"]
 	s.pace = CALM
 	CardSystem.setup(s, [filler, filler], [], 5)
-	s.card_slots[0]["hand"] = cards.duplicate()
 	s.is_break = false
 	CardSystem.begin_turn(s)
+	s.card_slots[0]["hand"] = cards.duplicate()
 	s.card_slots[0]["chalk"] = CardSystem.MAX_CHALK
 	return s
 
@@ -813,6 +819,8 @@ func _test_story() -> String:
 		for line: Array in f["before"] + f["after"] + f.get("lose", []):
 			if not (line[0] in ["", Story.YOU] or Story.PEOPLE.has(line[0])) or line[1] == "":
 				return "fala errada no confronto %d: %s" % [i, line]
+			if line.size() > 2 and line[2] != "" and not Story.SCENES.has(line[2]):
+				return "cena que não existe no confronto %d: %s" % [i, line[2]]
 		if f.has("power") and not CardLibrary.is_power(f["power"]):
 			return "poder que não existe: %s" % f["power"]
 		if not (MapCatalog.MAPS + MapCatalog.STORY_MAPS).any(func(m: Dictionary) -> bool: return m["id"] == Story.act_of(i)["map"]):
@@ -874,6 +882,7 @@ func _test_card_pace() -> String:
 		CardSystem.setup(s, [CardLibrary.all_ids(), CardLibrary.all_ids()], [], 1)
 		var cards: int = CardSystem.hand(s, 0).size()
 		var chalk: int = CardSystem.chalk(s, 0)
+		s.card_slots[0]["played"] = true # a primeira vez de cada um não dá carta
 		CardSystem.begin_turn(s)
 		CardSystem.begin_turn(s) # a mesma vez não paga duas vezes
 		if cards != int(pace["start_hand"]) or CardSystem.hand(s, 0).size() - cards != int(pace["cards_per_turn"]):

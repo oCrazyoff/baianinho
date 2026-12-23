@@ -73,6 +73,7 @@ var _map_id: String = ""
 var _run: RunState
 var _story_fight: int = 0 # confronto da história em jogo
 var _story_won: bool = false
+var _story_table: String = "" # mesa do adversário, da conversa até voltar para o mapa
 ## Física da tacada atual, com as cartas ativas.
 var _params: ShotParams
 ## O que as cartas mudam na mira de quem está jogando (veja CardEffect.aim_flags).
@@ -181,7 +182,7 @@ func _ready() -> void:
 	_hud.menu_requested.connect(_on_pause)
 	_aim.sensitivity = profile.aim_sensitivity
 	_hud.settings_changed.connect(func() -> void: _aim.sensitivity = profile.aim_sensitivity)
-	_hud.pause_changed.connect(func(paused: bool) -> void: get_tree().paused = paused and _mode != "online")
+	_hud.pause_changed.connect(func(paused: bool) -> void: get_tree().paused = paused and (_mode != "online" or _online.solo))
 	_hud.view_toggle_requested.connect(_toggle_view)
 	_hud.power_drag.connect(func(p: float) -> void: _aim.set_external_power(p))
 	_hud.power_release.connect(func(_p: float) -> void: _aim.release_power())
@@ -204,6 +205,7 @@ func _ready() -> void:
 	_hud.steal_picker.chosen.connect(_on_steal_chosen)
 	_hud.golden_vote.voted.connect(_on_golden_voted)
 	_hud.play_shown.connect(_animate_play)
+	_hud.power_scene.started.connect(func(used: bool) -> void: _audio.play("power_use" if used else "power_ready", 1.0, 0.0))
 	_hud.placer.moved.connect(func(at: Vector2) -> void: _move_cue_ball(_table_point(at)))
 	_hud.placer.nudged.connect(func(by: Vector2) -> void: _move_cue_ball(state.ball(0).pos + by))
 	_hud.placer.confirmed.connect(_finish_placing)
@@ -296,10 +298,14 @@ func _set_map(id: String) -> void:
 	_dress_table()
 
 
-## A mesa comprada na loja. Sozinho vale a sua; no online, a de quem criou a sala. Sem
-## nenhuma, fica o pano do lugar.
+## A mesa da loja. Sozinho vale a sua; na história, a do adversário; no online, a de quem
+## criou a sala. Sem nenhuma, fica o pano do lugar.
 func _dress_table() -> void:
-	var skin: String = _online_table if _mode == "online" else str(profile.outfit.get("table", ""))
+	var skin: String = str(profile.outfit.get("table", ""))
+	if _mode == "online":
+		skin = _online_table
+	elif _story_table != "":
+		skin = _story_table
 	_table.dress(MapCatalog.get_map(_map_id)["felt"], skin)
 
 
@@ -781,9 +787,15 @@ func _update_cue(cue_pos: Vector2, angle: float, power: float, show: bool, _hand
 
 # --- fluxo da partida ------------------------------------------------------------
 
-func _start_match(mode: String, difficulty: int) -> void:
+## `balls`: de cada lado, além da 8. `places`: vagas do campeonato.
+func _start_match(mode: String, difficulty: int, balls: int = 7, places: int = 4) -> void:
 	if mode == "online":
 		_ask_rematch()
+		return
+	if mode == "cup":
+		_rewarded_game = -1
+		_hud.cup_view.solo = true
+		_online.open_solo(profile, places, difficulty, balls)
 		return
 	_mode = mode
 	_run = null
@@ -816,7 +828,7 @@ func _start_match(mode: String, difficulty: int) -> void:
 				{"name": "Jogador 2", "side": 1, "is_bot": false, "difficulty": difficulty},
 			]
 			_player_looks = [profile.look(), CharacterPresets.get_look(others[0])]
-	state = MatchState.create(players)
+	state = MatchState.create(players, balls)
 	state.one_screen = _mode == "local_2p"
 	if profile.cards_on:
 		# Partida rápida: todo mundo joga com uma cópia de cada carta liberada, e os bots com
@@ -894,6 +906,7 @@ func _start_run_match(route: int) -> void:
 
 func _open_story() -> void:
 	_mode = "story"
+	_story_table = ""
 	_run = null
 	var act: int = Story.locate(mini(profile.story_step, Story.playable() - 1))["act"]
 	_enter_menu_scene(Story.ACTS[act]["map"])
@@ -916,7 +929,9 @@ func _open_story() -> void:
 func _talk_story(index: int) -> void:
 	_story_fight = index
 	_story_won = false
+	_story_table = Story.table_of(index)
 	_set_map(Story.act_of(index)["map"])
+	_dress_table() # no mesmo ato o lugar não muda, mas a mesa sim
 	_hud.hide_for_talk()
 	_hud.dialogue.open(Story.fight(index)["before"], Story.fight(index)["rivals"][0], profile)
 	await _hud.dialogue.finished
@@ -930,8 +945,13 @@ func _start_story_match() -> void:
 	var decks: Array = []
 	var perks: Array = []
 	for i: int in players.size():
-		decks.append(CardLibrary.unlocked_ids(profile.level))
+		decks.append(Story.deck(_story_fight, profile.level))
 		perks.append({"power": profile.power if i == 0 else Story.power_of(_story_fight) if i % 2 == 1 else CardLibrary.FIRST_POWER})
+		if i == 0:
+			perks[0]["cards"] = profile.story_hand.duplicate()
+		else:
+			perks[i]["hand"] = Story.rival_cards(_story_fight)
+	state.pace = Story.pace(_story_fight)
 	CardSystem.setup(state, decks, perks, Time.get_ticks_usec())
 	_launch_match()
 
@@ -978,7 +998,7 @@ func _on_pause() -> void:
 		return
 	var asked: MatchState = state
 	if _mode == "online":
-		_hud.confirm(("Quer sair do torneio?" if _is_spectator() else "Sair agora é desistir %s. Quer sair mesmo?" % ("da partida" if _cup == null else "do torneio")), "Sair", _leave_online)
+		_hud.confirm(("Quer sair do %s?" % _hud.cup_view.word() if _is_spectator() else "Sair agora é desistir %s. Quer sair mesmo?" % ("da partida" if _cup == null else "do " + _hud.cup_view.word())), "Sair", _leave_online)
 		return
 	if _mode != "run":
 		_hud.confirm("Sair agora perde esta partida. Quer sair mesmo?", "Sair", func() -> void:
@@ -997,6 +1017,7 @@ func _on_pause() -> void:
 
 
 func _back_to_menu() -> void:
+	_story_table = ""
 	_enter_menu_scene(profile.map)
 	_hud.show_menu()
 
@@ -1161,7 +1182,7 @@ func _refresh_power() -> void:
 	var why: String = CardSystem.why_not_power(state, me)
 	if why == "" and phase != Phase.AIMING:
 		why = "Só na hora de tacar"
-	_hud.set_power_meter(CardSystem.power(state, me), CardSystem.charge(state, me), why)
+	_hud.set_power_meter(CardSystem.power(state, me), CardSystem.charge(state, me), why, me)
 
 
 ## Atualiza a mão e o que os efeitos mudam na mesa, na mira e na tela da tacada atual.
@@ -1232,10 +1253,10 @@ func _after_play() -> void:
 func _tell_play(p: Dictionary) -> void:
 	var card: CardData = CardLibrary.get_card(String(p["id"]))
 	var by: int = int(p["by"])
-	var power: bool = CardLibrary.is_power(card.id)
-	_audio.play("boom" if power else "card", 0.5 if power else 0.9)
-	if power and by < _characters.size():
-		_fx.appear(TableView.to_world(state.ball(0).pos))
+	if CardLibrary.is_power(card.id):
+		_announce_play(p)
+		return
+	_audio.play("card", 0.9)
 	# A sua carta que pegou onde você queria só precisa da mensagem; o resto ganha o aviso grande
 	if by == _viewer() and p["how"] == "" and (p["extra"] as Array).is_empty() and (p["taken"] as Array).is_empty():
 		_hud.set_message("%s em %s!" % [card.title, _player_name(int(p["to"]))] if int(p["to"]) >= 0 else "%s!" % card.title)
@@ -1252,7 +1273,27 @@ func _announce_play(p: Dictionary) -> void:
 	var players: Array[Dictionary] = []
 	for i: int in state.players.size():
 		players.append({"name": String(state.players[i]["name"]), "look": _player_looks[i], "side": int(state.players[i]["side"])})
-	_hud.announce_play(p.duplicate(true), players, -1 if _mode == "local_2p" else _viewer())
+	var me: int = -1 if _mode == "local_2p" else _viewer()
+	if CardLibrary.is_power(p["id"]):
+		_announce_power(p, players, me)
+		return
+	_hud.announce_play(p.duplicate(true), players, me)
+
+
+## O poder ganha uma cena só dele, também na tela dos outros.
+func _announce_power(p: Dictionary, players: Array[Dictionary], me: int) -> void:
+	var by: int = int(p["by"])
+	var to: int = int(p.get("to", -1))
+	var names: Array[String] = []
+	for player: Dictionary in players:
+		names.append(player["name"])
+	var top: String = "%s usou o poder" % ("Você" if by == me else names[by])
+	if to >= 0:
+		top += " em você" if to == me else " em %s" % names[to]
+	var note: String = CardLibrary.get_card(p["id"]).description
+	if not (p.get("taken", []) as Array).is_empty():
+		note = PlayNotice.describe(p, names, me)["note"]
+	_hud.announce_power(p.duplicate(true), top, note, int(players[by]["side"]), _is_local(by))
 
 
 ## Quem perdeu carta nesta jogada (-1 = ninguém).
@@ -1830,6 +1871,8 @@ func _announce_turn() -> bool:
 		note = "Falta! Coloque a branca onde quiser" if _is_local(i) else "Falta! Vai colocar a branca"
 	elif GoldenShot.shooting(state):
 		note = "Tacada de ouro: a mesma jogada para todos"
+	elif mine and CardSystem.why_not_power(state, i) == "":
+		note = "Seu poder está pronto!"
 	elif _mode != "local_2p" and not mine and not _is_spectator():
 		note = "Sua dupla" if i % 2 == _viewer() % 2 else "Adversário"
 	_hud.show_turn_banner("SUA VEZ!" if mine else "VEZ DE %s" % String(state.players[i]["name"]).to_upper(), note, i % 2, _is_local(i))
@@ -1987,6 +2030,8 @@ func _shoot(angle: float, power: float) -> void:
 	_hud.set_spin_visible(false)
 	_hud.set_react(-1.0)
 	_hud.set_message("")
+	if _human_striking:
+		_hud.power_scene.hurry()
 	_table.hide_guide()
 	var cue_pos: Vector2 = state.ball(0).pos
 	var duration: float = lerpf(0.22, 0.1, power)
@@ -2206,12 +2251,13 @@ func _show_result(shooter: int, shooter_side: int, result: Dictionary) -> bool:
 	var message: String = result["message"]
 	var drawn: int = int(result.get("cards_drawn", 0))
 	var chalk: int = int(result.get("chalk_gained", 0)) # no lugar das cartas que não couberam na mão
+	var hit_chalk: int = int(state.pace.get("chalk_per_hit", 0)) if CardSystem.enabled(state) and int(result["own_pocketed"]) > 0 and not result["foul"] else 0
 	if drawn > 0 or chalk > 0:
 		_audio.play("card_draw", 0.8)
 		if not (result["pocketed"] as Array).is_empty():
 			var hole: Vector2 = _camera.unproject_position(TableView.to_world(state.ball(int(result["pocketed"][0])).pos))
 			_hud.flights.gain(drawn, hole, _player_spot(shooter))
-			_hud.flights.chalk(chalk, hole, _player_spot(shooter), drawn * CardFlights.STAGGER)
+			_hud.flights.chalk(chalk + hit_chalk, hole, _player_spot(shooter), drawn * CardFlights.STAGGER)
 		if _is_local(shooter):
 			var who: String = String(state.players[shooter]["name"]) if _mode == "local_2p" else "Você"
 			var fresh: Array[String] = CardSystem.hand(state, shooter)
@@ -2281,9 +2327,12 @@ func _give_rewards(won: bool) -> String:
 	if _mode == "story":
 		_story_won = won
 		if not won:
-			return _reward_text(5, 15) + "\nTente de novo quando quiser"
+			return _reward_text(5, 15) + "\nTente de novo quando quiser: as cartas que você trouxe voltam"
 		var had: int = profile.new_items().size()
 		var power: String = profile.win_story(_story_fight)
+		# O que sobrou na mão vai para a próxima. Perder ou sair não mexe na mão guardada
+		profile.story_hand = CardSystem.final_hand(state, 0)
+		profile.fix_story_hand()
 		var text: String = _reward_text(50, 60) + ("" if power == "" else "\nPoder novo: %s!" % CardLibrary.get_card(power).title)
 		return text + ("" if profile.new_items().size() <= had else "\nItens de %s liberados na loja!" % Story.title_of(_story_fight))
 	return _reward_text(50 if won else 10, 60 if won else 25) + _next_card_text()
@@ -2343,6 +2392,7 @@ func _setup_online() -> void:
 	var room: Dictionary = UpdateCheck.room_to_resume()
 	if not room.is_empty() and NetConfig.server_url() != "":
 		_hud.online_screen.asked_name = true
+		_hud.cup_view.solo = false
 		_online.resume(profile, room)
 		_hud.online_screen.show_waiting("Voltando para a sala %s..." % NetProtocol.text(room, "code"))
 		return
@@ -2395,11 +2445,14 @@ func _open_cup() -> void:
 	_cup_paid = true
 	_audio.play("win", 1.0, 0.0)
 	if _cup.champion() == NetProtocol.integer(_cup_info, "you", -1):
-		_hud.toast("Prêmio do torneio: " + _reward_text(100, 100).replace("\n", "  "))
+		_hud.toast("Prêmio do %s: " % _hud.cup_view.word() + _reward_text(100, 100).replace("\n", "  "))
 
 
 func _on_cup_leave() -> void:
-	_hud.confirm("Quer sair do torneio?", "Sair", _leave_online)
+	if _online.solo and NetProtocol.text(_cup_info, "phase") == "done":
+		_leave_online() # já acabou: não há o que perder
+		return
+	_hud.confirm("Quer sair do %s?" % _hud.cup_view.word(), "Sair", _leave_online)
 
 
 func _close_cup() -> void:
@@ -2445,6 +2498,7 @@ func _open_online(code: String) -> void:
 		_hud.online_screen.open(_online.limit_text()) # nem tenta: ainda não voltou
 		return
 	_rewarded_game = -1
+	_hud.cup_view.solo = false
 	_online.open(profile, code)
 	_hud.online_screen.show_waiting("Criando a sala..." if code == "" else "Entrando na sala %s..." % code)
 
@@ -2498,6 +2552,10 @@ func _on_online_message(d: Dictionary) -> void:
 		"cup":
 			_on_cup_message(d)
 		"room":
+			if _online.solo: # o campeonato acabou: volta para a tela de montar outro
+				_leave_online()
+				_hud.open_room("cup")
+				return
 			_close_cup()
 			if _mode == "online":
 				_end_online()

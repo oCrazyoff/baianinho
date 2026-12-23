@@ -1,69 +1,19 @@
 class_name LegendaryFrame
-extends Control
+extends CardFrame
 ## O corpo da carta lendária: contorno próprio (coroa em cima, ponta embaixo, cantos cortados),
 ## borda que troca de cor, raios girando atrás e um reflexo que passa por cima do desenho.
-## Tudo é polígono com cor nos vértices: sem shader, nada compila no meio da partida.
-## Ocupa o tamanho do pai; as pontas passam um pouco para fora.
 
 const SWEEP: float = 2.8 ## segundos entre um reflexo e o próximo
 const RAYS: int = 12
-const FRAME: float = 1.0 / 30.0 ## redesenha 30 vezes por segundo, para pesar menos no celular
 const STARS: Array[Vector2] = [Vector2(0.9, 0.1), Vector2(0.03, 0.6), Vector2(0.97, 0.84), Vector2(0.3, 0.16)]
 const PRISM: Array[Color] = [Color("ffd23f"), Color("ff7ab8"), Color("b388ff"), Color("5fd6ff"), Color("8dffb0")]
 
-var body: Color = Color.WHITE:
-	set(v):
-		body = v
-		queue_redraw()
-var alive: bool = true ## false: só o contorno, apagado (carta trancada)
-var grow: float = 0.0 ## quanto o contorno passa do retângulo, em pixels
 
-var _time: float = 0.0
-var _since: float = 0.0
-var _outline: PackedVector2Array
-var _front: Control
+func _sweep_every() -> float:
+	return SWEEP
 
 
-func _init(color: Color, glowing: bool = true, extra: float = 0.0) -> void:
-	body = color
-	alive = glowing
-	grow = extra
-	show_behind_parent = true
-	mouse_filter = Control.MOUSE_FILTER_IGNORE
-	set_anchors_preset(Control.PRESET_FULL_RECT)
-	_time = randf() * SWEEP # cartas lado a lado não brilham juntas
-
-
-func _ready() -> void:
-	set_process(alive)
-	resized.connect(_reshape)
-	_reshape()
-
-
-## A camada que fica por cima do desenho. Quem usa põe por último na carta.
-func front() -> Control:
-	_front = Control.new()
-	_front.set_anchors_preset(Control.PRESET_FULL_RECT)
-	_front.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_front.draw.connect(_draw_front)
-	return _front
-
-
-func _process(delta: float) -> void:
-	if not is_visible_in_tree():
-		return
-	_time += delta
-	_since += delta
-	if _since < FRAME:
-		return
-	_since = fmod(_since, FRAME)
-	queue_redraw()
-	if _front != null:
-		_front.queue_redraw()
-
-
-## Metade direita do contorno, do alto até embaixo; a esquerda é o espelho.
-static func outline(rect: Rect2) -> PackedVector2Array:
+func _shape(rect: Rect2) -> PackedVector2Array:
 	var w: float = rect.size.x
 	var h: float = rect.size.y
 	var right: Array[Vector2] = [
@@ -80,16 +30,7 @@ static func outline(rect: Rect2) -> PackedVector2Array:
 	points.append(Vector2(0.4 * w, h))
 	points.append(Vector2(0.14 * w, h))
 	points.append(Vector2(0.0, h + 0.09 * w))
-	for i: int in range(points.size() - 2, 0, -1):
-		points.append(Vector2(-points[i].x, points[i].y))
-	for i: int in points.size():
-		points[i] += rect.position + Vector2(w * 0.5, 0.0)
-	return points
-
-
-func _reshape() -> void:
-	_outline = outline(Rect2(Vector2.ZERO, size).grow(grow))
-	queue_redraw()
+	return _mirror(points, rect)
 
 
 func _prism(at: float) -> Color:
@@ -106,26 +47,20 @@ func _draw() -> void:
 		_draw_rays(middle)
 		_draw_glow(middle)
 	else:
-		draw_colored_polygon(Transform2D(0.0, Vector2(0, size.x * 0.025)) * _outline, Color(0.02, 0.0, 0.06, 0.5))
-	var shades := PackedColorArray()
-	for p: Vector2 in _outline:
-		shades.append(body.lightened(0.18).lerp(body.darkened(0.45), clampf(p.y / size.y, 0.0, 1.0)))
-	draw_polygon(_outline, shades)
+		_draw_shadow()
+	_draw_body(body.lightened(0.18), body.darkened(0.45))
 	var line: PackedVector2Array = _outline.duplicate()
 	line.append(_outline[0])
 	var colors := PackedColorArray()
 	for i: int in line.size():
-		colors.append(_prism(float(i) / _outline.size() - _time * 0.22) if alive else Color(0.45, 0.42, 0.55))
+		colors.append(_prism(float(i) / _outline.size() - _time * 0.22) if alive else DEAD)
 	var thick: float = maxf(2.5, size.x * 0.032)
 	draw_polyline_colors(line, colors, thick, true)
 	for i: int in _outline.size(): # emenda redonda nos cantos
 		draw_circle(_outline[i], thick * 0.5, colors[i], true, -1.0, true)
 	# Joia da coroa
-	var gem: Vector2 = _outline[0] + Vector2(0, size.x * 0.085)
-	var r: float = size.x * 0.042
-	var shape := PackedVector2Array([gem - Vector2(0, r * 1.25), gem + Vector2(r, 0), gem + Vector2(0, r * 1.25), gem - Vector2(r, 0)])
-	var tint: Color = _prism(_time * 0.22) if alive else Color(0.45, 0.42, 0.55)
-	draw_polygon(shape, PackedColorArray([Color.WHITE.lerp(tint, 0.2), tint, tint.darkened(0.4), tint.lightened(0.4)]))
+	_draw_gem(_outline[0] + Vector2(0, size.x * 0.085), size.x * 0.042, _prism(_time * 0.22) if alive else DEAD)
+	_draw_focus()
 
 
 func _draw_rays(middle: Vector2) -> void:
@@ -156,24 +91,7 @@ func _draw_glow(middle: Vector2) -> void:
 func _draw_front() -> void:
 	if not alive or _outline.is_empty():
 		return
-	# Reflexo: uma faixa inclinada, cortada no contorno da carta
-	var t: float = fposmod(_time, SWEEP) / 0.9
-	if t < 1.0:
-		var wide: float = size.x * 0.2
-		var lean: float = size.y * 0.35
-		var x: float = lerpf(-wide - lean, size.x + wide + lean, t)
-		for side: float in [-1.0, 1.0]:
-			var band := PackedVector2Array([
-				Vector2(x + lean, -size.y * 0.2), Vector2(x + lean + wide * side, -size.y * 0.2),
-				Vector2(x - lean + wide * side, size.y * 1.2), Vector2(x - lean, size.y * 1.2)])
-			for piece: PackedVector2Array in Geometry2D.intersect_polygons(_outline, band):
-				if piece.size() < 3 or Geometry2D.triangulate_polygon(piece).is_empty():
-					continue
-				var colors := PackedColorArray()
-				for p: Vector2 in piece:
-					var center: float = x + lean * (1.0 - 2.0 * (p.y + size.y * 0.2) / (size.y * 1.4))
-					colors.append(Color(1.0, 0.97, 0.88, 0.5 * clampf(1.0 - absf(p.x - center) / wide, 0.0, 1.0)))
-				_front.draw_polygon(piece, colors)
+	_draw_sweep(Color(1.0, 0.97, 0.88), 0.2, 0.5)
 	# Estrelinhas que piscam em lugares fixos
 	for i: int in STARS.size():
 		var pulse: float = sin(_time * 1.9 + i * 1.7)

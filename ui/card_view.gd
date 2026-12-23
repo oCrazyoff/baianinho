@@ -6,13 +6,12 @@ extends Button
 const HELP := UiKit.BLUE
 const ATTACK := Color("c9303f") # vermelho do guia, mais fechado para o texto branco
 const TABLE := UiKit.PURPLE
-const RARITY: Array[Color] = [Color("d3d2e0"), Color("8fb4ff"), UiKit.WARNING, Color("f472b6")]
 
 var card: CardData
 var _width: float
 var _with_text: bool
 var _locked: bool = false
-var _legend: LegendaryFrame # só na carta lendária
+var _frame: CardFrame # o corpo, com a cara da raridade
 
 
 func _init(card_id: String, width: float = 200.0, with_text: bool = true, locked: bool = false) -> void:
@@ -78,20 +77,12 @@ static func type_color(c: CardData) -> Color:
 
 func _ready() -> void:
 	var base: Color = Color(0.25, 0.23, 0.33) if _locked else type_color(card)
-	var edge: Color = Color(0.45, 0.42, 0.55) if _locked else RARITY[card.rarity]
-	add_theme_stylebox_override("normal", _box(base.darkened(0.25), edge))
-	add_theme_stylebox_override("hover", _box(base, edge.lightened(0.3)))
-	add_theme_stylebox_override("pressed", _box(base.lightened(0.1), Color.WHITE))
-	add_theme_stylebox_override("disabled", _box(base.darkened(0.55), edge.darkened(0.45)))
-	add_theme_stylebox_override("focus", _focus_box())
-	var legendary: bool = CardLibrary.is_legendary(card.id)
-	if legendary:
-		# O contorno próprio entra no lugar da caixa arredondada das outras cartas
-		for state: String in ["normal", "hover", "pressed", "disabled", "focus"]:
-			add_theme_stylebox_override(state, StyleBoxEmpty.new())
-		_legend = LegendaryFrame.new(base, not _locked)
-		add_child(_legend)
-		draw.connect(_tint_legend.bind(base))
+	# O corpo desenhado entra no lugar da caixa do tema
+	for state: String in ["normal", "hover", "pressed", "disabled", "focus"]:
+		add_theme_stylebox_override(state, StyleBoxEmpty.new())
+	_frame = CardFrame.create(card.rarity, base, not _locked)
+	add_child(_frame)
+	draw.connect(_tint_frame.bind(base))
 
 	var box := VBoxContainer.new()
 	box.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -139,10 +130,9 @@ func _ready() -> void:
 		desc.custom_minimum_size.y = _width * 0.42
 		desc.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 		box.add_child(desc)
-		var foot := _text("Poder" if CardLibrary.is_power(card.id) else "%s • %s" % [card.target_name(), card.rarity_name()], _width * 0.07, Color("85849a") if _locked else UiKit.TEXT)
+		var foot := _text("Poder" if CardLibrary.is_power(card.id) else "%s • %s" % [card.target_name(), card.rarity_name()], _width * 0.07, Color("85849a") if _locked else CardFrame.COLORS[card.rarity])
 		box.add_child(foot)
-	if legendary:
-		add_child(_legend.front())
+	add_child(_frame.front())
 	if not _locked and not CardLibrary.is_power(card.id):
 		# Custo: um cubo de giz com o número
 		var cost := ChalkIcon.new(_width * 0.34, str(card.cost))
@@ -150,8 +140,8 @@ func _ready() -> void:
 		add_child(cost)
 
 
-## A lendária não tem caixa do tema: o corpo clareia com o mouse, o foco ou o clique.
-func _tint_legend(base: Color) -> void:
+## O corpo clareia com o mouse, o foco ou o clique.
+func _tint_frame(base: Color) -> void:
 	var tint: Color = base
 	match get_draw_mode():
 		DRAW_HOVER, DRAW_PRESSED, DRAW_HOVER_PRESSED:
@@ -161,8 +151,10 @@ func _tint_legend(base: Color) -> void:
 		_:
 			if has_focus():
 				tint = base.lightened(0.18)
-	if tint != _legend.body:
-		_legend.body = tint
+	if tint != _frame.body:
+		_frame.body = tint
+	if has_focus() != _frame.focused:
+		_frame.focused = has_focus()
 
 
 func _text(content: String, font_size: float, color: Color) -> Label:
@@ -172,22 +164,3 @@ func _text(content: String, font_size: float, color: Color) -> Label:
 	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	return l
-
-
-func _box(bg: Color, edge: Color) -> StyleBoxFlat:
-	var sb := StyleBoxFlat.new()
-	sb.bg_color = bg
-	sb.border_color = edge
-	sb.set_border_width_all(maxi(2, int(_width * 0.02)))
-	sb.set_corner_radius_all(int(_width * 0.09))
-	sb.shadow_color = Color(0.02, 0.0, 0.06, 0.5)
-	sb.shadow_size = int(_width * 0.04)
-	sb.shadow_offset = Vector2(0, _width * 0.025)
-	return sb
-
-
-func _focus_box() -> StyleBoxFlat:
-	var sb := _box(Color.TRANSPARENT, Color.WHITE)
-	sb.draw_center = false
-	sb.shadow_size = 0
-	return sb

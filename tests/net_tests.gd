@@ -617,6 +617,33 @@ static func _run_cup(t: Table, until: Callable, seconds: float) -> bool:
 
 
 ## Torneio de 4 pessoas do começo ao fim: quem acaba assiste, a final junta todos, e o dono volta à sala.
+## Campeonato do Solo: uma pessoa e bots, sem relógio na vez e com as cartas do nível dela.
+static func solo_cup() -> String:
+	var t := Table.new(1)
+	t.server.solo = true
+	if not t.server.set_size(8, true):
+		return "não abriu 8 vagas"
+	t.server.set_options("neon", true, 1, 3)
+	t.server.start()
+	var cup: CupServer = t.server.cup
+	if not _run_cup(t, func() -> bool: return cup.phase == CupServer.Phase.PLAY, 10.0):
+		return "a primeira fase não começou"
+	var mine: Array = (cup.get("_tables") as Array).filter(func(m: MatchServer) -> bool: return m != null)
+	if mine.size() != 1 or not mine[0].solo:
+		return "só a mesa da pessoa deveria ser jogada"
+	var table: MatchServer = mine[0]
+	if not _run_cup(t, func() -> bool: return table.step == MatchServer.Step.HUMAN, 90.0):
+		return "a vez da pessoa não chegou"
+	table.set("_time", MatchServer.TURN_TIME + 5.0)
+	table.tick()
+	if table.step != MatchServer.Step.HUMAN:
+		return "um bot tacou no lugar da pessoa"
+	table._forfeit(1 - table.slots.find(1), "fim")
+	if not _run_cup(t, func() -> bool: return cup.phase == CupServer.Phase.DONE, 40.0) or cup.cup.champion() < 0:
+		return "perdeu e o campeonato não chegou ao campeão"
+	return ""
+
+
 static func cup_flow() -> String:
 	var t := Table.new(3)
 	if not t.server.set_size(4, true) or t.server.set_size(2):

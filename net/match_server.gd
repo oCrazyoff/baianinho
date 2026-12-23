@@ -39,6 +39,8 @@ var cards_on: bool = true
 var balls: int = 7 # de cada lado, além da 8
 var cup_on: bool = false
 var cup: CupServer # o torneio em andamento
+## Campeonato no próprio aparelho, uma pessoa contra bots: sem relógio na vez, e as cartas são as do nível dela.
+var solo: bool = false
 ## Numa mesa de torneio: quem é quem (Cup.entrants) e o número da partida.
 var in_cup: bool = false
 var faces: Array[Dictionary] = []
@@ -184,7 +186,7 @@ func start() -> bool:
 		return false
 	if cup_on:
 		step = Step.CUP
-		cup = CupServer.new(out, seats, _roster(), {"map": map, "cards": cards_on, "difficulty": difficulty, "balls": balls}, _games + 1, int(_rng.randi()))
+		cup = CupServer.new(out, seats, _roster(), {"map": map, "cards": cards_on, "difficulty": difficulty, "balls": balls, "solo": solo}, _games + 1, int(_rng.randi()))
 		cup._tell()
 		return true
 	if in_cup:
@@ -205,8 +207,9 @@ func start() -> bool:
 			for id: String in Story.powers_at(s["story"]):
 				if not id in powers:
 					powers.append(id)
+		var level: int = int(seats[1]["level"]) if solo else 999 # entre amigos nada fica bloqueado
 		for i: int in players.size():
-			decks.append(CardLibrary.unlocked_ids(999)) # entre amigos nada fica bloqueado
+			decks.append(CardLibrary.unlocked_ids(level))
 			perks.append({"power": powers[_rng.randi_range(0, powers.size() - 1)] if slots[i] == 0 else seats[slots[i]]["power"]})
 		CardSystem.setup(state, decks, perks, int(_rng.randi()))
 	for seat: int in seats:
@@ -503,9 +506,9 @@ func tick(dt: float = C.TICK_DT) -> void:
 	match step:
 		Step.HUMAN:
 			var s: Dictionary = seats[slots[state.turn_index]]
-			if float(s["away"]) > OFFLINE_WAIT or _time > TURN_TIME:
+			if float(s["away"]) > OFFLINE_WAIT or (_time > TURN_TIME and not solo):
 				_start_bot(false)
-			elif not _warned and _time > TURN_TIME - TURN_WARNING:
+			elif not solo and not _warned and _time > TURN_TIME - TURN_WARNING:
 				_warned = true
 				_all({"type": "note", "text": "%s tem %d segundos para tacar" % [s["name"], int(TURN_WARNING)]})
 		Step.BOT:

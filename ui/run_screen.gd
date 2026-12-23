@@ -234,7 +234,7 @@ func _footer() -> Control:
 	for id: String in run.amulets:
 		var a: Dictionary = Amulets.get_amulet(id)
 		var chip := UiKit.panel(UiKit.PANEL_DARK, 12, 6)
-		chip.tooltip_text = a["desc"]
+		UiKit.tip(chip, a["desc"])
 		var r := HBoxContainer.new()
 		r.add_theme_constant_override("separation", 6)
 		r.mouse_filter = Control.MOUSE_FILTER_IGNORE

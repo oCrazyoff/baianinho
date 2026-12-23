@@ -21,6 +21,7 @@ var _time: float = 0.0
 var _pop: float = 0.0 # acabou de encher: dá um pulo e brilha
 var _told: Dictionary = {} # de quem já foi contado que encheu (dois no mesmo aparelho)
 var _emblem: PowerEmblem
+var balloon: PowerBalloon ## o que ele faz, ao passar o mouse
 var _touch: bool = DisplayServer.is_touchscreen_available()
 
 
@@ -35,6 +36,8 @@ func _init() -> void:
 	_emblem = PowerEmblem.new(EMBLEM)
 	_emblem.position = Vector2(0, (SIZE.y - EMBLEM) * 0.5)
 	add_child(_emblem)
+	balloon = PowerBalloon.new()
+	add_child(balloon)
 
 
 ## `why` diz por que não dá para usar agora ("" = pode). `who` é o dono da barra.
@@ -58,8 +61,7 @@ func set_power(id: String, charge: int, why: String, who: int = 0) -> void:
 		_pop = 1.0
 		filled.emit(id)
 	mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND if _ready_now else Control.CURSOR_ARROW
-	var card: CardData = CardLibrary.get_card(id)
-	UiKit.tip(self, "%s: %s%s" % [card.title, card.description, "" if _ready_now else "\n" + why])
+	balloon.set_power(CardLibrary.get_card(id), why)
 
 
 func is_ready_now() -> bool:
@@ -85,6 +87,7 @@ func _process(delta: float) -> void:
 	_pop = move_toward(_pop, 0.0, delta * 1.8)
 	scale = Vector2.ONE * (1.0 + 0.16 * sin(_pop * PI))
 	_emblem.scale = Vector2.ONE * (1.04 + 0.05 * sin(_time * 5.0) if _ready_now else 1.0)
+	balloon.follow(is_hovered() and UiKit.has_mouse(), Rect2(Vector2(0, 4), SIZE - Vector2(0, 8)), delta)
 	queue_redraw()
 
 

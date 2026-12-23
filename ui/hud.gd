@@ -762,7 +762,7 @@ func _build_room() -> Control:
 	for i: int in CardPace.CHOICES.size():
 		var b := Button.new()
 		b.text = CardPace.CHOICES[i]
-		b.tooltip_text = CardPace.ABOUT[i]
+		UiKit.tip(b, CardPace.ABOUT[i])
 		b.toggle_mode = true
 		b.custom_minimum_size = Vector2(98, 50)
 		b.add_theme_font_size_override("font_size", 18)
@@ -991,7 +991,7 @@ func _build_customize() -> Control:
 		p.position = Vector2(5, 4)
 		b.add_child(p)
 		p.set_look(CharacterPresets.get_look(i))
-		b.tooltip_text = CharacterPresets.PRESETS[i]["name"]
+		UiKit.tip(b, CharacterPresets.PRESETS[i]["name"])
 		b.pressed.connect(func() -> void:
 			profile.character = i
 			_profile_updated())
@@ -1086,7 +1086,7 @@ func _build_body_page() -> Control:
 		var table: Dictionary = kind[2]
 		for id: String in table:
 			var b := _outfit_button(kind[0], id, "", Vector2(46, 46), CharacterKit.tone_color(table, id))
-			b.tooltip_text = String(table[id][2])
+			UiKit.tip(b, String(table[id][2]))
 			grid.add_child(b)
 	return page
 
@@ -1361,7 +1361,7 @@ func _build_game() -> Control:
 	pause.offset_right = -24
 	pause.offset_top = 20
 	pause.offset_bottom = 80
-	pause.tooltip_text = "Pausar (Esc)"
+	UiKit.tip(pause, "Pausar (Esc)")
 	pause.pressed.connect(set_paused.bind(true))
 	root.add_child(pause)
 
@@ -1376,11 +1376,11 @@ func _build_game() -> Control:
 	root.add_child(buttons)
 	var view := IconButton.new("camera", 68)
 	_view_button = view
-	view.tooltip_text = "Trocar câmera (V)"
+	UiKit.tip(view, "Trocar câmera (V)")
 	view.pressed.connect(func() -> void: view_toggle_requested.emit())
 	buttons.add_child(view)
 	var chat := IconButton.new("chat", 68)
-	chat.tooltip_text = "Chat (em breve)"
+	UiKit.tip(chat, "Chat (em breve)")
 	chat.pressed.connect(_soon)
 	buttons.add_child(chat)
 
@@ -2035,6 +2035,11 @@ func _announce(show_it: Callable) -> void:
 
 
 ## A sua barra de poder ("" = sem poder nesta partida).
+## Onde está a branca na tela: o balão do poder não fica em cima dela.
+func set_ball_spot(at: Vector2) -> void:
+	_power_meter.balloon.ball = at
+
+
 func set_power_meter(id: String, charge: int, why: String, who: int) -> void:
 	_power_meter.set_power(id, charge, why, who)
 	_partner.offset_top = -298 if id != "" else -188 # a mão do parceiro fica em cima da barra

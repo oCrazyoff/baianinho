@@ -1,5 +1,5 @@
 // Roda depois de exportar a versão Web: abre o jogo num Chrome sem tela, anota todos os
-// shaders que a Godot compila até o lobby e deixa a lista na pasta, com o warmup.js.
+// shaders que a Godot compila no lobby e em cada cenário (game/map_tour.gd) e deixa a lista na pasta, com o warmup.js.
 //   node tools/web_warmup/build.mjs build/web
 // Precisa do Node 22 ou mais novo e de um Chrome ou Edge (variável CHROME para escolher).
 import { spawn } from 'node:child_process';
@@ -9,8 +9,8 @@ import { tmpdir } from 'node:os';
 import { dirname, extname, join, normalize } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-const LIMIT_MS = 240_000;
-const QUIET_MS = 8_000; // sem shader novo por este tempo = o lobby já apareceu
+const LIMIT_MS = 600_000;
+const QUIET_MS = 8_000; // sem shader novo por este tempo depois do passeio = acabou
 const MIN_PROGRAMS = 40;
 const dir = process.argv[2];
 const here = dirname(fileURLToPath(import.meta.url));
@@ -37,6 +37,7 @@ function recorder() {
 	const proto = WebGL2RenderingContext.prototype;
 	const shaders = new Map(), info = new Map();
 	window.__programs = [];
+	window.mapTour = true; // o jogo passeia pelos cenários e avisa em mapTourDone
 	const get = (p) => info.get(p) ?? info.set(p, { attributes: [], feedback: null }).get(p);
 	const watch = (name, seen) => {
 		const original = proto[name];
@@ -92,7 +93,7 @@ await call('Page.addScriptToEvaluateOnNewDocument', { source: `(${recorder})()` 
 const start = Date.now();
 await call('Page.navigate', { url: `http://127.0.0.1:${server.address().port}/index.html` }, sessionId);
 let changed = Date.now();
-while (count < MIN_PROGRAMS || Date.now() - changed < QUIET_MS) {
+while (count < MIN_PROGRAMS || Date.now() - changed < QUIET_MS || !await evaluate('!!window.mapTourDone')) {
 	await sleep(500);
 	const now = await evaluate('window.__programs?.length ?? 0');
 	if (now !== count) {

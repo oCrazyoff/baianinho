@@ -21,7 +21,8 @@ var _dragging: bool = false
 func _ready() -> void:
 	custom_minimum_size = Vector2(60, 360)
 	mouse_filter = Control.MOUSE_FILTER_STOP
-	tooltip_text = "Ângulo do taco: arraste para cima para inclinar (com força, a branca pula)"
+	theme = UiKit.make_theme() # fica fora da HUD: sem isto, a dica sai no estilo padrão
+	UiKit.tip(self, "Arraste para cima para inclinar o taco. Com força, a branca pula.")
 
 
 func elevation() -> float:

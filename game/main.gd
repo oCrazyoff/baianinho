@@ -222,6 +222,8 @@ func _ready() -> void:
 	_setup_online()
 	if OS.has_feature("web") or NetConfig.is_app():
 		get_tree().create_timer(0.5).timeout.connect(func() -> void: ShaderWarmup.run(_camera, RoomView.FLOOR_Y))
+	if MapTour.wanted():
+		MapTour.run(self)
 
 
 func _build_world() -> void:
@@ -350,6 +352,7 @@ func _process(delta: float) -> void:
 	_hide_blocking_characters(tr)
 	_update_tags()
 	_update_ball_balloon()
+	_hud.set_ball_spot(_camera.unproject_position(TableView.to_world(state.ball(0).pos)))
 	if _picking >= 0:
 		_update_pocket_points()
 	if _placing:

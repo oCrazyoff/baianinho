@@ -32,7 +32,6 @@ func _init() -> void:
 	custom_minimum_size = SIZE
 	size = SIZE
 	mouse_filter = Control.MOUSE_FILTER_STOP
-	tooltip_text = "Girar o taco: arraste para os lados ou toque nas setas"
 
 
 func _notification(what: int) -> void:

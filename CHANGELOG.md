@@ -15,7 +15,7 @@ O projeto segue [versionamento semântico](https://semver.org/lang/pt-BR/) e fic
 - **Modo história, Ato 2: Liga EUA.** Depois do Seu Zé, você viaja para a arena e enfrenta Kyle Vance, Brenda Cole e Tony "Chalk" Russo. O Tony vira seu parceiro na final em dupla contra os Irmãos Sterling, que vale o poder **Assalto**. O "Em breve" agora é o Ato 3.
 - **Cenário novo, a Arena da Liga EUA:** arquibancada com torcida, telões, grades, câmeras de TV, bandeiras e a treliça de holofotes em cima da mesa. Por enquanto só na história.
 - **Adversários do Ato 2 com cara própria:** Kyle Vance (fone no pescoço, óculos escuros e celular), Brenda Cole (óculos e caderno), Tony "Chalk" Russo (jaqueta de couro e giz) e os irmãos Rex e Mitch Sterling, de uniforme igual: o Rex tem R no peito, 1 nas costas e a braçadeira de capitão; o Mitch, M e 2.
-- Peças novas na personalização: celular, caderno, giz, fone no pescoço, jaqueta de couro e os dois uniformes.
+- Peças novas, à venda na loja: celular, caderno, giz, fone no pescoço, jaqueta de couro e os dois uniformes.
 
 ### Corrigido
 - A cor da camisa não pinta mais a pele das mãos e dos braços quando o tom da pele parece o da roupa, nem quando o personagem usa a cabeça de outro modelo.

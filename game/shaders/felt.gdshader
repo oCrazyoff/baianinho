@@ -117,41 +117,47 @@ void fragment() {
 		}
 	}
 	vec3 c = cloth * (0.9 + 0.16 * n);
-	// Gelo: placa azul funda e fosca, com rachaduras retas que se cruzam, riscos de patins,
-	// bolhas presas e geada branca perto das tabelas. Nada de ondas: sem ruído em linha.
-	vec2 p = wpos.xz;
-	float deep = noise(p * 2.3 + 3.0) * 0.6 + noise(p * 6.0) * 0.4;
-	vec3 sheet = mix(vec3(0.04, 0.16, 0.3), vec3(0.13, 0.36, 0.52), deep);
-	sheet = mix(sheet, color, 0.08);
-	// Fosco: grão fininho e claro, como gelo raspado
-	float grain = noise(p * 260.0);
-	sheet += vec3(0.05, 0.07, 0.08) * grain;
-	// Rachaduras: arestas das células grandes, só uma parte delas, e as pequenas mais fracas
-	float aa = fwidth(p.x) * 4.0 + 0.002;
-	vec2 big = ice_cells(p * 2.4);
-	vec2 small = ice_cells(p * 9.0 + 4.0);
-	float show = smoothstep(0.45, 0.6, noise(p * 3.0 + 9.0));
-	float crack = (1.0 - smoothstep(0.0, aa * 2.4, big.x)) * show;
-	crack = max(crack, (1.0 - smoothstep(0.0, aa * 5.0, small.x)) * show * 0.3);
-	// Cada placa com um tom um pouco diferente: dá profundidade, como camadas
-	sheet *= 0.9 + 0.2 * big.y;
-	// Riscos de patins: traços retos e compridos em duas direções
-	vec2 r1 = vec2(dot(p, vec2(0.94, 0.34)), dot(p, vec2(-0.34, 0.94)));
-	float scratch = (1.0 - smoothstep(0.0, aa * 0.6, abs(fract(r1.y * 7.0 + noise(vec2(r1.x * 0.7, 0.0))) - 0.5) / 7.0)) * step(0.72, noise(vec2(r1.x * 1.5, floor(r1.y * 7.0))));
-	// Bolhas presas no gelo
-	vec2 bq = p * 26.0;
-	vec2 bc = fract(bq) - 0.5 + (vec2(hash(floor(bq)), hash(floor(bq) + 3.0)) - 0.5) * 0.5;
-	float bubble = (1.0 - smoothstep(0.06, 0.1, length(bc))) * step(0.86, hash(floor(bq) + 11.0));
-	// Geada: branca nas tabelas, sumindo para o meio, com a borda esfarelada
-	vec2 edge = vec2(1.12, 0.56) - abs(p);
-	float to_rail = min(edge.x, edge.y);
-	float frost = (1.0 - smoothstep(0.0, 0.09 + 0.07 * noise(p * 11.0), to_rail)) * 0.85;
-	frost = max(frost, (1.0 - smoothstep(0.0, 0.05, to_rail)) * 0.9);
-	vec3 frozen = sheet;
-	frozen = mix(frozen, vec3(0.78, 0.92, 1.0), crack * mix(0.2, 0.7, cracks));
-	frozen = mix(frozen, vec3(0.7, 0.86, 0.96), scratch * mix(0.15, 0.4, cracks));
-	frozen = mix(frozen, vec3(0.8, 0.92, 1.0), bubble * 0.55);
-	frozen = mix(frozen, vec3(0.88, 0.95, 1.0) * (0.92 + 0.12 * grain), frost * 0.85);
+	vec3 frozen = c;
+	float crack = 0.0;
+	float frost = 0.0;
+	// Sem gelo na mesa, nada disto é calculado: é caro, e o pano enche a tela
+	if (ice > 0.0) {
+		// Gelo: placa azul funda e fosca, com rachaduras retas que se cruzam, riscos de patins,
+		// bolhas presas e geada branca perto das tabelas. Nada de ondas: sem ruído em linha.
+		vec2 p = wpos.xz;
+		float deep = noise(p * 2.3 + 3.0) * 0.6 + noise(p * 6.0) * 0.4;
+		vec3 sheet = mix(vec3(0.04, 0.16, 0.3), vec3(0.13, 0.36, 0.52), deep);
+		sheet = mix(sheet, color, 0.08);
+		// Fosco: grão fininho e claro, como gelo raspado
+		float grain = noise(p * 260.0);
+		sheet += vec3(0.05, 0.07, 0.08) * grain;
+		// Rachaduras: arestas das células grandes, só uma parte delas, e as pequenas mais fracas
+		float aa = fwidth(p.x) * 4.0 + 0.002;
+		vec2 big = ice_cells(p * 2.4);
+		vec2 small = ice_cells(p * 9.0 + 4.0);
+		float show = smoothstep(0.45, 0.6, noise(p * 3.0 + 9.0));
+		crack = (1.0 - smoothstep(0.0, aa * 2.4, big.x)) * show;
+		crack = max(crack, (1.0 - smoothstep(0.0, aa * 5.0, small.x)) * show * 0.3);
+		// Cada placa com um tom um pouco diferente: dá profundidade, como camadas
+		sheet *= 0.9 + 0.2 * big.y;
+		// Riscos de patins: traços retos e compridos em duas direções
+		vec2 r1 = vec2(dot(p, vec2(0.94, 0.34)), dot(p, vec2(-0.34, 0.94)));
+		float scratch = (1.0 - smoothstep(0.0, aa * 0.6, abs(fract(r1.y * 7.0 + noise(vec2(r1.x * 0.7, 0.0))) - 0.5) / 7.0)) * step(0.72, noise(vec2(r1.x * 1.5, floor(r1.y * 7.0))));
+		// Bolhas presas no gelo
+		vec2 bq = p * 26.0;
+		vec2 bc = fract(bq) - 0.5 + (vec2(hash(floor(bq)), hash(floor(bq) + 3.0)) - 0.5) * 0.5;
+		float bubble = (1.0 - smoothstep(0.06, 0.1, length(bc))) * step(0.86, hash(floor(bq) + 11.0));
+		// Geada: branca nas tabelas, sumindo para o meio, com a borda esfarelada
+		vec2 edge = vec2(1.12, 0.56) - abs(p);
+		float to_rail = min(edge.x, edge.y);
+		frost = (1.0 - smoothstep(0.0, 0.09 + 0.07 * noise(p * 11.0), to_rail)) * 0.85;
+		frost = max(frost, (1.0 - smoothstep(0.0, 0.05, to_rail)) * 0.9);
+		frozen = sheet;
+		frozen = mix(frozen, vec3(0.78, 0.92, 1.0), crack * mix(0.2, 0.7, cracks));
+		frozen = mix(frozen, vec3(0.7, 0.86, 0.96), scratch * mix(0.15, 0.4, cracks));
+		frozen = mix(frozen, vec3(0.8, 0.92, 1.0), bubble * 0.55);
+		frozen = mix(frozen, vec3(0.88, 0.95, 1.0) * (0.92 + 0.12 * grain), frost * 0.85);
+	}
 	ALBEDO = mix(c, frozen, ice);
 	// Liso, mas não espelho: as luzes da mesa viravam um clarão branco
 	// Gelo liso brilha um pouco; a geada e as rachaduras são foscas

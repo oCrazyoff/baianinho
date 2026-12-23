@@ -2,8 +2,9 @@ class_name RunState
 extends RefCounted
 ## Jornada (modo roguelike). Código puro: não conhece cenas nem interface.
 ##
-## São 3 atos, cada um num lugar, com 3 partidas: duas em que você escolhe entre
-## um adversário comum e um casca-grossa, e o chefe. Ganhar dá uma carta nova
+## Os capítulos (atos) e as partidas de cada um vêm de `Campaign`. Na Jornada são 3 atos
+## de 3 partidas: duas em que você escolhe entre um adversário comum e um casca-grossa,
+## e o chefe. Ganhar dá uma carta nova
 ## (escolha 1 de 3) e fichas; chefe dá também um amuleto. Perder custa uma vida
 ## e você tenta de novo. Sem vidas, a jornada acaba e você começa outra do zero.
 
@@ -11,16 +12,10 @@ enum Step { ROUTE, CARD_REWARD, AMULET_REWARD, WON, LOST }
 
 const PATH := "user://run.json"
 const VERSION: int = 1
-const STAGES_PER_ACT: int = 3
-const ACTS: int = 3
 const START_LIVES: int = 3
 const MAX_LIVES: int = 5
 const MIN_DECK: int = 5
-const ACT_MAPS: Array[String] = ["neon", "beach", "cabin"]
-const ACT_NAMES: Array[String] = ["Salão Neon", "Praia", "Chalé"]
 const START_DECK: Array[String] = ["long_aim", "long_aim", "shaky_hand", "one_eye", "blocked_pocket", "extra_chalk"]
-## Bolas por grupo em cada partida: começa curtinho e cresce.
-const BALLS: Array[int] = [2, 3, 4, 3, 4, 5, 4, 5, 7]
 const HEAL_COST: int = 35
 const REMOVE_COST: int = 20
 const SKIP_CHIPS: int = 12
@@ -28,6 +23,8 @@ const SKIP_CHIPS: int = 12
 ## false nas ferramentas de teste: nada é gravado no aparelho.
 static var persist: bool = true
 
+## Qual campanha é esta (veja Campaign).
+var campaign: String = Campaign.DEFAULT
 var stage: int = 0
 var lives: int = START_LIVES
 var chips: int = 0
@@ -46,8 +43,9 @@ var _beaten: Array[String] = []
 var _rng := RandomNumberGenerator.new()
 
 
-static func create(seed_value: int, level: int) -> RunState:
+static func create(seed_value: int, level: int, campaign_id: String = Campaign.DEFAULT) -> RunState:
 	var r := RunState.new()
+	r.campaign = campaign_id
 	r._rng.seed = seed_value
 	r.unlock_level = level
 	r.deck.assign(START_DECK)
@@ -58,19 +56,23 @@ static func create(seed_value: int, level: int) -> RunState:
 # --- onde estamos -----------------------------------------------------------------
 
 func act() -> int:
-	return mini(stage / STAGES_PER_ACT, ACTS - 1)
+	return Campaign.locate(campaign, stage)["chapter"]
 
 
 func is_boss_stage() -> bool:
-	return stage % STAGES_PER_ACT == STAGES_PER_ACT - 1
+	return Campaign.locate(campaign, stage)["boss"]
+
+
+func chapter() -> Dictionary:
+	return Campaign.chapters(campaign)[act()]
 
 
 func map_id() -> String:
-	return ACT_MAPS[act()]
+	return chapter()["map"]
 
 
 func balls_per_group() -> int:
-	return BALLS[mini(stage, BALLS.size() - 1)]
+	return chapter()["balls"][Campaign.locate(campaign, stage)["match"]]
 
 
 func is_over() -> bool:
@@ -78,7 +80,7 @@ func is_over() -> bool:
 
 
 func total_stages() -> int:
-	return ACTS * STAGES_PER_ACT
+	return Campaign.total_stages(campaign)
 
 
 func _open_stage() -> void:
@@ -87,10 +89,10 @@ func _open_stage() -> void:
 	current_opponent = ""
 	routes.clear()
 	if is_boss_stage():
-		routes.append(Opponents.pick(act(), 2, _rng))
+		routes.append(Opponents.pick(act(), 2, _rng, [], campaign))
 	else:
-		routes.append(Opponents.pick(act(), 0, _rng, _beaten))
-		routes.append(Opponents.pick(act(), 1, _rng, _beaten))
+		routes.append(Opponents.pick(act(), 0, _rng, _beaten, campaign))
+		routes.append(Opponents.pick(act(), 1, _rng, _beaten, campaign))
 	shop = CardLibrary.roll(CardLibrary.unlocked_ids(unlock_level), 2, 0.4, _rng)
 
 
@@ -184,7 +186,7 @@ func _next_stage() -> void:
 # --- balcão (loja entre as partidas) --------------------------------------------------
 
 static func card_price(id: String) -> int:
-	return [20, 32, 45][CardLibrary.get_card(id).rarity]
+	return [20, 32, 45, 70][CardLibrary.get_card(id).rarity]
 
 
 func buy_card(index: int) -> bool:
@@ -224,7 +226,7 @@ func remove_card(id: String) -> bool:
 
 func to_dict() -> Dictionary:
 	return {
-		"version": VERSION, "stage": stage, "lives": lives, "chips": chips, "deck": deck, "amulets": amulets,
+		"version": VERSION, "campaign": campaign, "stage": stage, "lives": lives, "chips": chips, "deck": deck, "amulets": amulets,
 		"step": step, "routes": routes, "offers": offers, "shop": shop, "wins": wins,
 		"unlock_level": unlock_level, "beaten": _beaten, "rng_seed": str(_rng.seed), "rng_state": str(_rng.state),
 	}
@@ -235,6 +237,9 @@ static func from_dict(d: Dictionary) -> RunState:
 	if int(d.get("version", 0)) != VERSION:
 		return null
 	var r := RunState.new()
+	r.campaign = String(d.get("campaign", Campaign.DEFAULT)) # antes da campanha existir só havia a Jornada
+	if not Campaign.exists(r.campaign):
+		return null
 	r.stage = int(d["stage"])
 	r.lives = int(d["lives"])
 	r.chips = int(d["chips"])

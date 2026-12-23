@@ -1,6 +1,7 @@
 class_name Opponents
 extends RefCounted
 ## Adversários da jornada. Cada um tem um baralho e uma mania (regra especial).
+## `act` é o capítulo dentro da campanha (`campaign`, sem ela é a Jornada).
 ## `level`: 0 = comum, 1 = casca-grossa (mais difícil, prêmio melhor), 2 = chefe.
 
 ## Manias: o que muda na partida contra ele.
@@ -13,7 +14,7 @@ const TRAITS: Dictionary = {
 	"nerves": {"title": "Olhar que Gela", "desc": "Sua mira treme a partida toda.", "player_card": "shaky_hand"},
 }
 
-const ALL: Array[Dictionary] = [
+static var ALL: Array[Dictionary] = [
 	# Ato 1: Salão Neon
 	{"id": "caio", "name": "Caio Calouro", "look": 0, "act": 0, "level": 0, "difficulty": 0, "trait": "none", "deck": ["shaky_hand", "extra_chalk", "shaky_hand", "long_aim", "blocked_pocket"]},
 	{"id": "lia", "name": "Lia Ligeira", "look": 4, "act": 0, "level": 0, "difficulty": 0, "trait": "none", "deck": ["one_eye", "extra_chalk", "long_aim", "double_shot", "shaky_hand"]},
@@ -42,11 +43,11 @@ static func get_opponent(id: String) -> Dictionary:
 	return {}
 
 
-static func pick(act: int, level: int, rng: RandomNumberGenerator, avoid: Array[String] = []) -> String:
+static func pick(act: int, level: int, rng: RandomNumberGenerator, avoid: Array[String] = [], campaign: String = Campaign.DEFAULT) -> String:
 	var ids: Array[String] = []
 	for o: Dictionary in ALL:
-		if int(o["act"]) == act and int(o["level"]) == level and not String(o["id"]) in avoid:
+		if o.get("campaign", Campaign.DEFAULT) == campaign and int(o["act"]) == act and int(o["level"]) == level and not String(o["id"]) in avoid:
 			ids.append(o["id"])
 	if ids.is_empty():
-		return pick(act, level, rng)
+		return "" if avoid.is_empty() else pick(act, level, rng, [], campaign)
 	return ids[rng.randi_range(0, ids.size() - 1)]

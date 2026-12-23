@@ -5,23 +5,22 @@ extends RefCounted
 ##
 ## Como funciona:
 ##  - Cada jogador tem um baralho, uma mão e giz (a "energia" das cartas).
-##  - Começo da vez: +1 giz. Encaçapou bola sua: +1 carta por bola.
+##  - Começo da vez: giz (e cartas) conforme `state.pace` (CardPace). Encaçapou bola sua: +1 carta por bola.
 ##  - Na sua vez, dá para jogar quantas cartas o giz deixar, antes da tacada.
 ##  - Cartas que atrapalham só valem enquanto alguém do outro time joga, com o giz que você
 ##    guardou: pegam a tacada que ele está preparando ou, com as bolas rolando, a próxima.
 ##    Os bots jogam as deles no comecinho da vez do inimigo, para não mexer na mira no meio.
 ##  - Carta usada vai para o descarte; acabou o baralho, o descarte volta embaralhado.
 
-const START_HAND: int = 3
 const MAX_HAND: int = 5
-const START_CHALK: int = 1 # +1 no começo da primeira vez
 const MAX_CHALK: int = 5
 
 
 # --- preparação ------------------------------------------------------------------
 
 ## Liga as cartas nesta partida. `decks[i]` é o baralho do jogador i e `perks[i]`
-## os bônus dele: {"chalk", "chalk_gain", "hand", "guide", "capture"}.
+## os bônus dele: {"chalk", "chalk_gain", "hand", "guide", "capture"}. O ritmo sai de
+## `state.pace`: para mudar, troque antes de chamar.
 static func setup(state: MatchState, decks: Array, perks: Array, seed_value: int) -> void:
 	state.card_rng.seed = seed_value
 	state.card_slots.clear()
@@ -37,10 +36,10 @@ static func setup(state: MatchState, decks: Array, perks: Array, seed_value: int
 			"deck": deck,
 			"hand": hand,
 			"discard": [] as Array[String],
-			"chalk": START_CHALK + int(perk.get("chalk", 0)),
+			"chalk": int(state.pace["start_chalk"]) + int(perk.get("chalk", 0)),
 			"perks": perk.duplicate(),
 		})
-		draw(state, i, START_HAND + int(perk.get("hand", 0)))
+		draw(state, i, int(state.pace["start_hand"]) + int(perk.get("hand", 0)))
 
 
 static func enabled(state: MatchState) -> bool:
@@ -156,7 +155,8 @@ static func play(state: MatchState, player: int, index: int, pocket: int = -1, e
 	var card: CardData = CardLibrary.get_card(cards[index])
 	enemy = victim(state, player, index, enemy)
 	cards.remove_at(index)
-	(slot["discard"] as Array[String]).append(card.id)
+	if not card.once_per_match:
+		(slot["discard"] as Array[String]).append(card.id)
 	slot["chalk"] = int(slot["chalk"]) - card.cost
 	card.effect.on_play(state, player, enemy)
 	if card.effect.target != CardEffect.Target.INSTANT:
@@ -276,7 +276,8 @@ static func begin_turn(state: MatchState) -> void:
 	var me: int = state.turn_index
 	if not state.turn_started:
 		state.turn_started = true
-		add_chalk(state, me, 1 + int(state.card_slots[me]["perks"].get("chalk_gain", 0)))
+		add_chalk(state, me, int(state.pace["chalk_per_turn"]) + int(state.card_slots[me]["perks"].get("chalk_gain", 0)))
+		draw(state, me, int(state.pace["cards_per_turn"]))
 		# Quem ficou sem cartas não fica de mãos abanando
 		if hand(state, me).is_empty():
 			draw(state, me, 1)

@@ -2,7 +2,7 @@ class_name CardData
 extends Resource
 ## Uma carta. Cada arquivo .tres em cards/data/ é uma carta do jogo.
 
-enum Rarity { COMMON, RARE, EPIC }
+enum Rarity { COMMON, RARE, EPIC, LEGENDARY }
 
 @export var id: String = ""
 @export var title: String = ""
@@ -12,6 +12,8 @@ enum Rarity { COMMON, RARE, EPIC }
 @export var rarity: Rarity = Rarity.COMMON
 ## Nível do perfil em que a carta entra na coleção.
 @export var unlock_level: int = 1
+## Some da partida depois de usada, em vez de ir para o descarte (volta na próxima partida).
+@export var once_per_match: bool = false
 @export var effect: CardEffect
 
 
@@ -20,7 +22,7 @@ func is_attack() -> bool:
 
 
 func rarity_name() -> String:
-	return ["Comum", "Rara", "Épica"][rarity]
+	return ["Comum", "Rara", "Épica", "Lendária"][rarity]
 
 
 ## Etiqueta curta de quem é afetado.

@@ -6,7 +6,7 @@ extends Button
 const HELP := UiKit.BLUE
 const ATTACK := Color("c9303f") # vermelho do guia, mais fechado para o texto branco
 const TABLE := UiKit.PURPLE
-const RARITY: Array[Color] = [Color("d3d2e0"), Color("8fb4ff"), UiKit.WARNING]
+const RARITY: Array[Color] = [Color("d3d2e0"), Color("8fb4ff"), UiKit.WARNING, Color("f472b6")]
 
 var card: CardData
 var _width: float

@@ -23,6 +23,8 @@ var per_group: int = 7
 var card_slots: Array[Dictionary] = []
 ## Efeitos ativos: {"card": id, "player": int (-1 = todos), "shots": int (-1 = sempre), "data": Dictionary}
 var modifiers: Array[Dictionary] = []
+## Quantas cartas e quanto giz entram (veja CardPace).
+var pace: Dictionary = CardPace.CLASSIC
 ## A vez atual já começou (já ganhou o giz)?
 var turn_started: bool = false
 ## As bolas estão rolando? Carta jogada agora contra quem tacou vale para a próxima tacada dele.
@@ -54,6 +56,7 @@ func clone() -> MatchState:
 	s.shot_count = shot_count
 	s.per_group = per_group
 	s.card_slots = card_slots.duplicate(true)
+	s.pace = pace
 	s.modifiers = modifiers.duplicate(true)
 	s.turn_started = turn_started
 	s.shot_running = shot_running

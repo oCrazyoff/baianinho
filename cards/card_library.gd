@@ -71,4 +71,6 @@ static func _weight(id: String, luck: float) -> float:
 			return 0.5 + luck * 0.6
 		CardData.Rarity.EPIC:
 			return 0.18 + luck * 0.7
+		CardData.Rarity.LEGENDARY:
+			return 0.04 + luck * 0.25
 	return 1.0

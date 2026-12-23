@@ -52,6 +52,10 @@ func _initialize() -> void:
 	_run("tudo liberado até a 1.0, e a trava ainda funciona", _test_unlocks)
 	_run("jornada completa, salvando a cada passo", _test_run_full)
 	_run("jornada: loja e derrota", _test_run_loss_and_shop)
+	_run("jornada: partida salva antes das campanhas continua valendo", _test_run_old_save)
+	_run("campanha nova: capítulos de tamanhos diferentes até o chefe final", _test_campaign)
+	_run("ritmo das cartas: o caótico dá carta em toda vez", _test_card_pace)
+	_run("carta de uso único não volta para o baralho", _test_card_once)
 	_run("bots jogam a jornada toda com cartas", _test_card_bot_matches)
 	_run("online: sala, lugares e versão", NetTests.room)
 	_run("online: o dono dá sinal de vida para cada um", NetTests.host_beat)
@@ -662,7 +666,7 @@ func _test_clone_isolated() -> String:
 # --- jornada --------------------------------------------------------------------------
 
 func _test_small_racks() -> String:
-	for n: int in RunState.BALLS:
+	for n: int in [2, 3, 4, 5, 7]:
 		var s := MatchState.create(_two_players(), n)
 		if s.balls.size() != n * 2 + 2 or s.ball(8) == null:
 			return "mesa de %d com %d bolas" % [n, s.balls.size()]
@@ -714,6 +718,80 @@ func _test_run_loss_and_shop() -> String:
 		r.choose_route(0)
 		r.report_result(false)
 	return "" if r.step == RunState.Step.LOST else "não acabou sem vidas"
+
+
+## Salvo de versões sem o campo "campaign": é a Jornada, no mesmo ponto.
+func _test_run_old_save() -> String:
+	var r := RunState.create(5, 7)
+	r.stage = 4
+	var d := r.to_dict()
+	d.erase("campaign")
+	var old := RunState.from_dict(d)
+	if old == null or old.campaign != "jornada" or old.act() != 1 or old.map_id() != "beach" or old.balls_per_group() != 4:
+		return "a jornada salva mudou de lugar"
+	d["campaign"] = "nao_existe"
+	return "" if RunState.from_dict(d) == null else "aceitou uma campanha que não existe"
+
+
+## Uma campanha só de dados, com 5 capítulos, roda do começo ao fim sem mexer no RunState.
+func _test_campaign() -> String:
+	var before: Array[Dictionary] = Opponents.ALL.duplicate()
+	var chapters: Array = []
+	for c: int in 5:
+		chapters.append({"name": "Cap %d" % c, "map": "neon", "balls": [2, 3, 4].slice(0, 1 + c % 3)})
+		for level: int in 3:
+			Opponents.ALL.append({"id": "t%d_%d" % [c, level], "name": "T", "look": 0, "campaign": "teste", "act": c, "level": level, "difficulty": 0, "trait": "none", "deck": ["long_aim"]})
+	Campaign.ALL["teste"] = {"title": "Teste", "chapters": chapters}
+	var r := RunState.create(2, 7, "teste")
+	var bosses: int = 0
+	var problem: String = ""
+	while not r.is_over() and problem == "":
+		match r.step:
+			RunState.Step.ROUTE:
+				r = RunState.from_dict(JSON.parse_string(JSON.stringify(r.to_dict())))
+				for id: String in r.routes:
+					if not id.begins_with("t%d_" % r.act()):
+						problem = "%s apareceu no capítulo %d" % [id, r.act()]
+				bosses += 1 if r.is_boss_stage() else 0
+				r.choose_route(0)
+				r.report_result(true)
+			RunState.Step.CARD_REWARD:
+				r.take_card(0)
+			RunState.Step.AMULET_REWARD:
+				r.take_amulet(0)
+	Campaign.ALL.erase("teste")
+	Opponents.ALL = before
+	if problem != "":
+		return problem
+	if r.step != RunState.Step.WON or r.wins != 9 or bosses != 5:
+		return "%d vitórias e %d chefes" % [r.wins, bosses]
+	return ""
+
+
+func _test_card_pace() -> String:
+	for pace: Dictionary in [CardPace.CLASSIC, CardPace.CHAOS]:
+		var s := MatchState.create(_two_players())
+		s.pace = pace
+		CardSystem.setup(s, [CardLibrary.all_ids(), CardLibrary.all_ids()], [], 1)
+		var cards: int = CardSystem.hand(s, 0).size()
+		var chalk: int = CardSystem.chalk(s, 0)
+		CardSystem.begin_turn(s)
+		CardSystem.begin_turn(s) # a mesma vez não paga duas vezes
+		if cards != int(pace["start_hand"]) or CardSystem.hand(s, 0).size() - cards != int(pace["cards_per_turn"]):
+			return "cartas erradas em %s" % pace
+		if CardSystem.chalk(s, 0) - chalk != int(pace["chalk_per_turn"]) or s.clone().pace != pace:
+			return "giz errado em %s" % pace
+	return ""
+
+
+func _test_card_once() -> String:
+	var card := CardLibrary.get_card("extra_chalk")
+	card.once_per_match = true
+	var s := _card_match(["extra_chalk", "long_aim"])
+	s.card_slots[0]["chalk"] = 0
+	var id: String = CardSystem.play(s, 0, 0)
+	card.once_per_match = false
+	return "" if id == "extra_chalk" and s.card_slots[0]["discard"].is_empty() else "foi para o descarte"
 
 
 ## Bots jogam a jornada inteira com cartas: nenhuma partida pode travar.

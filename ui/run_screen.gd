@@ -84,9 +84,10 @@ func _done(sfx: String) -> void:
 func _header() -> Control:
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 14)
-	var title: String = "Jornada" if run.is_over() else "Ato %d: %s" % [run.act() + 1, RunState.ACT_NAMES[run.act()]]
+	var title: String = Campaign.ALL[run.campaign]["title"] if run.is_over() else "Ato %d: %s" % [run.act() + 1, run.chapter()["name"]]
 	row.add_child(UiKit.title_chip(title))
 	var track := _Track.new()
+	track.run = run
 	track.stage = run.stage
 	track.finished = run.step == RunState.Step.WON
 	track.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -346,20 +347,21 @@ func _row(parent: Control) -> HBoxContainer:
 	return row
 
 
-## Trilha das 9 partidas: bolinhas, com o chefe maior no fim de cada ato.
+## Trilha das partidas da campanha: bolinhas, com o chefe maior no fim de cada ato.
 class _Track extends Control:
+	var run: RunState
 	var stage: int = 0
 	var finished: bool = false
 
 	func _draw() -> void:
-		var n: int = RunState.ACTS * RunState.STAGES_PER_ACT
+		var n: int = run.total_stages()
 		var y: float = size.y * 0.5
 		var step: float = minf((size.x - 60.0) / (n - 1), 62.0)
 		var x0: float = (size.x - step * (n - 1)) * 0.5
 		draw_line(Vector2(x0, y), Vector2(x0 + step * (n - 1), y), UiKit.OUTLINE, 8)
 		for i: int in n:
 			var c := Vector2(x0 + step * i, y)
-			var boss: bool = i % RunState.STAGES_PER_ACT == RunState.STAGES_PER_ACT - 1
+			var boss: bool = Campaign.locate(run.campaign, i)["boss"]
 			var r: float = 17.0 if boss else 11.0
 			var col := UiKit.GRAY
 			if i < stage or finished:

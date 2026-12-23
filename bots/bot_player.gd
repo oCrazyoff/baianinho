@@ -20,18 +20,78 @@ static func difficulty_name(d: int) -> String:
 
 ## Devolve {"angle": float, "power": float}. Leva em conta as cartas ativas.
 static func choose_shot(state: MatchState, difficulty: int, rng: RandomNumberGenerator) -> Dictionary:
-	difficulty = clampi(difficulty, 0, 2)
-	var cue: SimBall = state.ball(0)
-	var error: float = CardSystem.bot_error_scale(state, state.turn_index)
-	var shot: Dictionary
-	if state.is_break:
-		var apex := SimTable.foot_spot()
-		shot = {"angle": (apex - cue.pos).angle(), "power": 1.0}
-	else:
-		shot = _best_shot(state, difficulty, rng)
-	shot["angle"] = float(shot["angle"]) + rng.randfn(0.0, ANGLE_ERROR[difficulty] * error)
-	shot["power"] = clampf(float(shot["power"]) * (1.0 + rng.randfn(0.0, POWER_ERROR[difficulty] * error)), 0.08, 1.0)
-	return shot
+	var plan := Plan.new(state, difficulty, rng)
+	while not plan.advance(C.MAX_SIM_TICKS):
+		pass
+	return plan.shot
+
+
+## A escolha feita aos poucos, para não travar o jogo de quem roda a partida: crie, chame
+## `advance` até devolver true e use `shot`. Antes disso, `shot` é a melhor aposta até agora.
+class Plan:
+	extends RefCounted
+
+	const TEST_TICKS: int = C.TICK_HZ * 10
+
+	var shot: Dictionary = {}
+	var _state: MatchState
+	var _difficulty: int
+	var _rng: RandomNumberGenerator
+	var _tests: Array[Dictionary] = [] # candidatas que ainda faltam testar
+	var _params: ShotParams
+	var _sim: MatchState # a que está sendo testada (null = nenhuma)
+	var _events: Array[Dictionary] = []
+	var _ticks: int = 0
+	var _done: bool = false
+
+	## `state` precisa ser uma cópia: a conta continua depois.
+	func _init(state: MatchState, difficulty: int, rng: RandomNumberGenerator) -> void:
+		_state = state
+		_difficulty = clampi(difficulty, 0, 2)
+		_rng = rng
+		_params = CardSystem.shot_params(state)
+		if state.is_break:
+			shot = {"angle": (SimTable.foot_spot() - state.ball(0).pos).angle(), "power": 1.0}
+			return
+		var list: Array[Dictionary] = BotPlayer._candidates(state)
+		if list.is_empty():
+			shot = BotPlayer._safety_shot(state)
+			return
+		shot = list[0]
+		# Bot fácil às vezes escolhe uma opção pior
+		if _difficulty == Difficulty.EASY and list.size() > 1 and rng.randf() < 0.4:
+			shot = list[rng.randi_range(0, mini(2, list.size() - 1))]
+			return
+		_tests = list.slice(0, CANDIDATES_TO_TEST[_difficulty])
+
+	## Anda até `ticks` passos da simulação. true = escolheu.
+	func advance(ticks: int) -> bool:
+		while ticks > 0 and not _done:
+			if _tests.is_empty():
+				_finish()
+				break
+			if _sim == null:
+				_sim = _state.clone()
+				_events.clear()
+				_ticks = 0
+				PhysicsStep.strike(_sim.balls, _tests[0]["angle"], _tests[0]["power"])
+			ticks -= 1
+			_ticks += 1
+			if PhysicsStep.tick(_sim.balls, _events, _params) and _ticks < TEST_TICKS:
+				continue
+			# Fica com a primeira que funciona
+			_sim = null
+			var c: Dictionary = _tests.pop_front()
+			if BotPlayer._worked(_events, c):
+				shot = c
+				_tests.clear()
+		return _done
+
+	func _finish() -> void:
+		_done = true
+		var error: float = CardSystem.bot_error_scale(_state, _state.turn_index)
+		shot = {"angle": float(shot["angle"]) + _rng.randfn(0.0, ANGLE_ERROR[_difficulty] * error),
+			"power": clampf(float(shot["power"]) * (1.0 + _rng.randfn(0.0, POWER_ERROR[_difficulty] * error)), 0.08, 1.0)}
 
 
 ## Depois da falta do outro lado: onde o bot põe a branca. Procura a bola legal com o
@@ -61,7 +121,8 @@ static func choose_place(state: MatchState, difficulty: int, rng: RandomNumberGe
 	return best
 
 
-static func _best_shot(state: MatchState, difficulty: int, rng: RandomNumberGenerator) -> Dictionary:
+## Bola + caçapa com caminho livre, da melhor para a pior.
+static func _candidates(state: MatchState) -> Array[Dictionary]:
 	var cue: SimBall = state.ball(0)
 	var candidates: Array[Dictionary] = []
 	var targets: Array[int] = state.legal_targets()
@@ -99,28 +160,12 @@ static func _best_shot(state: MatchState, difficulty: int, rng: RandomNumberGene
 				"target": tid,
 			})
 
-	if candidates.is_empty():
-		return _safety_shot(state)
-
 	candidates.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return a["score"] > b["score"])
-
-	# Bot fácil às vezes escolhe uma opção pior
-	if difficulty == Difficulty.EASY and candidates.size() > 1 and rng.randf() < 0.4:
-		return candidates[rng.randi_range(0, mini(2, candidates.size() - 1))]
-
-	# Testa as melhores na simulação e fica com a primeira que funciona
-	var to_test: int = mini(CANDIDATES_TO_TEST[difficulty], candidates.size())
-	for i: int in to_test:
-		var c: Dictionary = candidates[i]
-		if _shot_works(state, c):
-			return c
-	return candidates[0]
+	return candidates
 
 
-static func _shot_works(state: MatchState, c: Dictionary) -> bool:
-	var sim := state.clone()
-	PhysicsStep.strike(sim.balls, c["angle"], c["power"])
-	var events := PhysicsStep.simulate_to_rest(sim.balls, C.TICK_HZ * 10, CardSystem.shot_params(state))
+## A tacada testada fez o que devia: derrubou o alvo, sem a branca e sem a 8 antes da hora?
+static func _worked(events: Array[Dictionary], c: Dictionary) -> bool:
 	var target_in := false
 	for e: Dictionary in events:
 		if e["type"] == "pocket":

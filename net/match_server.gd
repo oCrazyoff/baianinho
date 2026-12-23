@@ -20,6 +20,7 @@ const OFFLINE_LIMIT: float = 85.0 # no 1v1, sumir por tanto tempo é desistir
 const BOT_WALK: float = 2.0 # para o personagem chegar até a bola na tela
 const BOT_REACT: float = 6.0 # a mais, se alguém tiver carta contra o bot
 const BOT_PULL: float = 0.7
+const BOT_THINK: int = 12 # passos da simulação por vez: o bot pensa sem travar a tela de quem criou a sala
 const STEAL_TIME: float = 15.0 # para escolher a carta da Mão Leve; depois disso o jogo sorteia
 const VOTE_TIME: float = 25.0 # quem não vota até aqui fica com a tacada de ouro
 const BOT_VOTE: float = 1.8
@@ -57,6 +58,7 @@ var _shot_message: Dictionary = {}
 var _still: float = 0.0
 var _stealing: Dictionary = {} # posição na mesa -> há quanto tempo escolhe o que roubar
 var _bot_shot: Dictionary = {}
+var _bot_plan: BotPlayer.Plan # null = já escolheu
 var _bot_pulled: bool = false
 var _votes: Array[int] = []
 var _games: int = 0
@@ -507,7 +509,9 @@ func tick(dt: float = C.TICK_DT) -> void:
 				_warned = true
 				_all({"type": "note", "text": "%s tem %d segundos para tacar" % [s["name"], int(TURN_WARNING)]})
 		Step.BOT:
-			if not _bot_pulled and _time > _wait - BOT_PULL:
+			if _bot_plan != null:
+				_think()
+			elif not _bot_pulled and _time > _wait - BOT_PULL:
 				_bot_pulled = true
 				_send_bot_aim(float(_bot_shot["angle"]), float(_bot_shot["power"]))
 			elif _time > _wait:
@@ -647,13 +651,26 @@ func _start_bot(walk: bool) -> void:
 	step = Step.BOT
 	_time = 0.0
 	_bot_pulled = false
-	_bot_shot = BotPlayer.choose_shot(state.clone(), difficulty, _rng)
+	_bot_plan = BotPlayer.Plan.new(state.clone(), difficulty, _rng)
+	_bot_shot = _bot_plan.shot
 	_wait = BOT_WALK if walk else BOT_WALK * 0.5 + BOT_PULL
 	for i: int in slots.size():
 		if not _is_away(i) and CardSystem.can_react(state, i):
 			_wait += BOT_REACT
 			break
 	_send_bot_aim(float(_bot_shot["angle"]) + _rng.randf_range(-0.12, 0.12), 0.0)
+
+
+## O bot testa as tacadas aos poucos, enquanto anda até a bola.
+func _think() -> void:
+	if not _bot_plan.advance(BOT_THINK):
+		return
+	var first: float = _bot_shot["angle"]
+	_bot_shot = _bot_plan.shot
+	_bot_plan = null
+	if absf(angle_difference(first, _bot_shot["angle"])) > 0.1: # mudou de ideia: vira o taco antes de puxar
+		_send_bot_aim(float(_bot_shot["angle"]), 0.0)
+		_wait = maxf(_wait, _time + BOT_PULL + 0.6)
 
 
 func _send_bot_aim(angle: float, power: float) -> void:

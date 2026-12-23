@@ -230,6 +230,20 @@ static func owner_of(id: String) -> int:
 	return -1
 
 
+## Com quantas cartas os outros começam o confronto: poucas no começo de cada ato, mais no chefe.
+## Você traz as suas (`PlayerProfile.story_hand`).
+static func rival_cards(index: int) -> int:
+	var at: Dictionary = locate(index)
+	return mini(1 + int(at["fight"]) + mini(int(at["act"]), 1), 4)
+
+
+## A mão de quem começa a história. Quem já estava no meio dela antes de a mão ser guardada
+## recebe umas a mais.
+static func first_hand(step: int) -> Array[String]:
+	var cards: Array[String] = ["long_aim", "double_shot", "chalk_shield"]
+	return cards.slice(0, 1 + mini(step, 2))
+
+
 static func look_of(id: String, player_character: int) -> Dictionary:
 	var p: Dictionary = PEOPLE[id]
 	# Cada um joga com o próprio taco, o mesmo que depois aparece na loja

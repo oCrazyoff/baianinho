@@ -33,6 +33,7 @@ var _prize: Label
 var _play: Button
 var _progress: Label
 var _power: Button
+var _cards: PartnerHand # a mão que vai com você
 var _party: Control # comemoração do fim do ato
 var _party_text: Label
 var _party_note: Label
@@ -104,6 +105,15 @@ func _ready() -> void:
 	chip.add_child(_progress)
 	_power = UiKit.paint(UiKit.button("", func() -> void: power_requested.emit(), Vector2(270, 50)), UiKit.PURPLE)
 	top.add_child(_power)
+	_cards = PartnerHand.new()
+	add_child(_cards)
+	_cards.set_anchors_preset(Control.PRESET_TOP_RIGHT)
+	_cards.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+	_cards.grow_vertical = Control.GROW_DIRECTION_END
+	_cards.offset_left = -24
+	_cards.offset_right = -24
+	_cards.offset_top = 80
+	_cards.offset_bottom = 80
 
 	# Quem está no lugar escolhido, no canto vazio do desenho
 	var info := UiKit.panel(UiKit.PANEL_DARK, 18, 16)
@@ -212,6 +222,7 @@ func open(p_profile: PlayerProfile) -> void:
 	visible = true
 	_party.visible = false
 	_me.set_look(profile.look())
+	_cards.set_own(profile.story_hand)
 	for i: int in _bodies.size():
 		_bodies[i].set_look(Story.look_of(Story.fight(i)["rivals"][0], profile.character))
 	for i: int in _seconds:
@@ -248,6 +259,7 @@ func _settle() -> void:
 func set_quiet(v: bool) -> void:
 	_top.visible = not v
 	_info.visible = not v
+	_cards.visible = not v
 
 
 func refresh() -> void:

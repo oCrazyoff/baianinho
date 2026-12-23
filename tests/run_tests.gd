@@ -73,6 +73,8 @@ func _initialize() -> void:
 	_run("caos: avisos dizem quem fez o quê com quem", ChaosTests.play_notice)
 	_run("caos: o balão da bola", ChaosTests.ball_info)
 	_run("caos: a Mesa Torta para na primeira bola e devolve a 8", ChaosTests.tilt_is_kind)
+	_run("caos: quem começa a vez sempre tem o que jogar", ChaosTests.always_something)
+	_run("caos: a mão da história passa de uma partida para a outra", ChaosTests.story_hand)
 	_run("caos: a 8 antes da hora", ChaosTests.early_eight)
 	_run("caos: cartas que agem na hora", ChaosTests.quick_cards)
 	_run("caos: Escudo e Espelho", ChaosTests.guards)
@@ -508,9 +510,9 @@ func _card_match(cards: Array[String]) -> MatchState:
 	var filler: Array[String] = ["long_aim", "long_aim", "long_aim", "long_aim", "long_aim", "long_aim"]
 	s.pace = CALM
 	CardSystem.setup(s, [filler, filler], [], 5)
-	s.card_slots[0]["hand"] = cards.duplicate()
 	s.is_break = false
 	CardSystem.begin_turn(s)
+	s.card_slots[0]["hand"] = cards.duplicate()
 	s.card_slots[0]["chalk"] = CardSystem.MAX_CHALK
 	return s
 

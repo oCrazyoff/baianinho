@@ -933,6 +933,11 @@ func _start_story_match() -> void:
 	for i: int in players.size():
 		decks.append(CardLibrary.unlocked_ids(profile.level))
 		perks.append({"power": profile.power if i == 0 else Story.power_of(_story_fight) if i % 2 == 1 else CardLibrary.FIRST_POWER})
+		if i == 0:
+			perks[0]["cards"] = profile.story_hand.duplicate()
+		else:
+			perks[i]["hand"] = Story.rival_cards(_story_fight)
+	state.pace = CardPace.STORY
 	CardSystem.setup(state, decks, perks, Time.get_ticks_usec())
 	_launch_match()
 
@@ -2231,12 +2236,13 @@ func _show_result(shooter: int, shooter_side: int, result: Dictionary) -> bool:
 	var message: String = result["message"]
 	var drawn: int = int(result.get("cards_drawn", 0))
 	var chalk: int = int(result.get("chalk_gained", 0)) # no lugar das cartas que não couberam na mão
+	var hit_chalk: int = int(state.pace.get("chalk_per_hit", 0)) if CardSystem.enabled(state) and int(result["own_pocketed"]) > 0 and not result["foul"] else 0
 	if drawn > 0 or chalk > 0:
 		_audio.play("card_draw", 0.8)
 		if not (result["pocketed"] as Array).is_empty():
 			var hole: Vector2 = _camera.unproject_position(TableView.to_world(state.ball(int(result["pocketed"][0])).pos))
 			_hud.flights.gain(drawn, hole, _player_spot(shooter))
-			_hud.flights.chalk(chalk, hole, _player_spot(shooter), drawn * CardFlights.STAGGER)
+			_hud.flights.chalk(chalk + hit_chalk, hole, _player_spot(shooter), drawn * CardFlights.STAGGER)
 		if _is_local(shooter):
 			var who: String = String(state.players[shooter]["name"]) if _mode == "local_2p" else "Você"
 			var fresh: Array[String] = CardSystem.hand(state, shooter)
@@ -2306,7 +2312,9 @@ func _give_rewards(won: bool) -> String:
 	if _mode == "story":
 		_story_won = won
 		if not won:
-			return _reward_text(5, 15) + "\nTente de novo quando quiser"
+			return _reward_text(5, 15) + "\nTente de novo quando quiser: as cartas que você trouxe voltam"
+		# O que sobrou na mão vai para a próxima. Perder ou sair não mexe na mão guardada
+		profile.story_hand = CardSystem.final_hand(state, 0)
 		var had: int = profile.new_items().size()
 		var power: String = profile.win_story(_story_fight)
 		var text: String = _reward_text(50, 60) + ("" if power == "" else "\nPoder novo: %s!" % CardLibrary.get_card(power).title)

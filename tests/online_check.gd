@@ -64,6 +64,14 @@ func _wait(seconds: float) -> void:
 	await create_timer(seconds).timeout
 
 
+## A cena do poder abriu nesta tela: conta de quem é e tira a foto no meio dela.
+func _on_power_scene(used: bool) -> void:
+	var scene: PowerScene = (_main.get("_hud") as Hud).power_scene
+	print("CENA DO PODER: %s, %s" % ["usado" if used else "pronto", scene.get("_top").text])
+	await _wait(0.8)
+	await _save("poder_%s" % ("usado" if used else "pronto"))
+
+
 func _save(shot: String) -> void:
 	if DisplayServer.get_name() == "headless":
 		return
@@ -75,6 +83,7 @@ func _go() -> void:
 	PlayerProfile.persist = false
 	RunState.persist = false
 	_main = (load("res://game/main.tscn") as PackedScene).instantiate()
+	_main.ready.connect(func() -> void: (_main.get("_hud") as Hud).power_scene.started.connect(_on_power_scene))
 	root.add_child(_main)
 	process_frame.connect(_watch)
 	await _wait(1.0)

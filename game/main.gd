@@ -204,6 +204,7 @@ func _ready() -> void:
 	_hud.steal_picker.chosen.connect(_on_steal_chosen)
 	_hud.golden_vote.voted.connect(_on_golden_voted)
 	_hud.play_shown.connect(_animate_play)
+	_hud.power_scene.started.connect(func(used: bool) -> void: _audio.play("power_use" if used else "power_ready", 1.0, 0.0))
 	_hud.placer.moved.connect(func(at: Vector2) -> void: _move_cue_ball(_table_point(at)))
 	_hud.placer.nudged.connect(func(by: Vector2) -> void: _move_cue_ball(state.ball(0).pos + by))
 	_hud.placer.confirmed.connect(_finish_placing)
@@ -932,6 +933,11 @@ func _start_story_match() -> void:
 	for i: int in players.size():
 		decks.append(CardLibrary.unlocked_ids(profile.level))
 		perks.append({"power": profile.power if i == 0 else Story.power_of(_story_fight) if i % 2 == 1 else CardLibrary.FIRST_POWER})
+		if i == 0:
+			perks[0]["cards"] = profile.story_hand.duplicate()
+		else:
+			perks[i]["hand"] = Story.rival_cards(_story_fight)
+	state.pace = CardPace.STORY
 	CardSystem.setup(state, decks, perks, Time.get_ticks_usec())
 	_launch_match()
 
@@ -1161,7 +1167,7 @@ func _refresh_power() -> void:
 	var why: String = CardSystem.why_not_power(state, me)
 	if why == "" and phase != Phase.AIMING:
 		why = "Só na hora de tacar"
-	_hud.set_power_meter(CardSystem.power(state, me), CardSystem.charge(state, me), why)
+	_hud.set_power_meter(CardSystem.power(state, me), CardSystem.charge(state, me), why, me)
 
 
 ## Atualiza a mão e o que os efeitos mudam na mesa, na mira e na tela da tacada atual.
@@ -1232,10 +1238,10 @@ func _after_play() -> void:
 func _tell_play(p: Dictionary) -> void:
 	var card: CardData = CardLibrary.get_card(String(p["id"]))
 	var by: int = int(p["by"])
-	var power: bool = CardLibrary.is_power(card.id)
-	_audio.play("boom" if power else "card", 0.5 if power else 0.9)
-	if power and by < _characters.size():
-		_fx.appear(TableView.to_world(state.ball(0).pos))
+	if CardLibrary.is_power(card.id):
+		_announce_play(p)
+		return
+	_audio.play("card", 0.9)
 	# A sua carta que pegou onde você queria só precisa da mensagem; o resto ganha o aviso grande
 	if by == _viewer() and p["how"] == "" and (p["extra"] as Array).is_empty() and (p["taken"] as Array).is_empty():
 		_hud.set_message("%s em %s!" % [card.title, _player_name(int(p["to"]))] if int(p["to"]) >= 0 else "%s!" % card.title)
@@ -1252,7 +1258,27 @@ func _announce_play(p: Dictionary) -> void:
 	var players: Array[Dictionary] = []
 	for i: int in state.players.size():
 		players.append({"name": String(state.players[i]["name"]), "look": _player_looks[i], "side": int(state.players[i]["side"])})
-	_hud.announce_play(p.duplicate(true), players, -1 if _mode == "local_2p" else _viewer())
+	var me: int = -1 if _mode == "local_2p" else _viewer()
+	if CardLibrary.is_power(p["id"]):
+		_announce_power(p, players, me)
+		return
+	_hud.announce_play(p.duplicate(true), players, me)
+
+
+## O poder ganha uma cena só dele, também na tela dos outros.
+func _announce_power(p: Dictionary, players: Array[Dictionary], me: int) -> void:
+	var by: int = int(p["by"])
+	var to: int = int(p.get("to", -1))
+	var names: Array[String] = []
+	for player: Dictionary in players:
+		names.append(player["name"])
+	var top: String = "%s usou o poder" % ("Você" if by == me else names[by])
+	if to >= 0:
+		top += " em você" if to == me else " em %s" % names[to]
+	var note: String = CardLibrary.get_card(p["id"]).description
+	if not (p.get("taken", []) as Array).is_empty():
+		note = PlayNotice.describe(p, names, me)["note"]
+	_hud.announce_power(p.duplicate(true), top, note, int(players[by]["side"]), _is_local(by))
 
 
 ## Quem perdeu carta nesta jogada (-1 = ninguém).
@@ -1830,6 +1856,8 @@ func _announce_turn() -> bool:
 		note = "Falta! Coloque a branca onde quiser" if _is_local(i) else "Falta! Vai colocar a branca"
 	elif GoldenShot.shooting(state):
 		note = "Tacada de ouro: a mesma jogada para todos"
+	elif mine and CardSystem.why_not_power(state, i) == "":
+		note = "Seu poder está pronto!"
 	elif _mode != "local_2p" and not mine and not _is_spectator():
 		note = "Sua dupla" if i % 2 == _viewer() % 2 else "Adversário"
 	_hud.show_turn_banner("SUA VEZ!" if mine else "VEZ DE %s" % String(state.players[i]["name"]).to_upper(), note, i % 2, _is_local(i))
@@ -1987,6 +2015,8 @@ func _shoot(angle: float, power: float) -> void:
 	_hud.set_spin_visible(false)
 	_hud.set_react(-1.0)
 	_hud.set_message("")
+	if _human_striking:
+		_hud.power_scene.hurry()
 	_table.hide_guide()
 	var cue_pos: Vector2 = state.ball(0).pos
 	var duration: float = lerpf(0.22, 0.1, power)
@@ -2206,12 +2236,13 @@ func _show_result(shooter: int, shooter_side: int, result: Dictionary) -> bool:
 	var message: String = result["message"]
 	var drawn: int = int(result.get("cards_drawn", 0))
 	var chalk: int = int(result.get("chalk_gained", 0)) # no lugar das cartas que não couberam na mão
+	var hit_chalk: int = int(state.pace.get("chalk_per_hit", 0)) if CardSystem.enabled(state) and int(result["own_pocketed"]) > 0 and not result["foul"] else 0
 	if drawn > 0 or chalk > 0:
 		_audio.play("card_draw", 0.8)
 		if not (result["pocketed"] as Array).is_empty():
 			var hole: Vector2 = _camera.unproject_position(TableView.to_world(state.ball(int(result["pocketed"][0])).pos))
 			_hud.flights.gain(drawn, hole, _player_spot(shooter))
-			_hud.flights.chalk(chalk, hole, _player_spot(shooter), drawn * CardFlights.STAGGER)
+			_hud.flights.chalk(chalk + hit_chalk, hole, _player_spot(shooter), drawn * CardFlights.STAGGER)
 		if _is_local(shooter):
 			var who: String = String(state.players[shooter]["name"]) if _mode == "local_2p" else "Você"
 			var fresh: Array[String] = CardSystem.hand(state, shooter)
@@ -2281,7 +2312,9 @@ func _give_rewards(won: bool) -> String:
 	if _mode == "story":
 		_story_won = won
 		if not won:
-			return _reward_text(5, 15) + "\nTente de novo quando quiser"
+			return _reward_text(5, 15) + "\nTente de novo quando quiser: as cartas que você trouxe voltam"
+		# O que sobrou na mão vai para a próxima. Perder ou sair não mexe na mão guardada
+		profile.story_hand = CardSystem.final_hand(state, 0)
 		var had: int = profile.new_items().size()
 		var power: String = profile.win_story(_story_fight)
 		var text: String = _reward_text(50, 60) + ("" if power == "" else "\nPoder novo: %s!" % CardLibrary.get_card(power).title)

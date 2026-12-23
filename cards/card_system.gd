@@ -6,7 +6,9 @@ extends RefCounted
 ## Como funciona:
 ##  - Cada jogador tem um baralho, uma mão e giz (a "energia" das cartas).
 ##  - Começo da vez: giz (e cartas) conforme `state.pace` (CardPace). Encaçapou bola sua: +1 carta por bola
-##    (com a mão cheia, giz no lugar de cada carta que não coube).
+##    (com a mão cheia, giz no lugar de cada carta que não coube, também na carta do começo da vez).
+##  - Quem começa a vez sem nada que dê para jogar recebe uma carta que dá (pedido do dono: quase
+##    sempre deve dar para jogar uma).
 ##  - Na sua vez, dá para jogar quantas cartas o giz deixar, antes da tacada.
 ##  - Cartas que atrapalham só valem enquanto alguém do outro time joga, com o giz que você
 ##    guardou: pegam a tacada que ele está preparando ou, com as bolas rolando, a próxima.
@@ -21,7 +23,7 @@ const CHALK_FOR_CARD: int = 1 ## giz por carta ganha na tacada que não coube na
 # --- preparação ------------------------------------------------------------------
 
 ## Liga as cartas nesta partida. `decks[i]` é o baralho do jogador i e `perks[i]`
-## os bônus dele: {"chalk", "chalk_gain", "hand", "guide", "capture", "power": id do poder}. O ritmo sai de
+## os bônus dele: {"chalk", "chalk_gain", "hand", "cards": as cartas que ele já traz (história), "guide", "capture", "power": id do poder}. O ritmo sai de
 ## `state.pace`: para mudar, troque antes de chamar.
 static func setup(state: MatchState, decks: Array, perks: Array, seed_value: int) -> void:
 	state.card_rng.seed = seed_value
@@ -34,6 +36,9 @@ static func setup(state: MatchState, decks: Array, perks: Array, seed_value: int
 		deck.assign(decks[i])
 		_shuffle(deck, state.card_rng)
 		var hand: Array[String] = []
+		for id: String in perk.get("cards", []):
+			hand.append(id)
+			deck.erase(id)
 		state.card_slots.append({
 			"deck": deck,
 			"hand": hand,
@@ -69,6 +74,17 @@ static func hand(state: MatchState, player: int) -> Array[String]:
 	return state.card_slots[player]["hand"]
 
 
+## A mão no fim da partida, mesmo que ela tenha acabado na tacada de ouro, que guarda as cartas.
+static func final_hand(state: MatchState, player: int) -> Array[String]:
+	var slots: Array = state.card_slots
+	if slots.is_empty() and state.golden.has("saved"):
+		slots = state.golden["saved"]["slots"]
+	var out: Array[String] = []
+	if player < slots.size():
+		out.assign(slots[player]["hand"])
+	return out
+
+
 static func chalk(state: MatchState, player: int) -> int:
 	return int(state.card_slots[player]["chalk"]) if enabled(state) and player >= 0 else 0
 
@@ -100,6 +116,30 @@ static func draw(state: MatchState, player: int, count: int) -> int:
 			in_hand.append(deck.pop_back())
 		drawn += 1
 	return drawn
+
+
+static func _can_play_any(state: MatchState, player: int) -> bool:
+	for i: int in hand(state, player).size():
+		if why_not(state, player, i) == "":
+			return true
+	return false
+
+
+## Compra a primeira carta do baralho que dá para jogar agora. false = mão cheia ou não tem nenhuma.
+static func _draw_playable(state: MatchState, player: int) -> bool:
+	var slot: Dictionary = state.card_slots[player]
+	var in_hand: Array[String] = slot["hand"]
+	if in_hand.size() >= MAX_HAND:
+		return false
+	for pile: String in ["deck", "discard"]:
+		var cards: Array[String] = slot[pile]
+		for i: int in range(cards.size() - 1, -1, -1):
+			in_hand.append(cards[i])
+			if why_not(state, player, in_hand.size() - 1) == "":
+				cards.remove_at(i)
+				return true
+			in_hand.pop_back()
+	return false
 
 
 ## Por que não dá para jogar esta carta agora ("" = dá). `enemy` é o inimigo escolhido;
@@ -438,8 +478,12 @@ static func begin_turn(state: MatchState) -> void:
 	if not state.turn_started:
 		state.turn_started = true
 		add_chalk(state, me, int(state.pace["chalk_per_turn"]) + int(state.card_slots[me]["perks"].get("chalk_gain", 0)))
-		draw(state, me, int(state.pace["cards_per_turn"]))
-		# Quem ficou sem cartas não fica de mãos abanando
+		var due: int = int(state.pace["cards_per_turn"])
+		if not _can_play_any(state, me) and _draw_playable(state, me):
+			due -= 1
+		due -= draw(state, me, due)
+		if due > 0 and hand(state, me).size() >= MAX_HAND:
+			add_chalk(state, me, due * CHALK_FOR_CARD)
 		if hand(state, me).is_empty():
 			draw(state, me, 1)
 	for m: Dictionary in active_for(state, me):
@@ -529,6 +573,8 @@ static func after_shot(state: MatchState, shooter: int, result: Dictionary) -> v
 			var before: int = chalk(state, shooter)
 			add_chalk(state, shooter, (won - drawn) * CHALK_FOR_CARD)
 			result["chalk_gained"] = chalk(state, shooter) - before
+		if int(result.get("own_pocketed", 0)) > 0:
+			add_chalk(state, shooter, int(state.pace.get("chalk_per_hit", 0)))
 	if has_power(state) and not result.get("rewind", false):
 		_charge_after(state, shooter, result)
 	if not result["continue_turn"]:

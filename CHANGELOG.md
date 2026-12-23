@@ -8,6 +8,13 @@ O projeto segue [versionamento semântico](https://semver.org/lang/pt-BR/) e fic
 
 ## [Não lançado]
 
+### Mudado
+- **O seu poder agora é uma jogada máxima.** O botão ficou maior, com o desenho, o nome e um anel que enche. Quando ele fica pronto, uma faixa avisa, com som, e o botão acende com raios e uma seta até você usar. O aviso da sua vez também lembra.
+- **Cena do poder:** quando alguém usa, uma faixa com as cores, o desenho e o nome do poder atravessa a tela de todos, também no online.
+- **Poder ganho na história** com mais destaque no fim do ato, e um botão para já sair com ele escolhido.
+- **Quase sempre dá para jogar uma carta.** Se nada na sua mão serve na hora, a vez começa com uma carta que dá para jogar. Encaçapar bola sua, sem falta, rende 1 de giz além da carta, e a carta do começo da vez também vira giz quando a mão está cheia. As lendárias custam o mesmo.
+- **Na história, a mão é sua de uma partida para a outra.** Você começa com uma carta só, a Mira Longa, ganha mais encaçapando, e o que sobra vai para o próximo adversário. O mapa mostra as cartas que vão com você. Perder ou sair devolve a mão do começo daquela partida. Os adversários também começam com poucas cartas, e os chefes com mais.
+
 ## [0.17.0] - 2026-12-23
 
 ### Mudado

@@ -196,6 +196,47 @@ static func tilt_is_kind() -> String:
 	return "" if s.winner_side == 0 else "a 8 certa não venceu"
 
 
+## Mão só com o que não dá para jogar: a vez começa com uma carta que dá. Mão cheia ganha giz.
+static func always_something() -> String:
+	for pace: Dictionary in [CardPace.CHAOS, CardPace.STORY]:
+		for seed_value: int in 20:
+			var s := _match([])
+			s.pace = pace
+			CardSystem.setup(s, [CardLibrary.unlocked_ids(99), CardLibrary.unlocked_ids(99)], [{"cards": ["swap_fate", "one_eye"]}], seed_value)
+			var had: int = CardSystem.hand(s, 0).size()
+			s.card_slots[0]["hand"] = ["swap_fate", "one_eye"] as Array[String]
+			s.turn_started = false
+			CardSystem.begin_turn(s)
+			if had != 2 + int(pace["start_hand"]) and had != CardSystem.MAX_HAND:
+				return "não trouxe as cartas: %d" % had
+			var free: int = 0
+			for i: int in CardSystem.hand(s, 0).size():
+				free += int(CardSystem.why_not(s, 0, i) == "")
+			if CardSystem.hand(s, 0).size() != 3 or free != 1:
+				return "mão %s com %d de giz" % [CardSystem.hand(s, 0), CardSystem.chalk(s, 0)]
+	var full := _match(["one_eye", "one_eye", "one_eye", "one_eye", "one_eye"])
+	full.card_slots[0]["chalk"] = 0
+	full.turn_started = false
+	CardSystem.begin_turn(full)
+	return "" if CardSystem.chalk(full, 0) == 3 and CardSystem.hand(full, 0).size() == 5 else "mão cheia: %d de giz" % CardSystem.chalk(full, 0)
+
+
+## A mão guardada da história: começa pequena, entra na partida, e a do fim sai até da tacada de ouro.
+static func story_hand() -> String:
+	if Story.first_hand(0).size() != 1 or Story.first_hand(6).size() != 3 or PlayerProfile.new().story_hand != Story.first_hand(0):
+		return "mão do começo errada"
+	for i: int in Story.total():
+		if Story.rival_cards(i) < 1 or Story.rival_cards(i) > 4:
+			return "confronto %d com %d cartas" % [i, Story.rival_cards(i)]
+	var s := _match([])
+	s.pace = CardPace.STORY
+	CardSystem.setup(s, [CardLibrary.unlocked_ids(99), CardLibrary.unlocked_ids(99)], [{"cards": ["meteor", "long_aim"]}, {"hand": 3}], 4)
+	if CardSystem.hand(s, 0) != (["meteor", "long_aim"] as Array[String]) or CardSystem.hand(s, 1).size() != 3:
+		return "começou com %s" % [CardSystem.hand(s, 0)]
+	GoldenShot.start(s, 1)
+	return "" if CardSystem.final_hand(s, 0) == (["meteor", "long_aim"] as Array[String]) else "a tacada de ouro perdeu a mão"
+
+
 static func legendary_shots() -> String:
 	# Meteoro: espalha mesmo com a branca indo para o outro lado
 	var s := _match(["meteor"])
@@ -355,7 +396,7 @@ static func full_hand_chalk() -> String:
 			s.ball(2).pocketed = true
 			events.append({"type": "pocket", "ball": 2, "pocket": 0})
 		var result: Dictionary = NetProtocol.read_result(Rules.resolve_shot(s, events))
-		if result["cards_drawn"] != want[2] or result["chalk_gained"] != want[3] or CardSystem.chalk(s, 0) != want[1] + want[3]:
+		if result["cards_drawn"] != want[2] or result["chalk_gained"] != want[3] or CardSystem.chalk(s, 0) != mini(want[1] + want[3] + 1, CardSystem.MAX_CHALK): # e 1 pela tacada certa
 			return "mão %d e giz %d: %d cartas, %d giz" % [want[0], want[1], result["cards_drawn"], result["chalk_gained"]]
 	var foul := _match([])
 	CardSystem.hand(foul, 0).assign(CardLibrary.unlocked_ids(99).slice(0, 5))

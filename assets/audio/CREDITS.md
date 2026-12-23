@@ -12,6 +12,7 @@ normalizados para o jogo; os originais estão nos links abaixo.
 | `sfx/cue_1..3.ogg` (tacada) | [SPRTIndor_Billiards Cue Strike x 3](https://freesound.org/s/886454/) | harrisonlace (Freesound) | CC0 |
 | `sfx/pocket_1.ogg` (caçapa) | [B_1 pool ball falling](https://freesound.org/s/441857/) | Yarmonics / Stuart Bowditch (Freesound) | CC0 |
 | `sfx/pocket_2.ogg` (caçapa) | [Potting snooker balls](https://freesound.org/s/365525/) | Caitlin_100 (Freesound) | CC0 |
+| `sfx/power_ready.ogg` e `sfx/power_use.ogg` (poder pronto e poder usado) | gerados por `tools/make_power_sounds.mjs`, sem amostras | feitos para o jogo | do próprio projeto |
 | `sfx/win.ogg` (fanfarra e palmas na vitória) | gerado por `tools/make_win_sound.mjs`, sem amostras | feito para o jogo | do próprio projeto |
 | `sfx/click.ogg`, `sfx/turn.ogg`, `music/crowd_ambience.ogg` | [Pool And Billiards SFX Pack](https://papapleygames.itch.io/pool-and-billiards) | Suraj Kispotta (papapleygames) | CC0 — `LICENSE_pool_billiards_sfx.txt` |
 | `sfx/my_turn.ogg`, `sfx/other_turn.ogg` (aviso de vez) | gerados por `tools/make_turn_sounds.mjs`, sem amostras | feito para o jogo | do próprio projeto |

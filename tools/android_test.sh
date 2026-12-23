@@ -29,16 +29,23 @@ for i in $(seq 60); do
 done
 sleep 25
 alive "abrir"; shot 1_aviso
-adb logcat -c
 # Atualizar tem de abrir o endereço do app no navegador. O simulador é lento: tenta até o aviso aparecer
 opened=
-for i in $(seq 25); do
+for i in $(seq 12); do
 	shot 1_aviso
 	tap 738 407 4
 	opened=$(adb logcat -d | grep -E "START .*VIEW.*TacoTorto" | head -1 | cut -c1-200)
 	[ -n "$opened" ] && break
 done
-echo "${opened:-::error::Atualizar não abriu o endereço do app}"
+adb logcat -d | grep "version.json"
+if [ -z "$opened" ]; then
+	echo "::error::Atualizar não abriu o endereço do app"
+	echo "rede do simulador:"; adb shell "ping -c 1 -W 3 10.0.2.2; echo -e 'GET /version.json HTTP/1.0\r\n\r\n' | nc -w 4 10.0.2.2 8088"
+	echo "no PC:"; curl -sS -m 5 http://127.0.0.1:8088/version.json
+	adb logcat -d > "$OUT/logcat.txt"
+	exit 1
+fi
+echo "$opened"
 shot 1_atualizar
 cat "$OUT/site.log"
 open_app; sleep 6

@@ -149,8 +149,10 @@ jobs:
             sed -i 's/^architectures\/arm\(.*\)=true/architectures\/arm\1=false/; s/^architectures\/x86_64=false/architectures\/x86_64=true/' export_presets.cfg
             # O aviso de versão nova pergunta a um site de mentira, na própria máquina
             sed -i 's#^const WEB_GAME: String = .*#const WEB_GAME: String = "http://10.0.2.2:8088/"#' net/net_config.gd
+            sed -i 's/^\t_busy = false$/&\n\tprint("version.json: resultado ", result, " codigo ", code)/' net/update_check.gd
+            git diff net
             ./godot --headless --export-release "Android" build/android/emulador.apk
-            git checkout net/net_config.gd
+            git checkout net
           fi
           rm "$key" dist-android/*.idsig
 

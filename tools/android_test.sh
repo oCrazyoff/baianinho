@@ -289,10 +289,12 @@ solo)
 	press "2v2 com IA"; shot a3_2v2; press Voltar
 	[ -n "$(where Campeonato)" ] || { press Jogar; press Solo; }
 	press Campeonato; press 8; shot a4_oito
-	press 4; press 3; shot a5_quatro
+	press Fácil; press 4; press 3; shot a5_quatro
 	press "Começar campeonato"; sleep 6; shot b1_chave
 	wait_state fase 1 200 || bad "a sua vez no campeonato não chegou"
 	sleep 5; shot b2_vez
+	[ -n "$(where Pronto)" ] && { press Pronto; sleep 2; } # veio de uma falta: a branca está na mão
+	before=$(state tacadas)
 	press "[efeito]"; shot c1_grande
 	check grande true "tocar no efeito não abriu a bola grande"
 	check efeito "(0.0,0.0)" "o toque que abre mudou o efeito"
@@ -303,23 +305,28 @@ solo)
 	press "Voltar ao meio"; check efeito "(0.0,0.0)" "Voltar ao meio"
 	adb shell input tap $((x - 100)) $y; sleep 2; say "efeito: $(state efeito)"
 	press Pronto; shot c4_pronto; check grande false "Pronto não fechou"
-	press "[efeito]"; adb shell input tap 60 330; sleep 3; check grande false "tocar fora não fechou"
-	press "[efeito]"; adb shell input keyevent BACK; sleep 3; alive "voltar do Android"; say "depois do voltar: grande=$(state grande) fase=$(state fase)"; shot c5_voltar
+	press "[efeito]"; check grande true "não abriu de novo"; adb shell input tap 60 330; sleep 3; check grande false "tocar fora não fechou"
+	press "[efeito]"; check grande true "não abriu pela terceira vez"; adb shell input keyevent BACK; sleep 3; alive "voltar do Android"; say "depois do voltar: grande=$(state grande) fase=$(state fase)"; shot c5_voltar
 	[ "$(state grande)" = true ] && press Pronto
 	[ -n "$(where Continuar)" ] && press Continuar
-	check tacadas 0 "mexer no efeito deu tacada"
+	check tacadas "$before" "mexer no efeito deu tacada"
 	press "[pause]"; shot d1_pausa; sleep 15; press Continuar; sleep 2
 	check fase 1 "a pausa tirou a vez"
 	adb shell touch $DATA/autoplay
-	last=
-	for n in $(seq 260); do
-		sleep 4; alive campeonato
-		key="$(state torneio)_$(state fase)_$(state jogo)"
-		case $key in *_6_*|break_*|done_*) [ "$key" != "$last" ] && { last=$key; shot "e_$n"; };; esac
-		[ "$(state torneio)" = done ] && break
+	for try in 1 2 3; do # até ser campeão
+		last=
+		for n in $(seq 200); do
+			sleep 4; alive campeonato
+			key="$(state torneio)_$(state fase)_$(state jogo)"
+			case $key in *_6_*|break_*|done_*) [ "$key" != "$last" ] && { last=$key; shot "e${try}_$n"; };; esac
+			[ "$(state torneio)" = done ] && break
+		done
+		sleep 5; shot "f${try}_fim"; say "moedas: $(state moedas)"
+		check torneio done "o campeonato sem internet não acabou"
+		[ "$(state moedas)" -ge 1050 ] && { say "campeão"; break; }
+		[ $try = 3 ] || { press "Jogar outro"; press "Começar campeonato"; }
 	done
-	sleep 5; shot f1_fim; say "moedas: $(state moedas)"
-	check torneio done "o campeonato sem internet não acabou"
+	press "Jogar outro"; sleep 2; shot g1_sala
 	;;
 ato1)
 	seed_profile 0 0 master_hand
@@ -354,7 +361,7 @@ final)
 	start_app
 	press Jogar; press Solo; press "Continuar história"; sleep 5; shot a1_mapa
 	for try in 1 2 3; do
-		press Jogar; sleep 4; shot "a2_conversa$try"
+		press Jogar; for i in $(seq 40); do [ -n "$(where Pular)" ] && break; sleep 1; done; sleep 3; shot "a2_conversa$try"
 		check cena final_faceoff "a cena da final não apareceu"
 		press Pular
 		wait_state fase 1 300 || bad "a sua vez na final não chegou"

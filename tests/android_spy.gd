@@ -294,8 +294,10 @@ func _stage_last_ball(main: Node, s: MatchState) -> void:
 	(main.get("_table") as Object).call("sync_balls", s.balls)
 	main.call("_refresh_cards")
 	var aim: Object = main.get("_aim")
-	aim.call("_set_angle", (s.ball(8).pos - s.ball(0).pos).angle())
-	aim.call("set_external_power", 0.5)
+	# De raspão, a branca não vai atrás da 8
+	var toward: Vector2 = (s.ball(8).pos - s.ball(0).pos).normalized()
+	aim.call("_set_angle", (s.ball(8).pos + toward.orthogonal() * 0.03 - s.ball(0).pos).angle())
+	aim.call("set_external_power", 0.4)
 	await _pause(0.4)
 	aim.call("release_power")
 

@@ -74,6 +74,8 @@ var _head: BoneAttachment3D # acompanha a cabeça na pose final (animação + ta
 var _anim: AnimationPlayer
 var _aim_mod: ShotPose
 var _avoid: TableAvoid
+var _power_fx: CuePowerFx
+var _power_level: float = 0.0
 var _carried: Node3D
 var _arm_l: int = -1
 var _arm_r: int = -1
@@ -401,8 +403,19 @@ func _build_carried_cue() -> Node3D:
 		mi.position.y = y - h * 0.5
 		y -= h
 		root.add_child(mi)
+	# Brilho e faíscas da Barra de Poder (a ponta fica em cima)
+	_power_fx = CuePowerFx.new(total, 1.0)
+	root.add_child(_power_fx)
+	_power_fx.set_level(_power_level, true)
 	root.set_meta("length", total)
 	return root
+
+
+## Barra de poder (0 a 1): o taco que o personagem carrega brilha conforme ela enche.
+func set_power_level(value: float) -> void:
+	_power_level = value
+	if _power_fx != null:
+		_power_fx.set_level(value)
 
 
 ## Taco em pé na mão direita, encostado no chão, um pouco inclinado para fora.

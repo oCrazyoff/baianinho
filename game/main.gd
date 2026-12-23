@@ -279,6 +279,7 @@ func _process(delta: float) -> void:
 	_aim_slider.visible = _elev_slider.visible and _aim.enabled
 	if _mode == "online":
 		_update_online(delta)
+	_update_cue_power()
 	if phase == Phase.AIMING:
 		_update_aim_effects(delta)
 	if _is_watching() and watch_mode == "free" and _picking < 0:
@@ -633,6 +634,18 @@ func _too_close_to_shot(spot: Vector3, shooter_pos: Vector3, angle: float) -> bo
 
 func _is_shooter(i: int) -> bool:
 	return i == state.turn_index and not _placing and phase in [Phase.AIMING, Phase.BOT_THINKING, Phase.STRIKING, Phase.ROLLING]
+
+
+## O taco de cada um brilha conforme a Barra de Poder dele (todos veem, também no online).
+func _update_cue_power() -> void:
+	if state == null:
+		return
+	var on: bool = CardSystem.has_power(state)
+	for i: int in mini(_characters.size(), state.card_slots.size()):
+		_characters[i].set_power_level(CardSystem.charge(state, i) / float(CardSystem.FULL_CHARGE) if on else 0.0)
+	var who: int = state.turn_index
+	_table.cue_power_fx.subtle = _first_person and phase == Phase.AIMING and not _aim_top and _is_local(who)
+	_table.cue_power_fx.set_level(CardSystem.charge(state, who) / float(CardSystem.FULL_CHARGE) if on and who < state.card_slots.size() else 0.0)
 
 
 func _shooter() -> ChibiCharacter:

@@ -59,7 +59,7 @@ func set_power(id: String, charge: int, why: String, who: int = 0) -> void:
 		filled.emit(id)
 	mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND if _ready_now else Control.CURSOR_ARROW
 	var card: CardData = CardLibrary.get_card(id)
-	tooltip_text = "%s: %s%s" % [card.title, card.description, "" if _ready_now else "\n" + why]
+	UiKit.tip(self, "%s: %s%s" % [card.title, card.description, "" if _ready_now else "\n" + why])
 
 
 func is_ready_now() -> bool:

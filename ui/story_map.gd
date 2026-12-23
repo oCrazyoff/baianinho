@@ -453,6 +453,7 @@ func _end_party() -> void:
 	profile.story_acts_done = Story.acts_won(profile.story_step)
 	profile.save()
 	_party.visible = false
+	_power.text = "Poder: %s" % CardLibrary.get_card(profile.power).title # pode ter trocado na festa
 	if profile.story_acts_done >= Story.OPEN_ACTS:
 		_show_soon()
 		_settle()

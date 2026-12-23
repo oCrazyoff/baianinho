@@ -19,6 +19,11 @@ O projeto segue [versionamento semântico](https://semver.org/lang/pt-BR/) e fic
 - O guarda-chuva do Ryuji ganhou armação e varetas escuras, para não sumir na foto, e a loja mostra a capa de corvo da Aoi de costas.
 - **Quatro mesas do Ato 3:** a do Dojô (tatame e bambu), a do Corvo (penas no pano escuro), a das Ondas (ondas japonesas) e a do Clã (jardim zen com o brasão). Cada partida do ato é na mesa do adversário.
 
+### Corrigido
+- No mapa da história, o botão do poder mostra na hora o poder que você escolheu no fim do ato.
+- No celular, a dica do botão do poder não fica mais aberta por cima da tela.
+- No Campeonato, quem perde lê que os bots decidem a final, em vez de "você assiste".
+
 ## [0.18.0] - 2026-12-23
 
 ### Adicionado

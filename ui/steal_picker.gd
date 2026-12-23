@@ -30,14 +30,14 @@ func _ready() -> void:
 	var panel := UiKit.panel()
 	center.add_child(panel)
 	var box := VBoxContainer.new()
-	box.add_theme_constant_override("separation", 14)
+	box.add_theme_constant_override("separation", 34) # a coroa e a ponta das lendárias passam do retângulo da carta
 	panel.add_child(box)
 	_title = UiKit.label("", 26, UiKit.YELLOW)
 	_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	box.add_child(_title)
 	_row = HBoxContainer.new()
 	_row.alignment = BoxContainer.ALIGNMENT_CENTER
-	_row.add_theme_constant_override("separation", 16)
+	_row.add_theme_constant_override("separation", 26)
 	box.add_child(_row)
 	var note := UiKit.label("Escolha a carta que você quer roubar", 17, UiKit.SOFT)
 	note.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER

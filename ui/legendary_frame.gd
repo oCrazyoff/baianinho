@@ -177,7 +177,7 @@ func _draw_front() -> void:
 	# Estrelinhas que piscam em lugares fixos
 	for i: int in STARS.size():
 		var pulse: float = sin(_time * 1.9 + i * 1.7)
-		if pulse <= 0.0:
+		if pulse <= 0.02: # pequena demais para se ver, e a Godot não consegue desenhar um polígono tão miúdo
 			continue
 		var c: Vector2 = STARS[i] * size
 		var r: float = size.x * 0.075 * pulse

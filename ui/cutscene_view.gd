@@ -87,6 +87,7 @@ class _Shot extends Control:
 	var _from: Vector3
 	var _to: Vector3
 	var _length: float
+	var _floor: float = 1.0 # até onde vai o desenho; abaixo é a faixa lisa da legenda
 	var _time: float = 0.0
 
 	func _init(id: String) -> void:
@@ -98,6 +99,7 @@ class _Shot extends Control:
 		_length = float(data.get("time", 14.0))
 		if CutsceneView.has_art(id):
 			_art = load(CutsceneView.DIR % id)
+			_floor = float(data.get("floor", 1.0))
 			_from = data.get("from", Vector3(0.5, 0.5, 1.0))
 			_to = data.get("to", Vector3(0.5, 0.48, 1.08))
 		else:
@@ -113,12 +115,15 @@ class _Shot extends Control:
 
 	func _draw() -> void:
 		var v: Vector3 = _from.lerp(_to, ease(minf(_time / _length, 1.0), 0.6))
-		var art: Vector2 = _art.get_size()
-		var drawn: Vector2 = art * maxf(size.x / art.x, size.y / art.y) * v.z
-		# A câmera nunca passa da borda do desenho
-		var pos: Vector2 = (size * 0.5 - Vector2(v.x, v.y) * drawn).clamp(size - drawn, Vector2.ZERO)
-		draw_texture_rect(_art, Rect2(pos, drawn), false)
+		# A câmera anda só na parte desenhada: a faixa de baixo fica parada na tela
+		var view := Vector2(size.x, size.y * _floor)
+		var art: Vector2 = _art.get_size() * Vector2(1.0, _floor)
+		var seen: Vector2 = view / (maxf(view.x / art.x, view.y / art.y) * v.z)
+		var pos: Vector2 = (Vector2(v.x, v.y) * art - seen * 0.5).clamp(Vector2.ZERO, art - seen)
+		draw_rect(Rect2(Vector2.ZERO, size), EDGE)
+		draw_texture_rect_region(_art, Rect2(Vector2.ZERO, view), Rect2(pos, seen))
 		# Escurece embaixo, onde fica a legenda
-		var top: float = size.y * 0.55
-		draw_polygon(PackedVector2Array([Vector2(0, top), Vector2(size.x, top), size, Vector2(0, size.y)]),
-			PackedColorArray([Color(EDGE, 0), Color(EDGE, 0), Color(EDGE, 0.85), Color(EDGE, 0.85)]))
+		var top: float = view.y * 0.6
+		var low := Color(EDGE, 0.85 if _floor >= 1.0 else 1.0)
+		draw_polygon(PackedVector2Array([Vector2(0, top), Vector2(size.x, top), view, Vector2(0, view.y)]),
+			PackedColorArray([Color(EDGE, 0), Color(EDGE, 0), low, low]))

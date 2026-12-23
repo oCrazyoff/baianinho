@@ -24,14 +24,15 @@ const OPEN_ACTS: int = 2
 
 ## Cenas desenhadas (cutscenes): `assets/story/scenes/<id>.png`, 16:9. "act" e "at": sem o desenho,
 ## aparece o mapa daquele ato (0 = o primeiro) de perto, nesse ponto. Opcionais: "from" e "to",
-## a câmera no desenho [centro x, centro y, zoom], e "time", quantos segundos ela leva.
+## a câmera no desenho [centro x, centro y, zoom], "time", quantos segundos
+## ela leva, e "floor", onde o desenho acaba (0 a 1), se ele tem uma faixa lisa embaixo.
 const SCENES: Dictionary = {
 	"bar_door": {"act": 0, "at": Vector2(0.28, 0.72)},
 	"bar_stops": {"act": 0, "at": Vector2(0.72, 0.36)},
 	"ze_gift": {"act": 0, "at": Vector2(0.42, 0.45)},
 	"flight": {"act": 1, "at": Vector2(0.3, 0.75), "from": Vector3(0.4, 0.45, 1.12), "to": Vector3(0.6, 0.45, 1.12)},
 	"empty_slot": {"act": 1, "at": Vector2(0.52, 0.22)},
-	"tony_offer": {"act": 1, "at": Vector2(0.38, 0.36)},
+	"tony_offer": {"act": 1, "at": Vector2(0.38, 0.36), "floor": 0.875, "from": Vector3(0.45, 0.55, 1.0), "to": Vector3(0.6, 0.4, 1.12)},
 	"partners": {"act": 1, "at": Vector2(0.55, 0.45)},
 	"final_faceoff": {"act": 1, "at": Vector2(0.68, 0.33)},
 	"trophy": {"act": 1, "at": Vector2(0.68, 0.25)},

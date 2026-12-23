@@ -6,6 +6,12 @@ O projeto segue [versionamento semântico](https://semver.org/lang/pt-BR/) e fic
 - **0.MINOR.0**: funcionalidade nova (uma fase do roadmap, um sistema novo).
 - **0.x.PATCH**: correção ou ajuste pequeno.
 
+## [Não lançado]
+
+### Adicionado
+- **Personalizar o personagem:** abas de Roupas e Acessórios. Dá para usar a cabeça de outro personagem, pintar a camisa e a calça (10 cores), pôr chapéu de palha, boné ou chifres, barriga ou pano no ombro, anéis de luz e a skin do Vazio. Os amigos veem a sua roupa no online.
+- Base dos personagens montáveis: as peças se prendem nos ossos dos bonecos, então as animações e a tacada continuam iguais. É a mesma base dos adversários da história.
+
 ## [0.9.5] - 2026-12-23
 
 ### Corrigido

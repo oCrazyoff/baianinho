@@ -126,6 +126,9 @@ func rebuild() -> void:
 	_head = BoneAttachment3D.new()
 	_skeleton.add_child(_head)
 	_head.bone_name = "head"
+	# Roupa e peças do jogador (game/character_kit.gd)
+	if look.get("outfit", {}) is Dictionary and not (look.get("outfit", {}) as Dictionary).is_empty():
+		CharacterKit.apply(self, CharacterKit.recipe(look["outfit"]))
 	_carried = _build_carried_cue()
 	add_child(_carried)
 	_carried.visible = false

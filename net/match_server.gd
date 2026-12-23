@@ -180,7 +180,7 @@ func _roster() -> Array[Dictionary]:
 	for i: int in slots.size():
 		if slots[i] > 0:
 			var s: Dictionary = seats[slots[i]]
-			list.append({"seat": slots[i], "name": s["name"], "level": s["level"], "character": s["character"], "online": s["online"]})
+			list.append({"seat": slots[i], "name": s["name"], "level": s["level"], "character": s["character"], "outfit": s.get("outfit", {}), "online": s["online"]})
 			continue
 		var c: int = 0
 		while c in used:
@@ -309,6 +309,7 @@ func _hello(seat: int, d: Dictionary) -> void:
 		"name": _free_name(NetProtocol.text(d, "name", 16)),
 		"level": clampi(NetProtocol.integer(d, "level", 1), 1, 999),
 		"character": clampi(NetProtocol.integer(d, "character"), 0, CharacterPresets.PRESETS.size() - 1),
+		"outfit": CharacterKit.sanitize(NetProtocol.dict(d, "outfit")),
 		"online": true,
 		"away": 0.0,
 	}
@@ -323,6 +324,7 @@ func _change_profile(seat: int, d: Dictionary) -> void:
 		return
 	seats[seat]["name"] = _free_name(NetProtocol.text(d, "name", 16), seat)
 	seats[seat]["character"] = clampi(NetProtocol.integer(d, "character"), 0, CharacterPresets.PRESETS.size() - 1)
+	seats[seat]["outfit"] = CharacterKit.sanitize(NetProtocol.dict(d, "outfit"))
 	_send_room()
 
 

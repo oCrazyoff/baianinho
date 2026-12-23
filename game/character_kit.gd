@@ -352,3 +352,68 @@ static func _reapply_outline(ch: ChibiCharacter, mi: MeshInstance3D) -> void:
 class _Spin extends MeshInstance3D:
 	func _process(delta: float) -> void:
 		rotate_object_local(Vector3.UP, delta * 1.4)
+
+# --- roupa do jogador (o que fica salvo no perfil e vai pelo online) ---------
+
+## Peças que o jogador escolhe, por lugar. "" = nada.
+const OUTFIT_SLOTS: Dictionary = {
+	"hat": ["", "straw_hat", "cap_back", "horns"],
+	"body": ["", "belly", "towel"],
+	"aura": ["", "halo_rings"],
+	"skin": ["", "void"],
+}
+const SLOT_NAMES: Dictionary = {
+	"": "Nada", "straw_hat": "Chapéu de palha", "cap_back": "Boné", "horns": "Chifres",
+	"belly": "Barriga", "towel": "Pano no ombro", "halo_rings": "Anéis de luz", "void": "Vazio",
+}
+## Cores para camisa e calça (o guia de design pede poucas e fortes).
+const COLORS: Array[String] = [
+	"f2f2ee", "2b2b33", "e23b3b", "ff8a1f", "ffd23f", "3fbf6a", "2fb7c9", "3b6fe2", "8a4fe0", "ff6fb0",
+]
+
+
+## Limpa uma roupa que veio de fora (arquivo ou rede): só valores conhecidos.
+static func sanitize(o: Variant) -> Dictionary:
+	var out: Dictionary = {}
+	if not o is Dictionary:
+		return out
+	var d: Dictionary = o
+	var head: String = str(d.get("head", ""))
+	for p: Dictionary in CharacterPresets.PRESETS:
+		if p["model"] == head:
+			out["head"] = head
+	for part: String in ["shirt", "legs"]:
+		var c: String = str(d.get(part, ""))
+		if c in COLORS:
+			out[part] = c
+	for slot: String in OUTFIT_SLOTS:
+		var v: String = str(d.get(slot, ""))
+		if v != "" and v in OUTFIT_SLOTS[slot]:
+			out[slot] = v
+	return out
+
+
+## Roupa salva -> receita do apply().
+static func recipe(outfit: Dictionary) -> Dictionary:
+	var o: Dictionary = sanitize(outfit)
+	var r: Dictionary = {"parts": []}
+	if o.has("head"):
+		r["head"] = o["head"]
+	for part: String in ["shirt", "legs"]:
+		if o.has(part):
+			r[part] = Color.html(o[part])
+	for slot: String in ["hat", "body", "aura"]:
+		if o.has(slot):
+			(r["parts"] as Array).append(o[slot])
+	if o.has("skin"):
+		r["skin"] = o["skin"]
+	return r
+
+
+## Aparência de um jogador da sala: o personagem escolhido mais a roupa dele.
+static func look_for(character: int, outfit: Variant) -> Dictionary:
+	var l: Dictionary = CharacterPresets.get_look(character)
+	var o: Dictionary = sanitize(outfit)
+	if not o.is_empty():
+		l["outfit"] = o
+	return l

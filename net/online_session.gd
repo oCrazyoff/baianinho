@@ -121,7 +121,7 @@ func room_code() -> String:
 func open(profile: PlayerProfile, code: String = "") -> void:
 	leave()
 	_keep_awake(true)
-	_hello = {"type": "hello", "v": NetProtocol.VERSION, "name": profile.name, "level": profile.level, "character": profile.character}
+	_hello = {"type": "hello", "v": NetProtocol.VERSION, "name": profile.name, "level": profile.level, "character": profile.character, "outfit": profile.outfit}
 	if code == "":
 		server = MatchServer.new(_deliver, int(Time.get_unix_time_from_system() * 1000.0))
 		server.map = profile.map
@@ -137,7 +137,8 @@ func update_profile(profile: PlayerProfile) -> void:
 		return
 	_hello["name"] = profile.name
 	_hello["character"] = profile.character
-	send({"type": "profile", "name": profile.name, "character": profile.character})
+	_hello["outfit"] = profile.outfit
+	send({"type": "profile", "name": profile.name, "character": profile.character, "outfit": profile.outfit})
 
 
 func send(data: Dictionary) -> void:

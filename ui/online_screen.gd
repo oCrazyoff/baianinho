@@ -329,7 +329,7 @@ func _player_line(p: Dictionary, slot: int, total: int, host: bool, me: bool) ->
 	line.add_child(row)
 	var face := Portrait.new(64)
 	row.add_child(face)
-	face.set_look(CharacterPresets.get_look(int(p["character"])))
+	face.set_look(CharacterKit.look_for(int(p["character"]), p.get("outfit", {})))
 	var texts := VBoxContainer.new()
 	texts.alignment = BoxContainer.ALIGNMENT_CENTER
 	texts.add_theme_constant_override("separation", 0)

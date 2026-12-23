@@ -97,6 +97,7 @@ Toda mensagem que chega do cliente é **validada no servidor**: se é a vez daqu
 - **Campanhas** (`run/campaign.gd`): só dados, com os capítulos da Jornada (nome, mapa, bolas de cada partida; a última é a do chefe). A história não usa isso: fica em `story/story.gd`.
 - **Jornada:** `run/run_state.gd` é o estado (vidas, fichas, loja, prêmios; os atos vêm de `Campaign`), salvo em `user://run.json`. Adversários em `run/opponents.gd` e amuletos em `run/amulets.gd`. A tela é `ui/run_screen.gd`.
 - **Desbloqueios:** `Unlocks.all_open` (`profile/unlocks.gd`) deixa mapas e cartas liberados para todos até a 1.0, a pedido do dono. Na 1.0, trocar para `false`. Tudo que travar por nível ou moeda precisa olhar essa chave. Jogando com amigos nada fica bloqueado, nem depois da 1.0. A loja vai ser só de cosméticos (skins de taco e mesa, acessórios dos personagens), mais para a frente.
+- **Moedas:** a arte oficial é `assets/ui/icons/coin.png` (`GameIcon` "coins", sempre com `Color.WHITE`). Texto que fala em ganhar ou gastar moedas usa `ui/coin_text.gd`, que desenha a moeda antes de cada "N moedas". As fichas da Jornada são outra coisa e não usam essa arte.
 - **Mapas:** `game/maps/map_catalog.gd` lista nome, nível, preço, pano, luz e névoa. Cada cenário herda de `RoomView` e sobrescreve `_build`.
 - **Telas:** `ui/ui_kit.gd` tem os botões, painéis e textos comuns. `tests/screenshot.gd` abre o jogo e salva um print de cada tela em `user://`, sem mexer no progresso salvo.
 

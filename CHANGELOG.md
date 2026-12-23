@@ -10,6 +10,7 @@ O projeto segue [versionamento semântico](https://semver.org/lang/pt-BR/) e fic
 
 ### Adicionado
 - **Aviso de versão nova:** se sair uma atualização enquanto você está no menu ou na sala, aparece um aviso com o número da versão e o botão **Atualizar**. O progresso continua salvo e, se você estava numa sala, volta para ela sozinho (até quem criou). Durante a partida ele espera você voltar para o menu ou para a sala.
+- **Moeda do jogo:** a moeda dourada com a bola 8 aparece no contador do lobby, no prêmio do fim da partida e nos preços dos cenários.
 
 ### Mudado
 - **Ícone da guia do navegador:** agora são só as letras TT da marca, com fundo transparente, para dar para ler mesmo bem pequeno.

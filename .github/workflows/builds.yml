@@ -16,7 +16,7 @@ on:
       partes:
         description: Partes do teste no Android simulado
         type: string
-        default: '["aviso", "historia", "torneio", "cartas"]'
+        default: '["aviso", "historia", "torneio", "cartas", "solo", "ato1", "final"]'
       anterior:
         description: Tag instalada antes, para testar a atualização (vazio = a última)
         type: string
@@ -216,7 +216,7 @@ jobs:
           node-version: 24
 
       - name: Servidor de salas
-        if: matrix.parte != 'historia'
+        if: matrix.parte == 'aviso' || matrix.parte == 'torneio'
         run: npm ci
         working-directory: server/relay
 

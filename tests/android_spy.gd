@@ -11,6 +11,7 @@ var _next: float = 0.0
 var _playing: bool = false
 var _was_flat: bool = false
 var _staging: bool = false
+var _show: bool = false # a cena montada precisa do 3D
 var _rng := RandomNumberGenerator.new()
 
 
@@ -29,7 +30,7 @@ func _process(delta: float) -> void:
 		return
 	_next = 0.3
 	# "rapido": o 3D, que pesa demais no simulador, só aparece com "show3d" (na hora do print)
-	var flat: bool = FileAccess.file_exists(_dir + "rapido") and not FileAccess.file_exists(_dir + "show3d") and not _staging
+	var flat: bool = FileAccess.file_exists(_dir + "rapido") and not FileAccess.file_exists(_dir + "show3d") and not _show
 	if flat or _was_flat:
 		get_viewport().disable_3d = flat
 	_was_flat = flat
@@ -51,11 +52,25 @@ func _state(main: Node) -> String:
 	var p: Object = main.get("profile")
 	var cup: Variant = main.get("_cup_info")
 	var info: Dictionary = cup if cup is Dictionary else {}
-	return "S tela=%s segura=%s fps=%d fase=%s modo=%s mapa=%s tacadas=%s historia=%s moedas=%s eu=%s torneio=%s jogo=%s" % [
+	var hud: Object = main.get("_hud")
+	return "S tela=%s segura=%s fps=%d fase=%s modo=%s mapa=%s tacadas=%s historia=%s moedas=%s eu=%s torneio=%s jogo=%s mesa=%s efeito=%s grande=%s cena=%s mao=%s" % [
 		str(DisplayServer.screen_get_size()).replace(" ", ""), str(DisplayServer.get_display_safe_area()).replace(" ", ""),
 		Engine.get_frames_per_second(), main.get("phase"), main.get("_mode"), main.get("_map_id"),
 		s.get("shot_count") if s != null else -1, p.get("story_step") if p != null else -1, p.get("coins") if p != null else -1,
-		main.get("_me"), info.get("phase", "nao"), main.get("_net_game")]
+		main.get("_me"), info.get("phase", "nao"), main.get("_net_game"), main.get("_story_table"),
+		str(main.get("_spin")).replace(" ", ""), _ask(hud, "_spin_window", "is_open"), _ask(_child(hud, "dialogue", "cutscene"), "", "get", ["scene"]),
+		",".join(CardSystem.hand(s, maxi(0, int(main.get("_me"))))) if s != null and CardSystem.enabled(s) else ""]
+
+
+## O espião também roda na versão anterior, que pode não ter a peça: aí vale "-".
+func _child(from: Object, key: String, deeper: String = "") -> Object:
+	var got: Variant = from.get(key)
+	return got if deeper == "" or got == null else (got as Object).get(deeper)
+
+
+func _ask(from: Object, key: String, method: String, args: Array = []) -> String:
+	var who: Object = from if key == "" else _child(from, key)
+	return str(who.callv(method, args)) if who != null else "-"
 
 
 func _buttons(n: Node, lines: PackedStringArray) -> void:
@@ -66,6 +81,10 @@ func _buttons(n: Node, lines: PackedStringArray) -> void:
 			continue
 		if c is Button:
 			_describe(c as Button, lines)
+		elif c is SpinPicker:
+			var ball: SpinPicker = c
+			var at: Vector2 = ball.get_global_rect().get_center() * float(DisplayServer.screen_get_size().x) / ball.get_viewport_rect().size.x
+			lines.append("B %d %d - %s" % [at.x, at.y, "[bola grande]" if ball.get("big") else "[efeito]"])
 		_buttons(c, lines)
 
 
@@ -93,6 +112,8 @@ func _describe(b: Button, lines: PackedStringArray) -> void:
 
 ## O texto do botão ou o primeiro escrito dentro dele.
 func _text(b: Button) -> String:
+	if b.get_script() != null and (b.get_script() as Script).resource_path.ends_with("power_meter.gd"):
+		return "[poder]"
 	if b.text != "":
 		return b.text.replace("\n", " ")
 	if b.get("icon_kind") != null:
@@ -152,17 +173,37 @@ func _pause(seconds: float) -> void:
 
 
 ## "lendarias": mão cheia, com lendárias nas duas mãos. "torta" e "torta8": Mesa Torta e mão cheia, com
-## uma bola sua (ou a 8, antes da hora) na boca da caçapa, e a tacada que a derruba.
+## uma bola sua (ou a 8, antes da hora) na boca da caçapa, e a tacada que a derruba. "poder": a barra cheia.
+## "final": na partida em andamento, só falta a sua 8, que cai. "cenas": as conversas com cena, no lobby.
 func _stage(main: Node, scene: String) -> void:
 	_staging = true
 	DirAccess.remove_absolute(_dir + "cena")
 	var hud: Object = main.get("_hud")
+	if scene == "cenas":
+		await _stage_talks(hud, main.get("profile"))
+		_note("pronta cenas")
+		_staging = false
+		return
+	_show = scene != "final"
 	if int(main.get("phase")) in [0, 6]:
 		main.call("_start_match", "vs_bot", 0)
 	while int(main.get("phase")) != 1:
 		await get_tree().process_frame
 	await _pause(2.0)
 	var s: MatchState = main.get("state")
+	if scene in ["final", "poder"]:
+		if scene == "final":
+			_stage_last_ball(main, s)
+		else:
+			s.card_slots[0]["charge"] = 100
+			main.call("_refresh_cards")
+			await _pause(1.0)
+			await _photo("poder_1_pronto")
+			await _pause(4.0)
+		_note("pronta " + scene)
+		_staging = false
+		_show = false
+		return
 	var mine: Array[String] = ["stop_time", "black_hole", "light_fingers", "giant_pocket", "meteor"]
 	var theirs: Array[String] = ["swap_fate", "crazy_deck", "living_dead", "cue_rain", "ice_table"]
 	s.card_slots[0]["hand"] = mine
@@ -174,6 +215,7 @@ func _stage(main: Node, scene: String) -> void:
 		await _pause(2.0)
 		_note("pronta lendarias")
 		_staging = false
+		_show = false
 		return
 	s.is_break = false
 	s.cue_free = false
@@ -232,3 +274,52 @@ func _stage(main: Node, scene: String) -> void:
 		CardSystem.hand(s, 0).size(), s.modifiers.any(func(m: Dictionary) -> bool: return m["card"] == "tilted_table"), not s.ball(8).pocketed, main.get("phase")])
 	_note("pronta " + scene)
 	_staging = false
+	_show = false
+
+
+## Só falta a 8 para o seu time, na boca da caçapa, e a tacada que a derruba.
+func _stage_last_ball(main: Node, s: MatchState) -> void:
+	s.is_break = false
+	s.cue_free = false
+	var side: int = s.current_side()
+	s.side_groups[side] = 1
+	s.side_groups[1 - side] = 2
+	s.modifiers.clear()
+	for b: SimBall in s.balls:
+		b.pocketed = b.id not in [0, 8, 9]
+		b.stop()
+	s.ball(0).pos = Vector2(0.3, 0.05)
+	s.ball(8).pos = SimTable.pocket_aim_point(0)
+	s.ball(9).pos = Vector2(-0.3, -0.3)
+	(main.get("_table") as Object).call("sync_balls", s.balls)
+	main.call("_refresh_cards")
+	var aim: Object = main.get("_aim")
+	aim.call("_set_angle", (s.ball(8).pos - s.ball(0).pos).angle())
+	aim.call("set_external_power", 0.5)
+	await _pause(0.4)
+	aim.call("release_power")
+
+
+## As conversas com cena dos atos abertos, com um print de cada cena na tela do celular.
+func _stage_talks(hud: Object, profile: PlayerProfile) -> void:
+	var box: Object = hud.get("dialogue")
+	var view: GDScript = load("res://ui/cutscene_view.gd")
+	for a: int in Story.OPEN_ACTS:
+		var talks: Array = [[Story.ACTS[a]["intro"], ""]]
+		for f: Dictionary in Story.ACTS[a]["fights"]:
+			talks.append([f["before"], f["rivals"][0]])
+			talks.append([f["after"], f["rivals"][0]])
+		for talk: Array in talks:
+			var lines: Array = talk[0]
+			if not lines.any(func(l: Array) -> bool: return l.size() > 2):
+				continue
+			box.call("open", lines, talk[1], profile)
+			for l: Array in lines:
+				if l.size() > 2 and l[2] != "":
+					await _pause(2.5)
+					box.get("_text").visible_characters = -1
+					await _photo("cut_%s" % l[2])
+					_note("cena %s: desenho %s, na tela %s" % [l[2], view.call("has_art", l[2]), _child(box, "cutscene").get("scene")])
+				box.get("_text").visible_characters = String(l[1]).length()
+				box.call("_advance")
+				await _pause(0.3)

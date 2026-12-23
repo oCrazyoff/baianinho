@@ -4,6 +4,9 @@
 #   historia  instala por cima da versão anterior com progresso, loja, mapa e partida do Ato 2
 #   torneio   tela da sala com os botões do torneio e um torneio de 8 com três jogos de PC
 #   cartas    cartas lendárias na mão e na escolha, aviso de giz com a mão cheia e Mesa Torta
+#   solo      sem internet: menu Solo, seletor de efeito com o dedo, pausa e um Campeonato inteiro
+#   ato1      história do zero: abertura, mesa do Beto, mão de 3 cartas que passa adiante, e todas as cenas
+#   final     final em dupla do Ato 2: cena, Mesa dos Campeões, troféu e poder novo
 # Uso: android_test.sh <parte> <app.apk> [app da versão anterior.apk]. Prints e registros em $OUT.
 # Os toques procuram o botão pelo texto, em spy.txt (tests/android_spy.gd). Tela de celular 20:9.
 set -uo pipefail
@@ -89,8 +92,34 @@ ui_volume=0.5
 aim_sensitivity=1.25
 cards_on=true
 CFG
+	sed -i "s/^story_step=.*/story_step=${1:-4}/; s/^story_intros=.*/story_intros=${2:-1}/; s/^power=.*/power=\"${3:-whirlpool}\"/" "$OUT/antes.cfg"
+	[ "${1:-4}" = 0 ] && sed -i "s/^story_acts_done=.*/story_acts_done=0/" "$OUT/antes.cfg"
 	adb push "$OUT/antes.cfg" $DATA/profile.cfg > /dev/null
 	adb shell "chown \$(stat -c %u:%g $DATA) $DATA/profile.cfg; chmod 600 $DATA/profile.cfg; restorecon $DATA/profile.cfg; touch $DATA/rapido"
+}
+stage() { # stage cena [segundos] : monta a cena de tests/android_spy.gd e espera ficar pronta
+	local end=$((SECONDS + ${2:-200}))
+	echo $1 > "$OUT/cena"
+	adb push "$OUT/cena" $DATA/cena > /dev/null; adb shell chmod 666 $DATA/cena
+	until adb shell cat $DATA/cena.log 2>/dev/null | tr -d '\r' | grep -qx "pronta $1"; do
+		[ $SECONDS -gt $end ] && { bad "a cena não acabou: $1"; return 1; }
+		alive "cena $1"; sleep 2
+	done
+	say "cena $1"
+}
+scene_photos() {
+	adb shell cat $DATA/cena.log | tr -d '\r' | tee "$OUT/cena.log"
+	for f in $(adb shell ls $DATA | tr -d '\r' | grep "^cena_"); do adb exec-out cat $DATA/$f > "$OUT/$f"; done
+}
+check() { # check chave valor descrição
+	[ "$(state "$1")" = "$2" ] || bad "$3: esperava $1=$2 e veio $(state "$1")"
+}
+play_out() { # joga sozinho até a partida acabar, por até $1 segundos
+	local end=$((SECONDS + $1))
+	adb shell touch $DATA/autoplay
+	while [ $SECONDS -lt $end ] && [ "$(state fase)" != 6 ]; do alive partida; sleep 5; done
+	adb shell rm -f $DATA/autoplay
+	[ "$(state fase)" = 6 ]
 }
 relay() {
 	(cd server/relay && npx wrangler dev --port 8799 > "../../$OUT/relay.log" 2>&1) &
@@ -179,6 +208,7 @@ historia)
 	wait_state fase 1 120 || bad "a partida do Ato 2 não começou"
 	sleep 5; shot d1_partida
 	[ "$(state mapa)" = arena ] || bad "a partida não foi na arena"
+	check mesa table_kyle "a partida não foi na mesa do adversário"
 	at=$(where "[camera]"); [ -n "$at" ] && { adb shell input tap $at; sleep 4; shot d2_vista; adb shell input tap $at; sleep 2; }
 	adb shell input swipe 1540 300 1540 480 900; sleep 12; shot d3_tacada
 	[ "$(state tacadas)" -ge 1 ] || say "aviso: o gesto na barra de força não deu tacada"
@@ -232,29 +262,117 @@ torneio)
 cartas)
 	seed_profile
 	start_app
-	for scene in torta torta8 lendarias; do
-		echo $scene > "$OUT/cena"
-		adb push "$OUT/cena" $DATA/cena > /dev/null; adb shell chmod 666 $DATA/cena
-		end=$((SECONDS + 200))
-		until adb shell cat $DATA/cena.log 2>/dev/null | tr -d '\r' | grep -qx "pronta $scene"; do
-			[ $SECONDS -gt $end ] && { bad "a cena não acabou: $scene"; break; }
-			alive "cena $scene"; sleep 2
-		done
-		say "cena $scene"
-	done
+	stage torta; stage torta8; stage lendarias
 	shot a1_mao
 	press "Parar o Tempo"; shot a2_balao # no toque, o primeiro mostra o balão
 	press "Mão Leve"; sleep 1; press "Mão Leve"; sleep 3; shot a3_escolha
 	press "Troca de Destino*" 20; sleep 2; shot a4_roubou
 	press "Buraco Negro"; sleep 1; press "Buraco Negro"; sleep 1; shot a5_jogou
-	adb shell cat $DATA/cena.log | tr -d '\r' | tee "$OUT/cena.log"
-	for f in $(adb shell ls $DATA | tr -d '\r' | grep "^cena_"); do adb exec-out cat $DATA/$f > "$OUT/$f"; done
-	grep -q '^torta: viu \["caiu", "volta", "reta", "aviso", "turno"\] | giz 2, cartas 5, mesa torta ativa false' "$OUT/cena.log" || bad "Mesa Torta ou aviso de giz diferente do esperado"
+	stage poder; shot p2_botao
+	press "[poder]"; shot p3_cena; sleep 3; shot p4_depois
+	scene_photos
+	grep -q '^torta: viu \["caiu", "volta", "reta", "aviso", "turno"\] | giz 3, cartas 5, mesa torta ativa false' "$OUT/cena.log" || bad "Mesa Torta ou aviso de giz diferente do esperado"
 	grep -q '^torta8: .*8 na mesa true, fase [12]$' "$OUT/cena.log" || bad "a 8 não voltou para a mesa com a Mesa Torta"
 	adb shell am force-stop $PKG
 	start_app
 	press "Cartas"; sleep 4; shot b1_colecao
 	for n in 2 3 4 5; do adb shell input swipe 800 600 800 150 900; sleep 3; shot b${n}_colecao; done
+	;;
+solo)
+	seed_profile
+	adb shell svc wifi disable; adb shell svc data disable; sleep 3
+	adb shell ping -c 1 -W 2 8.8.8.8 > /dev/null 2>&1 && bad "o simulador continuou com internet"
+	start_app
+	press Jogar; press Solo; shot a1_solo
+	press "1v1 com IA"; shot a2_1v1; press Voltar
+	[ -n "$(where "2v2 com IA")" ] || { press Jogar; press Solo; }
+	press "2v2 com IA"; shot a3_2v2; press Voltar
+	[ -n "$(where Campeonato)" ] || { press Jogar; press Solo; }
+	press Campeonato; press 8; shot a4_oito
+	press 4; press 3; shot a5_quatro
+	press "Começar campeonato"; sleep 6; shot b1_chave
+	wait_state fase 1 200 || bad "a sua vez no campeonato não chegou"
+	sleep 5; shot b2_vez
+	press "[efeito]"; shot c1_grande
+	check grande true "tocar no efeito não abriu a bola grande"
+	check efeito "(0.0,0.0)" "o toque que abre mudou o efeito"
+	read -r x y <<< "$(where "[bola grande]")"
+	adb shell input swipe $x $y $((x + 90)) $((y + 110)) 900; sleep 3; shot c2_arrastou; say "efeito: $(state efeito)"
+	[ "$(state efeito)" != "(0.0,0.0)" ] || bad "arrastar na bola grande não mudou o efeito"
+	adb shell input tap $x $((y - 130)); sleep 3; shot c3_tocou; say "efeito: $(state efeito)"
+	press "Voltar ao meio"; check efeito "(0.0,0.0)" "Voltar ao meio"
+	adb shell input tap $((x - 100)) $y; sleep 2; say "efeito: $(state efeito)"
+	press Pronto; shot c4_pronto; check grande false "Pronto não fechou"
+	press "[efeito]"; adb shell input tap 60 330; sleep 3; check grande false "tocar fora não fechou"
+	press "[efeito]"; adb shell input keyevent BACK; sleep 3; alive "voltar do Android"; say "depois do voltar: grande=$(state grande) fase=$(state fase)"; shot c5_voltar
+	[ "$(state grande)" = true ] && press Pronto
+	[ -n "$(where Continuar)" ] && press Continuar
+	check tacadas 0 "mexer no efeito deu tacada"
+	press "[pause]"; shot d1_pausa; sleep 15; press Continuar; sleep 2
+	check fase 1 "a pausa tirou a vez"
+	adb shell touch $DATA/autoplay
+	last=
+	for n in $(seq 260); do
+		sleep 4; alive campeonato
+		key="$(state torneio)_$(state fase)_$(state jogo)"
+		case $key in *_6_*|break_*|done_*) [ "$key" != "$last" ] && { last=$key; shot "e_$n"; };; esac
+		[ "$(state torneio)" = done ] && break
+	done
+	sleep 5; shot f1_fim; say "moedas: $(state moedas)"
+	check torneio done "o campeonato sem internet não acabou"
+	;;
+ato1)
+	seed_profile 0 0 master_hand
+	start_app
+	press Jogar; press Solo; press "Modo história"; sleep 4; shot a1_abertura
+	check cena bar_door "a cena de abertura não apareceu"
+	press Pular; sleep 6; shot a2_mapa
+	press Jogar; sleep 3; shot a3_conversa; press Pular
+	wait_state fase 1 200 || bad "a partida contra o Beto não começou"
+	sleep 5; shot b1_beto; say "mão: $(state mao)"
+	check mesa table_beto "não é a mesa do Beto"; check mapa boteco "o Ato 1 não é no boteco"
+	check mao "long_aim,chalk_shield,shaky_hand" "a mão do começo"
+	for try in 1 2 3; do
+		play_out 600 || { bad "a partida do Beto não acabou"; shot b2_preso; finish; }
+		shot "b2_fim$try"; hand=$(state mao); say "mão no fim: $hand  história: $(state historia)"
+		press Continuar; sleep 2; press Pular; sleep 6
+		[ "$(state historia)" = 1 ] && break
+		press Jogar; press Pular; wait_state fase 1 200
+	done
+	check historia 1 "não venceu o Beto em 3 tentativas"
+	shot c1_mapa; adb exec-out cat $DATA/profile.cfg | tee "$OUT/depois.cfg" | grep -A3 story_hand
+	press Jogar; sleep 3; press Pular
+	wait_state fase 1 300 || bad "a partida contra a Cleide não começou"
+	sleep 4; shot c2_cleide; say "mão: $(state mao)"
+	check mesa table_cleide "não é a mesa da Cleide"
+	adb shell am force-stop $PKG; start_app
+	stage cenas 300; scene_photos
+	[ "$(grep -c "desenho true" "$OUT/cena.log")" -ge 10 ] || bad "faltou desenho em alguma cena"
+	;;
+final)
+	seed_profile 7 2
+	start_app
+	press Jogar; press Solo; press "Continuar história"; sleep 5; shot a1_mapa
+	for try in 1 2 3; do
+		press Jogar; sleep 4; shot "a2_conversa$try"
+		check cena final_faceoff "a cena da final não apareceu"
+		press Pular
+		wait_state fase 1 300 || bad "a sua vez na final não chegou"
+		sleep 4; shot "b1_final$try"; check mapa arena "a final não é na arena"; say "mesa: $(state mesa)  mão: $(state mao)"
+		if [ $try = 1 ] && play_out 420; then :; else
+			sleep 6; wait_state fase 1 200; sleep 2; stage final 60; wait_state fase 6 150 || bad "a final não acabou"
+		fi
+		shot "c1_fim$try"
+		press Continuar; sleep 4; shot "c2_depois$try"
+		[ "$(state historia)" = 8 ] && break
+		press Pular; sleep 5
+	done
+	check historia 8 "não venceu a final"
+	check cena trophy "a cena do troféu não apareceu"
+	press Pular; sleep 6; shot d1_festa
+	press "Usar este poder"; sleep 4; shot d2_mapa
+	adb exec-out cat $DATA/profile.cfg | tee "$OUT/depois.cfg" | grep -E "power|story"
+	grep -q 'power="heist"' "$OUT/depois.cfg" || bad "o poder novo não ficou escolhido"
 	;;
 esac
 alive "fim"

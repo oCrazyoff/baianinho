@@ -1,0 +1,43 @@
+extends SceneTree
+## Prints da tela Personalizar, uma por aba (user://outfit_*.png), e do lobby. Sem --headless.
+var _main: Node
+
+func _initialize() -> void:
+	_go()
+
+func _save(n: String) -> void:
+	await process_frame
+	await process_frame
+	root.get_viewport().get_texture().get_image().save_png("user://outfit_%s.png" % n)
+	print("salvo ", n)
+
+func _tab(hud: Node, text: String) -> void:
+	for b: Button in hud.get("_custom").find_children("*", "Button", true, false):
+		if b.text == text:
+			b.pressed.emit()
+			return
+
+func _go() -> void:
+	PlayerProfile.persist = false
+	_main = (load("res://game/main.tscn") as PackedScene).instantiate()
+	root.add_child(_main)
+	await create_timer(1.5).timeout
+	var hud: Node = _main.get("_hud")
+	var profile: PlayerProfile = _main.get("profile")
+	profile.outfit = {"shirt": "ff8a1f", "legs": "2b2b33", "hat": "cap", "skin_tone": "deep", "hair": "blond", "face": "sunglasses", "neck": "chain"}
+	hud.call("_open_customize")
+	await create_timer(0.5).timeout
+	_tab(hud, "Corpo")
+	await create_timer(0.4).timeout
+	await _save("corpo")
+	_tab(hud, "Roupas")
+	await create_timer(0.3).timeout
+	await _save("roupas")
+	_tab(hud, "Acessórios")
+	hud.call("_set_outfit", "body", "belly")
+	await create_timer(0.5).timeout
+	await _save("acessorios")
+	hud.get("_custom").visible = false
+	await create_timer(0.3).timeout
+	await _save("lobby")
+	quit()

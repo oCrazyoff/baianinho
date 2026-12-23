@@ -1,31 +1,44 @@
 class_name GameAudio
 extends Node
-## Sons gravados (CC0 e Pixabay) e música de fundo. Volumes nos barramentos "Music" e "SFX".
+## Sons gravados (CC0 e Pixabay) e música de fundo. Volumes nos barramentos "Music", "SFX" e "UI" (botões).
 ## Créditos e licenças em assets/audio/CREDITS.md.
 
 const POOL_SIZE: int = 12
 const SFX_DIR := "res://assets/audio/sfx/"
+## Músicas de fundo, tocadas em sequência. No site elas ficam fora do jogo e chegam depois
+## que ele abre (veja tools/web_warmup/build.mjs), para não pesar na entrada.
+const SONGS: Array[String] = ["tarde_no_boteco", "calculated_quiet", "rack_and_rhythm"]
+const SONG_DIR := "res://assets/audio/music/songs/"
 const MUSIC_DB: float = -11.0
 const AMBIENCE_DB: float = -20.0
 
 ## nome -> quantas variações existem (arquivo nome_1.ogg, nome_2.ogg...); 0 = arquivo único.
 const SFX_FILES: Dictionary = {
-	"ball": 4,
+	"ball": 6,
 	"cushion": 3,
 	"cue": 3,
 	"pocket": 2,
 	"click": 0,
 	"turn": 0,
+	"my_turn": 0,
+	"other_turn": 0,
 	"foul": 0,
 	"win": 0,
+	"card": 2,
+	"card_draw": 2,
+	"chips": 0,
+	"boom": 0,
 }
 
 var _sfx: Dictionary = {} # nome -> Array[AudioStream]
 var _last_variant: Dictionary = {} # nome -> índice usado por último (evita repetir)
 var _pool: Array[AudioStreamPlayer] = []
 var _next: int = 0
+var _voice: AudioStreamPlayer
 var _music: AudioStreamPlayer
 var _ambience: AudioStreamPlayer
+var _songs: Dictionary = {} # nome -> AudioStream já carregado
+var _song: int = -1
 var _music_mode: String = ""
 var _rng := RandomNumberGenerator.new()
 
@@ -39,15 +52,57 @@ func _ready() -> void:
 		add_child(p)
 		_pool.append(p)
 	_load_sfx()
+	_voice = AudioStreamPlayer.new()
+	_voice.bus = "SFX"
+	_voice.volume_db = -9.0
+	_voice.stream = _voice_blip()
+	add_child(_voice)
 	_music = AudioStreamPlayer.new()
 	_music.bus = "Music"
-	_music.stream = _looping(load("res://assets/audio/music/jazz_lounge.ogg"))
+	_music.volume_db = -40.0
+	_music.finished.connect(_next_song)
 	add_child(_music)
 	_ambience = AudioStreamPlayer.new()
 	_ambience.bus = "Music"
 	_ambience.stream = _looping(load("res://assets/audio/music/crowd_ambience.ogg"))
 	add_child(_ambience)
 	set_music("lobby")
+	_song = _rng.randi_range(0, SONGS.size() - 1)
+	_play_song()
+
+
+func _next_song() -> void:
+	_song = (_song + 1) % SONGS.size()
+	_play_song()
+
+
+func _play_song() -> void:
+	var id: String = SONGS[_song]
+	if not _songs.has(id):
+		if ResourceLoader.exists(SONG_DIR + id + ".ogg"):
+			_songs[id] = load(SONG_DIR + id + ".ogg")
+		elif OS.has_feature("web"):
+			_download_song(id)
+			return
+		else:
+			return
+	_music.stream = _songs[id]
+	_music.play()
+
+
+func _download_song(id: String) -> void:
+	var http := HTTPRequest.new()
+	add_child(http)
+	http.request_completed.connect(func(result: int, code: int, _headers: PackedStringArray, body: PackedByteArray) -> void:
+		http.queue_free()
+		if result != HTTPRequest.RESULT_SUCCESS or code != 200:
+			get_tree().create_timer(20.0).timeout.connect(_next_song) # sem internet: tenta outra depois
+			return
+		_songs[id] = AudioStreamOggVorbis.load_from_buffer(body)
+		_play_song())
+	var url: Variant = JavaScriptBridge.eval("new URL('music/%s.ogg', location.href).href" % id, true)
+	if not url is String or http.request(url) != OK:
+		http.queue_free()
 
 
 func _looping(stream: AudioStream) -> AudioStream:
@@ -71,7 +126,7 @@ func _load_sfx() -> void:
 # --- barramentos e volume -------------------------------------------------------
 
 func _setup_buses() -> void:
-	for bus_name: String in ["Music", "SFX"]:
+	for bus_name: String in ["Music", "SFX", "UI"]:
 		if AudioServer.get_bus_index(bus_name) < 0:
 			AudioServer.add_bus()
 			var idx: int = AudioServer.bus_count - 1
@@ -90,15 +145,12 @@ func set_volume(bus_name: String, volume: float) -> void:
 
 # --- música -----------------------------------------------------------------------
 
-## "lobby": jazz mais alto. "match": jazz baixinho e o burburinho do salão.
+## "lobby": música mais alta. "match": baixinha, com o burburinho do salão.
 func set_music(mode: String) -> void:
 	if mode == _music_mode:
 		return
 	_music_mode = mode
 	var music_db: float = MUSIC_DB if mode == "lobby" else MUSIC_DB - 5.0
-	if not _music.playing:
-		_music.volume_db = -40.0
-		_music.play()
 	var tw := create_tween()
 	tw.set_parallel(true)
 	tw.tween_property(_music, "volume_db", music_db, 1.2)
@@ -130,7 +182,34 @@ func play(sfx_name: String, strength: float = 1.0, pitch_jitter: float = 0.06) -
 	var p := _pool[_next]
 	_next = (_next + 1) % _pool.size()
 	p.stream = list[idx]
+	p.bus = "UI" if sfx_name == "click" else "SFX"
 	# Curva perceptiva: batidas fracas ficam baixas de verdade
 	p.volume_db = linear_to_db(s * s * 0.7 + s * 0.3)
 	p.pitch_scale = (0.92 + 0.08 * s) * (1.0 + _rng.randf_range(-pitch_jitter, pitch_jitter))
 	p.play()
+
+
+## Sílaba da fala nos diálogos. `voice` é a afinação de quem fala (1 = normal).
+func talk(voice: float) -> void:
+	_voice.pitch_scale = maxf(voice * _rng.randf_range(0.95, 1.05), 0.1)
+	_voice.play()
+
+
+## O som da fala, gerado aqui mesmo: um "blip" curto, meio quadrado, que some rápido.
+static func _voice_blip() -> AudioStreamWAV:
+	const RATE: int = 22050
+	const LENGTH: float = 0.055
+	const NOTE: float = 330.0
+	var data := PackedByteArray()
+	var n: int = int(RATE * LENGTH)
+	data.resize(n * 2)
+	for i: int in n:
+		var t: float = float(i) / RATE
+		var wave: float = sin(TAU * NOTE * t) + sin(TAU * NOTE * 3.0 * t) / 3.0 + sin(TAU * NOTE * 5.0 * t) / 5.0
+		var fade: float = minf(i / 60.0, 1.0) * pow(1.0 - float(i) / n, 1.5)
+		data.encode_s16(i * 2, int(clampf(wave * fade * 0.7, -1.0, 1.0) * 32767.0))
+	var s := AudioStreamWAV.new()
+	s.format = AudioStreamWAV.FORMAT_16_BITS
+	s.mix_rate = RATE
+	s.data = data
+	return s

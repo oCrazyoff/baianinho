@@ -1,0 +1,19 @@
+[gd_resource type="Resource" script_class="CardData" load_steps=4 format=3]
+
+[ext_resource type="Script" path="res://cards/card_data.gd" id="1"]
+[ext_resource type="Script" path="res://cards/effects/swap_effect.gd" id="2"]
+
+[sub_resource type="Resource" id="effect"]
+script = ExtResource("2")
+target = 3
+shots = 1
+
+[resource]
+script = ExtResource("1")
+id = "ball_swap"
+title = "Troca-Troca"
+description = "Escolha duas bolas da mesa e troque as duas de lugar."
+cost = 3
+rarity = 2
+unlock_level = 7
+effect = SubResource("effect")

@@ -1,0 +1,19 @@
+[gd_resource type="Resource" script_class="CardData" load_steps=4 format=3]
+
+[ext_resource type="Script" path="res://cards/card_data.gd" id="1"]
+[ext_resource type="Script" path="res://cards/effects/tilt_effect.gd" id="2"]
+
+[sub_resource type="Resource" id="effect"]
+script = ExtResource("2")
+target = 2
+shots = 2
+
+[resource]
+script = ExtResource("1")
+id = "tilted_table"
+title = "Mesa Torta"
+description = "A mesa inclina e tudo escorrega para um lado nas próximas 2 tacadas."
+cost = 2
+rarity = 1
+unlock_level = 5
+effect = SubResource("effect")

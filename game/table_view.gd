@@ -21,6 +21,8 @@ const BALL_COLORS: Array[Color] = [
 	Color(0.05, 0.05, 0.05), # 8 preta
 ]
 
+## Brilho de cada tipo de bola especial (SpecialBalls.KINDS).
+const SPECIAL_COLORS: Dictionary = {"gold": Color(1.0, 0.76, 0.15), "bomb": Color(1.0, 0.22, 0.08), "ice": Color(0.25, 0.8, 1.0)}
 const CUE_LENGTH: float = 1.45
 const RAIL_W: float = 0.06
 const FRAME_H: float = C.BALL_RADIUS * 1.4 + 0.025
@@ -32,18 +34,37 @@ var cue_length: float = CUE_LENGTH
 var cue_stick: Node3D
 ## Onde o taco bate na branca (-1..1): x = lado, y = altura. Só visual.
 var cue_spin: Vector2 = Vector2.ZERO
+## Inclinação do taco escolhida pelo jogador (radianos).
+var cue_elevation: float = 0.0
 
 var _balls: Dictionary = {} # id -> MeshInstance3D
 var _shadows: Dictionary = {} # id -> MeshInstance3D (sombra de contato)
 var _last_pos: Dictionary = {} # id -> Vector2
 var _dropping: Dictionary = {} # id -> Tween da bola caindo na caçapa
 var _numbers: Texture2D
+var _felt_mat: ShaderMaterial
+var _cushion_mat: ShaderMaterial
+var _strip_mat: StandardMaterial3D
+var _cue_pivot: Node3D
+## Brilho da Barra de Poder no taco da mesa (de quem está na vez).
+var cue_power_fx: CuePowerFx
+var _lids: Array[Node3D] = []
+var _greedy_rings: Array[MeshInstance3D] = []
+var _guide: MultiMeshInstance3D
+var _guide_ring: MeshInstance3D
+var _specials: Dictionary = {} # id -> tipo, como em MatchState.specials
+var _halos: Dictionary = {} # id -> MeshInstance3D (anel no pano)
+var _hole: MeshInstance3D
+var _tilt: MeshInstance3D
+var _ice_tween: Tween
+var _ice: float = 0.0
 
 
 func _ready() -> void:
 	_build_numbers_atlas()
 	_build_table()
 	_build_cue()
+	_build_card_props()
 
 
 func _process(_delta: float) -> void:
@@ -53,6 +74,69 @@ func _process(_delta: float) -> void:
 		var sh: MeshInstance3D = _shadows[id]
 		sh.visible = mi.visible and mi.position.y > 0.0
 		sh.position = Vector3(mi.position.x, 0.0015, mi.position.z)
+	for id: int in _halos:
+		var ball: MeshInstance3D = _balls[id]
+		_halos[id].visible = _specials.has(id) and ball.visible and ball.position.y > 0.0
+		_halos[id].position = Vector3(ball.position.x, 0.002, ball.position.z)
+
+
+## Cor da bola: as brancas extras (Chuva de Brancas) têm id a partir de EXTRA_CUE.
+static func ball_color(id: int) -> Color:
+	if id == 0 or id >= C.EXTRA_CUE:
+		return BALL_COLORS[0]
+	return BALL_COLORS[id if id <= 8 else id - 8]
+
+
+## Acende as bolas especiais que ainda valem.
+func set_specials(specials: Dictionary) -> void:
+	if specials == _specials:
+		return
+	for id: int in _specials:
+		if not specials.has(id) and _balls.has(id):
+			_ball_material(id).set_shader_parameter("glow", 0.0)
+	_specials = specials.duplicate()
+	for id: int in _specials:
+		if not _balls.has(id):
+			continue
+		var color: Color = SPECIAL_COLORS[_specials[id]]
+		_ball_material(id).set_shader_parameter("glow_color", color)
+		_ball_material(id).set_shader_parameter("glow", 1.0)
+		if not _halos.has(id):
+			_halos[id] = _felt_quad(Vector2.ONE * C.BALL_RADIUS * 4.6, "special_ring")
+		_quad_material(_halos[id]).set_shader_parameter("color", color)
+
+
+## A bola usou o poder dela no meio da tacada: apaga já.
+func spend_special(id: int) -> void:
+	if _specials.has(id):
+		var left: Dictionary = _specials.duplicate()
+		left.erase(id)
+		set_specials(left)
+
+
+func _ball_material(id: int) -> ShaderMaterial:
+	return (_balls[id].mesh as SphereMesh).material as ShaderMaterial
+
+
+func _quad_material(mi: MeshInstance3D) -> ShaderMaterial:
+	return (mi.mesh as QuadMesh).material as ShaderMaterial
+
+
+## Desenho deitado no pano, com um dos shaders de game/shaders.
+func _felt_quad(area: Vector2, shader: String) -> MeshInstance3D:
+	var mi := MeshInstance3D.new()
+	var quad := QuadMesh.new()
+	quad.size = area
+	quad.orientation = PlaneMesh.FACE_Y
+	var m := ShaderMaterial.new()
+	m.shader = load("res://game/shaders/%s.gdshader" % shader)
+	quad.material = m
+	mi.mesh = quad
+	mi.position.y = 0.0012
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	mi.visible = false
+	add_child(mi)
+	return mi
 
 
 static func to_world(p: Vector2, height: float = C.BALL_RADIUS) -> Vector3:
@@ -110,9 +194,12 @@ func _cyl(top_r: float, bottom_r: float, height: float, pos: Vector3, mat: Mater
 func _build_table() -> void:
 	var felt := ShaderMaterial.new()
 	felt.shader = SH_FELT
+	_felt_mat = felt
 	var cushion := ShaderMaterial.new()
 	cushion.shader = SH_FELT
-	cushion.set_shader_parameter("color", Color(0.04, 0.35, 0.235))
+	_cushion_mat = cushion
+	_strip_mat = _std(Color.BLACK, 0.9)
+	set_felt(Color(0.05, 0.42, 0.28))
 	var wood := _wood(Color(0.6, 0.3, 0.13), Color(0.4, 0.18, 0.07), 34.0, 0.22)
 	var wood_dark := _wood(Color(0.34, 0.16, 0.07), Color(0.22, 0.1, 0.04), 20.0, 0.35)
 	var rail_w: float = RAIL_W
@@ -120,29 +207,39 @@ func _build_table() -> void:
 	var frame_h: float = FRAME_H
 	var frame_w: float = FRAME_W
 	var r: float = EDGE_R
-	# Pano
-	_box(Vector3(C.TABLE_LENGTH + 0.2, 0.04, C.TABLE_WIDTH + 0.2), Vector3(0, -0.02, 0), felt)
-	# Tabelas de borracha (forradas de pano): 4 compridas e 2 curtas, chanfradas nas caçapas
-	var seg_len: float = C.HALF_L - C.CORNER_MOUTH - C.SIDE_MOUTH
+	# Pano, com os buracos das caçapas recortados
+	var fx: float = C.HALF_L + rail_w + 0.01
+	var fz: float = C.HALF_W + rail_w + 0.01
+	_prism(_cut_pockets(_rect_poly(-fx, -fz, fx, fz)), 0.0, -0.04, felt)
+	# Tabelas de borracha forradas de pano: as pontas abrem em funil para dentro da caçapa
+	var jaw_c: float = rail_w * 1.0 # quanto a ponta de fora avança para o canto
+	var jaw_s: float = rail_w * 0.3 # e para a caçapa do meio
+	var cushions: Array[PackedVector2Array] = []
 	for sx: float in [-1.0, 1.0]:
 		for sy: float in [-1.0, 1.0]:
-			var cx: float = sx * (C.SIDE_MOUTH + seg_len * 0.5)
-			_cushion(Vector3(seg_len, rail_h, rail_w), Vector3(cx, rail_h * 0.5, sy * (C.HALF_W + rail_w * 0.5)), cushion, Vector3(0, 0, sy))
-	var short_len: float = C.TABLE_WIDTH - C.CORNER_MOUTH * 2.0
-	for sx: float in [-1.0, 1.0]:
-		_cushion(Vector3(rail_w, rail_h, short_len), Vector3(sx * (C.HALF_L + rail_w * 0.5), rail_h * 0.5, 0), cushion, Vector3(sx, 0, 0))
+			var zi: float = sy * C.HALF_W
+			var zo: float = sy * (C.HALF_W + rail_w)
+			cushions.append(PackedVector2Array([
+				Vector2(sx * C.SIDE_MOUTH, zi), Vector2(sx * (C.HALF_L - C.CORNER_MOUTH), zi),
+				Vector2(sx * (C.HALF_L - C.CORNER_MOUTH + jaw_c), zo), Vector2(sx * (C.SIDE_MOUTH - jaw_s), zo)]))
+		var xi: float = sx * C.HALF_L
+		var xo: float = sx * (C.HALF_L + rail_w)
+		var h: float = C.HALF_W - C.CORNER_MOUTH
+		cushions.append(PackedVector2Array([Vector2(xi, -h), Vector2(xi, h), Vector2(xo, h + jaw_c), Vector2(xo, -h - jaw_c)]))
+	var cushion_parts: Array[PackedVector2Array] = []
+	for cp: PackedVector2Array in cushions:
+		cushion_parts.append_array(_cut_pockets(cp))
+	_prism(cushion_parts, rail_h, 0.0, cushion).name = "cushion"
 	# Moldura de madeira envernizada com a borda de fora arredondada
 	var outer_l: float = C.TABLE_LENGTH + (rail_w + frame_w) * 2.0
 	var outer_w: float = C.TABLE_WIDTH + (rail_w + frame_w) * 2.0
 	for sy: float in [-1.0, 1.0]:
 		var z: float = sy * (C.HALF_W + rail_w + (frame_w - r) * 0.5)
-		_box(Vector3(outer_l - r * 2.0, frame_h, frame_w - r), Vector3(0, frame_h * 0.5, z), wood)
 		_box(Vector3(outer_l - r * 2.0, frame_h - r, r), Vector3(0, (frame_h - r) * 0.5, sy * (outer_w * 0.5 - r * 0.5)), wood)
 		var edge := _cyl(r, r, outer_l - r * 2.0, Vector3(0, frame_h - r, sy * (outer_w * 0.5 - r)), wood)
 		edge.rotation.z = PI * 0.5
 	for sx: float in [-1.0, 1.0]:
 		var x: float = sx * (C.HALF_L + rail_w + (frame_w - r) * 0.5)
-		_box(Vector3(frame_w - r, frame_h, outer_w - r * 2.0), Vector3(x, frame_h * 0.5, 0), wood)
 		_box(Vector3(r, frame_h - r, outer_w - r * 2.0), Vector3(sx * (outer_l * 0.5 - r * 0.5), (frame_h - r) * 0.5, 0), wood)
 		var edge2 := _cyl(r, r, outer_w - r * 2.0, Vector3(sx * (outer_l * 0.5 - r), frame_h - r, 0), wood)
 		edge2.rotation.x = PI * 0.5
@@ -161,8 +258,32 @@ func _build_table() -> void:
 			cap.mesh = sm
 			cap.position = Vector3(cxz.x, frame_h - r, cxz.y)
 			add_child(cap)
-			# Preenche o miolo do canto entre as duas peças
-			_box(Vector3(frame_w - r, frame_h, frame_w - r), Vector3(sx * (outer_l * 0.5 - r - (frame_w - r) * 0.5), frame_h * 0.5, sy * (outer_w * 0.5 - r - (frame_w - r) * 0.5)), wood)
+	# Tampo da moldura (entre a tabela e a borda arredondada), com as caçapas recortadas
+	var ix: float = C.HALF_L + rail_w
+	var iz: float = C.HALF_W + rail_w
+	var ox: float = outer_l * 0.5 - r
+	var oz: float = outer_w * 0.5 - r
+	var slabs: Array[PackedVector2Array] = []
+	for s: PackedVector2Array in [_rect_poly(-ox, iz, ox, oz), _rect_poly(-ox, -oz, ox, -iz), _rect_poly(ix, -iz, ox, iz), _rect_poly(-ox, -iz, -ix, iz)]:
+		slabs.append_array(_cut_pockets(s))
+	_prism(slabs, frame_h, -0.05, wood)
+	# Boca da caçapa: aro de couro escuro em volta do buraco, só em cima da madeira
+	var lip := _std(Color(0.07, 0.045, 0.035), 0.35)
+	var lips: Array[PackedVector2Array] = []
+	var pk: Array[Vector2] = SimTable.pockets()
+	for i: int in pk.size():
+		var rr: float = pocket_hole_radius(i)
+		for half: int in 2:
+			var arc := PackedVector2Array()
+			for k: int in 17:
+				arc.append(pk[i] + Vector2.from_angle(PI * (half + k / 16.0)) * (rr + 0.011))
+			for k: int in range(16, -1, -1):
+				arc.append(pk[i] + Vector2.from_angle(PI * (half + k / 16.0)) * (rr - 0.001))
+			for s: PackedVector2Array in slabs:
+				for q: PackedVector2Array in Geometry2D.intersect_polygons(arc, s):
+					if not Geometry2D.is_polygon_clockwise(q):
+						lips.append(q)
+	_prism(lips, frame_h + 0.003, frame_h - 0.01, lip)
 	# Diamantes de madrepérola na moldura
 	var pearl := _std(Color(0.96, 0.93, 0.85), 0.15)
 	pearl.emission_enabled = true
@@ -192,46 +313,23 @@ func _build_table() -> void:
 		for sy: float in [-1.0, 1.0]:
 			var lx: float = sx * (outer_l * 0.5 - 0.16)
 			var lz: float = sy * (outer_w * 0.5 - 0.15)
-			_box(Vector3(0.2, 0.22, 0.2), Vector3(lx, -0.14, lz), wood_dark)
+			_box(Vector3(0.2, 0.19, 0.2), Vector3(lx, -0.155, lz), wood_dark) # topo abaixo do fundo da caçapa
 			# Pé torneado do fundo da caixa até o chão: bojo, cintura e sapata
 			var top_y: float = -0.25
 			var h: float = maxf(top_y - floor_y, 0.04)
 			_cyl(0.075, 0.1, h * 0.45, Vector3(lx, top_y - h * 0.225, lz), wood, 16)
 			_cyl(0.1, 0.07, h * 0.35, Vector3(lx, floor_y + h * 0.2 + h * 0.175, lz), wood, 16)
 			_cyl(0.1, 0.1, h * 0.2, Vector3(lx, floor_y + h * 0.1, lz), _std(Color(0.12, 0.08, 0.06), 0.5), 16)
-	# Caçapas: copo de couro com a boca preta funda
-	var leather := _std(Color(0.2, 0.11, 0.06), 0.45)
-	var hole := _std(Color(0.01, 0.01, 0.012), 1.0)
+	# Caçapas: buraco recortado na mesa, parede de borracha escura e fundo preto
+	var hole_wall := _std(Color(0.035, 0.025, 0.022), 0.8)
+	hole_wall.cull_mode = BaseMaterial3D.CULL_DISABLED
+	var hole_floor := _std(Color(0.0, 0.0, 0.0), 1.0)
+	hole_floor.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	var pockets: Array[Vector2] = SimTable.pockets()
 	for i: int in pockets.size():
-		var radius: float = SimTable.pocket_capture(i) * 0.72
-		var pp := Vector3(pockets[i].x, 0.0, pockets[i].y)
-		# Copo de couro encaixado na tabela, com a boca preta funda
-		_cyl(radius + 0.004, radius + 0.004, frame_h + 0.06, pp + Vector3(0, frame_h * 0.5 - 0.03, 0), leather, 20)
-		_cyl(radius - 0.004, radius - 0.004, 0.004, pp + Vector3(0, frame_h, 0), hole, 20)
-		var rim := MeshInstance3D.new()
-		var torus := TorusMesh.new()
-		torus.inner_radius = radius
-		torus.outer_radius = radius + 0.016
-		torus.rings = 24
-		torus.ring_segments = 8
-		torus.material = leather
-		rim.mesh = torus
-		rim.position = pp + Vector3(0, frame_h + 0.002, 0)
-		rim.scale = Vector3(1.0, 0.6, 1.0)
-		add_child(rim)
+		_pocket_hole(pockets[i], pocket_hole_radius(i) - 0.001, -0.045, hole_wall, hole_floor, [[frame_h, slabs], [rail_h, cushion_parts]])
 	# Marca do foot spot
 	_cyl(0.008, 0.008, 0.002, to_world(SimTable.foot_spot(), 0.001), _std(Color(0.7, 0.85, 0.75), 0.9), 12)
-
-
-## Tabela de borracha: caixa com a quina de cima chanfrada para dentro (perfil de verdade).
-func _cushion(size: Vector3, pos: Vector3, mat: Material, outward: Vector3) -> void:
-	var mi := _box(size, pos, mat)
-	mi.name = "cushion"
-	# Friso escuro onde a borracha encontra a madeira
-	var along_x: bool = absf(outward.z) > 0.0
-	var strip := Vector3(size.x, 0.004, 0.006) if along_x else Vector3(0.006, 0.004, size.z)
-	_box(strip, pos + Vector3(0, size.y * 0.5, 0) + outward * (size.x if not along_x else size.z) * 0.5, _std(Color(0.02, 0.18, 0.12), 0.9))
 
 
 func _diamond(pos: Vector3, mat: Material) -> void:
@@ -273,6 +371,8 @@ func _build_numbers_atlas() -> void:
 func _build_cue() -> void:
 	cue_stick = Node3D.new()
 	add_child(cue_stick)
+	_cue_pivot = Node3D.new()
+	cue_stick.add_child(_cue_pivot)
 	var L: float = CUE_LENGTH
 	var y0: float = -L * 0.5 # ponta
 	# Haste de maple clara, junta de latão, cabo de madeira escura com empunhadura de couro
@@ -298,9 +398,11 @@ func _build_cue() -> void:
 	for p: Array in parts:
 		var h: float = float(p[0])
 		# CylinderMesh: top_radius fica em +y (lado do cabo)
-		var mi := _cyl(float(p[2]), float(p[1]), h, Vector3(0, y + h * 0.5, 0), p[3], 14, cue_stick)
+		var mi := _cyl(float(p[2]), float(p[1]), h, Vector3(0, y + h * 0.5, 0), p[3], 14, _cue_pivot)
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 		y += h
+	cue_power_fx = CuePowerFx.new(L, -1.0)
+	_cue_pivot.add_child(cue_power_fx)
 	cue_stick.visible = false
 
 
@@ -313,7 +415,7 @@ func update_cue(cue_pos: Vector2, angle: float, power: float, show: bool, reach:
 	# Bola longe da borda: o taco ganha um prolongador para alcançar as mãos de quem joga
 	cue_length = maxf(CUE_LENGTH, reach)
 	var dir := Vector3(cos(angle), 0.0, sin(angle))
-	var back: Vector3 = (-dir + Vector3(0, _cue_slope(cue_pos, angle), 0)).normalized()
+	var back: Vector3 = (-dir + Vector3(0, cue_slope(cue_pos, angle), 0)).normalized()
 	var x_axis: Vector3 = Vector3.UP.cross(back).normalized()
 	var z_axis: Vector3 = x_axis.cross(back).normalized()
 	var pull: float = 0.012 + power * 0.25
@@ -326,6 +428,9 @@ func update_cue(cue_pos: Vector2, angle: float, power: float, show: bool, reach:
 ## Desenha as bolas. Com `dt` > 0 (durante a jogada) o giro vem do `spin` da
 ## simulação, então dá para ver a bola deslizando, rolando e com efeito.
 func sync_balls(balls: Array[SimBall], dt: float = 0.0) -> void:
+	for id: int in _balls:
+		if id >= C.EXTRA_CUE and not balls.any(func(b: SimBall) -> bool: return b.id == id):
+			_balls[id].visible = false # as brancas extras só existem durante a tacada
 	for b: SimBall in balls:
 		var mi: MeshInstance3D = _balls.get(b.id)
 		if mi == null:
@@ -355,8 +460,13 @@ func sync_balls(balls: Array[SimBall], dt: float = 0.0) -> void:
 			if dist > 0.00001 and dist < 0.5:
 				var axis2: Vector3 = Vector3.UP.cross(Vector3(delta.x, 0, delta.y)).normalized()
 				mi.basis = (Basis(axis2, dist / C.BALL_RADIUS) * mi.basis).orthonormalized()
-		mi.position = to_world(b.pos)
+		mi.position = to_world(b.pos, C.BALL_RADIUS + b.z)
 		_last_pos[b.id] = b.pos
+
+
+## Esta bola está em outro lugar (ou fora) no desenho?
+func ball_moved(b: SimBall) -> bool:
+	return _balls.has(b.id) and (not _balls[b.id].visible or b.pos.distance_to(_last_pos.get(b.id, b.pos)) > 0.001)
 
 
 ## Bola escorrega para o centro da caçapa e afunda.
@@ -364,7 +474,13 @@ func _drop_into_pocket(id: int, mi: MeshInstance3D, pocket: Vector2) -> void:
 	var tw := create_tween()
 	var center: Vector3 = to_world(pocket)
 	tw.tween_property(mi, "position", Vector3(center.x, C.BALL_RADIUS * 0.6, center.z), 0.09)
-	tw.tween_property(mi, "position", Vector3(center.x, -C.BALL_RADIUS * 2.5, center.z), 0.16).set_ease(Tween.EASE_IN).set_trans(Tween.TRANS_QUAD)
+	# Cai no buraco com gravidade, quica no fundo e some lá embaixo
+	var floor_y: float = -0.045 + C.BALL_RADIUS
+	tw.tween_property(mi, "position", Vector3(center.x, floor_y, center.z), 0.15).set_ease(Tween.EASE_IN).set_trans(Tween.TRANS_QUAD)
+	tw.tween_property(mi, "position:y", floor_y + 0.012, 0.06).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_QUAD)
+	tw.tween_property(mi, "position:y", floor_y, 0.06).set_ease(Tween.EASE_IN).set_trans(Tween.TRANS_QUAD)
+	tw.tween_interval(0.25)
+	tw.tween_property(mi, "position:y", -C.BALL_RADIUS * 4.0, 0.3).set_ease(Tween.EASE_IN)
 	tw.tween_callback(func() -> void:
 		mi.visible = false
 		_dropping.erase(id))
@@ -380,10 +496,10 @@ func _create_ball(id: int) -> MeshInstance3D:
 	sphere.rings = 14
 	var mat := ShaderMaterial.new()
 	mat.shader = BALL_SHADER
-	var color_index: int = id if id <= 8 else id - 8
-	mat.set_shader_parameter("base_color", BALL_COLORS[color_index])
-	mat.set_shader_parameter("striped", id >= 9)
-	mat.set_shader_parameter("show_dot", id != 0)
+	var cue: bool = id == 0 or id >= C.EXTRA_CUE
+	mat.set_shader_parameter("base_color", ball_color(id))
+	mat.set_shader_parameter("striped", id >= 9 and not cue)
+	mat.set_shader_parameter("show_dot", not cue)
 	mat.set_shader_parameter("number", id)
 	mat.set_shader_parameter("numbers_atlas", _numbers)
 	sphere.material = mat
@@ -413,10 +529,19 @@ func reset_balls() -> void:
 		tw.kill()
 	_dropping.clear()
 	_last_pos.clear()
+	# Mesas menores não usam todas as bolas
+	for mi: MeshInstance3D in _balls.values():
+		mi.visible = false
 
 
 ## Inclinação do taco: o normal é quase deitado, mas perto da tabela ele sobe
 ## o suficiente para passar por cima da borda (nunca atravessa a madeira).
+## Inclinação do taco (subida por metro): o mínimo para passar por cima da
+## tabela, ou mais, se o jogador inclinou o taco (`cue_elevation`).
+func cue_slope(cue_pos: Vector2, angle: float) -> float:
+	return maxf(_cue_slope(cue_pos, angle), tan(cue_elevation))
+
+
 func _cue_slope(cue_pos: Vector2, angle: float) -> float:
 	var back := Vector2.from_angle(angle + PI)
 	var s_frame: float = INF
@@ -430,3 +555,275 @@ func _cue_slope(cue_pos: Vector2, angle: float) -> float:
 	# A tabela de borracha (mais baixa) começa RAIL_W antes da madeira
 	need = maxf(need, (C.BALL_RADIUS * 1.4 + 0.016 - tip_y) / maxf(s_frame - RAIL_W, 0.02))
 	return clampf(need, 0.08, 0.6)
+
+
+# --- Mapa e cartas ------------------------------------------------------------
+
+func set_felt(color: Color) -> void:
+	_felt_mat.set_shader_parameter("color", color)
+	_cushion_mat.set_shader_parameter("color", color.darkened(0.16))
+	_strip_mat.albedo_color = color.darkened(0.6)
+
+
+func _build_card_props() -> void:
+	# Tampas de madeira das caçapas fechadas, com um X vermelho
+	var lid_mat := _wood(Color(0.75, 0.45, 0.2), Color(0.5, 0.27, 0.1), 40.0, 0.4)
+	var red := _std(Color(0.95, 0.2, 0.22), 0.5)
+	red.emission_enabled = true
+	red.emission = Color(0.95, 0.15, 0.18)
+	red.emission_energy_multiplier = 0.7
+	var gold := _std(Color(1.0, 0.75, 0.2), 0.4)
+	gold.emission_enabled = true
+	gold.emission = Color(1.0, 0.65, 0.15)
+	gold.emission_energy_multiplier = 1.8
+	var pockets: Array[Vector2] = SimTable.pockets()
+	for i: int in pockets.size():
+		var lid := Node3D.new()
+		lid.position = Vector3(pockets[i].x, 0.0, pockets[i].y)
+		add_child(lid)
+		var r: float = maxf(SimTable.pocket_capture(i) * 0.98, pocket_hole_radius(i) + 0.008)
+		# Tampa fina por cima do buraco (não é um copo: fica no nível da madeira)
+		_cyl(r, r, 0.012, Vector3(0, FRAME_H, 0), lid_mat, 28, lid)
+		for a: float in [PI * 0.25, -PI * 0.25]:
+			var bar := _box(Vector3(r * 1.5, 0.006, 0.014), Vector3(0, FRAME_H + 0.008, 0), red, lid)
+			bar.rotation.y = a
+		lid.visible = false
+		_lids.append(lid)
+		# Anel dourado das caçapas gulosas (mostra até onde elas alcançam)
+		var ring := MeshInstance3D.new()
+		var torus := TorusMesh.new()
+		torus.inner_radius = 0.95
+		torus.outer_radius = 1.0
+		torus.rings = 40
+		torus.ring_segments = 6
+		torus.material = gold
+		ring.mesh = torus
+		ring.position = Vector3(pockets[i].x, 0.002, pockets[i].y)
+		ring.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		ring.visible = false
+		add_child(ring)
+		_greedy_rings.append(ring)
+	_hole = _felt_quad(Vector2.ONE * C.HOLE_CAPTURE * 4.0, "black_hole")
+	_tilt = _felt_quad(Vector2(C.TABLE_LENGTH, C.TABLE_WIDTH), "tilt_arrows")
+	_quad_material(_tilt).set_shader_parameter("area", Vector2(C.TABLE_LENGTH, C.TABLE_WIDTH))
+	# Tracejado da mira: tracinhos deitados no pano
+	var dash := QuadMesh.new()
+	dash.size = Vector2(1.0, 1.0)
+	dash.orientation = PlaneMesh.FACE_Y
+	var dm := StandardMaterial3D.new()
+	dm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	dm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	dm.vertex_color_use_as_albedo = true
+	dash.material = dm
+	var mm := MultiMesh.new()
+	mm.transform_format = MultiMesh.TRANSFORM_3D
+	mm.use_colors = true
+	mm.mesh = dash
+	mm.instance_count = 200
+	mm.visible_instance_count = 0
+	_guide = MultiMeshInstance3D.new()
+	_guide.multimesh = mm
+	_guide.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	# A caixa de corte padrão nasce vazia: cobre a mesa inteira
+	_guide.custom_aabb = AABB(Vector3(-1.5, -0.1, -1.0), Vector3(3.0, 0.3, 2.0))
+	add_child(_guide)
+	_guide_ring = MeshInstance3D.new()
+	var gt := TorusMesh.new()
+	gt.inner_radius = C.BALL_RADIUS * 0.86
+	gt.outer_radius = C.BALL_RADIUS
+	gt.rings = 28
+	gt.ring_segments = 4
+	var gm := StandardMaterial3D.new()
+	gm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	gm.albedo_color = Color(1, 1, 1)
+	gt.material = gm
+	_guide_ring.mesh = gt
+	_guide_ring.scale.y = 0.3
+	_guide_ring.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_guide_ring.visible = false
+	add_child(_guide_ring)
+
+
+## Mostra na mesa o que as cartas mudaram na física desta tacada.
+func show_shot_params(params: ShotParams) -> void:
+	for i: int in _lids.size():
+		var closed: bool = params.is_blocked(i)
+		if closed and not _lids[i].visible:
+			# A tampa cai na caçapa
+			_lids[i].position.y = 0.35
+			create_tween().tween_property(_lids[i], "position:y", 0.0, 0.35).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_BOUNCE)
+		_lids[i].visible = closed
+		_greedy_rings[i].visible = params.capture_of(i) > 1.01 and not closed
+		_greedy_rings[i].scale = Vector3(1.0, 0.1, 1.0) * SimTable.pocket_capture(i) * params.capture_of(i)
+	_hole.visible = params.hole.is_finite()
+	if _hole.visible:
+		_hole.position = Vector3(params.hole.x, 0.0014, params.hole.y)
+	_tilt.visible = params.tilt != Vector2.ZERO
+	_quad_material(_tilt).set_shader_parameter("direction", params.tilt.normalized())
+	var ice: float = 1.0 if params.friction_scale < 0.9 else 0.0
+	if ice != _ice:
+		if _ice_tween:
+			_ice_tween.kill()
+		_ice_tween = create_tween()
+		_ice_tween.tween_method(func(v: float) -> void:
+			_felt_mat.set_shader_parameter("ice", v)
+			_cushion_mat.set_shader_parameter("ice", v * 0.7), _ice, ice, 0.6)
+		_ice = ice
+
+
+## Taco invertido: o cabo fica na frente.
+func set_cue_flipped(v: bool) -> void:
+	_cue_pivot.rotation.x = PI if v else 0.0
+
+
+func hide_guide() -> void:
+	_guide.multimesh.visible_instance_count = 0
+	_guide_ring.visible = false
+
+
+## Desenha o traçado do ShotPreview.
+func show_guide(trace: Dictionary) -> void:
+	var n: int = _dash_path(trace["cue"], Color(1, 1, 1, 0.95), 0, trace.get("cue_z", PackedFloat32Array()))
+	n = _dash_path(trace["target"], Color(1.0, 0.82, 0.3, 0.95), n)
+	_guide.multimesh.visible_instance_count = n
+	_guide_ring.visible = trace["hit"] != null
+	if trace["hit"] != null:
+		_guide_ring.position = to_world(trace["hit"], 0.004)
+
+
+## Tracinhos ao longo do caminho, a partir da instância `n`. Devolve a próxima livre.
+## `heights` (opcional): altura da bola em cada ponto, para o tracejado subir no pulo.
+func _dash_path(path: PackedVector2Array, color: Color, n: int, heights: PackedFloat32Array = PackedFloat32Array()) -> int:
+	const DASH: float = 0.034
+	const GAP: float = 0.022
+	var mm: MultiMesh = _guide.multimesh
+	var walked: float = 0.0
+	var next_at: float = C.BALL_RADIUS * 1.3
+	for i: int in range(1, path.size()):
+		var a: Vector2 = path[i - 1]
+		var seg: Vector2 = path[i] - a
+		var len_seg: float = seg.length()
+		while len_seg > 0.0 and walked + len_seg >= next_at and n < mm.instance_count:
+			var f: float = (next_at - walked) / len_seg
+			var p: Vector2 = a + seg * f
+			var h: float = 0.0
+			if heights.size() == path.size():
+				h = lerpf(heights[i - 1], heights[i], f)
+			var basis := Basis(Vector3.UP, -seg.angle()).scaled_local(Vector3(DASH, 1.0, 0.008))
+			# No ar o tracinho fica na altura do centro da bola (dá para ver o arco do pulo)
+			mm.set_instance_transform(n, Transform3D(basis, to_world(p, 0.004 if h <= 0.0 else C.BALL_RADIUS + h)))
+			# Vai sumindo com a distância
+			mm.set_instance_color(n, Color(color, color.a * clampf(1.15 - next_at / 3.5, 0.25, 1.0)))
+			n += 1
+			next_at += DASH + GAP
+		walked += len_seg
+	return n
+
+
+# --- Geometria com as caçapas recortadas ----------------------------------------
+
+## Raio do buraco de cada caçapa (o que se vê na mesa; a captura da física é outra).
+static func pocket_hole_radius(index: int) -> float:
+	return 0.052 if SimTable.is_side_pocket(index) else 0.062
+
+
+static func _circle(c: Vector2, radius: float, n: int = 32) -> PackedVector2Array:
+	var pts := PackedVector2Array()
+	for i: int in n:
+		pts.append(c + Vector2.from_angle(TAU * i / n) * radius)
+	return pts
+
+
+static func _rect_poly(x0: float, z0: float, x1: float, z1: float) -> PackedVector2Array:
+	return PackedVector2Array([Vector2(x0, z0), Vector2(x1, z0), Vector2(x1, z1), Vector2(x0, z1)])
+
+
+## Tira os círculos das caçapas de um polígono (visto de cima, x/z).
+static func _cut_pockets(poly: PackedVector2Array, grow: float = 0.0) -> Array[PackedVector2Array]:
+	var parts: Array[PackedVector2Array] = [poly]
+	var pockets: Array[Vector2] = SimTable.pockets()
+	for i: int in pockets.size():
+		var hole: PackedVector2Array = _circle(pockets[i], pocket_hole_radius(i) + grow)
+		var next: Array[PackedVector2Array] = []
+		for p: PackedVector2Array in parts:
+			for q: PackedVector2Array in Geometry2D.clip_polygons(p, hole):
+				if not Geometry2D.is_polygon_clockwise(q):
+					next.append(q)
+		parts = next
+	return parts
+
+
+## Triângulo com a face da frente virada para `n` (a Godot desenha a frente em sentido horário).
+static func _tri(st: SurfaceTool, a: Vector3, b: Vector3, c: Vector3, n: Vector3) -> void:
+	if (b - a).cross(c - a).dot(n) > 0.0:
+		var t: Vector3 = b
+		b = c
+		c = t
+	for v: Vector3 in [a, b, c]:
+		st.set_normal(n)
+		st.add_vertex(v)
+
+
+## Prisma: os polígonos (x/z) viram peças sólidas de `bottom` até `top`.
+func _prism(polys: Array[PackedVector2Array], top: float, bottom: float, mat: Material) -> MeshInstance3D:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for poly: PackedVector2Array in polys:
+		var idx: PackedInt32Array = Geometry2D.triangulate_polygon(poly)
+		for k: int in range(0, idx.size(), 3):
+			var a: Vector2 = poly[idx[k]]
+			var b: Vector2 = poly[idx[k + 1]]
+			var c: Vector2 = poly[idx[k + 2]]
+			_tri(st, Vector3(a.x, top, a.y), Vector3(b.x, top, b.y), Vector3(c.x, top, c.y), Vector3.UP)
+		var cw: bool = Geometry2D.is_polygon_clockwise(poly)
+		for i: int in poly.size():
+			var p: Vector2 = poly[i]
+			var q: Vector2 = poly[(i + 1) % poly.size()]
+			var e: Vector2 = q - p
+			var out2 := Vector2(e.y, -e.x).normalized()
+			if cw:
+				out2 = -out2
+			var n := Vector3(out2.x, 0.0, out2.y)
+			var p0 := Vector3(p.x, top, p.y)
+			var p1 := Vector3(q.x, top, q.y)
+			var p2 := Vector3(q.x, bottom, q.y)
+			var p3 := Vector3(p.x, bottom, p.y)
+			_tri(st, p0, p1, p2, n)
+			_tri(st, p0, p2, p3, n)
+	var mi := MeshInstance3D.new()
+	mi.mesh = st.commit()
+	mi.material_override = mat
+	add_child(mi)
+	return mi
+
+
+## Buraco da caçapa: parede de borracha escura por dentro e fundo preto.
+func _pocket_hole(center: Vector2, radius: float, bottom: float, wall: Material, floor_mat: Material, walls: Array) -> void:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var n: int = 28
+	for i: int in n:
+		var a0: float = TAU * i / n
+		var a1: float = TAU * (i + 1) / n
+		var d0 := Vector3(cos(a0), 0.0, sin(a0))
+		var d1 := Vector3(cos(a1), 0.0, sin(a1))
+		var c := Vector3(center.x, 0.0, center.y)
+		var inward: Vector3 = -(d0 + d1).normalized()
+		# A parede sobe até a altura do que está em volta: madeira, tabela ou pano
+		var mid2: Vector2 = center + Vector2(d0.x + d1.x, d0.z + d1.z).normalized() * (radius + 0.006)
+		var top: float = 0.0
+		for w: Array in walls:
+			for poly: PackedVector2Array in w[1]:
+				if Geometry2D.is_point_in_polygon(mid2, poly):
+					top = maxf(top, float(w[0]))
+		var p0: Vector3 = c + d0 * radius + Vector3(0, top, 0)
+		var p1: Vector3 = c + d1 * radius + Vector3(0, top, 0)
+		var p2: Vector3 = c + d1 * radius + Vector3(0, bottom, 0)
+		var p3: Vector3 = c + d0 * radius + Vector3(0, bottom, 0)
+		_tri(st, p0, p1, p2, inward)
+		_tri(st, p0, p2, p3, inward)
+	var mi := MeshInstance3D.new()
+	mi.mesh = st.commit()
+	mi.material_override = wall
+	add_child(mi)
+	_cyl(radius, radius, 0.002, Vector3(center.x, bottom, center.y), floor_mat, 28)

@@ -22,10 +22,16 @@ var _lamps: Array[Node3D] = []
 
 
 func _ready() -> void:
+	_build()
+
+
+## Cada mapa (game/maps/) monta o seu lugar aqui.
+func _build() -> void:
 	_build_floor_and_walls()
 	_build_back_wall()
 	_build_side_walls()
-	_build_lights()
+	_build_table_lamp()
+	_build_corner_lights(NEON_PURPLE, NEON_PINK)
 
 
 # --- Ajudantes --------------------------------------------------------------
@@ -292,9 +298,10 @@ func _build_side_walls() -> void:
 	_prop("table_small", Vector3(x_r - 0.45, FLOOR_Y, 2.6))
 
 
-func _build_lights() -> void:
-	# Luminária dupla em cima da mesa (a cúpula some na vista de cima)
-	var shade := _mat(Color(0.1, 0.32, 0.2), 0.35)
+## Luminária dupla em cima da mesa (a cúpula some na vista de cima), o spot com
+## sombra e o preenchimento. É a luz principal em todos os mapas.
+func _build_table_lamp(shade_color: Color = Color(0.1, 0.32, 0.2), light_color: Color = Color(1.0, 0.9, 0.72), ceiling: float = WALL_H) -> void:
+	var shade := _mat(shade_color, 0.35)
 	var inner := _mat(Color(1.0, 0.9, 0.7), 0.5, 1.5)
 	var bulb := _mat(Color(1.0, 0.85, 0.55), 0.3, 6.0)
 	var brass := _mat(Color(0.85, 0.65, 0.3), 0.25)
@@ -303,7 +310,7 @@ func _build_lights() -> void:
 	var bar_len: float = 1.7
 	_lamps.append(_box(Vector3(bar_len, 0.025, 0.025), Vector3(0, lamp_y + 0.12, 0), brass))
 	for x: float in [-0.6, 0.6]:
-		var cord: float = FLOOR_Y + WALL_H - lamp_y - 0.12
+		var cord: float = FLOOR_Y + ceiling - lamp_y - 0.12
 		_lamps.append(_cyl(0.004, 0.004, cord, Vector3(x, lamp_y + 0.12 + cord * 0.5, 0), brass, 6))
 	for x: float in [-0.75, 0.0, 0.75]:
 		_lamps.append(_cyl(0.05, 0.2, 0.17, Vector3(x, lamp_y, 0), shade, 20))
@@ -316,7 +323,7 @@ func _build_lights() -> void:
 	var spot := SpotLight3D.new()
 	spot.position = Vector3(0, 1.6, 0)
 	spot.rotation.x = -PI * 0.5
-	spot.light_color = Color(1.0, 0.9, 0.72)
+	spot.light_color = light_color
 	spot.light_energy = 3.2
 	spot.spot_range = 3.0
 	spot.spot_angle = 52.0
@@ -327,16 +334,19 @@ func _build_lights() -> void:
 	# Preenchimento suave em volta da mesa
 	var fill := OmniLight3D.new()
 	fill.position = Vector3(0, 0.75, 0)
-	fill.light_color = Color(1.0, 0.86, 0.68)
+	fill.light_color = light_color.darkened(0.08)
 	fill.light_energy = 0.8
 	fill.omni_range = 2.6
 	add_child(fill)
-	# Neon roxo/rosa colorindo os cantos do salão
+
+
+## Luz colorida nos quatro cantos: `left` de um lado, `right` do outro.
+func _build_corner_lights(left: Color, right: Color, energy: float = 1.3) -> void:
 	for p: Vector3 in [Vector3(-3.4, 1.9, -3.4), Vector3(3.4, 1.9, -3.4), Vector3(-3.4, 1.9, 3.4), Vector3(3.4, 1.9, 3.4)]:
 		var l := OmniLight3D.new()
 		l.position = p
-		l.light_color = NEON_PURPLE if p.x < 0.0 else NEON_PINK
-		l.light_energy = 1.3
+		l.light_color = left if p.x < 0.0 else right
+		l.light_energy = energy
 		l.omni_range = 4.2
 		add_child(l)
 
@@ -345,3 +355,39 @@ func _build_lights() -> void:
 func set_lamps_visible(v: bool) -> void:
 	for m: Node3D in _lamps:
 		m.visible = v
+
+
+## Modelo do Kenney Nature Kit.
+func _nature(model: String, pos: Vector3, s: float, rot_y: float = 0.0) -> Node3D:
+	var n: Node3D = (load("res://assets/environment/nature/%s.glb" % model) as PackedScene).instantiate()
+	n.position = pos
+	n.rotation.y = rot_y
+	n.scale = Vector3.ONE * s
+	add_child(n)
+	return n
+
+
+## Fogo animado (dois planos cruzados) com luz que tremula.
+func _add_fire(pos: Vector3, width: float, height: float) -> void:
+	for i: int in 2:
+		var mi := MeshInstance3D.new()
+		var q := QuadMesh.new()
+		q.size = Vector2(width, height)
+		var m := ShaderMaterial.new()
+		m.shader = preload("res://game/shaders/fire.gdshader")
+		m.set_shader_parameter("seed", 3.7 * i)
+		q.material = m
+		mi.mesh = q
+		mi.position = pos
+		mi.rotation.y = PI * 0.5 * i + 0.3 * i
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		add_child(mi)
+	var l := OmniLight3D.new()
+	l.light_color = Color(1.0, 0.55, 0.2)
+	l.light_energy = 2.4
+	l.omni_range = 3.6
+	l.position = pos + Vector3(0, 0.15, 0.35)
+	add_child(l)
+	var tw := l.create_tween().set_loops()
+	for e: float in [1.9, 2.7, 2.1, 2.5]:
+		tw.tween_property(l, "light_energy", e, 0.16)

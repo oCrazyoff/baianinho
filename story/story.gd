@@ -1,0 +1,229 @@
+class_name Story
+extends RefCounted
+## O modo história, só dados: 5 atos com 4 confrontos cada, quem é quem e o que falam.
+## Para mudar a história, mude aqui: o mapa, os diálogos e as partidas leem tudo deste arquivo.
+##
+## Ato: {"name", "place", "map" (id do MapCatalog, provisório até o cenário existir), "color",
+##       "scene", "mood", "cue": descrições para quem for fazer o cenário e o taco,
+##       "fights": confrontos na ordem; o último é o do chefe}.
+## Confronto: {"rivals": 1 ou 2 ids de PEOPLE (2 = partida em dupla), "partner" (só na dupla),
+##       "difficulty", "balls": bolas de cada grupo, "power": poder que ele usa e que você ganha,
+##       "before", "after" e "lose" (você perdeu; opcional): falas [quem, texto]}. Quem: id, YOU
+##       ou "" (narração).
+## Ato aberto também tem "intro" (narração da chegada) e "spots": onde fica cada confronto no
+##       desenho do mapa, de 0 a 1; o primeiro ponto é onde você chega.
+## Pessoa: {"name", "about", "look": personagem de CharacterPresets, "outfit" (opcional, roupa do CharacterKit), "voice": afinação
+##       da fala, 1 = normal}. Com `assets/story/<id>.png`, o diálogo mostra esse desenho no lugar do 3D.
+
+const YOU := "you"
+
+## Quantos atos já dá para jogar. O seguinte aparece no mapa como "Em breve".
+const OPEN_ACTS: int = 1
+
+const PEOPLE: Dictionary = {
+	"beto": {"name": "Beto \"Do Caixa\"", "about": "Garçom e caixa, avental manchado, sempre com a caneta atrás da orelha.", "look": 11, "outfit": {"shirt": "e23b3b", "legs": "2b2b33", "hair": "black", "top": "apron", "face": "pen_ear"}, "voice": 1.0},
+	"cleide": {"name": "Dona Cleide", "about": "Freguesa antiga, óculos pendurado no cordão, copo de guaraná.", "look": 6, "outfit": {"shirt": "ff6fb0", "legs": "8a4fe0", "hair": "gray", "neck": "glasses_cord", "hand": "guarana"}, "voice": 1.25},
+	"juninho": {"name": "Juninho \"Fio Terra\"", "about": "Moleque do bairro, boné virado, fala rápido.", "look": 0, "outfit": {"head": "male-d", "skin_tone": "light", "shirt": "ffd23f", "legs": "3b6fe2", "hat": "cap_back"}, "voice": 1.5},
+	"ze": {"name": "Seu Zé", "about": "Dono do bar, camiseta regata, pano no ombro, respeito silencioso.", "look": 3, "outfit": {"shirt": "f2f2ee", "legs": "1f3a8a", "hair": "gray", "top": "tank", "neck": "towel", "body": "belly"}, "voice": 0.75},
+	"kyle": {"name": "Kyle Vance", "about": "Ex-amador de streaming, headset no pescoço, pose de influencer.", "look": 5, "voice": 1.15},
+	"brenda": {"name": "Brenda Cole", "about": "Jogadora de circuito regional, postura séria, caderno de anotações.", "look": 1, "voice": 1.2},
+	"tony": {"name": "Tony \"Chalk\" Russo", "about": "Veterano de salão, jaqueta de couro. Vira seu parceiro no fim.", "look": 7, "voice": 0.8},
+	"rex": {"name": "Rex Sterling", "about": "Metade da dupla campeã nacional: uniforme idêntico, sorriso de comercial.", "look": 11, "voice": 0.95},
+	"mitch": {"name": "Mitch Sterling", "about": "A outra metade da dupla campeã nacional.", "look": 5, "voice": 0.9},
+	"kenji": {"name": "Kenji \"Fio Curto\"", "about": "Aprendiz apressado, faixa desalinhada, carrega uma lâmina fina.", "look": 9, "voice": 1.3},
+	"aoi": {"name": "Aoi do Corvo", "about": "Duelista silenciosa, capa escura, gira o cabo antes da tacada.", "look": 6, "voice": 1.1},
+	"ryuji": {"name": "Ryuji \"Sem Bainha\"", "about": "Veterano excêntrico, usa óculos escuros na chuva.", "look": 7, "voice": 0.85},
+	"kurosawa": {"name": "Mestre Kurosawa da Mesa", "about": "Mestre do clã, postura imóvel, espada longa no lugar do taco.", "look": 12, "voice": 0.65},
+	"malakor": {"name": "Malakor, o Cobrador", "about": "Demônio de chifres curtos e terno rasgado, conta fichas de alma.", "look": 3, "voice": 0.7},
+	"vespera": {"name": "Vespera das Cinzas", "about": "Figura encapuzada com chamas nos ombros, fala calma.", "look": 10, "voice": 0.9},
+	"goroth": {"name": "Goroth, o Bigorna", "about": "Colosso couraçado, ombros largos, ri grave.", "look": 11, "voice": 0.5},
+	"lucifer": {"name": "Lúcifer, o Banca-Mor", "about": "Elegante, chifres dourados, gira uma bola vermelha como moeda.", "look": 7, "voice": 0.6},
+	"seraph": {"name": "Seraph-04, o Compasso", "about": "Entidade de anéis metálicos e asas geométricas, voz metálica.", "look": 8, "voice": 1.7},
+	"nyra": {"name": "Nyra do Prisma", "about": "Figura translúcida com fragmentos de vidro flutuando.", "look": 6, "voice": 1.6},
+	"arconte": {"name": "Arconte do Meridiano", "about": "Silhueta alta envolta em auroras, sem rosto definido.", "look": 12, "voice": 0.55},
+	"vazio": {"name": "O Campeão do Vazio", "about": "Silhueta de buraco negro, com um disco de luz girando em volta do torso e caçapas como pontos de gravidade.", "look": 0, "voice": 0.35},
+}
+
+const ACTS: Array[Dictionary] = [
+	{
+		"name": "O Boteco", "place": "Brasil", "map": "boteco", "color": Color("d98a1f"),
+		"scene": "Bar de esquina úmido, ventilador rangendo, luz amarela estourada, copo americano suado na borda da mesa, pano verde gasto com marca de queimado.",
+		"mood": "Pé no chão, zoeira leve, início de quem ninguém conhece.",
+		"cue": "Taco torto de madeira com sola gasta; giz azul barato que esfarela na mão.",
+		"spots": [Vector2(0.155, 0.9), Vector2(0.273, 0.82), Vector2(0.449, 0.648), Vector2(0.587, 0.512), Vector2(0.745, 0.36)],
+		"intro": [["", "Um boteco de esquina, ventilador rangendo, pano verde já gasto."], ["", "Aqui ninguém conhece você. Ainda."]],
+		"fights": [
+			{"rivals": ["beto"], "difficulty": 0, "balls": 3,
+				"before": [["beto", "Fecha o caixa em dez minutos, hein. Quer tirar uma antes de eu trancar?"], [YOU, "Bora."]],
+				"after": [["beto", "Tá bom, você tem mão. Chama o Seu Zé ali no fundo."]],
+				"lose": [["beto", "Acontece. O caixa ainda não fechou, tenta de novo."]]},
+			{"rivals": ["cleide"], "difficulty": 0, "balls": 3,
+				"before": [["cleide", "Não liga pra cara feia, eu só acerto de tabela."], [YOU, "Pode vir."]],
+				"after": [["cleide", "Eita. Esse giz aí tá fazendo hora extra."]],
+				"lose": [["cleide", "Viu só? Foi de tabela."]]},
+			{"rivals": ["juninho"], "difficulty": 0, "balls": 4,
+				"before": [["juninho", "Apostei meu lanche que você não passa daqui."], [YOU, "Fechado."]],
+				"after": [["juninho", "Tá maluco, vou ter que pedir fiado."]],
+				"lose": [["juninho", "Valeu pelo lanche!"]]},
+			{"rivals": ["ze"], "difficulty": 1, "balls": 5, "power": "whirlpool",
+				"before": [["ze", "Todo mundo fala de você hoje. Vamos ver se é sorte ou régua."], [YOU, "Vamos."]],
+				"after": [["ze", "Pega o passaporte e vai pros Estados Unidos. Aqui já deu."]],
+				"lose": [["ze", "Respira e volta. A mesa não foge."]]},
+		],
+	},
+	{
+		"name": "Liga EUA", "place": "Estados Unidos", "map": "future", "color": Color("2f6fd6"),
+		"scene": "Ginásios e arenas de TV com carpete azul e vinho, placar digital piscando, cheiro de carpete novo e câmera em cima da mesa.",
+		"mood": "Competitivo, televisivo: você vira a novidade da transmissão.",
+		"cue": "Taco de fibra com empunhadura emborrachada; giz de competição seco.",
+		"fights": [
+			{"rivals": ["kyle"], "difficulty": 1, "balls": 4,
+				"before": [["kyle", "Brasil? Legal. Só tenta não travar a câmera."], [YOU, "Tanto faz."]],
+				"after": [["kyle", "Ok, cliparam isso."]]},
+			{"rivals": ["brenda"], "difficulty": 1, "balls": 4,
+				"before": [["brenda", "Você lê bem a mesa, mas aguenta relógio?"], [YOU, "A gente vê."]],
+				"after": [["brenda", "Nada mal pra estreia."]]},
+			{"rivals": ["tony"], "difficulty": 1, "balls": 5,
+				"before": [["tony", "Última chave antes da final. Se ganhar, eu entro no seu canto."], [YOU, "Combinado."]],
+				"after": [["tony", "Você carrega o ângulo, eu seguro a pressão. Bora pro título."]]},
+			{"rivals": ["rex", "mitch"], "partner": "tony", "difficulty": 1, "balls": 7, "power": "heist",
+				"before": [["rex", "Dois contra um era fácil. Em dupla, só vai doer mais."], [YOU, "Vamos nessa."]],
+				"after": [["rex", "Vocês levaram o troféu... e o radar do mundo inteiro."]]},
+		],
+	},
+	{
+		"name": "Neo-Tóquio", "place": "Os Espadachins", "map": "neon", "color": Color("c2307f"),
+		"scene": "Pátio de templo sob chuva fina e letreiros neon refletindo no pano escuro; mesas baixas cercadas por lâminas cravadas no chão.",
+		"mood": "Absurdo estilizado, quase paródia séria de anime: todo mundo age como se sinuca de espada fosse normal.",
+		"cue": "Katana-taco de aço escovado com guarda simples; giz branco de alta densidade.",
+		"fights": [
+			{"rivals": ["kenji"], "difficulty": 1, "balls": 4,
+				"before": [["kenji", "Vimos seu campeonato na TV. Você parece digno do primeiro corte."], [YOU, "Beleza."]],
+				"after": [["kenji", "A lâmina não mentiu... próximo."]]},
+			{"rivals": ["aoi"], "difficulty": 1, "balls": 5,
+				"before": [["aoi", "Poucos atravessam o mar só pra errar aqui."], [YOU, "Vamos ver."]],
+				"after": [["aoi", "Silêncio limpo. Suba."]]},
+			{"rivals": ["ryuji"], "difficulty": 1, "balls": 5,
+				"before": [["ryuji", "O torneio inteiro gritou seu nome. Mostre se aguenta o peso."], [YOU, "Pode mandar."]],
+				"after": [["ryuji", "Não sobrou nem o reflexo."]]},
+			{"rivals": ["kurosawa"], "difficulty": 2, "balls": 7, "power": "samurai_cut",
+				"before": [["kurosawa", "Você venceu o aço. Agora veja onde o chão se abre."], [YOU, "Estou pronto."]],
+				"after": [["kurosawa", "A fenda se abriu... e o cheiro de enxofre subiu."]]},
+		],
+	},
+	{
+		"name": "O Submundo", "place": "Inferno", "map": "cabin", "color": Color("b3261e"),
+		"scene": "Salão de obsidiana sob céu vermelho-ferrugem, brasa caindo perto das caçapas, correntes penduradas no teto como luminárias.",
+		"mood": "Pesado, teatral e exagerado: demônios tratando mesa de sinuca como tribunal de apostas.",
+		"cue": "Taco de osso negro com detalhes em brasa; giz cinza que solta faísca leve.",
+		"fights": [
+			{"rivals": ["malakor"], "difficulty": 1, "balls": 5,
+				"before": [["malakor", "Subiu pelo portal errado, turista. Paga na mesa."], [YOU, "Não tenho troco."]],
+				"after": [["malakor", "Cadê o contrato disso?!"]]},
+			{"rivals": ["vespera"], "difficulty": 2, "balls": 5,
+				"before": [["vespera", "Até os mortais trazem giz? Que graça."], [YOU, "Serve."]],
+				"after": [["vespera", "Apagou a vela."]]},
+			{"rivals": ["goroth"], "difficulty": 2, "balls": 7,
+				"before": [["goroth", "Nenhum campeão passa por mim inteiro."], [YOU, "Vamos."]],
+				"after": [["goroth", "Rachou a armadura."]]},
+			{"rivals": ["lucifer"], "difficulty": 2, "balls": 7, "power": "hellfire",
+				"before": [["lucifer", "Trouxe o bar do Brasil até aqui? Vamos fechar a conta."], [YOU, "Encerra."]],
+				"after": [["lucifer", "O teto cedeu... e não há mais chão."]]},
+		],
+	},
+	{
+		"name": "Além da Mesa", "place": "Cósmico", "map": "future", "color": Color("6d3fd1"),
+		"scene": "Vazio geométrico com nebulosas roxas e douradas, mesas suspensas por anéis de luz, estrelas passando atrás das caçapas.",
+		"mood": "Épico e silencioso: o fim da estrada depois de zerar o mundo e o submundo.",
+		"cue": "Haste de luz e obsidiana que muda de brilho conforme o deck; giz estelar que não deixa pó.",
+		"fights": [
+			{"rivals": ["seraph"], "difficulty": 2, "balls": 5,
+				"before": [["seraph", "A órbita não esperava um visitante com giz."], [YOU, "Só uma partida."]],
+				"after": [["seraph", "Medição concluída."]]},
+			{"rivals": ["nyra"], "difficulty": 2, "balls": 7,
+				"before": [["nyra", "Cada tabela que você cruzou deixou um eco."], [YOU, "Vamos."]],
+				"after": [["nyra", "Eco encerrado."]]},
+			{"rivals": ["arconte"], "difficulty": 2, "balls": 7,
+				"before": [["arconte", "Apenas um degrau separa o mito do horizonte."], [YOU, "Último."]],
+				"after": [["arconte", "Caminho livre."]]},
+			{"rivals": ["vazio"], "difficulty": 2, "balls": 7, "power": "curse",
+				"before": [["vazio", "..."], [YOU, "Bora."]],
+				"after": [["", "O disco se apaga em silêncio. A mesa fica imóvel no vazio."]]},
+		],
+	},
+]
+
+
+static func total() -> int:
+	var n: int = 0
+	for a: Dictionary in ACTS:
+		n += (a["fights"] as Array).size()
+	return n
+
+
+## Quantos confrontos já dá para jogar.
+static func playable() -> int:
+	var n: int = 0
+	for i: int in OPEN_ACTS:
+		n += (ACTS[i]["fights"] as Array).size()
+	return n
+
+
+## Em que ato cai o confronto `index` (contando do começo) e qual é ele lá dentro.
+static func locate(index: int) -> Dictionary:
+	var left: int = clampi(index, 0, total() - 1)
+	for i: int in ACTS.size():
+		var n: int = (ACTS[i]["fights"] as Array).size()
+		if left < n:
+			return {"act": i, "fight": left, "boss": left == n - 1}
+		left -= n
+	return {}
+
+
+static func act_of(index: int) -> Dictionary:
+	return ACTS[locate(index)["act"]]
+
+
+static func fight(index: int) -> Dictionary:
+	return act_of(index)["fights"][locate(index)["fight"]]
+
+
+static func power_of(index: int) -> String:
+	return fight(index).get("power", CardLibrary.FIRST_POWER)
+
+
+static func look_of(id: String, player_character: int) -> Dictionary:
+	var p: Dictionary = PEOPLE[id]
+	# Quem já tem roupa própria é sempre igual (para ser reconhecido na hora)
+	if p.has("outfit"):
+		return CharacterKit.look_for(int(p["look"]), p["outfit"])
+	return CharacterPresets.rival_look(int(p["look"]), player_character)
+
+
+## Nome(s) de quem se enfrenta.
+static func title_of(index: int) -> String:
+	var names: PackedStringArray = []
+	for id: String in fight(index)["rivals"]:
+		names.append(PEOPLE[id]["name"])
+	return " e ".join(names)
+
+
+## O nome sem o apelido nem o título, para caber no placar.
+static func short_name(id: String) -> String:
+	return String(PEOPLE[id]["name"]).get_slice(" \"", 0).get_slice(",", 0)
+
+
+## Jogadores da partida na ordem de jogar, com o visual de cada um em `looks`.
+static func players(index: int, profile: PlayerProfile, looks: Array[Dictionary]) -> Array[Dictionary]:
+	var f: Dictionary = fight(index)
+	var rivals: Array = f["rivals"]
+	var ids: Array = [YOU, rivals[0]]
+	if rivals.size() > 1:
+		ids.append_array([f["partner"], rivals[1]])
+	var out: Array[Dictionary] = []
+	looks.clear()
+	for i: int in ids.size():
+		var me: bool = ids[i] == YOU
+		out.append({"name": profile.name if me else short_name(ids[i]), "side": i % 2, "is_bot": not me, "difficulty": 0 if me else int(f["difficulty"])})
+		looks.append(profile.look() if me else look_of(ids[i], profile.character))
+	return out

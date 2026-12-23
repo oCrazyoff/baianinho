@@ -8,6 +8,194 @@ O projeto segue [versionamento semântico](https://semver.org/lang/pt-BR/) e fic
 
 ## [Não lançado]
 
+## [0.15.0] - 2026-12-23
+
+### Adicionado
+- **Modo história, Ato 1: O Boteco.** Em Jogar, Solo. Você anda pelo mapa do bar e enfrenta Beto "Do Caixa", Dona Cleide, Juninho "Fio Terra" e o dono, Seu Zé, com conversa antes e depois de cada partida (e quando perde). Um confronto abre o próximo, o progresso fica salvo e dá para repetir quem você já venceu. É sempre no modo Caótico.
+- Vencer o Seu Zé dá o poder **Redemoinho** e fecha o ato. Depois dele, o mapa mostra o Ato 2 como **"Em breve"**.
+- **Cenário novo, o Boteco do Seu Zé:** barrado verde, portas de enrolar para a rua, balcão com salgados, geladeira, jukebox, ventiladores e cadeira de plástico. Por enquanto só na história.
+- **Aviso de versão nova:** se sair uma atualização enquanto você está no menu ou na sala, aparece um aviso com o número da versão e o botão **Atualizar**. O progresso continua salvo e, se você estava numa sala, volta para ela sozinho (até quem criou). Durante a partida ele espera você voltar para o menu ou para a sala.
+- **Moeda do jogo:** a moeda dourada com a bola 8 aparece no contador do lobby, no prêmio do fim da partida e nos preços dos cenários.
+- **Adversários do Ato 1 da história:** Beto "Do Caixa" com avental manchado e caneta atrás da orelha, Dona Cleide de cabelo grisalho com os óculos no cordão e o copo de guaraná na mão, Juninho "Fio Terra" com o boné vermelho virado e camisa amarela, e Seu Zé careca, de barba grisalha, regata, pano no ombro e barriguinha. Eles aparecem iguais na mesa e no retrato da conversa.
+- **Peças novas na personalização:** Roupa (regata e avental), caneta na orelha, óculos no cordão e copo de guaraná na mão (que some na hora da tacada).
+- **App para Android:** o jogo em um .apk para instalar no celular, com ícone próprio, tela cheia deitada e o mesmo progresso a cada atualização. Joga online com quem está no site. O link para baixar é sempre o mesmo.
+- **No site, pelo celular Android:** antes de carregar o jogo aparece o convite para baixar o app, com o código da sala se a pessoa veio por um convite. Dá para continuar no navegador.
+- **Botão "voltar" do Android** fecha a janela aberta ou pausa a partida, e só sai do jogo no menu.
+
+### Mudado
+- **Ícone da guia do navegador:** agora são só as letras TT da marca, com fundo transparente, para dar para ler mesmo bem pequeno.
+- Ao entrar numa sala com versão diferente, o jogo diz quem precisa atualizar.
+
+## [0.14.0] - 2026-12-23
+
+### Adicionado
+- **Mais personalização:** aba nova **Corpo** com 10 cores de pele e 12 cores de cabelo (a barba e o bigode seguem a cor do cabelo). Acessórios por lugar, cada um com seu seletor: Cabeça (chapéu de palha, boné, gorro, cartola, chapéu de caubói, coroa, faixa, chifres), Rosto (óculos, óculos escuros, bigode, barba), Pescoço (gravata-borboleta, corrente, cachecol, pano no ombro), Corpo (barriga), Efeito e Skin. Tudo aparece para os amigos no online.
+
+### Mudado
+- **Personagens:** cabeça 26% menor, barriga mais natural (larga e baixa, sem virar uma bola) e o pano no ombro maior, dos dois lados, com listras azuis.
+- **Pose de tacada:** o corpo fica mais de lado e o braço de apoio vai para a frente, com a mão na madeira perto da branca e o taco passando por ela. Os braços continuam sem entrar na mesa.
+
+## [0.13.0] - 2026-12-23
+
+### Adicionado
+- **Tacada de ouro:** quando a bola 8 cai antes da hora, a mesa vota entre acabar a partida (a vitória fica com o outro lado) e tentar a tacada de ouro. Nela todos jogam a mesma jogada, só com a branca e a 8, no mesmo lugar e com a mesma mira inicial, e vence quem encaçapar. Se o outro lado vence, a partida é dele; se quem derrubou a 8 vence, o jogo volta de onde estava, com as bolas e as cartas no lugar. Empatou, todos votam de novo. No 2 contra 2 contam os acertos da dupla. Vale nos modos Normal e Caótico, também no online.
+- **Aviso grande nas jogadas de carta e poder:** mostra os rostos, a carta e em quem caiu. Se a sua carta é bloqueada ou invertida, ela bate no Escudo ou no Espelho na sua frente, com "Bloqueou", "Inverteu" e "Pegou" em cima de cada rosto. Vermelho é ruim para você, verde é você se livrando. Todos na mesa veem, também no online.
+- **Animação de roubo:** a mão da Mão Leve entra na tela, agarra a sua carta e leva embora. Quando é você quem rouba, ela traz a carta para você.
+- **Outras animações de carta:** a carta de atrapalhar voa até o inimigo, os cubos de giz passam de um jogador para o outro no Imposto do Giz, o poder sai da barra e vai até a mesa ou o alvo, as cartas ganhas voam da caçapa até a mão, e o giz pula quando entra e pisca em vermelho quando sai.
+- **Baralho Maluco** mostra as cartas que saíram e quem pegou cada uma.
+
+### Mudado
+- No Caótico a 8 que cai antes da hora não volta mais como falta: agora vai para a votação.
+- **Mais tempo para atrapalhar:** quem tem carta contra o bot agora tem 6 segundos para usar antes da tacada dele (eram 2,8).
+- **Taco com poder:** o taco só ganha efeito quando a Barra de Poder está cheia, e cada poder tem o seu. No Fogo do Inferno o taco pega fogo. A Mão de Mestre brilha dourada com estrelinhas, o Redemoinho gira água em espiral e o Corte do Samurai solta uma lâmina de luz com pétalas de cerejeira. A Maldição treme com fumaça roxa e verde, e o Assalto brilha roxo com pó de giz azul. Todos na mesa veem, também no online.
+
+## [0.12.0] - 2026-12-23
+
+### Adicionado
+- **Taco com poder:** o taco de cada jogador brilha conforme a Barra de Poder enche. Azul no começo, roxo com faíscas quando está quase cheia e dourado pulsando, com chama na ponta, quando está cheia. Todos na mesa veem, também no online. Na sua própria tacada em primeira pessoa o brilho fica mais fraco, para não tapar a branca.
+- **Qual é essa bola?** Passar o mouse em cima de uma bola mostra um balão com o nome, o grupo e se ela é sua ou do adversário. Nas especiais, mostra também o que ela faz. No celular, é só tocar na bola; tocar fora esconde.
+
+### Corrigido
+- **Barra de mira em cima da branca:** com a bola perto da tabela, ou com o taco inclinado, ela descia na tela até ficar atrás da barra. Agora a branca fica sempre na mesma altura da tela.
+
+## [0.11.0] - 2026-12-23
+
+### Adicionado
+- **Nome e logo novos: Taco Torto, Sinuca Roguelike.** Aparecem no menu, no ícone, no título da janela e na tela de carregamento, que deixou de ser a padrão da Godot. O progresso salvo continua valendo.
+- **Ilustrações dos 6 poderes** no lugar dos ícones provisórios.
+- **Personalizar o personagem:** abas de Roupas e Acessórios. Dá para usar a cabeça de outro personagem, pintar a camisa e a calça (10 cores), pôr chapéu de palha, boné ou chifres, barriga ou pano no ombro, anéis de luz e a skin do Vazio. Os amigos veem a sua roupa no online.
+- Base dos personagens montáveis: as peças se prendem nos ossos dos bonecos, então as animações e a tacada continuam iguais. É a mesma base dos adversários da história.
+
+### Mudou
+- **Só dois modos de jogo:** Normal, que é a sinuca sem cartas, e Caótico, com cartas, barra de poder e bolas especiais. As cartas em ritmo calmo saíram. A escolha aparece na partida rápida e na sala online; na Jornada e na história é sempre Caótico.
+
+## [0.10.1] - 2026-12-23
+
+### Adicionado
+- **Barra de mira:** em cima das cartas, para girar o taco para os lados sem arrastar no meio da tela. Perto do centro o ajuste é bem fino, longe gira mais rápido, e segurar na ponta continua girando. As setas dão um toquinho. Arrastar na tela continua funcionando.
+
+## [0.10.0] - 2026-12-23
+
+### Adicionado
+- **Ritmo Caótico**, que já vem marcado: todo mundo compra uma carta por vez, acertando ou não, e ganha mais giz. Na partida rápida e na sala online dá para escolher Sem cartas, Normal ou Caótico.
+- **20 cartas novas**, 8 delas lendárias: Reciclagem, Turbo, Escudo de Giz, Bola Chiclete, Soluço, Imposto do Giz, Ímã, Mesa Torta, Segunda Chance, Espelho, Troca-Troca, Bola Fantasma, Baralho Maluco, Volta dos Mortos, Parar o Tempo, Troca de Destino, Buraco Negro, Meteoro, Chuva de Brancas e Caçapa Gigante. Lendária só vem por sorte, e a chance é pequena.
+- **Barra de poder** (Caótico): enche mais rápido para quem erra muito ou tem mais bolas na mesa. São 6 poderes para escolher: Mão de Mestre, Redemoinho, Corte do Samurai, Maldição, Assalto e Fogo do Inferno. Por enquanto todos estão liberados, com ícones provisórios.
+- **Bolas especiais** (Caótico): a dourada dá 2 cartas, a bomba explode e a de gelo congela a mesa.
+- **Jogar** agora pergunta se é solo ou online.
+
+### Mudou
+- **A 8 antes da hora** (Caótico): volta para a mesa e conta como falta, em vez de acabar com a partida. No Normal e sem cartas, continua perdendo.
+- **Online:** quem joga junto precisa estar na versão nova.
+
+## [0.9.5] - 2026-12-23
+
+### Corrigido
+- **"Esperando quem criou a sala voltar" sem ninguém ter saído:** com 3 ou 4 pessoas na sala, quem demorava mirando ficava sem notícia de quem criou a sala e via o aviso à toa.
+- **Branca travada depois da falta:** ao arrastar, ela vem junto do dedo ou do mouse sem pular, contorna as outras bolas, e na tela de quem assiste desliza em vez de andar aos saltos.
+
+### Mudou
+- **Hora de usar as cartas:** as que atrapalham só ficam ativas enquanto alguém do outro time joga, e as de ajudar só na sua vez. Os bots seguem a mesma regra e atrapalham no comecinho da vez do adversário. No "Lado a lado", com os dois no mesmo aparelho, as de atrapalhar continuam valendo na própria vez.
+- **Mão Leve:** mostra as cartas do inimigo e você escolhe qual roubar. No 2 contra 2 o jogo sorteia o inimigo, só entre os que têm carta. No online, quem demora mais de 15 segundos leva uma qualquer.
+- **Jogando com amigos** todos os cenários e cartas ficam liberados, sem olhar nível nem moedas.
+
+## [0.9.4] - 2026-12-22
+
+### Corrigido
+- **Tacada que não aparecia no online:** quando o jogo de quem criou a sala parava uns segundos (alt tab, por exemplo), o outro via só a bola já parada. Agora a tacada sempre aparece inteira, mesmo para quem volta no meio dela; quem está atrasado vê as bolas rolarem mais rápido até alcançar os outros.
+- **Alt tab no site:** com a sala aberta, o jogo continua rodando com a aba escondida e não trava mais os outros.
+- **Força mudando sem querer:** a força muda só na barra Força, nunca ao arrastar na tela.
+
+### Removido
+- **Olhar para cima e para baixo na sua tacada:** arrastar, roda do mouse e setas não mexem mais na altura da câmera. Para olhar a mesa use o botão do olho.
+
+### Adicionado
+- **Carregando:** aparece por cima da partida enquanto a tela está desatualizada (internet caiu, jogo ficou parado, tacada sem resposta ou quem criou a sala sumiu), com botão de sair se demorar.
+
+## [0.9.3] - 2026-12-22
+
+### Adicionado
+- **Aviso de quem é a vez:** quando muda quem joga, uma faixa atravessa o meio da tela com o rosto e "SUA VEZ!" ou "VEZ DE FULANO" (e se é sua dupla ou adversário). Dá para mirar com ela na tela.
+- **Som de vez:** três notas subindo quando é a sua, duas notas mais graves quando é a de outra pessoa.
+
+### Mudou
+- As cartas que um bot joga no começo da vez aparecem depois da faixa, e ele espera um pouquinho mais para tacar.
+
+## [0.9.2] - 2026-12-22
+
+### Mudou
+- **Tudo liberado até a 1.0:** todos os mapas e cartas ficam abertos para qualquer nível, sem gastar moedas, para testar.
+- **Ícone de cartas** do placar: agora são duas cartas de baralho coloridas, em vez do desenho cinza.
+
+## [0.9.1] - 2026-12-22
+
+### Corrigido
+- **Setinha do nome:** agora aponta sempre para a cabeça da pessoa certa. Se em cima da cabeça não couber (placar, borda da tela, painéis), a etiqueta vai para o lado ou para baixo e a seta vira junto.
+
+## [0.9.0] - 2026-12-22
+
+### Adicionado
+- **Nome e personagem na sala online:** o botão "Trocar", ao lado do seu nome, muda os dois sem sair da sala. Quem ainda se chama "Jogador" já entra com essa tela aberta. No navegador do celular, "Digitar nome" abre o teclado.
+- **Cartas do parceiro no 2 contra 2:** um quadro na esquerda mostra as cartas e o giz dele. Passe o mouse ou toque numa carta para ver o que ela faz.
+
+- **Branca na mão depois da falta:** quem joga em seguida arrasta a branca (ou toca na mesa) para qualquer lugar livre, com a mesa vista de cima, e aperta "Pronto". Até tacar, o botão de câmera deixa mudar de novo. Vale contra bots, em dupla, na Jornada e no online, e os bots também usam.
+- **Escolher o inimigo:** no 2 contra 2, as cartas que atrapalham (e a Mão Leve) perguntam em qual dos dois adversários vão cair.
+- **Três músicas novas** de fundo, tocadas em sequência, no lugar do jazz antigo. No site elas chegam depois que o jogo abre.
+
+### Mudou
+- **Mais fácil ver quem está jogando:** cada personagem tem o nome em cima da cabeça, e o de quem está na vez fica laranja, maior e com uma seta. No 2 contra 2, o placar mostra os quatro nomes, acende o de quem joga e troca o rosto para o dele, e a pastilha da vez diz se é a sua dupla ou o adversário.
+
+### Corrigido
+- **Primeira visita ao site:** o jogo abre em menos da metade do tempo, com barra de progresso, em vez de deixar a página travada. A falta de som que isso causava também foi resolvida. Vale para Chrome, Edge e outros navegadores com a mesma base.
+
+## [0.8.0] - 2026-12-22
+
+### Adicionado
+- **Online com amigos:** crie uma sala, mande o código ou o link de convite e jogue 1 contra 1 ou 2 contra 2, com cartas. PC e navegador jogam na mesma sala, e bots completam as vagas livres. No 2 contra 2, quem criou a sala monta as duplas.
+- **Aviso de limite:** o servidor é grátis e tem um limite por dia. Se ele bater, o jogo mostra a hora em que o online volta, no horário do aparelho.
+- Todo mundo vê a mira, a força e as cartas dos outros na hora. Se a internet cair, o jogo volta sozinho para a partida; enquanto isso (ou se alguém demorar demais na vez), um bot taca no lugar.
+- Teclado próprio para o código da sala, que funciona no celular também na versão Web.
+- **Ângulo do taco e pulo:** uma barra azul ao lado da força inclina o taco. Inclinado e com força, a branca pula por cima de outras bolas, e o traçado da Mira Longa mostra o arco do pulo.
+- **Vista de cima na sua vez:** o botão de câmera mostra a mesa toda e o traçado. Mirar e tacar continuam em primeira pessoa.
+- Na mira dá para olhar um pouco para cima e para baixo (arrastar para cima, roda do mouse ou setas).
+- **Cartas (13):** a cada vez você ganha giz e gasta em cartas que ajudam (Mira Longa, Tacada Dupla, Bola Explosiva, Caçapas Gulosas, Juiz Comprado, Giz Extra, Carta na Manga), atrapalham o inimigo (Taco Invertido, Fechou um Olho, Mão Tremendo, Caçapa Fechada, Mão Leve) ou mudam a mesa toda (Mesa de Gelo). Encaçapar bola sua dá carta nova. Os bots também jogam cartas.
+- **Jornada (modo roguelike):** 9 partidas curtas em 3 atos, com 3 vidas. Antes de cada partida você escolhe o adversário e pode gastar fichas no balcão; quem ganha escolhe 1 de 3 cartas, e cada chefe derrotado dá um amuleto. São 15 adversários, vários com uma mania própria. O progresso fica salvo.
+- **Mapas novos:** Praia, Chalé e Salão Futurista, liberados por nível ou comprados com moedas.
+- **Níveis liberam cartas**, com uma tela de coleção no lobby.
+- **Lado a lado:** 2 jogadores no mesmo aparelho.
+- Sons de carta, fichas e explosão (Kenney, CC0).
+- A carta que você ganha aparece grande na tela, a regra fica escrita em cima da mão e o fim da partida diz quando vem a próxima. O lobby mostra a versão do jogo.
+- **Ilustrações das 13 cartas e dos 6 amuletos**, enviadas pelo dono do projeto.
+- **Sala de Jogo** antes da partida rápida: quem vai jogar, foto do lugar, dificuldade e cartas.
+- **Menu de pausa** (Continuar, Configurações, Sair da partida), também com Esc. O jogo para de verdade enquanto ele está aberto.
+- **Revanche** no fim da partida rápida, com o placar final.
+- Configurações: volume dos botões, sensibilidade da mira e "Restaurar padrão".
+
+- **Caçapa Fechada com escolha:** ao jogar a carta, a câmera sobe e você escolhe qual das 6 caçapas fechar (clique, toque ou teclas 1 a 6). Dá para cancelar sem gastar a carta.
+- **Cartas contra o inimigo a qualquer hora:** as que atrapalham podem ser jogadas também na vez dele, com o giz que você guardou. Antes da tacada do bot aparece "Dá tempo de atrapalhar!" com o tempo que falta, e ele repensa a jogada se você usar. Com as bolas rolando, a carta vale para a próxima tacada dele.
+
+### Mudou
+- Com a branca colada na tabela, a câmera sobe acima do taco e o cabo não tapa mais a tela.
+- Os braços dos personagens não entram mais na mesa em nenhuma animação (andar, esperar, comemorar, tacar), e depois da tacada o personagem dá um passo para trás.
+- **Mão de cartas nova:** ao passar o mouse, a carta sobe, as outras abrem espaço e a explicação aparece num balão em cima dela; tirou o mouse, some. Um clique joga. No toque, o primeiro toque mostra e o segundo joga; tocar fora fecha. No teclado, 1 a 5 e C para esconder.
+- **Tela da partida refeita:** as bolas que faltam para cada lado aparecem no placar, com cartas e giz; vez, mensagens, ajuda, força e efeito ganharam molduras próprias. A ajuda dos controles some depois de alguns segundos.
+- **Giz com cara de giz:** cubos azuis numa bandeja, que piscam para mostrar quanto a carta vai gastar. O custo de cada carta também é um cubo.
+- O nome das cartas ocupa sempre 2 linhas, e o desenho tem o mesmo tamanho em todas.
+- O botão de esconder as cartas virou uma seta com texto, ao lado da mão.
+- **Interface nova, seguindo o guia de design:** cores, fontes Montserrat e Inter, botões que crescem com o mouse em cima, tela inicial, placar numa barra só, janelas, cartas, Jornada e balcão.
+- Comprar um mapa pergunta antes de gastar as moedas.
+- Sair de uma partida rápida pede confirmação.
+- A física calcula duas vezes mais rápido, com o mesmo resultado: bots pensam mais rápido e o jogo pesa menos no celular.
+- **Mesa nova:** as caçapas agora são buracos de verdade recortados no pano e na madeira, com parede de borracha escura, boca de couro e as tabelas abrindo em funil. A bola cai, quica no fundo e some. A tampa da Caçapa Fechada ficou fina, no nível da madeira.
+- **Sons novos** gravados de sinuca de verdade (Freesound, CC0): tacada, 6 batidas de bola diferentes, tabela e caçapa.
+- Ícones da interface no padrão Material (cheios e arredondados), com um olho no lugar da câmera de cinema.
+- A câmera só vai para a primeira pessoa quando o seu personagem chega no lugar da tacada; até lá ela acompanha a chegada.
+- Ninguém fica parado perto de quem vai tacar, e quem estiver na frente da sua visão some enquanto você mira.
+- Quem assiste fica mais afastado da mesa, sem ocupar o canto da tela na sua mira. Na Jornada, nenhum adversário aparece com o mesmo personagem que você.
+- Pose de tacada mais aberta: os braços não entram mais na mesa e as mãos ficam sempre acima da madeira.
+- No fim da tacada o personagem levanta e pega o próprio taco antes do taco da mesa sumir.
+- As partidas rápidas podem ser jogadas com ou sem cartas.
+- Sair no meio de uma partida da Jornada custa 1 vida (o jogo avisa antes).
+
 ## [0.7.1] - 2026-12-22
 
 ### Mudou

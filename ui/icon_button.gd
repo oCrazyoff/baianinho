@@ -1,6 +1,6 @@
 class_name IconButton
 extends Button
-## Botão redondo com um ícone de pacote pronto (GameIcon).
+## Botão quadrado de cantos arredondados (guia de design) com um ícone de pacote pronto (GameIcon).
 
 var icon_kind: String = "camera"
 var diameter: float = 64.0
@@ -17,14 +17,14 @@ func _init(p_kind: String = "camera", p_diameter: float = 64.0) -> void:
 
 func _ready() -> void:
 	var sb := StyleBoxFlat.new()
-	sb.bg_color = Color(0.13, 0.11, 0.24, 0.88)
-	sb.set_corner_radius_all(int(diameter))
+	sb.bg_color = UiKit.PANEL
+	sb.set_corner_radius_all(int(diameter * 0.26))
 	sb.border_color = Color(1, 1, 1, 0.12)
 	sb.set_border_width_all(2)
 	var hover := sb.duplicate() as StyleBoxFlat
-	hover.bg_color = Color(0.22, 0.18, 0.38, 0.95)
+	hover.bg_color = UiKit.PANEL_LIGHT
 	var pressed := sb.duplicate() as StyleBoxFlat
-	pressed.bg_color = Color(0.95, 0.55, 0.12)
+	pressed.bg_color = UiKit.ORANGE
 	add_theme_stylebox_override("normal", sb)
 	add_theme_stylebox_override("hover", hover)
 	add_theme_stylebox_override("pressed", pressed)

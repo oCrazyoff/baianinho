@@ -1,21 +1,23 @@
 class_name GameIcon
 extends Control
-## Ícone de um pacote pronto (game-icons.net e Kenney, ver assets/ui/icons/CREDITS.md),
+## Ícone pronto (Material Symbols, ver assets/ui/icons/CREDITS.md),
 ## pintado numa cor só e com uma sombra leve para destacar no fundo roxo.
+## A moeda ("coins") é a arte do jogo e já tem as próprias cores: desenhe com Color.WHITE.
 
 const DIR: String = "res://assets/ui/icons/"
 const FILES: Dictionary = {
 	"crown": "crown.svg",
-	"coins": "two-coins.svg",
-	"chat": "chat-bubble.svg",
-	"cards": "card-pick.svg",
-	"camera": "video-camera.svg",
-	"trophy": "trophy-cup.svg",
-	"clock": "stopwatch.svg",
-	"eye": "eyeball.svg",
-	"pause": "pause.png",
-	"duo": "multiplayer.png",
-	"target": "target.png",
+	"coins": "coin.png",
+	"chat": "chat.svg",
+	"camera": "visibility.svg",
+	"down": "keyboard_arrow_down.svg",
+	"up": "keyboard_arrow_up.svg",
+	"trophy": "emoji_events.svg",
+	"clock": "timer.svg",
+	"duo": "group.svg",
+	"pass": "sports_esports.svg",
+	"target": "my_location.svg",
+	"pause": "pause.svg",
 }
 const GOLD := Color(1.0, 0.76, 0.22)
 const WHITE := Color(0.97, 0.95, 0.92)
@@ -50,7 +52,7 @@ func _init(p_kind: String = "trophy", p_color: Color = WHITE) -> void:
 	kind = p_kind
 	color = p_color
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
-	texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
+	texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 
 
 func _draw() -> void:

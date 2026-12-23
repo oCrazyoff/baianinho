@@ -1,0 +1,79 @@
+class_name StealPicker
+extends Control
+## Mão Leve: as cartas do inimigo, viradas para cima, para escolher qual roubar. Clique, toque
+## ou teclas 1 a 5. Não dá para cancelar: a mão dele já foi vista. Só mostra e emite sinais.
+
+signal chosen(card_id: String)
+
+var _title: Label
+var _row: HBoxContainer
+var _ids: Array[String] = []
+var _sent: bool = false
+
+
+func _init() -> void:
+	set_anchors_preset(Control.PRESET_FULL_RECT)
+	mouse_filter = Control.MOUSE_FILTER_STOP
+	visible = false
+
+
+func _ready() -> void:
+	var dim := ColorRect.new()
+	dim.color = Color(0, 0, 0, 0.45)
+	dim.set_anchors_preset(Control.PRESET_FULL_RECT)
+	dim.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(dim)
+	var center := CenterContainer.new()
+	center.set_anchors_preset(Control.PRESET_FULL_RECT)
+	center.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(center)
+	var panel := UiKit.panel()
+	center.add_child(panel)
+	var box := VBoxContainer.new()
+	box.add_theme_constant_override("separation", 14)
+	panel.add_child(box)
+	_title = UiKit.label("", 26, UiKit.YELLOW)
+	_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	box.add_child(_title)
+	_row = HBoxContainer.new()
+	_row.alignment = BoxContainer.ALIGNMENT_CENTER
+	_row.add_theme_constant_override("separation", 16)
+	box.add_child(_row)
+	var note := UiKit.label("Escolha a carta que você quer roubar", 17, UiKit.SOFT)
+	note.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	box.add_child(note)
+
+
+## Pode chamar de novo com a mesma mão: só refaz se algo mudou.
+func open(victim: String, ids: Array[String]) -> void:
+	if visible and ids == _ids:
+		return
+	_ids = ids.duplicate()
+	_sent = false
+	_title.text = "Cartas de %s" % victim
+	UiKit.clear(_row)
+	for id: String in ids:
+		var v := CardView.new(id, 178.0)
+		v.pressed.connect(_choose.bind(id))
+		_row.add_child(v)
+	visible = true
+
+
+func close() -> void:
+	visible = false
+
+
+func _choose(id: String) -> void:
+	if visible and not _sent:
+		_sent = true
+		chosen.emit(id)
+
+
+func _unhandled_key_input(event: InputEvent) -> void:
+	if not is_visible_in_tree() or not event.is_pressed() or event.is_echo():
+		return
+	var i: int = (event as InputEventKey).keycode - KEY_1
+	if i >= 0 and i < 9:
+		get_viewport().set_input_as_handled()
+		if i < _ids.size():
+			_choose(_ids[i])

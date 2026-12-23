@@ -12,6 +12,9 @@ signal arrived
 
 const MODEL_DIR := "res://assets/characters/mini/character-%s.glb"
 const SCALE: float = 1.65
+const HEAD_MIDDLE: float = 0.16 # do pescoço ao meio da cabeça, na escala do modelo
+const HEAD_SCALE: float = 0.74 # a cabeça da Kenney é grande demais para o dono: fica 74%
+const HEAD_RADIUS: float = 0.27 * HEAD_SCALE # metade da cabeça, em metros
 const RUN_SPEED: float = 1.6
 ## Ombro esquerdo no espaço do modelo (sem escala); o direito é o espelho em X.
 const SHOULDER := Vector3(0.0999, 0.28775, -0.01725)
@@ -20,8 +23,8 @@ const HAND: float = 0.235
 ## Na tacada o corpo gira para a direita (ombro esquerdo vai para a frente).
 const SHOT_TWIST: float = 1.0
 ## Quanto a linha do taco passa à direita do ombro direito (m).
-const SHOT_SIDE: float = 0.2
-const SHOT_LEAN: float = 0.32
+const SHOT_SIDE: float = 0.12
+const SHOT_LEAN: float = 0.14
 const OUTLINE_COLOR := Color(0.07, 0.04, 0.09)
 
 ## Animações pedidas pelo jogo -> [animação do modelo, velocidade].
@@ -46,6 +49,7 @@ var look: Dictionary = {}
 var pose: String = "idle":
 	set(v):
 		pose = v
+		_show_hand_props(pose != "aim")
 		if pose == "idle":
 			_play(idle_anim)
 		else:
@@ -58,14 +62,25 @@ var idle_anim: String = "Idle":
 			_play(idle_anim)
 ## Carrega o próprio taco em pé quando não está tacando.
 var carry_cue: bool = false
+## Área da mesa vista de cima (x, z) e a altura mínima das mãos em cima dela: a mão de
+## apoio fica em cima da madeira, nunca enfiada na tabela.
+var table_rect: Rect2 = Rect2()
+var table_hand_y: float = -INF
+## Peças que ficam sempre em pé (copo na mão), atualizadas a cada quadro.
+var _upright: Array[Node3D] = []
 
 static var _outline_mat: ShaderMaterial
 static var _outlined: Dictionary = {} # material original -> cópia com contorno
 
 var _model: Node3D
 var _skeleton: Skeleton3D
+var _head: BoneAttachment3D # acompanha a cabeça na pose final (animação + tacada)
 var _anim: AnimationPlayer
 var _aim_mod: ShotPose
+var _avoid: TableAvoid
+var _power_fx: CuePowerFx
+var _power_level: float = 0.0
+var _power_id: String = ""
 var _carried: Node3D
 var _arm_l: int = -1
 var _arm_r: int = -1
@@ -103,6 +118,9 @@ func rebuild() -> void:
 	_arm_r = _skeleton.find_bone("arm-right")
 	_setup_animations()
 	_add_outline()
+	var head_size := HeadSize.new()
+	head_size.head = _skeleton.find_bone("head")
+	_skeleton.add_child(head_size)
 	_aim_mod = ShotPose.new()
 	_aim_mod.arm_l = _arm_l
 	_aim_mod.arm_r = _arm_r
@@ -111,6 +129,17 @@ func rebuild() -> void:
 	_aim_mod.influence = 0.0
 	_aim_mod.active = false
 	_skeleton.add_child(_aim_mod)
+	_avoid = TableAvoid.new()
+	_avoid.arm_l = _arm_l
+	_avoid.arm_r = _arm_r
+	_skeleton.add_child(_avoid)
+	_head = BoneAttachment3D.new()
+	_skeleton.add_child(_head)
+	_head.bone_name = "head"
+	# Roupa e peças do jogador (game/character_kit.gd)
+	if look.get("outfit", {}) is Dictionary and not (look.get("outfit", {}) as Dictionary).is_empty():
+		CharacterKit.apply(self, CharacterKit.recipe(look["outfit"]))
+		_upright.assign(_skeleton.find_children("*", "Node3D", true, false).filter(func(n: Node) -> bool: return n.has_meta("upright")))
 	_carried = _build_carried_cue()
 	add_child(_carried)
 	_carried.visible = false
@@ -181,6 +210,14 @@ func _process(delta: float) -> void:
 	var w: float = ease(_aim_blend, -1.8)
 	_aim_mod.influence = w
 	_aim_mod.active = w > 0.001
+	# Braços sempre fora da mesa (o retângulo e a altura vêm de quem montou a partida)
+	_avoid.rect = table_rect
+	_avoid.top_y = table_hand_y - 0.024
+	# Copo na mão fica sempre em pé, balance o braço como for
+	for n: Node3D in _upright:
+		if is_instance_valid(n):
+			var s: Vector3 = n.global_basis.get_scale()
+			n.global_basis = Basis.from_scale(s)
 	_carried.visible = carry_cue and _aim_blend < 0.5
 	if _carried.visible:
 		_update_carried_cue()
@@ -219,7 +256,7 @@ func react(anim_name: String, speed: float = 1.0) -> void:
 	var a: Animation = _anim.get_animation(real)
 	if a.loop_mode != Animation.LOOP_NONE:
 		# Loop (dança): repete por um tempo e para
-		get_tree().create_timer(2.6).timeout.connect(_end_action.bind(real))
+		get_tree().create_timer(2.6, false).timeout.connect(_end_action.bind(real))
 
 
 func _on_animation_finished(anim_name: StringName) -> void:
@@ -248,6 +285,11 @@ func is_walking() -> bool:
 	return not _path.is_empty()
 
 
+## Meio da cabeça no mundo, onde ela aparece agora.
+func head_center() -> Vector3:
+	return _head.global_transform * Vector3(0.0, HEAD_MIDDLE, 0.0)
+
+
 ## Troca o fim do caminho (o lugar da tacada muda enquanto você mira).
 func set_destination(p: Vector3) -> void:
 	if not _path.is_empty():
@@ -257,6 +299,15 @@ func set_destination(p: Vector3) -> void:
 ## Faz o personagem olhar para uma direção no plano (x, z).
 func face(dir: Vector3) -> void:
 	rotation.y = atan2(dir.x, dir.z)
+
+
+## Coisas na mão (copo de guaraná) somem na hora da tacada: a mão vai para a mesa.
+func _show_hand_props(on: bool) -> void:
+	if _skeleton == null:
+		return
+	for c: Node in _skeleton.get_children():
+		if c is Node3D and String(c.name).begins_with("part_") and CharacterKit.PARTS.get(String(c.name).substr(5), {}).get("slot", "") == "hand":
+			(c as Node3D).visible = on
 
 
 # --- pose de tacada ---------------------------------------------------------
@@ -294,11 +345,39 @@ func hold_cue(ball: Vector3, stick: Node3D, cue_length: float, ball_radius: floa
 	# Mão de apoio nunca passa da bola
 	if (bridge - tip_rest).dot(back) < 0.06:
 		bridge = tip_rest + back * 0.06
+	bridge = _fit_reach(ls, bridge, a)
+	grip = _fit_reach(rs, grip, a)
 	_aim_mod.target_l = to_model * bridge
 	_aim_mod.target_r = to_model * grip
 	# A cabeça olha para a bola (gira de volta parte do que o corpo girou)
 	_aim_mod.head_yaw = SHOT_TWIST * 0.8
 	_aim_mod.lean = SHOT_LEAN
+
+
+## O braço é um osso só, com comprimento fixo: a mão vai parar a `a` metros do
+## ombro na direção do alvo. Se essa mão cair em cima da mesa abaixo da altura
+## mínima, o braço levanta (mesma direção no plano) até a mão ficar em cima da madeira.
+func _fit_reach(shoulder: Vector3, target: Vector3, a: float) -> Vector3:
+	var dir: Vector3 = target - shoulder
+	if dir.length_squared() < 0.000001:
+		return target
+	var hand: Vector3 = shoulder + dir.normalized() * a
+	if not table_rect.has_point(Vector2(hand.x, hand.z)) or hand.y >= table_hand_y:
+		return hand
+	var dy: float = table_hand_y - shoulder.y
+	var flat := Vector2(dir.x, dir.z)
+	if absf(dy) >= a or flat.length_squared() < 0.000001:
+		return _above_table(hand)
+	var h: float = sqrt(a * a - dy * dy)
+	var fd: Vector2 = flat.normalized() * h
+	return shoulder + Vector3(fd.x, dy, fd.y)
+
+
+## Mão em cima da mesa: sobe até a altura mínima (o punho fica acima da madeira).
+func _above_table(p: Vector3) -> Vector3:
+	if table_rect.has_point(Vector2(p.x, p.z)) and p.y < table_hand_y:
+		p.y = table_hand_y
+	return p
 
 
 ## Ponto da linha do taco a `a` metros do ombro (a mão alcança exatamente ali).
@@ -347,8 +426,21 @@ func _build_carried_cue() -> Node3D:
 		mi.position.y = y - h * 0.5
 		y -= h
 		root.add_child(mi)
+	# Brilho e faíscas da Barra de Poder (a ponta fica em cima)
+	_power_fx = CuePowerFx.new(total, 1.0)
+	root.add_child(_power_fx)
+	_power_fx.set_level(_power_level, _power_id)
 	root.set_meta("length", total)
 	return root
+
+
+## Barra de poder (0 a 1) e o poder escolhido: com ela cheia, o taco que o personagem
+## carrega ganha o efeito daquele poder.
+func set_power_level(value: float, power_id: String = "") -> void:
+	_power_level = value
+	_power_id = power_id
+	if _power_fx != null:
+		_power_fx.set_level(value, power_id)
 
 
 ## Taco em pé na mão direita, encostado no chão, um pouco inclinado para fora.
@@ -367,6 +459,17 @@ func _update_carried_cue() -> void:
 	var x: Vector3 = axis.cross(fwd).normalized()
 	var z: Vector3 = x.cross(axis).normalized()
 	_carried.global_transform = Transform3D(Basis(x, axis, z), bottom + axis * length * 0.5)
+
+
+## Cabeça um pouco menor (pedido do dono). Roda antes da pose de tacada; o chapéu e
+## os óculos, presos no osso da cabeça, diminuem junto.
+class HeadSize extends SkeletonModifier3D:
+	var head: int = -1
+
+	func _process_modification_with_delta(_delta: float) -> void:
+		var sk: Skeleton3D = get_skeleton()
+		if sk != null and head >= 0:
+			sk.set_bone_pose_scale(head, Vector3.ONE * HEAD_SCALE)
 
 
 ## Inclina o tronco, gira a cabeça e aponta cada braço (osso único) para a mão no taco.
@@ -415,4 +518,103 @@ class ShotPose extends SkeletonModifier3D:
 		if cur.dot(want) > 0.9999:
 			return
 		g.basis = Basis(Quaternion(cur, want)) * g.basis
+		sk.set_bone_global_pose(bone, g)
+
+
+## Depois de todas as animações (andar, comemorar, tacar): se a mão ou o meio do
+## braço entraria na mesa (pano, tabela, madeira ou saia), gira o braço no ombro
+## para fora até ficar do lado de fora da madeira. Vale para todos os personagens.
+class TableAvoid extends SkeletonModifier3D:
+	var arm_l: int = -1
+	var arm_r: int = -1
+	## Mesa vista de cima, no mundo (x, z), e a altura de cima da madeira.
+	var rect: Rect2 = Rect2()
+	var top_y: float = -INF
+	var bottom_y: float = -0.25
+	var enabled_fix: bool = true
+	var dir_l := Vector3.RIGHT
+	var dir_r := Vector3.LEFT
+	## Pontos finais dos braços no mundo (para a ferramenta tests/arm_check.gd).
+	var last_points: PackedVector3Array = PackedVector3Array()
+
+	func _ready() -> void:
+		var sk: Skeleton3D = get_skeleton()
+		if sk == null:
+			return
+		dir_l = (sk.get_bone_global_rest(arm_l).basis.inverse() * Vector3.RIGHT).normalized()
+		dir_r = (sk.get_bone_global_rest(arm_r).basis.inverse() * Vector3.LEFT).normalized()
+
+	func _process_modification_with_delta(_delta: float) -> void:
+		var sk: Skeleton3D = get_skeleton()
+		if sk == null or rect.size == Vector2.ZERO:
+			return
+		if enabled_fix:
+			_fix(sk, arm_l, dir_l)
+			_fix(sk, arm_r, dir_r)
+		last_points.clear()
+		for pair: Array in [[arm_l, dir_l], [arm_r, dir_r]]:
+			var g: Transform3D = sk.get_bone_global_pose(int(pair[0]))
+			for k: float in [0.35, 0.6, 0.85, 1.0]:
+				last_points.append(_point(sk, g, pair[1], k))
+
+	func _inside(w: Vector3) -> bool:
+		return rect.has_point(Vector2(w.x, w.z)) and w.y < top_y and w.y > bottom_y
+
+	## Ponto do braço (`k` = fração do comprimento) no mundo.
+	func _point(sk: Skeleton3D, g: Transform3D, local_dir: Vector3, k: float) -> Vector3:
+		return sk.global_transform * (g.origin + (g.basis * local_dir).normalized() * HAND * k)
+
+	## Primeiro ponto do braço (da mão para o ombro) dentro da mesa, ou -1.
+	func _first_inside(sk: Skeleton3D, g: Transform3D, local_dir: Vector3) -> float:
+		for k: float in [1.0, 0.85, 0.6, 0.35]:
+			if _inside(_point(sk, g, local_dir, k)):
+				return k
+		return -1.0
+
+	func _fix(sk: Skeleton3D, bone: int, local_dir: Vector3) -> void:
+		if bone < 0:
+			return
+		var g: Transform3D = sk.get_bone_global_pose(bone)
+		if _first_inside(sk, g, local_dir) < 0.0:
+			return
+		var to_sk: Transform3D = sk.global_transform.affine_inverse()
+		var shoulder_w: Vector3 = sk.global_transform * g.origin
+		for _i: int in 6:
+			var k: float = _first_inside(sk, g, local_dir)
+			if k < 0.0:
+				break
+			var bad: Vector3 = _point(sk, g, local_dir, k)
+			# Empurra o ponto para fora pela borda mais perto (com folga) e mira o braço nele
+			var p := Vector2(bad.x, bad.z)
+			var out := p
+			var dl: float = p.x - rect.position.x
+			var dr: float = rect.end.x - p.x
+			var dt: float = p.y - rect.position.y
+			var db: float = rect.end.y - p.y
+			var m: float = minf(minf(dl, dr), minf(dt, db))
+			if m == dl:
+				out.x = rect.position.x - 0.03
+			elif m == dr:
+				out.x = rect.end.x + 0.03
+			elif m == dt:
+				out.y = rect.position.y - 0.03
+			else:
+				out.y = rect.end.y + 0.03
+			var target_w := Vector3(out.x, bad.y, out.y)
+			# Mira de forma que esse ponto do braço caia no alvo
+			var cur: Vector3 = (g.basis * local_dir).normalized()
+			var want: Vector3 = (to_sk * target_w - g.origin).normalized()
+			if (shoulder_w - target_w).length() < 0.001 or cur.dot(want) > 0.99999:
+				break
+			g.basis = Basis(Quaternion(cur, want)) * g.basis
+		# Ainda dentro (quina da mesa, por exemplo): afasta o braço da mesa aos poucos
+		var near := Vector3(clampf(shoulder_w.x, rect.position.x, rect.end.x), shoulder_w.y, clampf(shoulder_w.z, rect.position.y, rect.end.y))
+		var away: Vector3 = to_sk.basis * (shoulder_w - near)
+		if away.length_squared() > 0.000001:
+			for _i: int in 8:
+				if _first_inside(sk, g, local_dir) < 0.0:
+					break
+				var now: Vector3 = (g.basis * local_dir).normalized()
+				var next: Vector3 = now.slerp(away.normalized(), 0.25) if now.dot(away.normalized()) > -0.99 else Vector3.UP
+				g.basis = Basis(Quaternion(now, next.normalized())) * g.basis
 		sk.set_bone_global_pose(bone, g)

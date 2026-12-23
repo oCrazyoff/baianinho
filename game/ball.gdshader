@@ -6,6 +6,9 @@ uniform vec4 base_color : source_color = vec4(1.0);
 uniform bool striped = false;
 uniform bool show_dot = true;
 uniform int number = 0;
+// Bola especial: borda acesa e pulsando na cor do efeito (0 = bola comum).
+uniform float glow = 0.0;
+uniform vec4 glow_color : source_color = vec4(1.0);
 uniform sampler2D numbers_atlas : filter_linear;
 
 varying vec3 local_dir;
@@ -42,4 +45,6 @@ void fragment() {
 	// Reflexo falso: borda clara (fresnel) e um brilho da luminária em cima
 	float fres = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 3.0);
 	EMISSION = vec3(0.55, 0.45, 0.7) * fres * 0.35;
+	float edge = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 1.4);
+	EMISSION += glow_color.rgb * glow * edge * (1.1 + 0.5 * sin(TIME * 5.0));
 }

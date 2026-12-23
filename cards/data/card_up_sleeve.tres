@@ -1,0 +1,20 @@
+[gd_resource type="Resource" script_class="CardData" load_steps=4 format=3]
+
+[ext_resource type="Script" path="res://cards/card_data.gd" id="1"]
+[ext_resource type="Script" path="res://cards/effects/draw_effect.gd" id="2"]
+
+[sub_resource type="Resource" id="effect"]
+script = ExtResource("2")
+target = 3
+shots = 0
+count = 2
+
+[resource]
+script = ExtResource("1")
+id = "card_up_sleeve"
+title = "Carta na Manga"
+description = "Compre 2 cartas do seu baralho."
+cost = 1
+rarity = 1
+unlock_level = 6
+effect = SubResource("effect")

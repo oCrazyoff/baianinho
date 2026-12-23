@@ -12,13 +12,45 @@ var turn_index: int = 0
 var side_groups: Array[int] = [Group.NONE, Group.NONE]
 var is_break: bool = true
 var winner_side: int = -1
+## O outro lado fez falta: quem está na vez pode colocar a branca onde quiser, antes de tacar.
+var cue_free: bool = false
 var shot_count: int = 0
+## Bolas de cada grupo no começo (7 = jogo completo; a jornada usa mesas menores).
+var per_group: int = 7
+
+# Cartas (vazio = partida sem cartas). Quem mexe aqui é o CardSystem.
+## Por jogador: {"deck", "hand", "discard": Array[String], "chalk": int, "perks": Dictionary}
+var card_slots: Array[Dictionary] = []
+## Efeitos ativos: {"card": id, "player": int (-1 = todos), "shots": int (-1 = sempre), "data": Dictionary}
+var modifiers: Array[Dictionary] = []
+## Quantas cartas e quanto giz entram (veja CardPace).
+var pace: Dictionary = CardPace.CHAOS
+## Bolas especiais que ainda estão na mesa: número da bola -> tipo (veja SpecialBalls).
+var specials: Dictionary = {}
+## Onde as bolas estavam antes desta tacada: [id, posição, encaçapada] (Segunda Chance).
+var before_shot: Array[Array] = []
+## A última carta ou poder usado, para a tela contar o que houve:
+## {"id", "by", "to": inimigo em quem ela foi jogada (-1 = em ninguém), "on": quem ficou com o efeito,
+##  "how": "" | "blocked" | "reflected", "hit": false = voltou e não teve efeito, "taken": cartas roubadas,
+##  "extra": ids soltos pelo Baralho Maluco, "extra_on": em quem caiu cada um}
+var last_play: Dictionary = {}
+## Tacada de ouro: a 8 caiu antes da hora (veja GoldenShot). {} = partida normal.
+var golden: Dictionary = {}
+## A vez atual já começou (já ganhou o giz)?
+var turn_started: bool = false
+## As bolas estão rolando? Carta jogada agora contra quem tacou vale para a próxima tacada dele.
+var shot_running: bool = false
+## Dois jogadores no mesmo aparelho: só a mão de quem está na vez aparece, então as cartas
+## que atrapalham valem na própria vez, para a próxima tacada do outro.
+var one_screen: bool = false
+var card_rng := RandomNumberGenerator.new()
 
 
-static func create(p_players: Array[Dictionary]) -> MatchState:
+static func create(p_players: Array[Dictionary], p_per_group: int = 7) -> MatchState:
 	var s := MatchState.new()
 	s.players = p_players
-	s.balls = SimTable.rack()
+	s.per_group = p_per_group
+	s.balls = SimTable.rack(p_per_group)
 	return s
 
 
@@ -31,7 +63,19 @@ func clone() -> MatchState:
 	s.side_groups = side_groups.duplicate()
 	s.is_break = is_break
 	s.winner_side = winner_side
+	s.cue_free = cue_free
 	s.shot_count = shot_count
+	s.per_group = per_group
+	s.card_slots = card_slots.duplicate(true)
+	s.pace = pace
+	s.specials = specials.duplicate()
+	s.golden = golden.duplicate(true)
+	s.before_shot = before_shot.duplicate()
+	s.modifiers = modifiers.duplicate(true)
+	s.turn_started = turn_started
+	s.shot_running = shot_running
+	s.one_screen = one_screen
+	s.card_rng.state = card_rng.state
 	return s
 
 
@@ -49,6 +93,14 @@ func is_over() -> bool:
 
 func ball(id: int) -> SimBall:
 	return PhysicsStep.find_ball(balls, id)
+
+
+## Coloca a branca (só depois de uma falta). false = não pode ou o lugar está ocupado.
+func place_cue(p: Vector2) -> bool:
+	if not cue_free or shot_running or not SimTable.can_place(balls, p):
+		return false
+	ball(0).pos = p
+	return true
 
 
 static func group_of(id: int) -> int:
@@ -77,14 +129,18 @@ func remaining_in_group(g: int) -> int:
 	return count
 
 
-## Ids das bolas que o jogador da vez pode acertar primeiro.
-func legal_targets() -> Array[int]:
+## Ids das bolas que o lado `side` (o da vez, se não disser) pode acertar primeiro.
+func legal_targets(side: int = -1) -> Array[int]:
+	if GoldenShot.shooting(self):
+		return [8]
 	var out: Array[int] = []
-	var g: int = side_groups[current_side()]
+	var g: int = side_groups[side if side >= 0 else current_side()]
 	if g == Group.NONE:
 		for b: SimBall in balls:
 			if not b.pocketed and b.id != 0 and b.id != 8:
 				out.append(b.id)
+		if out.is_empty():
+			out.append(8)
 	elif remaining_in_group(g) > 0:
 		for b: SimBall in balls:
 			if not b.pocketed and group_of(b.id) == g:

@@ -1,0 +1,508 @@
+class_name StoryMap
+extends Control
+## Mapa da história: os atos já abertos lado a lado, cada um com o seu desenho
+## (`assets/story/act_<n>.png`, 16:9, n a partir de 1) na altura da tela, e depois deles o
+## "Em breve". Os adversários ficam em pé nos lugares de `spots`, e você anda até o próximo a
+## cada vitória. Arraste (ou a roda do mouse) para andar. Lê tudo de `Story`.
+
+signal play_requested(index: int)
+signal lobby_requested
+signal power_requested
+
+const SOON_W: float = 720.0
+const BODY: float = 150.0
+const PAD := Vector2(50.0, 31.0) # tamanho do círculo do desenho, com a tela em 720 de altura
+const WALK: float = 0.9
+
+var profile: PlayerProfile
+var audio: GameAudio
+var _scroll: ScrollContainer
+var _land: _Land
+var _points: Array[_Point] = []
+var _bodies: Array[Portrait] = [] # os adversários, na ordem dos confrontos
+var _me: Portrait
+var _soon: Control
+var _picked: int = 0 # confronto escolhido; Story.playable() = "Em breve"
+var _faces: HBoxContainer
+var _title: Label
+var _about: Label
+var _prize: Label
+var _play: Button
+var _progress: Label
+var _power: Button
+var _party: Control # comemoração do fim do ato
+var _party_text: Label
+var _party_note: Label
+var _party_art: CenterContainer
+var _top: Control
+var _info: Control
+var _shown_step: int = -1 # até onde você já andou na tela
+var _walk: Tween
+
+
+func _init() -> void:
+	set_anchors_preset(Control.PRESET_FULL_RECT)
+	mouse_filter = Control.MOUSE_FILTER_STOP
+	visible = false
+
+
+func _ready() -> void:
+	_scroll = ScrollContainer.new()
+	_scroll.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_SHOW_NEVER
+	add_child(_scroll)
+	_land = _Land.new()
+	_land.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_scroll.add_child(_land)
+	for i: int in Story.playable():
+		var p := _Point.new(i)
+		p.pressed.connect(_pick.bind(i))
+		_land.add_child(p)
+		_points.append(p)
+	# Quem está mais ao fundo é desenhado primeiro
+	for i: int in range(Story.playable() - 1, -1, -1):
+		var b := Portrait.new(int(BODY), true, true)
+		_land.add_child(b)
+		_bodies.push_front(b)
+	_me = Portrait.new(int(BODY), true, true)
+	_land.add_child(_me)
+	_soon = _build_soon()
+	_land.add_child(_soon)
+	resized.connect(_place)
+	# O mapa tapa a tela toda: a mesa 3D atrás dele não precisa ser desenhada
+	visibility_changed.connect(func() -> void: get_viewport().disable_3d = is_visible_in_tree())
+
+	var top := HBoxContainer.new()
+	_top = top
+	top.set_anchors_preset(Control.PRESET_TOP_WIDE)
+	top.offset_left = 24
+	top.offset_right = -24
+	top.offset_top = 16
+	top.add_theme_constant_override("separation", 12)
+	top.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(top)
+	top.add_child(UiKit.paint(UiKit.button("Voltar", func() -> void: lobby_requested.emit(), Vector2(130, 50)), UiKit.GRAY))
+	var gap := Control.new()
+	gap.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	gap.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	top.add_child(gap)
+	var chip := UiKit.panel(UiKit.PANEL_DARK, 14, 10)
+	top.add_child(chip)
+	_progress = UiKit.label("", 18)
+	chip.add_child(_progress)
+	_power = UiKit.paint(UiKit.button("", func() -> void: power_requested.emit(), Vector2(270, 50)), UiKit.PURPLE)
+	top.add_child(_power)
+
+	# Quem está no lugar escolhido, no canto vazio do desenho
+	var info := UiKit.panel(UiKit.PANEL_DARK, 18, 16)
+	info.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
+	info.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+	info.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	info.offset_right = -24
+	info.offset_bottom = -20
+	info.custom_minimum_size.x = 468
+	add_child(info)
+	_info = info
+	var col := VBoxContainer.new()
+	col.add_theme_constant_override("separation", 10)
+	info.add_child(col)
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 14)
+	col.add_child(row)
+	_faces = HBoxContainer.new()
+	_faces.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	row.add_child(_faces)
+	var texts := VBoxContainer.new()
+	texts.alignment = BoxContainer.ALIGNMENT_CENTER
+	texts.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	texts.custom_minimum_size.y = 112
+	texts.add_theme_constant_override("separation", 3)
+	row.add_child(texts)
+	_title = UiKit.label("", 24, UiKit.YELLOW)
+	texts.add_child(_title)
+	_about = UiKit.text("", 16, 300, UiKit.TEXT)
+	texts.add_child(_about)
+	_prize = UiKit.text("", 15, 300, Color("d8b4fe"))
+	texts.add_child(_prize)
+	_play = UiKit.primary(UiKit.button("Jogar", _on_play, Vector2(0, 62)))
+	col.add_child(_play)
+	_build_party()
+
+
+## O próximo ato, ainda fechado: silhueta do lugar e a placa.
+func _build_soon() -> Control:
+	var c := CenterContainer.new()
+	c.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var box := VBoxContainer.new()
+	box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	box.add_theme_constant_override("separation", 6)
+	c.add_child(box)
+	if Story.OPEN_ACTS >= Story.ACTS.size():
+		return c
+	var act: Dictionary = Story.ACTS[Story.OPEN_ACTS]
+	for line: Array in [["ATO %d" % (Story.OPEN_ACTS + 1), 26, UiKit.YELLOW], [String(act["name"]).to_upper(), 50, Color.WHITE], [act["place"], 22, (act["color"] as Color).lightened(0.55)]]:
+		var l := UiKit.label(line[0], line[1], line[2])
+		l.add_theme_font_override("font", UiKit.font(900))
+		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		box.add_child(l)
+	var tag := UiKit.paint(UiKit.button("Em breve", func() -> void: _pick(Story.playable()), Vector2(300, 84)), UiKit.PURPLE)
+	tag.add_theme_font_size_override("font_size", 38)
+	tag.focus_mode = Control.FOCUS_NONE
+	tag.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	box.add_child(tag)
+	return c
+
+
+func _build_party() -> void:
+	_party = UiKit.overlay(0.72)
+	_party.visible = false
+	add_child(_party)
+	var center := CenterContainer.new()
+	center.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_party.add_child(center)
+	var panel := UiKit.panel(UiKit.PANEL_DARK, 24, 34)
+	center.add_child(panel)
+	var box := VBoxContainer.new()
+	box.add_theme_constant_override("separation", 14)
+	panel.add_child(box)
+	_party_text = UiKit.label("", 44, UiKit.YELLOW)
+	_party_text.add_theme_font_override("font", UiKit.font(900))
+	_party_text.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	box.add_child(_party_text)
+	_party_art = CenterContainer.new()
+	box.add_child(_party_art)
+	_party_note = UiKit.text("", 21, 560)
+	_party_note.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	box.add_child(_party_note)
+	var ok := UiKit.primary(UiKit.button("Continuar", _end_party, Vector2(280, 64)))
+	ok.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	box.add_child(ok)
+
+
+## Abre o mapa. Se você venceu desde a última vez, o personagem anda até o novo lugar.
+func open(p_profile: PlayerProfile) -> void:
+	profile = p_profile
+	visible = true
+	_party.visible = false
+	_me.set_look(profile.look())
+	for i: int in _bodies.size():
+		_bodies[i].set_look(Story.look_of(Story.fight(i)["rivals"][0], profile.character))
+	var step: int = mini(profile.story_step, Story.playable())
+	var from: int = _shown_step if _shown_step >= 0 and _shown_step < step else step
+	_shown_step = from
+	_pick(step)
+	_place()
+	await get_tree().process_frame # o tamanho do mapa só existe depois de aparecer
+	_place()
+	_center_on(_spot(from).x)
+	if from < step:
+		await _walk_to(step)
+	if is_visible_in_tree() and step == Story.playable() and profile.story_acts_done < Story.OPEN_ACTS:
+		_start_party()
+
+
+## Só o desenho, sem botões: alguém está falando por cima.
+func set_quiet(v: bool) -> void:
+	_top.visible = not v
+	_info.visible = not v
+
+
+func refresh() -> void:
+	if profile == null:
+		return
+	var total: int = Story.playable()
+	_progress.text = "%d de %d vitórias" % [mini(profile.story_step, total), total]
+	_power.text = "Poder: %s" % CardLibrary.get_card(profile.power).title
+	for i: int in _points.size():
+		_points[i].step = profile.story_step
+		_points[i].picked = i == _picked
+		# Quem você já venceu dá o lugar; quem ainda está trancado aparece só como sombra
+		_bodies[i].visible = i >= _shown_step
+		_bodies[i].modulate = Color.WHITE if i <= profile.story_step else Color(0.13, 0.1, 0.2, 0.92)
+
+
+## Lugar `i` do caminho: 0 é a chegada, 1 o primeiro confronto e assim por diante.
+func _spot(i: int) -> Vector2:
+	var left: int = i
+	for a: int in Story.OPEN_ACTS:
+		var spots: Array = Story.ACTS[a]["spots"]
+		if left < spots.size():
+			return Vector2(_act_w() * a, 0) + (spots[left] as Vector2) * Vector2(_act_w(), size.y)
+		left -= spots.size() - 1
+	return Vector2(_act_w(), size.y * 0.5)
+
+
+func _act_w() -> float:
+	return size.y * 16.0 / 9.0
+
+
+func _k() -> float:
+	return size.y / 720.0
+
+
+func _place() -> void:
+	if size.y < 1.0:
+		return
+	_land.act_w = _act_w()
+	_land.custom_minimum_size = Vector2(maxf(_act_w() * Story.OPEN_ACTS + SOON_W, size.x), 0)
+	_land.queue_redraw()
+	var body := Vector2.ONE * BODY * _k()
+	for i: int in _points.size():
+		var at: Vector2 = _spot(i + 1)
+		_points[i].size = PAD * 2.0 * _k() + Vector2(24, 20)
+		_points[i].position = at - _points[i].size * 0.5
+		_bodies[i].size = body
+		_bodies[i].position = _feet(at)
+	_me.size = body
+	if _walk == null or not _walk.is_running():
+		_me.position = _feet(_my_spot(_shown_step))
+	_soon.position = Vector2(_act_w() * Story.OPEN_ACTS, 0)
+	_soon.size = Vector2(_land.custom_minimum_size.x - _soon.position.x, size.y * 0.72)
+
+
+## Canto do retrato para os pés ficarem em `at`.
+func _feet(at: Vector2) -> Vector2:
+	return at - Vector2(0.5, 0.86) * BODY * _k()
+
+
+## Onde você fica: no lugar que acabou de vencer (ou na chegada).
+func _my_spot(step: int) -> Vector2:
+	return _spot(maxi(step, 0))
+
+
+func _walk_to(step: int) -> void:
+	var goal: Vector2 = _my_spot(step)
+	_shown_step = step
+	var gone: Portrait = _bodies[step - 1]
+	if _walk:
+		_walk.kill()
+	_walk = create_tween()
+	_walk.tween_interval(0.35)
+	_walk.tween_callback(refresh)
+	_walk.tween_method(func(t: float) -> void:
+		var hop: float = absf(sin(t * PI * 4.0)) * 9.0
+		_me.position = _feet(_my_spot(step - 1).lerp(goal, t)) - Vector2(0, hop), 0.0, 1.0, WALK).set_ease(Tween.EASE_IN_OUT).set_trans(Tween.TRANS_SINE)
+	gone.visible = false
+	await _walk.finished
+
+
+func _center_on(x: float) -> void:
+	_scroll.scroll_horizontal = int(x - size.x * 0.5)
+
+
+func _pick(i: int) -> void:
+	_picked = i
+	refresh()
+	UiKit.clear(_faces)
+	if i >= Story.playable():
+		var next: Dictionary = Story.ACTS[mini(Story.OPEN_ACTS, Story.ACTS.size() - 1)]
+		_title.text = "Em breve"
+		_about.text = "Próxima parada: %s. O Ato %d ainda está sendo preparado." % [next["place"], Story.OPEN_ACTS + 1]
+		_prize.text = "Enquanto isso, toque em qualquer lugar do mapa para jogar de novo."
+		_play.text = "Ver o Ato %d" % (Story.OPEN_ACTS + 1)
+		_play.disabled = false
+		return
+	var f: Dictionary = Story.fight(i)
+	var open_now: bool = i <= profile.story_step
+	for id: String in f["rivals"]:
+		var p := Portrait.new(104)
+		_faces.add_child(p)
+		p.set_look(Story.look_of(id, profile.character))
+		p.modulate = Color.WHITE if open_now else Color(0.13, 0.1, 0.2)
+	_title.text = Story.title_of(i)
+	_about.text = String(Story.PEOPLE[f["rivals"][0]]["about"])
+	if f.has("partner"):
+		_about.text = "Final em dupla: você e %s contra a dupla campeã nacional." % Story.PEOPLE[f["partner"]]["name"]
+	_prize.text = "Chefe  •  Vença e ganhe o poder %s" % CardLibrary.get_card(f["power"]).title if f.has("power") else "%d bolas de cada lado + a 8" % int(f["balls"])
+	_play.disabled = not open_now
+	_play.text = "Jogar" if i == profile.story_step else "Jogar de novo" if open_now else "Vença %s primeiro" % Story.short_name(Story.fight(profile.story_step)["rivals"][0])
+
+
+func _on_play() -> void:
+	if _picked >= Story.playable():
+		_show_soon()
+	else:
+		play_requested.emit(_picked)
+
+
+func _show_soon() -> void:
+	create_tween().tween_property(_scroll, "scroll_horizontal", int(_land.size.x - size.x), 1.1).set_ease(Tween.EASE_IN_OUT).set_trans(Tween.TRANS_CUBIC)
+
+
+## Venceu o chefe: a comemoração aparece uma vez e, no fim, o mapa anda até o "Em breve".
+func _start_party() -> void:
+	var act: Dictionary = Story.ACTS[Story.OPEN_ACTS - 1]
+	var power: CardData = CardLibrary.get_card(Story.power_of(Story.playable() - 1))
+	_party_text.text = "Ato %d completo!" % Story.OPEN_ACTS
+	UiKit.clear(_party_art)
+	_party_art.add_child(CardView.new(power.id, 170))
+	_party_note.text = "%s já conhece o seu nome. Você ganhou o poder %s e pode usar na próxima partida." % [act["name"], power.title]
+	_party.visible = true
+	_party.modulate.a = 0.0
+	create_tween().tween_property(_party, "modulate:a", 1.0, 0.3)
+	if audio != null:
+		audio.play("win", 0.8)
+
+
+func _end_party() -> void:
+	profile.story_acts_done = Story.OPEN_ACTS
+	profile.save()
+	_party.visible = false
+	_show_soon()
+
+
+func _input(event: InputEvent) -> void:
+	# No computador, arrastar com o mouse também anda pelo mapa (no toque o ScrollContainer já faz)
+	if is_visible_in_tree() and not _party.visible and event is InputEventMouseMotion and event.device != InputEvent.DEVICE_ID_EMULATION \
+			and (event as InputEventMouseMotion).button_mask & MOUSE_BUTTON_MASK_LEFT and _scroll.get_global_rect().has_point((event as InputEventMouseMotion).position):
+		_scroll.scroll_horizontal -= int((event as InputEventMouseMotion).relative.x)
+
+
+## O chão do mapa: o desenho de cada ato aberto e, no fim, o próximo ainda no escuro.
+class _Land extends Control:
+	var act_w: float = 1280.0
+	var _art: Array[Texture2D] = []
+
+	func _init() -> void:
+		mouse_filter = Control.MOUSE_FILTER_PASS
+		texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+		for i: int in Story.OPEN_ACTS:
+			_art.append(load("res://assets/story/act_%d.png" % (i + 1)))
+
+	func _draw() -> void:
+		for i: int in Story.OPEN_ACTS:
+			var act: Dictionary = Story.ACTS[i]
+			draw_texture_rect(_art[i], Rect2(act_w * i, 0, act_w, size.y), false)
+			var f: Font = UiKit.font(900)
+			var at := Vector2(act_w * i + 28.0, 110.0)
+			draw_string_outline(f, at, "ATO %d  •  %s" % [i + 1, act["place"]], HORIZONTAL_ALIGNMENT_LEFT, -1, 22, 10, UiKit.OUTLINE)
+			draw_string(f, at, "ATO %d  •  %s" % [i + 1, act["place"]], HORIZONTAL_ALIGNMENT_LEFT, -1, 22, UiKit.YELLOW)
+			draw_string_outline(f, at + Vector2(0, 46), String(act["name"]).to_upper(), HORIZONTAL_ALIGNMENT_LEFT, -1, 46, 16, UiKit.OUTLINE)
+			draw_string(f, at + Vector2(0, 46), String(act["name"]).to_upper(), HORIZONTAL_ALIGNMENT_LEFT, -1, 46, Color.WHITE)
+		if Story.OPEN_ACTS >= Story.ACTS.size():
+			return
+		var x: float = act_w * Story.OPEN_ACTS
+		var area := Rect2(x, 0, size.x - x, size.y)
+		var c: Color = Story.ACTS[Story.OPEN_ACTS]["color"]
+		var top: Color = c.darkened(0.8)
+		var low: Color = c.darkened(0.45)
+		draw_polygon(PackedVector2Array([area.position, area.position + Vector2(area.size.x, 0), area.end, area.end - Vector2(area.size.x, 0)]), PackedColorArray([top, top, low, low]))
+		_scenery(Story.OPEN_ACTS, area, c)
+		# A rua do boteco some no escuro, sem um corte seco
+		var fade := Color(0.03, 0.02, 0.08)
+		draw_polygon(PackedVector2Array([Vector2(x - 170, 0), Vector2(x, 0), Vector2(x, size.y), Vector2(x - 170, size.y)]), PackedColorArray([Color(fade, 0), fade, fade, Color(fade, 0)]))
+		draw_polygon(PackedVector2Array([Vector2(x, 0), Vector2(x + 200, 0), Vector2(x + 200, size.y), Vector2(x, size.y)]), PackedColorArray([fade, Color(fade, 0), Color(fade, 0), fade]))
+
+	## Enfeites simples de cada ato, enquanto o desenho do mapa não chega.
+	func _scenery(act: int, area: Rect2, c: Color) -> void:
+		var rng := RandomNumberGenerator.new()
+		rng.seed = act + 11
+		var soft := Color(c.lightened(0.4), 0.28)
+		var x0: float = area.position.x
+		var h: float = area.size.y
+		match act:
+			0: # luminárias de bar e garrafas na prateleira
+				for i: int in 4:
+					var x: float = x0 + 470.0 + i * 130.0
+					draw_line(Vector2(x, 0), Vector2(x, 70 + (i % 2) * 24), soft, 3.0)
+					draw_colored_polygon(PackedVector2Array([Vector2(x - 14, 70 + (i % 2) * 24), Vector2(x + 14, 70 + (i % 2) * 24), Vector2(x + 95, 330), Vector2(x - 95, 330)]), Color(1.0, 0.85, 0.4, 0.07))
+					draw_circle(Vector2(x, 76 + (i % 2) * 24), 14, Color(1.0, 0.85, 0.4, 0.8))
+				for i: int in 16:
+					var bx: float = x0 + 40.0 + i * 58.0
+					var bh: float = rng.randf_range(40, 70)
+					draw_rect(Rect2(bx, h - bh, 20, bh), soft)
+					draw_rect(Rect2(bx + 6, h - bh - 18, 8, 18), soft)
+			1: # holofotes, arquibancada e estrelas
+				for i: int in 5:
+					var x: float = x0 + 150.0 + i * 190.0
+					draw_colored_polygon(PackedVector2Array([Vector2(x - 10, 0), Vector2(x + 10, 0), Vector2(x + 130, h), Vector2(x - 40, h)]), Color(0.8, 0.9, 1.0, 0.06))
+				for row: int in 3:
+					for i: int in 32:
+						draw_circle(Vector2(x0 + 16.0 + i * 31.0 + row * 14.0, h - 12.0 - row * 24.0), 11.0, Color(soft, 0.16 + 0.05 * (i * 7 % 3)))
+			2: # portal de templo, prédios e chuva neon
+				for i: int in 12:
+					var bh: float = rng.randf_range(90, 230)
+					draw_rect(Rect2(x0 + i * 84.0, h - bh, 70, bh), Color(0.05, 0.03, 0.12, 0.45))
+					for k: int in 5:
+						draw_rect(Rect2(x0 + i * 84.0 + rng.randf_range(6, 50), h - rng.randf_range(10, bh - 10), 12, 5), Color(0.4, 0.95, 1.0, 0.5) if k % 2 == 0 else Color(1.0, 0.4, 0.8, 0.5))
+				var tx: float = x0 + 640.0
+				draw_rect(Rect2(tx, 150, 22, h - 150), Color(0.9, 0.2, 0.25, 0.4))
+				draw_rect(Rect2(tx + 210, 150, 22, h - 150), Color(0.9, 0.2, 0.25, 0.4))
+				draw_rect(Rect2(tx - 40, 128, 312, 24), Color(0.9, 0.2, 0.25, 0.5))
+				draw_rect(Rect2(tx - 10, 190, 252, 14), Color(0.9, 0.2, 0.25, 0.4))
+				for i: int in 60:
+					var p := Vector2(x0 + rng.randf() * area.size.x, rng.randf() * h)
+					draw_line(p, p + Vector2(-4, 20), Color(0.8, 0.9, 1.0, 0.14), 2.0)
+			3: # correntes, chamas e brasas
+				for i: int in 7:
+					var x: float = x0 + 420.0 + i * 85.0
+					for k: int in 4 + (i * 3) % 5:
+						draw_arc(Vector2(x, 8.0 + k * 20.0), 8.0, 0, TAU, 14, Color(0, 0, 0, 0.45), 4.0)
+				for i: int in 22:
+					var x: float = x0 + i * 46.0
+					var fh: float = rng.randf_range(40, 110)
+					draw_colored_polygon(PackedVector2Array([Vector2(x, h), Vector2(x + 24 + rng.randf_range(-8, 8), h - fh), Vector2(x + 50, h)]), Color(1.0, 0.45, 0.1, 0.35))
+				for i: int in 50:
+					draw_circle(Vector2(x0 + rng.randf() * area.size.x, rng.randf() * h), rng.randf_range(1.5, 4.0), Color(1.0, 0.6, 0.2, 0.6))
+			_: # estrelas, nebulosa e o buraco negro no fim
+				for i: int in 130:
+					draw_circle(Vector2(x0 + rng.randf() * area.size.x, rng.randf() * h), rng.randf_range(0.8, 2.6), Color(1, 1, 1, rng.randf_range(0.3, 0.9)))
+				for i: int in 7:
+					draw_circle(Vector2(x0 + rng.randf() * area.size.x, rng.randf() * h), rng.randf_range(70, 150), Color(0.9, 0.7, 0.3, 0.04) if i % 2 == 0 else Color(0.6, 0.3, 1.0, 0.08))
+				var hole := Vector2(x0 + area.size.x - 190.0, h * 0.5)
+				for i: int in 8:
+					draw_arc(hole, 74.0 + i * 9.0, 0, TAU, 60, Color(1.0, 0.75, 0.4, 0.42 - i * 0.05), 7.0, true)
+				draw_circle(hole, 72.0, Color(0, 0, 0, 0.85))
+
+
+## Um confronto no mapa: a luz em volta do círculo do desenho. Verde = vencido, laranja
+## pulsando = o próximo, apagado = trancado.
+class _Point extends Button:
+	var step: int = 0
+	var picked: bool = false
+	var _index: int
+	var _boss: bool
+	var _time: float = 0.0
+
+	func _init(index: int) -> void:
+		_index = index
+		_boss = Story.locate(index)["boss"]
+		mouse_filter = Control.MOUSE_FILTER_PASS
+		for s: String in ["normal", "hover", "pressed", "focus", "hover_pressed"]:
+			add_theme_stylebox_override(s, StyleBoxEmpty.new())
+		GameIcon.texture("crown")
+
+	func _process(delta: float) -> void:
+		if is_visible_in_tree():
+			_time += delta
+			queue_redraw()
+
+	## O corpo em cima do círculo também conta como toque.
+	func _has_point(p: Vector2) -> bool:
+		return Rect2(Vector2(0, -size.y * 1.1), Vector2(size.x, size.y * 2.1)).has_point(p)
+
+	func _draw() -> void:
+		var now: bool = _index == step
+		var color: Color = UiKit.SUCCESS if _index < step else UiKit.ORANGE if now else Color(0.35, 0.33, 0.42)
+		var beat: float = 0.5 + 0.5 * sin(_time * 4.0)
+		var c: Vector2 = size * 0.5
+		var r := Vector2((size.x - 24.0) * 0.5, (size.y - 20.0) * 0.5)
+		draw_set_transform(c, 0.0, Vector2(1.0, r.y / r.x))
+		draw_circle(Vector2.ZERO, r.x * 0.86, Color(color, 0.25 + (0.3 * beat if now else 0.1)))
+		draw_arc(Vector2.ZERO, r.x * 0.98, 0, TAU, 48, UiKit.OUTLINE, 11.0, true)
+		draw_arc(Vector2.ZERO, r.x * 0.98, 0, TAU, 48, Color.WHITE if picked or is_hovered() else color, 6.0, true)
+		if now:
+			draw_arc(Vector2.ZERO, r.x * (1.08 + 0.12 * beat), 0, TAU, 48, Color(color, 0.8 * (1.0 - beat)), 5.0, true)
+		draw_set_transform(Vector2.ZERO)
+		if _boss and _index >= step:
+			GameIcon.draw_icon(self, "crown", Rect2(Vector2(c.x - 21, -size.y * 1.1 - 40.0), Vector2(42, 42)), GameIcon.GOLD)
+		var tag := Vector2(c.x, size.y - 4.0)
+		draw_circle(tag, 15.0, UiKit.OUTLINE, true, -1.0, true)
+		draw_circle(tag, 12.5, color.darkened(0.15), true, -1.0, true)
+		if _index < step:
+			draw_polyline(PackedVector2Array([tag + Vector2(-6, 0), tag + Vector2(-1.5, 5), tag + Vector2(6.5, -5)]), Color.WHITE, 3.5, true)
+			return
+		var f: Font = UiKit.text_font(700)
+		var t: String = str(int(Story.locate(_index)["fight"]) + 1)
+		draw_string(f, tag + Vector2(-f.get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, 16).x * 0.5, 6), t, HORIZONTAL_ALIGNMENT_LEFT, -1, 16, Color.WHITE)

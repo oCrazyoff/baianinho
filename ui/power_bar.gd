@@ -46,10 +46,11 @@ func cancel() -> void:
 
 
 func _draw() -> void:
+	UiKit.draw_meter_frame(self, size, "Força", "%d%%" % roundi(power * 100.0))
 	var w: float = 30.0
 	var x: float = (size.x - w) * 0.5
 	var track := Rect2(x, 0, w, size.y)
-	draw_style_box(_rounded(Color(0.08, 0.06, 0.14, 0.85), 15), track)
+	draw_style_box(_rounded(Color("151520"), 15), track)
 	# Preenchimento em degradê (amarelo -> laranja -> vermelho), de cima para baixo
 	var fill_h: float = (size.y - 8) * power
 	var steps: int = 24
@@ -58,8 +59,11 @@ func _draw() -> void:
 		if t0 * (size.y - 8) >= fill_h:
 			break
 		var seg_h: float = minf((size.y - 8) / steps, fill_h - t0 * (size.y - 8))
-		var col: Color = Color(1.0, 0.85, 0.2).lerp(Color(1.0, 0.5, 0.1), t0 * 1.4) if t0 < 0.7 else Color(1.0, 0.5, 0.1).lerp(Color(0.9, 0.15, 0.1), (t0 - 0.7) / 0.3)
+		var col: Color = UiKit.WARNING.lerp(UiKit.ORANGE, t0 * 1.4) if t0 < 0.7 else UiKit.ORANGE.lerp(UiKit.ERROR, (t0 - 0.7) / 0.3)
 		draw_rect(Rect2(x + 4, 4 + t0 * (size.y - 8), w - 8, seg_h + 0.5), col)
+	for i: int in range(1, 4):
+		var mark: float = size.y * i / 4.0
+		draw_line(Vector2(x + 6, mark), Vector2(x + w - 6, mark), Color(1, 1, 1, 0.22), 2.0)
 	# Bolinha branca como "puxador"
 	var handle_y: float = clampf(4 + fill_h, 18, size.y - 18)
 	draw_circle(Vector2(size.x * 0.5, handle_y), 22, Color(0, 0, 0, 0.35))

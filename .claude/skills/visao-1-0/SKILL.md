@@ -54,4 +54,6 @@ Antes de começar, abra a imagem com a ferramenta de leitura e compare o que vai
 
 ## Estado atual
 
-Veja o `CHANGELOG.md` para saber o que já foi feito. Na v0.2.0 já existem: salão roxo, mesa de madeira, 4 personagens chibi feitos com primitivas (placeholder, trocar por `.glb`), lobby, modos de jogo, personalização básica, placar com retratos, barra de força e câmera por cima do ombro.
+A interface já segue o guia `docs/concept/design_guide.pdf` (cores, fontes, telas inicial, sala, partida, pausa e resultado). Do guia ainda faltam: online (busca de partida, sala privada com código, convite, chat), loja de itens, roupas e acessórios, modos Tempo e Desafio, tamanho da interface, alto contraste e gráficos no modo leve.
+
+Veja o `CHANGELOG.md` para saber o que já foi feito. Depois da v0.7.0 entraram cartas, Jornada e os mapas Praia, Chalé e Salão Futurista. Na v0.2.0 já existem: salão roxo, mesa de madeira, 4 personagens chibi feitos com primitivas (placeholder, trocar por `.glb`), lobby, modos de jogo, personalização básica, placar com retratos, barra de força e câmera por cima do ombro.

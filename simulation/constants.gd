@@ -12,6 +12,8 @@ const HALF_W: float = TABLE_WIDTH * 0.5
 # Bola
 const BALL_RADIUS: float = 0.028575
 const BALL_COUNT: int = 16 # 0 = branca, 1..15 = bolas numeradas
+## Daqui para cima são brancas extras (Chuva de Brancas): só existem durante a tacada.
+const EXTRA_CUE: int = 16
 
 # Passo de simulação
 const TICK_HZ: int = 120
@@ -44,6 +46,16 @@ const MIN_POWER: float = 0.03 # abaixo disso a tacada é cancelada
 ## Efeito máximo: bater a 50% do raio fora do centro dá giro de 1.25x a velocidade.
 const MAX_SPIN_FACTOR: float = 1.25
 
+# Taco inclinado (pulo). O ângulo vai de 0 (taco deitado) a MAX_ELEVATION.
+## Ângulo máximo do taco, em radianos (~35°).
+const MAX_ELEVATION: float = 0.6
+## Quanto da velocidade "para baixo" do taco vira pulo (o pano devolve a bola para cima).
+const JUMP_FACTOR: float = 0.45
+## Abaixo dessa velocidade vertical a bola não sai do pano.
+const JUMP_MIN_VZ: float = 0.35
+## Quanto a bola quica ao cair no pano (0..1).
+const LANDING_BOUNCE: float = 0.4
+
 # Caçapas
 const CORNER_MOUTH: float = 0.075 # distância do canto até onde a tabela começa
 const SIDE_MOUTH: float = 0.058 # meia abertura da caçapa do meio
@@ -51,3 +63,5 @@ const CORNER_POCKET_OFFSET: float = 0.015
 const SIDE_POCKET_OFFSET: float = 0.03
 const CORNER_CAPTURE: float = 0.07
 const SIDE_CAPTURE: float = 0.05
+## Buraco Negro: a caçapa extra no meio da mesa.
+const HOLE_CAPTURE: float = 0.075

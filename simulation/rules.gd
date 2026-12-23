@@ -7,14 +7,19 @@ extends RefCounted
 ## Simplificações atuais:
 ##  - Não precisa cantar caçapa.
 ##  - Falta = branca encaçapada, não acertar nada ou acertar primeiro uma bola errada.
-##  - Na falta, a vez passa e, se a branca caiu, ela volta para o head spot.
-##  - 8 encaçapada na saída volta para o foot spot.
+##  - Na falta, a vez passa e quem joga em seguida coloca a branca onde quiser
+##    (`MatchState.cue_free`). Se ela caiu, começa no head spot.
+##  - 8 encaçapada na saída volta para o foot spot. Antes da hora, a mesa vota entre acabar a
+##    partida e a tacada de ouro (GoldenShot). Na hora certa, mas com falta, perde.
 
 const G := MatchState.Group
 
 
 static func resolve_shot(state: MatchState, events: Array[Dictionary]) -> Dictionary:
+	state.shot_running = false
+	state.cue_free = false
 	var side: int = state.current_side()
+	var shooter: int = state.turn_index
 	var group_before: int = state.side_groups[side]
 	var was_break: bool = state.is_break
 
@@ -23,12 +28,20 @@ static func resolve_shot(state: MatchState, events: Array[Dictionary]) -> Dictio
 	for e: Dictionary in events:
 		var t: String = e["type"]
 		if t == "collision" and first_hit < 0:
-			if int(e["a"]) == 0:
-				first_hit = int(e["b"])
-			elif int(e["b"]) == 0:
-				first_hit = int(e["a"])
+			var a: int = int(e["a"])
+			var b: int = int(e["b"])
+			if PhysicsStep.is_cue(a) != PhysicsStep.is_cue(b): # duas brancas se batendo não conta
+				first_hit = b if PhysicsStep.is_cue(a) else a
 		elif t == "pocket":
-			pocketed.append(int(e["ball"]))
+			if int(e["ball"]) < SimConstants.EXTRA_CUE:
+				pocketed.append(int(e["ball"]))
+	# As brancas extras somem com o fim da tacada
+	for i: int in range(state.balls.size() - 1, -1, -1):
+		if state.balls[i].id >= SimConstants.EXTRA_CUE:
+			state.balls.remove_at(i)
+
+	if GoldenShot.shooting(state):
+		return GoldenShot.finish_shot(state, pocketed)
 
 	# Quantas bolas do grupo havia na mesa antes da tacada
 	var group_cleared_before := false
@@ -67,24 +80,37 @@ static func resolve_shot(state: MatchState, events: Array[Dictionary]) -> Dictio
 		"game_over": false,
 		"winner_side": -1,
 		"message": "",
+		"own_pocketed": 0,
 	}
 
 	# Bola 8
+	var early_eight := false
 	if 8 in pocketed:
 		if was_break:
 			var eight := state.ball(8)
 			eight.pocketed = false
 			eight.pos = SimTable.free_spot(state.balls, SimTable.foot_spot(), 8)
 			pocketed.erase(8)
-		else:
-			var wins: bool = not foul and group_before != G.NONE and group_cleared_before
+		elif not group_cleared_before and not CardSystem.can_rewind(state):
+			# Vale como falta e ela volta para a mesa: é assim que o jogo continua se a disputa salvar
+			early_eight = true
+			foul = true
+			result["foul"] = true
+			state.ball(8).pocketed = false
+			state.ball(8).stop()
+			state.ball(8).pos = SimTable.free_spot(state.balls, SimTable.foot_spot(), 8)
+		elif not foul and group_cleared_before or not CardSystem.can_rewind(state):
+			var wins: bool = not foul
 			state.winner_side = side if wins else 1 - side
 			result["game_over"] = true
 			result["winner_side"] = state.winner_side
-			result["message"] = "Encaçapou a 8!" if wins else "A 8 caiu antes da hora!"
+			result["message"] = "Encaçapou a 8!" if wins else "A 8 caiu com falta!"
 			state.is_break = false
 			state.shot_count += 1
 			return result
+		else:
+			foul = true # a Segunda Chance desfaz: a mesa volta logo abaixo
+			result["foul"] = true
 
 	# Escolha de grupo: primeira bola encaçapada legalmente com a mesa aberta
 	if group_before == G.NONE and not was_break and not foul:
@@ -103,7 +129,7 @@ static func resolve_shot(state: MatchState, events: Array[Dictionary]) -> Dictio
 				continue
 			if my_group == G.NONE or MatchState.group_of(id) == my_group:
 				result["continue_turn"] = true
-				break
+				result["own_pocketed"] = int(result["own_pocketed"]) + 1
 
 	# Branca volta para a mesa
 	var cue := state.ball(0)
@@ -116,12 +142,25 @@ static func resolve_shot(state: MatchState, events: Array[Dictionary]) -> Dictio
 		result["message"] = "Falta: %s" % reason
 	elif result["continue_turn"]:
 		result["message"] = "Boa! Joga de novo."
-	else:
-		result["message"] = ""
+
+	# Cartas podem perdoar a falta ou dar outra tacada
+	CardSystem.modify_result(state, result)
+	if not result.get("rewind", false):
+		SpecialBalls.after_shot(state, events, result)
+
+	if early_eight: # nenhuma carta perdoa
+		result["foul"] = true
+		result["continue_turn"] = false
 
 	if not result["continue_turn"]:
 		state.turn_index = (state.turn_index + 1) % state.players.size()
+		state.cue_free = 0 in pocketed if early_eight else result["foul"]
 
 	state.is_break = false
 	state.shot_count += 1
+	CardSystem.after_shot(state, shooter, result)
+	if early_eight:
+		result["golden"] = "start"
+		result["message"] = "A 8 caiu antes da hora!"
+		GoldenShot.start(state, side)
 	return result

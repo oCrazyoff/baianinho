@@ -1,0 +1,20 @@
+[gd_resource type="Resource" script_class="CardData" load_steps=4 format=3]
+
+[ext_resource type="Script" path="res://cards/card_data.gd" id="1"]
+[ext_resource type="Script" path="res://cards/effects/greedy_pockets_effect.gd" id="2"]
+
+[sub_resource type="Resource" id="effect"]
+script = ExtResource("2")
+target = 0
+shots = 1
+scale = 1.65
+
+[resource]
+script = ExtResource("1")
+id = "greedy_pockets"
+title = "Caçapas Gulosas"
+description = "As caçapas engolem as bolas que passam perto na sua tacada."
+cost = 2
+rarity = 1
+unlock_level = 4
+effect = SubResource("effect")

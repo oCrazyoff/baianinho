@@ -1,0 +1,123 @@
+extends SceneTree
+## Ferramenta de desenvolvimento: joga o modo história do começo ao "Em breve" (chegada, conversa,
+## partida, derrota, vitórias, fim do ato) e salva prints em user://story_*.png.
+##   Godot --path . --fixed-fps 20 --script res://tests/story_check.gd
+## Usa um perfil só na memória. Termina com "HISTÓRIA OK" ou diz o que faltou.
+
+var _main: Node
+var _hud: Node
+var _map: StoryMap
+var _profile: PlayerProfile
+var _bad: int = 0
+
+
+func _initialize() -> void:
+	_go()
+
+
+## Espera sem desenhar o 3D: sem placa de vídeo, é ele que pesa.
+func _wait(seconds: float) -> void:
+	root.disable_3d = true
+	await create_timer(seconds).timeout
+	root.disable_3d = false
+
+
+func _save(shot: String) -> void:
+	for i: int in 3:
+		await process_frame
+	root.get_viewport().get_texture().get_image().save_png("user://story_%s.png" % shot)
+
+
+func _expect(ok: bool, what: String) -> void:
+	if not ok:
+		_bad += 1
+		print("ERRO  ", what)
+
+
+## Passa a conversa pelos toques, como uma pessoa.
+func _talk(shot: String = "") -> void:
+	var box: DialogueBox = _hud.get("dialogue")
+	_expect(box.visible, "a conversa não abriu (%s)" % shot)
+	await _wait(1.2)
+	if shot != "":
+		await _save(shot)
+	var taps: int = 0
+	while box.visible and taps < 40:
+		box.call("_advance")
+		taps += 1
+		await _wait(0.3)
+	_expect(not box.visible, "a conversa não acabou")
+
+
+## Joga o confronto escolhido no mapa e termina a mesa a favor de `winner`.
+func _fight(winner: int, shot: String = "") -> void:
+	_map.call("_on_play")
+	await _wait(0.3)
+	await _talk("fala_" + shot if shot != "" else "")
+	await _wait(3.0)
+	_expect(CardSystem.enabled(_main.get("state")), "partida da história sem cartas")
+	_expect(_main.get("_map_id") == "boteco", "a partida não foi no boteco")
+	if shot != "":
+		await _save("mesa_" + shot)
+	var end: Dictionary = {"message": "Bola 8 na caçapa!", "foul": false, "reason": "", "pocketed": [], "own_pocketed": 0, "first_hit": -1,
+		"continue_turn": false, "game_over": true, "winner_side": winner}
+	_main.call("_show_result", 0, 0, end)
+	await _wait(0.3)
+	if shot != "":
+		await _save("fim_" + shot)
+	_hud.emit_signal("game_over_closed")
+	await _wait(0.3)
+	await _talk("depois_" + shot if shot != "" else "")
+	await _wait(0.2)
+
+
+func _go() -> void:
+	PlayerProfile.persist = false
+	RunState.persist = false
+	_main = (load("res://game/main.tscn") as PackedScene).instantiate()
+	root.add_child(_main)
+	root.scaling_3d_scale = 0.6
+	await _wait(1.0)
+	_hud = _main.get("_hud")
+	_map = _hud.get("story_map")
+	_profile = _main.get("profile")
+	_hud.call("_open_solo")
+	await _wait(0.3)
+	await _save("solo")
+	_hud.emit_signal("story_requested")
+	await _wait(0.3)
+	await _talk("chegada")
+	await _save("mapa")
+	_map.call("_pick", 3)
+	_expect((_map.get("_play") as Button).disabled, "dá para pular direto para o chefe")
+	await _wait(0.2)
+	await _save("trancado")
+	_map.call("_pick", 0)
+	await _fight(1, "derrota")
+	_expect(_profile.story_step == 0, "perder andou no mapa")
+	for i: int in Story.playable():
+		_map.call("_pick", i)
+		await _fight(0, "beto" if i == 0 else "ze" if i == 3 else "")
+		_expect(_profile.story_step == i + 1, "vencer o confronto %d não andou" % i)
+		_expect(_map.visible, "não voltou para o mapa")
+		await _wait(0.6)
+		if i == 0:
+			await _save("andando")
+		await _wait(1.6)
+		await _save("mapa_%d" % (i + 1))
+	_expect("whirlpool" in _profile.won_powers, "não ganhou o poder do Seu Zé")
+	_expect((_map.get("_party") as Control).visible, "não comemorou o fim do ato")
+	_map.call("_end_party")
+	await _wait(1.5)
+	await _save("em_breve")
+	_main.call("_back_to_menu")
+	await _wait(0.2)
+	_main.call("_open_story")
+	await _wait(0.6)
+	_expect(not (_map.get("_party") as Control).visible, "comemorou de novo")
+	_expect(not (_hud.get("dialogue") as Control).visible, "contou a chegada de novo")
+	_map.call("_pick", 1)
+	await _fight(0)
+	_expect(_profile.story_step == Story.playable(), "jogar de novo mexeu no progresso")
+	print("HISTÓRIA OK" if _bad == 0 else "HISTÓRIA com %d erros" % _bad)
+	quit(0 if _bad == 0 else 1)

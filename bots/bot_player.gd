@@ -18,19 +18,47 @@ static func difficulty_name(d: int) -> String:
 	return ["Fácil", "Médio", "Difícil"][clampi(d, 0, 2)]
 
 
-## Devolve {"angle": float, "power": float}.
+## Devolve {"angle": float, "power": float}. Leva em conta as cartas ativas.
 static func choose_shot(state: MatchState, difficulty: int, rng: RandomNumberGenerator) -> Dictionary:
 	difficulty = clampi(difficulty, 0, 2)
 	var cue: SimBall = state.ball(0)
+	var error: float = CardSystem.bot_error_scale(state, state.turn_index)
 	var shot: Dictionary
 	if state.is_break:
 		var apex := SimTable.foot_spot()
 		shot = {"angle": (apex - cue.pos).angle(), "power": 1.0}
 	else:
 		shot = _best_shot(state, difficulty, rng)
-	shot["angle"] = float(shot["angle"]) + rng.randfn(0.0, ANGLE_ERROR[difficulty])
-	shot["power"] = clampf(float(shot["power"]) * (1.0 + rng.randfn(0.0, POWER_ERROR[difficulty])), 0.08, 1.0)
+	shot["angle"] = float(shot["angle"]) + rng.randfn(0.0, ANGLE_ERROR[difficulty] * error)
+	shot["power"] = clampf(float(shot["power"]) * (1.0 + rng.randfn(0.0, POWER_ERROR[difficulty] * error)), 0.08, 1.0)
 	return shot
+
+
+## Depois da falta do outro lado: onde o bot põe a branca. Procura a bola legal com o
+## caminho mais curto até uma caçapa e fica reto atrás dela. O fácil erra um pouco o lugar.
+static func choose_place(state: MatchState, difficulty: int, rng: RandomNumberGenerator) -> Vector2:
+	var best: Vector2 = state.ball(0).pos
+	var best_d: float = INF
+	var params: ShotParams = CardSystem.shot_params(state)
+	for tid: int in state.legal_targets():
+		var t: SimBall = state.ball(tid)
+		for i: int in SimTable.pockets().size():
+			var aim: Vector2 = SimTable.pocket_aim_point(i)
+			var d: float = t.pos.distance_to(aim)
+			if d >= best_d or d < 0.001 or params.is_blocked(i) or not _path_clear(state, t.pos, aim, [0, tid]):
+				continue
+			var back: Vector2 = (t.pos - aim) / d
+			for gap: float in [0.32, 0.22, 0.45, 0.14]:
+				var p: Vector2 = t.pos + back * gap
+				if SimTable.can_place(state.balls, p) and _path_clear(state, p, t.pos, [0, tid]):
+					best = p
+					best_d = d
+					break
+	if clampi(difficulty, 0, 2) == 0:
+		var off: Vector2 = SimTable.nearest_place(state.balls, best + Vector2(rng.randfn(0.0, 0.12), rng.randfn(0.0, 0.12)))
+		if off.is_finite():
+			best = off
+	return best
 
 
 static func _best_shot(state: MatchState, difficulty: int, rng: RandomNumberGenerator) -> Dictionary:
@@ -38,10 +66,13 @@ static func _best_shot(state: MatchState, difficulty: int, rng: RandomNumberGene
 	var candidates: Array[Dictionary] = []
 	var targets: Array[int] = state.legal_targets()
 	var pockets: Array[Vector2] = SimTable.pockets()
+	var params: ShotParams = CardSystem.shot_params(state)
 
 	for tid: int in targets:
 		var t: SimBall = state.ball(tid)
 		for pocket_i: int in pockets.size():
+			if params.is_blocked(pocket_i):
+				continue
 			var aim_point: Vector2 = SimTable.pocket_aim_point(pocket_i)
 			var to_pocket: Vector2 = aim_point - t.pos
 			var d2: float = to_pocket.length()
@@ -89,7 +120,7 @@ static func _best_shot(state: MatchState, difficulty: int, rng: RandomNumberGene
 static func _shot_works(state: MatchState, c: Dictionary) -> bool:
 	var sim := state.clone()
 	PhysicsStep.strike(sim.balls, c["angle"], c["power"])
-	var events := PhysicsStep.simulate_to_rest(sim.balls, C.TICK_HZ * 10)
+	var events := PhysicsStep.simulate_to_rest(sim.balls, C.TICK_HZ * 10, CardSystem.shot_params(state))
 	var target_in := false
 	for e: Dictionary in events:
 		if e["type"] == "pocket":

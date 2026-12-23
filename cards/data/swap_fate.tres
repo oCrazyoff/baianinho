@@ -1,0 +1,19 @@
+[gd_resource type="Resource" script_class="CardData" load_steps=4 format=3]
+
+[ext_resource type="Script" path="res://cards/card_data.gd" id="1"]
+[ext_resource type="Script" path="res://cards/effects/swap_groups_effect.gd" id="2"]
+
+[sub_resource type="Resource" id="effect"]
+script = ExtResource("2")
+target = 3
+shots = 1
+
+[resource]
+script = ExtResource("1")
+id = "swap_fate"
+title = "Troca de Destino"
+description = "As bolas do inimigo viram suas, e as suas viram dele."
+cost = 5
+rarity = 3
+unlock_level = 1
+effect = SubResource("effect")

@@ -58,7 +58,7 @@ func _ready() -> void:
 
 
 ## Chamado a cada tick da física: bolas rápidas soltam "fantasmas" que somem.
-func update_trails(balls: Array[SimBall], colors: Array[Color]) -> void:
+func update_trails(balls: Array[SimBall]) -> void:
 	_tick += 1
 	if _tick % 2 != 0:
 		return
@@ -68,8 +68,8 @@ func update_trails(balls: Array[SimBall], colors: Array[Color]) -> void:
 		var speed: float = b.vel.length()
 		if speed < TRAIL_SPEED:
 			continue
-		var color: Color = colors[b.id if b.id <= 8 else b.id - 8]
-		if b.id == 0:
+		var color: Color = TableView.ball_color(b.id)
+		if PhysicsStep.is_cue(b.id):
 			color = Color(0.75, 0.85, 1.0)
 		var g: MeshInstance3D = _ghosts[_next_ghost]
 		_next_ghost = (_next_ghost + 1) % MAX_GHOSTS
@@ -187,3 +187,73 @@ func _ring(pos: Vector3, color: Color, size: float, life: float) -> void:
 	tw.tween_property(mi, "scale", Vector3.ONE * size, life).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_CUBIC)
 	tw.tween_property(m, "albedo_color:a", 0.0, life)
 	tw.chain().tween_callback(mi.queue_free)
+
+
+## Explosão da carta "Bola Explosiva": clarão, estilhaços e anéis.
+func explosion(pos: Vector3) -> void:
+	_burst(pos, 46, Color(1.0, 0.95, 0.6), Color(1.0, 0.35, 0.1), 1.5, 0.55, 1.6)
+	_burst(pos, 18, Color(0.5, 0.45, 0.5, 0.8), Color(0.3, 0.28, 0.3), 0.6, 0.9, 3.0)
+	_ring(pos, Color(1.0, 0.75, 0.3, 1.0), 0.75, 0.45)
+	_ring(pos, Color(1.0, 0.4, 0.15, 1.0), 0.45, 0.35)
+	var light := OmniLight3D.new()
+	light.light_color = Color(1.0, 0.7, 0.35)
+	light.light_energy = 5.0
+	light.omni_range = 1.4
+	light.position = pos + Vector3(0, 0.2, 0)
+	add_child(light)
+	var tw := light.create_tween()
+	tw.tween_property(light, "light_energy", 0.0, 0.4)
+	tw.tween_callback(light.queue_free)
+
+
+## Bola de Gelo: estilhaços azuis e um anel que cobre a mesa.
+func freeze(pos: Vector3) -> void:
+	_burst(pos, 40, Color(0.9, 1.0, 1.0), Color(0.3, 0.75, 1.0), 1.1, 0.7, 1.2)
+	_ring(pos, Color(0.5, 0.9, 1.0, 1.0), 2.4, 0.8)
+	_ring(pos, Color(0.8, 1.0, 1.0, 1.0), 0.6, 0.4)
+
+
+## Meteoro: a pedra em chamas cai do alto e explode bem maior que a Bola Explosiva.
+func meteor(pos: Vector3) -> void:
+	explosion(pos)
+	_burst(pos, 60, Color(1.0, 0.7, 0.2), Color(0.8, 0.15, 0.05), 2.4, 0.8, 2.0)
+	_ring(pos, Color(1.0, 0.5, 0.15, 1.0), 1.5, 0.6)
+	var p := _particles(pos + Vector3(-0.35, 0.8, 0.0), 40, 0.35)
+	p.direction = Vector3(0.4, -0.92, 0.0)
+	p.spread = 6.0
+	p.initial_velocity_min = 2.2
+	p.initial_velocity_max = 3.2
+	p.gravity = Vector3.ZERO
+	p.scale_amount_min = 1.5
+	p.scale_amount_max = 3.0
+	p.color = Color(1.0, 0.55, 0.15)
+	p.emitting = true
+
+
+## Corte do Samurai: um risco de luz atravessando a bola.
+func slash(pos: Vector3) -> void:
+	_burst(pos, 26, Color(1.0, 1.0, 1.0), Color(1.0, 0.25, 0.35), 1.2, 0.35, 0.8)
+	var mi := MeshInstance3D.new()
+	var box := BoxMesh.new()
+	box.size = Vector3(0.7, 0.004, 0.012)
+	var m := StandardMaterial3D.new()
+	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	m.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	m.albedo_color = Color(1.0, 0.85, 0.9, 1.0)
+	box.material = m
+	mi.mesh = box
+	mi.position = pos + Vector3(0, 0.03, 0)
+	mi.rotation = Vector3(0.0, 0.7, 0.25)
+	mi.scale = Vector3(0.05, 1.0, 1.0)
+	add_child(mi)
+	var tw := mi.create_tween()
+	tw.tween_property(mi, "scale:x", 1.0, 0.09)
+	tw.tween_property(m, "albedo_color:a", 0.0, 0.3)
+	tw.tween_callback(mi.queue_free)
+
+
+## Bola que apareceu ou mudou de lugar por causa de uma carta.
+func appear(pos: Vector3) -> void:
+	_burst(pos, 16, Color(1.0, 0.9, 1.0), Color(0.65, 0.35, 1.0), 0.6, 0.45, 0.9)
+	_ring(pos, Color(0.75, 0.5, 1.0, 1.0), 0.22, 0.4)

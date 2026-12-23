@@ -1,4 +1,6 @@
-# CLAUDE.md — Sinuca de Cartas (nome provisório)
+# CLAUDE.md — Taco Torto (Sinuca Roguelike)
+
+O nome e a logo (`assets/ui/logo.png`) foram escolhidos pelo dono em 23/12/2026. "Baianinho" era o nome provisório e continua só no repositório, no endereço do site, no servidor de salas e em `custom_user_dir_name` (a pasta do progresso salvo: não mudar).
 
 Responda e comente sempre em **português**. Nomes de código (variáveis, funções, arquivos) em **inglês**.
 
@@ -42,13 +44,17 @@ res://
     effects/       # um script por tipo de efeito
     data/          # um .tres por carta
   net/
-    protocol.gd    # tipos de mensagem e (de)serialização
-    client.gd
-    server.gd
-    rooms.gd       # salas, códigos e convites
+    net_protocol.gd   # tipos de mensagem, (de)serialização do estado e leitura segura
+    match_server.gd   # quem manda na partida: valida, simula e avisa todos (código puro)
+    room_client.gd    # conexão WebSocket com a sala, volta sozinha se cair
+    online_session.gd # junta os dois: é o que o main.gd usa
+    net_config.gd     # endereço do servidor, código e link de convite
+  server/relay/    # servidor de salas (Cloudflare Workers, JavaScript); veja o README de lá
+  run/             # jornada roguelike: estado, adversários e amuletos (código puro)
   bots/
     bot_player.gd
   game/            # cenas 3D, câmera, mira, animação da partida
+    maps/          # cenários e catálogo de mapas
   ui/              # menus, lobby, HUD, mão de cartas
   assets/          # modelos .glb, texturas e sons (via Git LFS)
   profile/         # perfil local do jogador (nome, nível, moedas, personagem)
@@ -67,6 +73,59 @@ Mensagens em JSON com um campo `type`. Os principais tipos são:
 - `play_card {card_id, target?}`, `error {reason}`
 
 Toda mensagem que chega do cliente é **validada no servidor**: se é a vez daquele jogador, se ele tem a carta, se os valores estão dentro dos limites.
+
+## Cartas, Jornada e mapas
+
+- **Carta nova:** crie um `.tres` em `cards/data/` (id, título, descrição, custo, raridade, `unlock_level`, efeito); a `CardLibrary` lê a pasta sozinha. Se nenhum script de `cards/effects/` servir, crie outro herdando de `CardEffect` e sobrescreva só os ganchos necessários. Desenhe o ícone em `ui/card_icon.gd`.
+- **Partida com cartas:** `CardSystem` (puro, sem nós) cuida de mão, giz, modificadores ativos e das cartas do bot. Tudo mora em `MatchState.card_slots` e `modifiers`. Sem `CardSystem.setup`, a partida é a sinuca normal. O efeito na física passa por `ShotParams`.
+- **Quando dá para jogar:** cartas de ajuda, só na sua vez e antes da tacada. As que atrapalham (`CardEffect.can_react`), só enquanto alguém do outro time joga (pedido do dono); com `state.shot_running` ligado, pegam a próxima tacada dele. `state.one_screen` (lado a lado) é a exceção. Os bots usam as de ajuda em `CardSystem.bot_play` e as de atrapalhar em `bots_react`, no começo da vez do inimigo. Efeito que precisa de uma caçapa devolve `needs_pocket()` e recebe a escolha em `CardSystem.play(..., pocket)`; a tela é `ui/pocket_picker.gd`.
+- **Mão Leve:** `random_enemy()` sorteia o inimigo; a escolha fica aberta em `card_slots[i]["stealing"]` até `CardSystem.steal`. No online só quem jogou recebe a mão daquele inimigo (`NetProtocol.pack_state`), responde com "steal", e o servidor escolhe depois de `STEAL_TIME`. A tela é `ui/steal_picker.gd`; confira com `tests/hand_check.gd`.
+- **Em qual inimigo:** cartas com `CardEffect.needs_enemy()` recebem a escolha em `CardSystem.play(..., pocket, enemy)` (-1 = o próximo a jogar que servir). No 2v2 a tela é `ui/enemy_picker.gd`.
+- **Nomes na partida** (`ui/name_tags.gd`): a seta aponta para `ChibiCharacter.head_center()`. Mexeu em câmera, pose ou HUD: confira com `tests/tag_check.gd`.
+- **Faixa da vez** (`ui/turn_banner.gd`): abre em `main.gd` `_announce_turn`, só quando muda quem joga. Anúncio de cartas espera a faixa sair (`Hud._cards_waiting`). Confira com `tests/turn_check.gd`.
+- **Mão na tela** (`ui/hand_view.gd`): o mouse em cima mostra o balão e um clique joga; no toque são dois. A área de clique usa o lugar de repouso das cartas, para elas não fugirem do mouse.
+- **Aviso de jogada** (`ui/play_notice.gd`) e **animações** (`ui/card_flights.gd`): os dois leem `MatchState.last_play` (`by`, `to`, `on`, `how` = blocked/reflected/stolen, `hit`, `taken`, `extra`, `extra_on`), que no online vai em "card". Efeito novo que tira carta preenche `taken`; o que pode não pegar em ninguém responde em `CardEffect.hits_enemy()`. Os textos saem de `PlayNotice.describe`, sempre do ponto de vista de quem olha. Nada aqui segura a partida nem o clique. Confira com `tests/play_check.gd` (e `--2v2`).
+- **Embaralhar e sortear** usa `state.card_rng` (com seed), nunca `randf()`, para o servidor poder repetir.
+- **Modos de jogo** (pedido do dono): só dois, **Normal** (sinuca pura, sem cartas) e **Caótico** (`CardPace.CHAOS`: carta em toda vez, barra de poder, bolas especiais). Quem decide é `cards_on` no perfil e no `MatchServer`: com cartas é sempre Caótico. A escolha aparece na partida rápida e na sala online; na Jornada e na história não há escolha, é sempre Caótico. Não criar ritmos do meio.
+- **Tacada de ouro** (`simulation/golden_shot.gd`, pedido do dono, nos dois modos): a 8 que cai antes da hora abre uma votação entre acabar (vence o outro lado) e uma disputa em que todos jogam a mesma jogada, só com a branca e a 8, sem cartas. Se o outro lado ganha a disputa, a partida é dele; se ganha quem derrubou a 8, o jogo volta de onde estava (`golden.saved`: bolas, cartas, giz e poder; a 8 volta para a mesa e a vez é do outro lado). Empate na disputa, vota de novo; empate nos votos ou voto que não veio, tacada de ouro. O estado mora em `MatchState.golden`; no online quem conta é o `MatchServer` (`Step.VOTE`), no aparelho o `_run_local_vote`. Tela: `ui/golden_vote.gd`; confira com `tests/golden_check.gd`.
+- **Lendárias:** só por sorte, com a chance de `pace.legendary` em cada carta comprada; podem sair mais de uma vez por partida (decisão do dono). Arte de carta e de poder: sempre pedir ao dono, que desenha todas.
+- **Sorteio nas regras:** sempre por `state.card_rng`, nunca `randf()`, para o online dar o mesmo resultado.
+- **Barra de poder:** enche mais rápido para quem erra, sofre ataque ou está atrás. Os poderes são do mesmo tipo das cartas; veja `CardLibrary.power_ids()`. Todos começam com o primeiro e ganham os outros na história (até a 1.0, `Unlocks.all_open` libera tudo). Telas: `ui/power_meter.gd` e `ui/power_picker.gd`. No 3D, `game/cue_power_fx.gd` dá ao taco de cada um o efeito do poder dele só com a barra cheia (`LOOKS`, um shader com 5 desenhos; no taco carregado e no da mesa), ligado em `main.gd` `_update_cue_power`; confira com `tests/power_cue_check.gd`.
+- **Escolher na mesa** (caçapa, bolas): herde de `ui/table_picker.gd`.
+- **Balão da bola** (`ui/ball_balloon.gd`): mouse em cima, ou toque rápido no celular, mostra qual é a bola. Os textos saem de `BallBalloon.info`, e os das especiais de `SpecialBalls`. Bola especial nova: preencha `KINDS`, `TITLES`, `ABOUT` e `TableView.SPECIAL_COLORS`. Confira com `tests/ball_check.gd`.
+- **História** (`story/story.gd`): só dados, com os 5 atos, os confrontos e as falas do dono, sem mudar o texto dele (as de derrota, "lose", e a chegada, "intro", são nossas). `Story.OPEN_ACTS` diz quantos atos dá para jogar; o seguinte aparece como "Em breve". Para abrir um ato: desenho 16:9 em `assets/story/act_<n>.png` (importar com perda e mipmaps), `spots` (chegada + um lugar por confronto), `intro` e um cenário em `MapCatalog.STORY_MAPS` (esses não aparecem na Sala de Jogo). Mapa em `ui/story_map.gd`, conversa em `ui/dialogue_box.gd`, progresso em `PlayerProfile.story_step`, sempre na ordem, mesmo com `Unlocks.all_open`. A aparência de cada um sai de `Story.look_of`; `assets/story/<id>.png` troca o boneco da conversa por um desenho. Confira com `tests/story_check.gd`, que joga tudo do começo ao "Em breve".
+- **Campanhas** (`run/campaign.gd`): só dados, com os capítulos da Jornada (nome, mapa, bolas de cada partida; a última é a do chefe). A história não usa isso: fica em `story/story.gd`.
+- **Jornada:** `run/run_state.gd` é o estado (vidas, fichas, loja, prêmios; os atos vêm de `Campaign`), salvo em `user://run.json`. Adversários em `run/opponents.gd` e amuletos em `run/amulets.gd`. A tela é `ui/run_screen.gd`.
+- **Desbloqueios:** `Unlocks.all_open` (`profile/unlocks.gd`) deixa mapas e cartas liberados para todos até a 1.0, a pedido do dono. Na 1.0, trocar para `false`. Tudo que travar por nível ou moeda precisa olhar essa chave. Jogando com amigos nada fica bloqueado, nem depois da 1.0. A loja vai ser só de cosméticos (skins de taco e mesa, acessórios dos personagens), mais para a frente.
+- **Moedas:** a arte oficial é `assets/ui/icons/coin.png` (`GameIcon` "coins", sempre com `Color.WHITE`). Texto que fala em ganhar ou gastar moedas usa `ui/coin_text.gd`, que desenha a moeda antes de cada "N moedas". As fichas da Jornada são outra coisa e não usam essa arte.
+- **Mapas:** `game/maps/map_catalog.gd` lista nome, nível, preço, pano, luz e névoa. Cada cenário herda de `RoomView` e sobrescreve `_build`.
+- **Telas:** `ui/ui_kit.gd` tem os botões, painéis e textos comuns. `tests/screenshot.gd` abre o jogo e salva um print de cada tela em `user://`, sem mexer no progresso salvo.
+
+- **Juntou câmera e cartas:** com `_picking >= 0` (escolha de caçapa) a vista de cima manda; `_aim_top` é a vista de cima na sua vez, onde dá para jogar cartas, mas não mirar.
+
+## Online (como está hoje)
+
+- **Quem cria a sala roda o `MatchServer`** no próprio aparelho; o servidor de salas só entrega as mensagens e carimba quem mandou. É grátis e serve para jogar com amigos, mas não impede trapaça de quem criou a sala. O `MatchServer` é puro: dá para rodar num servidor Godot headless depois, sem mexer nas regras.
+- O dono da sala também é um cliente: no `main.gd` tudo passa por `_online.send` e pelas mensagens "start", "turn", "aim", "card", "shot" e "result", iguais para todos. Use `_is_local(i)` para saber se quem joga está neste aparelho.
+- A mão dos inimigos nunca é enviada (vai só a quantidade); no 2v2 a do parceiro vai, e aparece em `ui/partner_hand.gd`. Mudou mensagem, regra ou física: suba `NetProtocol.VERSION`.
+- O endereço fica em `project.godot` → `network/room_server` (vazio = online desligado). O servidor publicado é `wss://baianinho-salas.baianinho-salas.workers.dev`; mudou `server/relay`, rode `npx wrangler deploy` lá dentro.
+- **Limite grátis:** 100 mil pedidos por dia, zera às 00:00 UTC (21h de Brasília); cada 20 mensagens recebidas contam 1, enviar é grátis. O `RoomClient` junta num envio só o que sai no mesmo quadro (`{"m": [...]}`), a mira vai 4 vezes por segundo e só se mudou, e a reconexão espera cada vez mais. O `Meter` soma o gasto e, em 85 mil, só recusa salas novas (`daily_limit` com `back_at`); o jogo mostra a hora da volta. Não mande nada por quadro.
+- Para ver o aviso: `npx wrangler dev --port 8798 --var DAILY_BUDGET:0` e `tests/online_check.gd` com `--limit`.
+- Testes: `tests/net_tests.gd` (sem rede, dentro do run_tests) e `tests/online_check.gd` (jogos de verdade pelo servidor local). Para rodar os testes em partes: `-- --only=online` ou `-- --skip=online`.
+- Nome e personagem mudam na sala pela mensagem "profile" (só no lobby). Na Web com toque o teclado não abre no `LineEdit`: o nome vem de um `prompt` do navegador.
+- **Tela atrasada:** `MatchServer` guarda a mesa de antes da tacada e, para quem volta com as bolas rolando, manda "start" com `rolling` e a "shot" de novo. Uma tacada nunca é cortada (`_on_online_start`, `_shown_shot`); com o resultado esperando, a física anda 3x (`CATCH_UP_SPEED`). `OnlineSession.problem()` e `_sync_text()` dizem o que o `ui/sync_overlay.gd` mostra. Confira com `tests/online_check.gd` e `--freeze=7`: "VISTAS" tem de dar todas.
+- **Sinal de vida:** quem criou a sala manda "beat" para cada pessoa que ficou `BEAT_EVERY` sem receber nada (conta por pessoa: quem mira não recebe a própria mira). Confira com 3 jogos no `tests/online_check.gd` e `--slow=16`.
+- **Versão nova:** `net/update_check.gd` lê o `version.json` do site (`{version, protocol, apk, files}`, criado por `tools/web_warmup/build.mjs`; nunca pelo servidor de salas) enquanto a pessoa está no menu ou na sala, e `ui/update_notice.gd` mostra o aviso. Na Web, `update.js` baixa tudo de novo antes de recarregar e guarda o `OnlineSession.ticket()`: o servidor de salas devolve o lugar por 90 s, até de quem criou, que refaz a sala e manda `who`. No Android o botão abre o endereço `apk`; no PC, a página de downloads.
+- **Aba escondida:** `tools/web_warmup/keepalive.js` faz o jogo andar por um Worker enquanto a sala está aberta. No celular o sistema congela tudo; na volta o jogo pede a partida de novo.
+- O jogo online não pausa: o menu de pausa abre, mas a partida segue.
+
+## App Android
+
+- O PC joga no navegador e o celular pelo app (pedido do dono). O `.apk` sai no job `android` do `builds.yml`, sem Gradle, junto com cada tag. Link fixo: `NetConfig.APP_DOWNLOAD`; o `version.json` do site diz a versão no ar (`tools/app_version.sh`).
+- **Nunca mude** o `package/unique_name` (`com.ocrazyoff.tacotorto`) nem a chave de assinatura: o app deixaria de atualizar por cima e o progresso se perderia. A chave é criada por `tools/android_key.ps1` e mora no PC do dono e nos segredos do GitHub, nunca no repositório.
+- Testar sem publicar: `gh workflow run builds.yml --ref <branch> -f emulador=true` abre o app num Android simulado e entra numa sala de verdade (`tools/android_test.sh`); os prints ficam no artefato `android-teste`.
+- Ícone: `assets/app_icon/`, refeito por `tools/app_icon.gd` a partir do desenho do dono.
+- `NetConfig.is_app()` separa o que é só do app. `Hud._fit_phone` afasta os controles do furo da câmera.
 
 ## Salas e convites
 
@@ -98,9 +157,9 @@ O bot escolhe a melhor combinação de bola e caçapa, calcula o ângulo e a for
 
 - [x] **Fase 1 — Tacada local** (v0.1.0): mesa 3D simples, física 2D, mira por mouse/touch, bolas encaçapando.
 - [x] **Fase 2 — Regras** (v0.1.0, simplificadas): turnos, faltas, bola branca, vitória (sinuca de bola 8 como base).
-- [ ] **Fase 3 — Online x1:** servidor headless, salas com código, partida entre PC e celular.
-- [ ] **Fase 4 — Bots:** modo solo e bot ocupando vaga na sala.
-- [ ] **Fase 5 — Cartas:** sistema de efeitos, mão de cartas na HUD, 5 cartas iniciais.
+- [ ] **Fase 3 — Online x1:** salas com código e partida com cartas prontas; falta colocar o servidor de salas no ar e testar entre redes diferentes.
+- [x] **Fase 4 — Bots:** modo solo e bot ocupando vaga na sala.
+- [x] **Fase 5 — Cartas** (feita antes do online, a pedido do dono): 13 cartas, mão na HUD e modo Jornada.
 - [ ] **Fase 6 — 2v2, visual e progressão.**
 - [ ] **Fase 7 — Builds automáticos:** GitHub Actions exportando Windows, Linux, Android e Web.
 
@@ -124,7 +183,9 @@ O bot escolhe a melhor combinação de bola e caçapa, calcula o ângulo e a for
 ## Jogabilidade definida pelo dono do projeto
 
 - **Física da bola:** a bola desliza depois da tacada e depois rola; a batida bola-bola troca só a velocidade e o giro fica com cada bola (stop, puxe e siga). Efeito da tacada (`spin`) vai de -1 a 1 em x (lado) e y (altura).
-- **Sem linha guia por padrão.** Mira com o taco em volta da branca; força escolhida arrastando o mouse/dedo para trás; soltar dá a tacada. A linha guia só aparece com carta.
+- **Pulo:** a branca tem altura (`SimBall.z`, `vz`). `PhysicsStep.strike(..., elevation)` com o taco inclinado e força faz a branca pular; no ar ela não bate em bola parada no pano nem cai na caçapa (`C.MAX_ELEVATION`, `C.JUMP_FACTOR`). A intenção da tacada leva `elevation`.
+- **Falta = branca na mão:** `MatchState.cue_free` fica ligado para quem joga em seguida; `place_cue` só aceita lugar livre (`SimTable.can_place`). Na tela, `ui/cue_placer.gd` e `_placing` no `main.gd`; no online, mensagem "place" e o lugar da branca vai junto na "shot".
+- **Sem linha guia por padrão.** Mira com o taco em volta da branca; a força sai só da barra Força (puxar e soltar dá a tacada), nunca de arrastar na tela, que só mira para os lados. A barra de mira (`ui/aim_slider.gd`, pedido do dono) faz o mesmo giro com ajuste fino; confira com `tests/hand_check.gd`. Na tacada a câmera não sobe nem desce: para olhar a mesa existe o botão do olho. A linha guia só aparece com carta.
 - Cartas podem **ajudar** (você e aliados) ou **atrapalhar** (inimigos). Exemplos pedidos: ver o tracejado da bola, **taco invertido** no inimigo (força sai errada), **"fechou um olho"** (inimigo perde metade da tela).
 - Roguelike: ganha cartas jogando, sobe de **nível**, **personaliza o personagem**, desbloqueia **mapas**.
 - Bots completam vagas: 1v1 sem ninguém → bot; 2v2 com 3 pessoas → um bot entra.
@@ -140,9 +201,14 @@ O bot escolhe a melhor combinação de bola e caçapa, calcula o ângulo e a for
 
 - Referência oficial: `docs/concept/art_direction.png` (o dono do projeto adorou e quer seguir ao máximo). É a **visão da versão 1.0**: veja a skill `.claude/skills/visao-1-0` antes de mexer em visual, UI ou roadmap.
 - Personagens chibi (cabeça grande), salão aconchegante com luz roxa/rosa de neon e luminária quente, mesa de madeira com pano verde.
-- UI: painéis roxo-escuros arredondados, títulos amarelos, botão principal laranja, ícones redondos. Ícones prontos (game-icons.net CC BY 3.0 e Kenney CC0) em `assets/ui/icons/`, desenhados por `ui/game_icon.gd`; créditos em `assets/ui/icons/CREDITS.md`.
-- Personagens (`game/chibi_character.gd`): modelos prontos da Kenney "Mini Characters" (CC0, `assets/characters/mini/`), com o esqueleto e as animações do próprio `.glb`, escala 1,65 e contorno escuro. A personalização escolhe entre os 13 personagens (`game/character_presets.gd`). Créditos em `assets/characters/CREDITS.md`.
-- Cenário (`game/room_view.gd`): móveis da KayKit Furniture Bits (CC0, escala 0,5 para os chibis), chão, parede, janela, feltro e madeira por shaders próprios em `game/shaders/`, spot quente com sombra sobre a mesa e neon roxo/rosa. Mesa e taco em `game/table_view.gd` (bolas numeradas por uma textura gerada em `SubViewport`); efeitos de partida em `game/table_fx.gd` (só `CPUParticles3D`, roda na Web). Pós-processamento em `main.gd`: tonemap filmic, glow, névoa e vinheta. Créditos em `assets/environment/CREDITS.md`.
-- Áudio (`game/game_audio.gd`): sons gravados em `.ogg` (Pixabay, Pool And Billiards SFX e Kenney), com variações sorteadas sem repetir e volume/timbre pela força da batida. Jazz de fundo no lobby e, na partida, jazz mais baixo com o burburinho do salão. Para trocar um som, substitua o arquivo em `assets/audio/` e registre em `assets/audio/CREDITS.md`.
-- Pose de tacada: o personagem fica fora da mesa, de lado (girado para a direita), com o taco passando à direita do ombro direito; o tronco inclina e cada braço (um osso só) aponta para o ponto do taco que a mão alcança: a mão da frente apoia e a de trás segura o cabo. Fora da vez, cada um carrega o próprio taco em pé; o taco da mesa só aparece quando quem vai jogar chega no lugar. Bola longe da borda: o taco ganha um prolongador. A câmera da sua tacada é em primeira pessoa, centralizada no taco, e o seu personagem some enquanto você mira.
+- **Guia de design da UI:** `docs/concept/design_guide.pdf` (do dono do projeto, 22/12/2026). Cores, fontes, raios e botões moram em `ui/ui_kit.gd`: não escreva cor solta nas telas. Montserrat em títulos e botões, Inter em textos e placar (`UiKit.font` e `UiKit.text_font`). Botões: laranja = ação principal, azul = secundário, roxo = loja, cinza = voltar/sair. Onde o guia contraria um pedido direto do dono, vale o pedido: sem linha guia por padrão e tacada em primeira pessoa. "Sinuca Online" aparece no guia, mas o nome do jogo é Taco Torto.
+- Ilustrações: `assets/cards/<id>.png` e `assets/amulets/<id>.png` (fundo transparente), desenhadas por `CardView.art_view`; sem arquivo, vale o ícone de `ui/card_icon.gd`. Fotos dos mapas em `assets/ui/maps/`, refeitas com `tests/map_thumbs.gd` quando a mesa ou um mapa mudar.
+- Pausa: `Hud.set_paused` emite `pause_changed` e o `main.gd` pausa a árvore. Código da partida que espera quadros usa `_next_frame()`, e timers usam `create_timer(t, false)`.
+- Ícones: Material Symbols (Apache 2.0, cheios e arredondados) em `assets/ui/icons/`, desenhados por `ui/game_icon.gd`; créditos em `assets/ui/icons/CREDITS.md`.
+- Personagens (`game/chibi_character.gd`): modelos prontos da Kenney "Mini Characters" (CC0, `assets/characters/mini/`), com o esqueleto e as animações do próprio `.glb`, escala 1,65 e contorno escuro. A personalização escolhe entre os 13 personagens (`game/character_presets.gd`). Roupa e peças: `game/character_kit.gd` (os 13 têm o mesmo esqueleto de 7 ossos, e cada parte é rígida; peças vão presas num osso por `BoneAttachment3D`, a cor da roupa por `game/shaders/kit_recolor.gdshader`, skins por material). O perfil guarda `outfit` (sempre passe por `CharacterKit.sanitize`), que vai na "hello" e na "profile"; `CharacterKit.look_for` monta a aparência. Pele e cabelo trocam a cor mudando a célula do atlas `colormap.png` (`SKIN_TONES`, `HAIR_TONES`; `_analyze` acha a pele no rosto e o cabelo em cima da cabeça). Acessórios por lugar em `OUTFIT_SLOTS` (hat, face, neck, body, aura, skin). A cabeça é encolhida por `ChibiCharacter.HEAD_SCALE` (modificador `HeadSize`), e o que vai preso nela encolhe junto. Close de todos: `tests/kit_closeup.gd` (`-- --side` para de lado). Adversários da história com roupa própria: `"outfit"` em `Story.PEOPLE` (o `look_of` usa sempre o mesmo visual); confira com `tests/story_cast.gd` (corpo inteiro) e `tests/story_dialogue_check.gd` (conversa e mesa). Peça com `set_meta("upright")` fica sempre em pé e peça no lugar "hand" some na tacada. Vitrine: `tests/kit_preview.gd`; tela: `tests/outfit_check.gd`. Créditos em `assets/characters/CREDITS.md`.
+- Cenário (`game/room_view.gd`): móveis da KayKit Furniture Bits (CC0, escala 0,5 para os chibis), chão, parede, janela, feltro e madeira por shaders próprios em `game/shaders/`, spot quente com sombra sobre a mesa e neon roxo/rosa. Mesa e taco em `game/table_view.gd` (caçapas são buracos recortados no pano e na madeira com `Geometry2D`, tabelas em funil; bolas numeradas por uma textura gerada em `SubViewport`); efeitos de partida em `game/table_fx.gd` (só `CPUParticles3D`, roda na Web). Pós-processamento em `main.gd`: tonemap filmic, glow, névoa e vinheta. Créditos em `assets/environment/CREDITS.md`.
+- Áudio (`game/game_audio.gd`): sons de sinuca gravados de verdade em `.ogg` (Freesound CC0 para tacada, bolas, tabela e caçapa; Pool And Billiards SFX e Kenney para o resto), com variações sorteadas sem repetir e volume/timbre pela força da batida. Músicas do dono em `assets/audio/music/songs/` (lista `GameAudio.SONGS`), em sequência; na partida, mais baixas e com o burburinho do salão. No site elas ficam fora do `.pck` e são baixadas depois que o jogo abre. Para trocar um som, substitua o arquivo em `assets/audio/` e registre em `assets/audio/CREDITS.md`.
+- Efeito com shader novo que não aparece no lobby entra em `game/shader_warmup.gd`, para o site já deixá-lo pronto no carregamento. A barra de mira nunca pode tapar a branca: confira com `tests/slider_check.gd` depois de mexer na câmera da tacada.
+- Pose de tacada: o personagem fica fora da mesa, de lado (girado para a direita), com o taco passando à direita do ombro direito; o tronco inclina (`SHOT_TWIST`, bem de lado, para a mão de apoio alcançar a linha do taco na frente) e cada braço (um osso só) aponta para o ponto do taco que a mão alcança: a mão da frente apoia e a de trás segura o cabo. Fora da vez, cada um carrega o próprio taco em pé; o taco da mesa só aparece quando quem vai jogar chega no lugar. Bola longe da borda: o taco ganha um prolongador. A câmera da sua tacada é em primeira pessoa, centralizada no taco, e o seu personagem some enquanto você mira. Na sua vez o botão de câmera alterna para a vista de cima (só olhar). Os braços passam por `ChibiCharacter.TableAvoid`, que os mantém fora da mesa em qualquer animação; confira com `tests/arm_check.gd` e a câmera com `tests/camera_check.gd`.
+- **Abertura do site:** a Godot compila os shaders um por um e travava a primeira visita por uns 40 s. `tools/web_warmup/build.mjs` roda na build, anota os shaders usados até o lobby e o `warmup.js` compila todos juntos antes de o jogo abrir. Se a Godot mudar o `index.html` ou o `index.js`, a build falha ali com o motivo.
 - Só assets 100% gratuitos (CC0 ou uso comercial livre), sempre com crédito e licença registrados.

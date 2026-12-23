@@ -46,6 +46,8 @@ var _felt_mat: ShaderMaterial
 var _cushion_mat: ShaderMaterial
 var _strip_mat: StandardMaterial3D
 var _cue_pivot: Node3D
+## Brilho da Barra de Poder no taco da mesa (de quem está na vez).
+var cue_power_fx: CuePowerFx
 var _lids: Array[Node3D] = []
 var _greedy_rings: Array[MeshInstance3D] = []
 var _guide: MultiMeshInstance3D
@@ -399,6 +401,8 @@ func _build_cue() -> void:
 		var mi := _cyl(float(p[2]), float(p[1]), h, Vector3(0, y + h * 0.5, 0), p[3], 14, _cue_pivot)
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 		y += h
+	cue_power_fx = CuePowerFx.new(L, -1.0)
+	_cue_pivot.add_child(cue_power_fx)
 	cue_stick.visible = false
 
 

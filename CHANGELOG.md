@@ -6,6 +6,11 @@ O projeto segue [versionamento semântico](https://semver.org/lang/pt-BR/) e fic
 - **0.MINOR.0**: funcionalidade nova (uma fase do roadmap, um sistema novo).
 - **0.x.PATCH**: correção ou ajuste pequeno.
 
+## [Não lançado]
+
+### Adicionado
+- **Taco com poder:** o taco de cada jogador brilha conforme a Barra de Poder enche. Azul no começo, roxo com faíscas quando está quase cheia e dourado pulsando, com chama na ponta, quando está cheia. Todos na mesa veem, também no online. Na sua própria tacada em primeira pessoa o brilho fica mais fraco, para não tapar a branca.
+
 ## [0.11.0] - 2026-12-23
 
 ### Adicionado

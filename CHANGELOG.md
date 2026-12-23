@@ -8,6 +8,8 @@ O projeto segue [versionamento semântico](https://semver.org/lang/pt-BR/) e fic
 
 ## [Não lançado]
 
+## [0.17.0] - 2026-12-23
+
 ### Mudado
 - **Cartas lendárias com formato próprio:** coroa com joia em cima, pontas dos lados e embaixo, borda que troca de cor, raios girando atrás e um reflexo que passa pela carta. Vale na mão, na escolha, na carta jogada e na coleção.
 - **Mão cheia agora rende giz:** encaçapar bola sua com 5 cartas na mão dá 1 de giz por carta que não coube, com aviso na tela. Antes não vinha nada. Vale para todos, inclusive os bots.

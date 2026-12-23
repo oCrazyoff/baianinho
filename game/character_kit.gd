@@ -72,7 +72,7 @@ const HAIR_TONES: Dictionary = {
 	"green": [Vector2i(4, 2), 1.0, "Verde"],
 }
 
-## Catálogo de peças: osso e lugar. Cada peça é desenhada por código (poucas dezenas
+## Catálogo de peças: osso e lugar. "view": de que lado a loja mostra a peça (PI = de costas). Cada peça é desenhada por código (poucas dezenas
 ## de triângulos), sempre com o contorno escuro dos bonecos.
 const PARTS: Dictionary = {
 	"straw_hat": {"bone": "head", "slot": "hat"},
@@ -108,7 +108,7 @@ const PARTS: Dictionary = {
 	"topknot": {"bone": "head", "slot": "hat"},
 	"gi": {"bone": "torso", "slot": "top"},
 	"thin_blade": {"bone": "torso", "slot": "body"},
-	"crow_cape": {"bone": "torso", "slot": "top"},
+	"crow_cape": {"bone": "torso", "slot": "top", "view": PI},
 	"haori": {"bone": "torso", "slot": "top"},
 	"kamishimo": {"bone": "torso", "slot": "top"},
 	"umbrella": {"bone": "arm-left", "slot": "hand"},
@@ -892,7 +892,7 @@ static func _build_part(id: String, ctx: Dictionary) -> Node3D:
 					pen.rotation.z = 0.1
 				"umbrella":
 					# Guarda-chuva transparente do Ryuji (óculos escuros até na chuva)
-					var shaft := _add(held, _cyl(0.006, 0.006, 0.42, 6), _mat(Color(0.85, 0.85, 0.9)), Vector3(0, 0.13, 0), false)
+					var shaft := _add(held, _cyl(0.007, 0.007, 0.42, 6), _mat(Color(0.12, 0.12, 0.16)), Vector3(0, 0.13, 0), false)
 					var hook := TorusMesh.new()
 					hook.inner_radius = 0.02
 					hook.outer_radius = 0.03
@@ -902,7 +902,7 @@ static func _build_part(id: String, ctx: Dictionary) -> Node3D:
 					hk.rotation.x = PI * 0.5
 					var canopy := _cyl(0.005, 0.2, 0.09, 12)
 					var glass := StandardMaterial3D.new()
-					glass.albedo_color = Color(0.8, 0.9, 1.0, 0.35)
+					glass.albedo_color = Color(0.75, 0.88, 1.0, 0.5)
 					glass.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 					glass.roughness = 0.2
 					_add(held, canopy, glass, Vector3(0, 0.3, 0), false)
@@ -911,7 +911,15 @@ static func _build_part(id: String, ctx: Dictionary) -> Node3D:
 					rim.outer_radius = 0.205
 					rim.rings = 16
 					rim.ring_segments = 3
-					_add(held, rim, _mat(Color(0.85, 0.85, 0.9)), Vector3(0, 0.255, 0), false)
+					rim.inner_radius = 0.19
+					rim.outer_radius = 0.208
+					_add(held, rim, _mat(Color(0.12, 0.12, 0.16)), Vector3(0, 0.255, 0), false)
+					for i: int in 6:
+						var a: float = TAU * i / 6.0
+						var rib := _add(held, _cyl(0.004, 0.004, 0.21, 4), _mat(Color(0.12, 0.12, 0.16)), Vector3(cos(a) * 0.1, 0.3, sin(a) * 0.1), false)
+						rib.rotation = Vector3(0.0, -a, 0.0)
+						rib.rotate_object_local(Vector3.FORWARD, -(PI * 0.5 - 0.42))
+
 				"chalk":
 					# Giz azul de sinuca (o apelido do Tony)
 					var cube := BoxMesh.new()

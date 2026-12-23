@@ -6,9 +6,11 @@ extends RefCounted
 ## código serve para um servidor Godot sem tela.
 ##
 ## Cada pessoa tem um assento (1 = quem criou). `slots` diz quem joga em cada posição,
-## na ordem dos turnos (A1, B1, A2, B2); 0 = bot. Quem cai é jogado por um bot até voltar.
+## na ordem dos turnos (A1, B1, A2, B2); 0 = bot. No torneio (`cup_on`) são 4 ou 8 vagas, e as
+## partidas correm em outros MatchServer, um por confronto (CupServer). Quem está em `seats` mas não
+## em `slots` só assiste. Quem cai é jogado por um bot até voltar.
 
-enum Step { LOBBY, HUMAN, BOT, ROLLING, PAUSE, OVER, VOTE }
+enum Step { LOBBY, HUMAN, BOT, ROLLING, PAUSE, OVER, VOTE, CUP }
 
 const C = preload("res://simulation/constants.gd")
 const TURN_TIME: float = 75.0 # depois disso um bot taca no lugar
@@ -33,6 +35,13 @@ var slots: Array[int] = [1, 0]
 var map: String = "neon"
 var difficulty: int = 1
 var cards_on: bool = true
+var balls: int = 7 # de cada lado, além da 8
+var cup_on: bool = false
+var cup: CupServer # o torneio em andamento
+## Numa mesa de torneio: quem é quem (Cup.entrants) e o número da partida.
+var in_cup: bool = false
+var faces: Array[Dictionary] = []
+var first_game: int = 0
 var step: int = Step.LOBBY
 var state: MatchState
 
@@ -72,6 +81,9 @@ func humans() -> int:
 func set_online(seat: int, online: bool) -> void:
 	if not seats.has(seat):
 		return
+	if cup != null:
+		cup.set_online(seat, online)
+		return
 	var s: Dictionary = seats[seat]
 	if bool(s["online"]) == online:
 		return
@@ -96,7 +108,12 @@ func remove(seat: int) -> void:
 	if step == Step.LOBBY:
 		_send_room()
 		return
-	_all({"type": "note", "text": "%s saiu" % left_name})
+	if cup != null:
+		cup.remove(seat, left_name)
+	if not in_cup: # no torneio quem avisa é a sala
+		_all({"type": "note", "text": "%s saiu" % left_name})
+	if cup != null or (in_cup and step == Step.OVER):
+		return
 	if step == Step.OVER:
 		to_lobby()
 		return
@@ -113,23 +130,30 @@ func remove(seat: int) -> void:
 func to_lobby() -> void:
 	step = Step.LOBBY
 	state = null
+	if cup != null:
+		_games = cup.games
+		cup = null
+		for seat: int in seats.keys(): # quem sumiu no meio do torneio perde o lugar
+			if not bool(seats[seat]["online"]):
+				seats.erase(seat)
+				slots[slots.find(seat)] = 0
 	_send_room()
 
 
-## Quantos jogam: 2 ou 4. Não dá para tirar gente da sala trocando para 1v1.
-func set_size(n: int) -> bool:
-	if step != Step.LOBBY or n not in [2, 4] or n < humans():
+## Quantos jogam: 2 ou 4, ou 4 e 8 no torneio. Não dá para tirar gente da sala com uma sala menor.
+func set_size(n: int, p_cup: bool = false) -> bool:
+	if step != Step.LOBBY or n not in ([4, 8] if p_cup else [2, 4]) or n < humans():
 		return false
+	cup_on = p_cup
 	var people: Array[int] = []
 	for s: int in slots:
 		if s > 0:
 			people.append(s)
-	if n == 2 and slots.size() == 4:
-		slots = [0, 0]
-		for i: int in people.size():
-			slots[i] = people[i]
-	elif n == 4 and slots.size() == 2:
-		slots.append_array([0, 0] as Array[int])
+	if n < slots.size():
+		slots.clear()
+		slots.append_array(people)
+	while slots.size() < n:
+		slots.append(0)
 	_send_room()
 	return true
 
@@ -144,10 +168,11 @@ func swap_slots(a: int, b: int) -> void:
 	_send_room()
 
 
-func set_options(p_map: String, p_cards_on: bool, p_difficulty: int) -> void:
+func set_options(p_map: String, p_cards_on: bool, p_difficulty: int, p_balls: int = 7) -> void:
 	map = p_map
 	cards_on = p_cards_on
 	difficulty = clampi(p_difficulty, 0, 2)
+	balls = clampi(p_balls, 3, 7)
 	if step == Step.LOBBY:
 		_send_room()
 
@@ -155,12 +180,19 @@ func set_options(p_map: String, p_cards_on: bool, p_difficulty: int) -> void:
 func start() -> bool:
 	if step not in [Step.LOBBY, Step.OVER] or humans() == 0:
 		return false
+	if cup_on:
+		step = Step.CUP
+		cup = CupServer.new(out, seats, _roster(), {"map": map, "cards": cards_on, "difficulty": difficulty, "balls": balls}, _games + 1, int(_rng.randi()))
+		cup._tell()
+		return true
+	if in_cup:
+		_games = first_game
 	_votes.clear()
 	var looks: Array[Dictionary] = _roster()
 	var players: Array[Dictionary] = []
 	for i: int in slots.size():
 		players.append({"name": looks[i]["name"], "side": i % 2, "is_bot": slots[i] == 0, "difficulty": difficulty})
-	state = MatchState.create(players)
+	state = MatchState.create(players, balls)
 	state.turn_index = _games % slots.size() # na revanche a saída é do outro lado
 	_games += 1
 	if cards_on:
@@ -188,29 +220,35 @@ func _roster() -> Array[Dictionary]:
 			var s: Dictionary = seats[slots[i]]
 			list.append({"seat": slots[i], "name": s["name"], "level": s["level"], "character": s["character"], "outfit": s.get("outfit", {}), "online": s["online"], "power": s["power"]})
 			continue
+		if in_cup:
+			list.append({"seat": 0, "name": faces[i]["name"], "level": 0, "character": faces[i]["character"], "outfit": faces[i]["outfit"], "online": true, "power": ""})
+			continue
 		var c: int = 0
 		while c in used:
 			c += 1
 		used.append(c)
-		list.append({"seat": 0, "name": "%s (Bot)" % CharacterPresets.get_look(c)["name"], "level": 0, "character": c, "online": true, "power": ""})
+		list.append({"seat": 0, "name": "%s (Bot)" % CharacterPresets.get_look(c)["name"], "level": 0, "character": c, "outfit": {}, "online": true, "power": ""})
 	return list
 
 
 func _send_room() -> void:
 	for seat: int in seats:
 		out.call(seat, {"type": "room", "you": slots.find(seat), "host": seat == 1, "players": _roster(),
-			"map": map, "cards": cards_on, "difficulty": difficulty})
+			"map": map, "cards": cards_on, "difficulty": difficulty, "balls": balls, "cup": cup_on})
 
 
 func _send_start(seat: int) -> void:
 	var me: int = slots.find(seat)
-	out.call(seat, {"type": "start", "game": _games, "you": me, "players": _roster(), "map": map, "state": NetProtocol.pack_state(state, me)})
+	out.call(seat, {"type": "start", "game": _games, "you": me, "players": _roster(), "map": map, "balls": balls, "state": NetProtocol.pack_state(state, me)})
 
 
 ## Alguém voltou (ou perdeu mensagens): manda tudo de novo.
 func _sync(seat: int) -> void:
 	if step == Step.LOBBY:
 		_send_room()
+		return
+	if cup != null:
+		cup.sync(seat)
 		return
 	if step == Step.ROLLING:
 		_send_rolling(seat)
@@ -228,7 +266,7 @@ func _sync(seat: int) -> void:
 ## O resultado e a próxima vez chegam depois, como sempre.
 func _send_rolling(seat: int) -> void:
 	var me: int = slots.find(seat)
-	out.call(seat, {"type": "start", "game": _games, "you": me, "players": _roster(), "map": map, "state": _replay[me], "rolling": true})
+	out.call(seat, {"type": "start", "game": _games, "you": me, "players": _roster(), "map": map, "balls": balls, "state": _replay[me], "rolling": true})
 	out.call(seat, _shot_message)
 	if me >= 0:
 		_send_cards(me) # as cartas jogadas depois da tacada
@@ -253,6 +291,9 @@ func handle(seat: int, d: Dictionary) -> void:
 		_hello(seat, d)
 		return
 	if not seats.has(seat):
+		return
+	if cup != null and type != "leave":
+		cup.handle(seat, type, d)
 		return
 	var me: int = slots.find(seat)
 	match type:
@@ -314,10 +355,10 @@ func _hello(seat: int, d: Dictionary) -> void:
 		out.call(seat, {"type": "refused", "reason": "in_match"})
 		return
 	if not 0 in slots:
-		if slots.size() == 4:
+		if slots.size() == (8 if cup_on else 4):
 			out.call(seat, {"type": "refused", "reason": "room_full"})
 			return
-		slots.append_array([0, 0] as Array[int]) # chegou o terceiro: vira 2v2
+		slots.resize(slots.size() * 2) # chegou o terceiro: vira 2v2 (ou o quinto no torneio: vira 8)
 	seats[seat] = {
 		"name": _free_name(NetProtocol.text(d, "name", 16)),
 		"level": clampi(NetProtocol.integer(d, "level", 1), 1, 999),
@@ -420,7 +461,7 @@ func _send_cards(me: int) -> void:
 
 
 func _vote(seat: int) -> void:
-	if step != Step.OVER or seat in _votes:
+	if step != Step.OVER or in_cup or seat in _votes:
 		return
 	_votes.append(seat)
 	var waiting: int = 0
@@ -439,6 +480,11 @@ func _vote(seat: int) -> void:
 
 ## Avança o tempo. Chamado a cada passo da física (1/120 s).
 func tick(dt: float = C.TICK_DT) -> void:
+	if step == Step.CUP:
+		cup.tick(dt)
+		if cup.finished:
+			to_lobby()
+		return
 	if step in [Step.LOBBY, Step.OVER]:
 		return
 	_time += dt
@@ -652,6 +698,8 @@ func _forfeit(winner: int, reason: String) -> void:
 	step = Step.OVER
 	for seat: int in seats:
 		out.call(seat, _result_message(seat, {"game_over": true, "winner_side": winner, "message": reason, "forfeit": true}, state.turn_index))
+	if in_cup:
+		return # se voltar, assiste ao resto do torneio
 	# Quem sumiu perde o lugar
 	for seat: int in seats.keys():
 		if not bool(seats[seat]["online"]):

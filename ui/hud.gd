@@ -6,6 +6,9 @@ extends CanvasLayer
 
 signal start_requested(mode: String, difficulty: int)
 signal menu_requested
+## Quem assiste no torneio: ver a chave ou ir para a próxima mesa.
+signal cup_requested
+signal table_requested
 signal view_toggle_requested
 signal power_drag(power: float)
 signal power_release(power: float)
@@ -16,7 +19,7 @@ signal spin_changed(spin: Vector2)
 signal map_changed
 signal pause_changed(paused: bool)
 signal settings_changed
-## Abrir a jornada; `restart` joga fora a que estava salva.
+## Abrir a Jornada (guardada: hoje nenhum botão do menu leva a ela); `restart` joga fora a que estava salva.
 signal run_requested(restart: bool)
 signal story_requested
 ## O aviso de uma jogada de carta apareceu na tela.
@@ -104,6 +107,9 @@ var _side_charges: Array[ProgressBar] = []
 var steal_picker: StealPicker
 var golden_vote: GoldenVote
 var update_notice: UpdateNotice
+var cup_view: CupView
+var _watch_bar: HBoxContainer
+var _other_table: Button
 ## Colocar a branca depois da falta.
 var placer: CuePlacer
 var _power_bar: PowerBar
@@ -133,9 +139,6 @@ var story_map: StoryMap
 var dialogue: DialogueBox
 var _story_button: Button
 var _story_note: Label
-var _run_button: Button
-var _run_restart: Button
-var _run_note: Label
 var _pace_buttons: Array[Button] = []
 var _power_button: Button
 var _map_buttons: Array[Button] = []
@@ -221,6 +224,8 @@ func _ready() -> void:
 	_root.add_child(dialogue)
 	run_screen.power_requested.connect(_power_picker.open)
 	online_screen.power_requested.connect(_power_picker.open)
+	cup_view = CupView.new()
+	_root.add_child(cup_view)
 	_pause = _build_pause()
 	_root.add_child(_pause)
 	_settings = _build_settings()
@@ -415,7 +420,7 @@ func _notification(what: int) -> void:
 
 
 func _something_open() -> bool:
-	for c: Control in [_settings, _modes, _solo, _room, _custom, online_screen, _collection, run_screen, story_map, dialogue, _pause, update_notice]:
+	for c: Control in [_settings, _modes, _solo, _room, _custom, online_screen, _collection, run_screen, story_map, dialogue, _pause, update_notice, cup_view]:
 		if c.visible:
 			return true
 	return _asking != null or _power_picker.is_open()
@@ -573,7 +578,7 @@ func _build_modes() -> Control:
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 16)
 	box.add_child(row)
-	row.add_child(_way_card("trophy", "Solo", "Modo história, Jornada\ne partidas contra bots", _open_solo, true))
+	row.add_child(_way_card("trophy", "Solo", "Modo história e\npartidas contra bots", _open_solo, true))
 	row.add_child(_way_card("duo", "Online", "Com amigos,\npor código de sala", _open_online, false))
 	var back := UiKit.paint(UiKit.button("Voltar", _close_menus, Vector2(170, 52)), UiKit.GRAY)
 	back.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
@@ -612,18 +617,6 @@ func _build_solo() -> Control:
 	_story_note = UiKit.label("", 17, UiKit.SOFT)
 	_story_note.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	box.add_child(_story_note)
-
-	var run_row := HBoxContainer.new()
-	run_row.add_theme_constant_override("separation", 12)
-	box.add_child(run_row)
-	_run_button = UiKit.paint(UiKit.button("Jornada", func() -> void: run_requested.emit(false), Vector2(0, 62)), UiKit.PURPLE)
-	_run_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	run_row.add_child(_run_button)
-	_run_restart = UiKit.paint(UiKit.button("Começar outra", func() -> void: run_requested.emit(true), Vector2(190, 62)), UiKit.GRAY)
-	run_row.add_child(_run_restart)
-	_run_note = UiKit.label("", 17, UiKit.SOFT)
-	_run_note.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	box.add_child(_run_note)
 
 	box.add_child(UiKit.label("Partida rápida", 22, UiKit.YELLOW))
 	var cards := HBoxContainer.new()
@@ -786,12 +779,10 @@ func _refresh_room_players() -> void:
 		texts.add_child(UiKit.label(("Time %s • " % ["A", "B"][int(p["side"])] if list.size() > 2 else "") + String(p["note"]), 15, UiKit.SOFT))
 
 
-## Atualiza jornada salva, sala, mapas liberados e o botão de cartas.
+## Atualiza a história, a sala, mapas liberados e o botão de cartas.
 func refresh_modes() -> void:
 	if profile == null:
 		return
-	var saved := RunState.load_saved()
-	var has_run: bool = saved != null and not saved.is_over()
 	var fights: int = Story.playable()
 	var at: int = mini(profile.story_step, fights)
 	_story_button.text = "Continuar história" if at > 0 and at < fights else "Modo história"
@@ -800,12 +791,6 @@ func refresh_modes() -> void:
 		_story_note.text = "Ato %d: %s  •  %d de %d vitórias" % [int(where["act"]) + 1, Story.act_of(at)["name"], at, fights]
 	else:
 		_story_note.text = "Ato %d completo  •  o próximo vem em breve" % Story.OPEN_ACTS
-	_run_button.text = "Continuar jornada" if has_run else "Jornada"
-	_run_restart.visible = has_run
-	if has_run:
-		_run_note.text = "Ato %d, partida %d de %d  •  %d vidas  •  %d fichas" % [saved.act() + 1, saved.stage + 1, saved.total_stages(), saved.lives, saved.chips]
-	else:
-		_run_note.text = "Vença 9 partidas curtas em 3 lugares, derrote os chefes e ganhe 1 carta a cada vitória"
 	for i: int in _map_buttons.size():
 		var m: Dictionary = MapCatalog.MAPS[i]
 		var open: bool = profile.has_map(m["id"])
@@ -1317,6 +1302,21 @@ func _build_game() -> Control:
 	_turn_banner.finished.connect(_show_waiting_cards)
 	_hand.announced.connect(_show_waiting_cards)
 	root.add_child(_turn_banner)
+	_watch_bar = HBoxContainer.new()
+	_watch_bar.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
+	_watch_bar.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	_watch_bar.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	_watch_bar.offset_bottom = -20
+	_watch_bar.add_theme_constant_override("separation", 12)
+	_watch_bar.visible = false
+	root.add_child(_watch_bar)
+	var tag := UiKit.panel(UiKit.PANEL_DARK, 14, 12)
+	tag.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	tag.add_child(UiKit.label("Você está assistindo", 20, UiKit.SOFT))
+	_watch_bar.add_child(tag)
+	_other_table = UiKit.paint(UiKit.button("Ver outra mesa", func() -> void: table_requested.emit(), Vector2(190, 58)), UiKit.BLUE)
+	_watch_bar.add_child(_other_table)
+	_watch_bar.add_child(UiKit.primary(UiKit.button("Chave", func() -> void: cup_requested.emit(), Vector2(140, 58))))
 	sync_overlay = SyncOverlay.new()
 	sync_overlay.leave_requested.connect(func() -> void: menu_requested.emit())
 	root.add_child(sync_overlay)
@@ -1513,6 +1513,8 @@ func _unhandled_input(event: InputEvent) -> void:
 		balls_picked.emit([] as Array[int])
 	elif _power_picker.is_open():
 		_power_picker.close()
+	elif cup_view.visible:
+		cup_view.go_back()
 	elif _game.visible and not _game_over.visible:
 		set_paused(not _pause.visible)
 	elif story_map.visible:
@@ -1589,6 +1591,7 @@ func set_rematch_mode(mode: String) -> void:
 
 func show_game() -> void:
 	online_screen.close()
+	cup_view.visible = false
 	_picker.close()
 	_enemy_picker.close()
 	_ball_picker.close()
@@ -1614,12 +1617,29 @@ func show_game_over(text: String, rematch: bool) -> void:
 	_clear_banners()
 	sync_overlay.set_text("")
 	_can_rematch = rematch
+	_game_over_back.text = "Voltar ao lobby"
 	_game_over_button.text = "Revanche" if rematch else "Continuar"
 	_game_over_back.visible = rematch
 	var lines: PackedStringArray = text.split("\n")
 	_game_over_label.text = "\n".join(lines.slice(0, 2))
 	_game_over_note.write("\n".join(lines.slice(2)))
 	_game_over.visible = true
+
+
+## No torneio não há revanche: do resultado se vai para a chave.
+func offer_cup() -> void:
+	_game_over_button.text = "Ver a chave"
+	_game_over_back.text = "Sair do torneio"
+
+
+func hide_game_over() -> void:
+	_game_over.visible = false
+
+
+## Só assistindo: mostra os botões de ver a chave e, se houver, de ir para outra mesa.
+func set_watching(on: bool, other_tables: bool) -> void:
+	_watch_bar.visible = on
+	_other_table.visible = other_tables
 
 
 ## `names`: para cada lado, a lista de nomes (um, ou os dois da dupla).

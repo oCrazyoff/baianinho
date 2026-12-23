@@ -7,13 +7,16 @@ signal create_requested
 signal join_requested(code: String)
 signal leave_requested
 signal start_requested
-signal size_requested(players: int)
+signal size_requested(players: int, cup: bool)
 signal swap_requested(a: int, b: int)
 signal customize_requested
-signal options_changed(map: String, cards: bool, difficulty: int)
+signal options_changed(map: String, cards: bool, difficulty: int, balls: int)
 signal power_requested
 
 const KEY_COLUMNS: int = 8
+## Modos da sala: [nome, vagas, é torneio].
+const MODES: Array[Array] = [["1 x 1", 2, false], ["2 x 2", 4, false], ["Torneio de 4", 4, true], ["Torneio de 8", 8, true]]
+const BALLS: Array[int] = [3, 5, 7] # de cada um, além da 8
 
 var profile: PlayerProfile
 var _entry: Control
@@ -36,6 +39,8 @@ var _levels: Array[Button] = []
 var _level_row: Control
 var _paces: Array[Button] = []
 var _power: Button
+var _balls: Array[Button] = []
+var _summary: Label
 var _options: Control
 var _data: Dictionary = {}
 var _code: String = ""
@@ -217,22 +222,30 @@ func _build_room() -> Control:
 	var frame := UiKit.panel(UiKit.PANEL_DARK, 14, 6)
 	_room_side.add_child(frame)
 	_map_preview = TextureRect.new()
-	_map_preview.custom_minimum_size = Vector2(500, 120)
+	_map_preview.custom_minimum_size = Vector2(500, 76)
 	_map_preview.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	_map_preview.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
 	_map_preview.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	frame.add_child(_map_preview)
 
+	_summary = UiKit.label("", 17, UiKit.TEXT)
+	_summary.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_room_side.add_child(_summary)
 	var opts := VBoxContainer.new()
-	opts.add_theme_constant_override("separation", 10)
+	opts.add_theme_constant_override("separation", 8)
 	_room_side.add_child(opts)
 	_options = opts
 	var map_row := _row(opts)
 	for m: Dictionary in MapCatalog.MAPS:
 		_maps.append(_toggle(map_row, String(m["name"]).replace("Salão ", ""), 121, func() -> void: _change({"map": m["id"]})))
 	var size_row := _row(opts)
-	_sizes.append(_toggle(size_row, "1 contra 1", 140, func() -> void: size_requested.emit(2)))
-	_sizes.append(_toggle(size_row, "2 contra 2", 140, func() -> void: size_requested.emit(4)))
+	for m: Array in MODES:
+		_sizes.append(_toggle(size_row, m[0], 121, func() -> void: size_requested.emit(m[1], m[2])))
+	var ball_row := _row(opts)
+	ball_row.add_child(UiKit.label("Tamanho", 18, UiKit.SOFT))
+	for n: int in BALLS:
+		_balls.append(_toggle(ball_row, "%d bolas" % n, 110, func() -> void: _change({"balls": n})))
+		_balls[-1].tooltip_text = UiKit.match_size(n)
 	var pace_row := _row(opts)
 	pace_row.add_child(UiKit.label("Modo", 18, UiKit.SOFT))
 	for i: int in CardPace.CHOICES.size():
@@ -281,7 +294,7 @@ func _copy(text: String, done: String) -> void:
 
 func _change(what: Dictionary) -> void:
 	var d: Dictionary = _data.merged(what, true)
-	options_changed.emit(String(d["map"]), bool(d["cards"]), int(d["difficulty"]))
+	options_changed.emit(String(d["map"]), bool(d["cards"]), int(d["difficulty"]), int(d["balls"]))
 
 
 ## Mostra a sala como ela está em quem a criou (mensagem "room").
@@ -302,14 +315,16 @@ func show_room(data: Dictionary, code: String) -> void:
 			bots += 1
 		if int(p["seat"]) == 1:
 			host_name = p["name"]
-		_players.add_child(_player_line(p, i, list.size(), host, i == int(data["you"])))
+		_players.add_child(_player_line(p, i, list.size(), host, i == int(data["you"]), bool(data["cup"])))
 	_players.add_child(_power)
 	refresh_power()
 	_start.visible = host
-	_start.text = "Começar com bot" if host and bots == list.size() - 1 else "Começar partida"
+	_start.text = "Começar torneio" if bool(data["cup"]) else "Começar com bot" if host and bots == list.size() - 1 else "Começar partida"
 	_start_note.visible = not host
 	_start_note.text = "Esperando %s começar..." % host_name
 	_options.visible = host
+	_players.add_theme_constant_override("separation", 4 if list.size() > 4 else 8)
+	_map_preview.custom_minimum_size.y = 76 if host else 250
 	_level_row.visible = bots > 0
 	_map_preview.texture = load("res://assets/ui/maps/%s.png" % MapCatalog.get_map(data["map"])["id"])
 	_refresh_options()
@@ -328,9 +343,20 @@ func refresh_power() -> void:
 
 
 func _refresh_options() -> void:
-	var n: int = (_data["players"] as Array).size()
-	_sizes[0].set_pressed_no_signal(n == 2)
-	_sizes[1].set_pressed_no_signal(n == 4)
+	var list: Array = _data["players"]
+	var people: int = list.filter(func(p: Dictionary) -> bool: return int(p["seat"]) > 0).size()
+	var mode: String = ""
+	for i: int in MODES.size():
+		var on: bool = list.size() == MODES[i][1] and bool(_data["cup"]) == MODES[i][2]
+		_sizes[i].set_pressed_no_signal(on)
+		_sizes[i].disabled = people > int(MODES[i][1])
+		_sizes[i].modulate.a = 0.5 if _sizes[i].disabled else 1.0
+		if on:
+			mode = MODES[i][0]
+	var balls: int = int(_data["balls"])
+	for i: int in _balls.size():
+		_balls[i].set_pressed_no_signal(BALLS[i] == balls)
+	_summary.text = "%s  •  Modo %s\n%s" % [mode, CardPace.CHOICES[1 if bool(_data["cards"]) else 0], UiKit.match_size(balls)]
 	for i: int in _paces.size():
 		_paces[i].set_pressed_no_signal(bool(_data["cards"]) == (i == 1))
 	for i: int in _maps.size():
@@ -340,39 +366,40 @@ func _refresh_options() -> void:
 		_levels[i].set_pressed_no_signal(i == int(_data["difficulty"]))
 
 
-func _player_line(p: Dictionary, slot: int, total: int, host: bool, me: bool) -> Control:
-	var line := UiKit.panel(UiKit.PANEL_DARK, 14, 8)
+func _player_line(p: Dictionary, slot: int, total: int, host: bool, me: bool, cup: bool) -> Control:
+	var small: bool = total > 4 # torneio de 8: linhas finas
+	var line := UiKit.panel(UiKit.PANEL_DARK, 14, 2 if small else 8)
 	var sb := line.get_theme_stylebox("panel") as StyleBoxFlat
-	sb.border_color = UiKit.ORANGE if slot % 2 == 0 else UiKit.BLUE.lightened(0.2)
+	sb.border_color = UiKit.GRAY if cup else UiKit.ORANGE if slot % 2 == 0 else UiKit.BLUE.lightened(0.2)
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 12)
 	line.add_child(row)
-	var face := Portrait.new(64)
+	var face := Portrait.new(36 if small else 64)
 	row.add_child(face)
 	face.set_look(CharacterKit.look_for(int(p["character"]), p.get("outfit", {})))
-	var texts := VBoxContainer.new()
+	var texts: BoxContainer = HBoxContainer.new() if small else VBoxContainer.new()
 	texts.alignment = BoxContainer.ALIGNMENT_CENTER
-	texts.add_theme_constant_override("separation", 0)
+	texts.add_theme_constant_override("separation", 10 if small else 0)
 	texts.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	row.add_child(texts)
 	var bot: bool = int(p["seat"]) == 0
-	texts.add_child(UiKit.label(p["name"], 21))
-	var note: String = "Vaga livre, um bot completa" if bot else "Nível %d" % int(p["level"])
+	texts.add_child(UiKit.label(p["name"] if not (small and bot) else "Vaga livre", 17 if small else 21))
+	var note: String = ("um bot completa" if small else "Vaga livre, um bot completa") if bot else "Nível %d" % int(p["level"])
 	if me:
 		note += " • você"
 	elif not bool(p["online"]):
 		note = "Sem conexão"
-	if total > 2:
+	if total > 2 and not cup:
 		note = "Time %s • " % ["A", "B"][slot % 2] + note
 	texts.add_child(UiKit.label(note, 15, UiKit.SOFT))
 	if me:
-		var edit := UiKit.paint(UiKit.button("Trocar", func() -> void: customize_requested.emit(), Vector2(96, 48)), UiKit.BLUE)
+		var edit := UiKit.paint(UiKit.button("Trocar", func() -> void: customize_requested.emit(), Vector2(90, 32 if small else 48)), UiKit.BLUE)
 		edit.tooltip_text = "Trocar seu nome e personagem"
 		edit.add_theme_font_size_override("font_size", 16)
 		edit.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		row.add_child(edit)
 	# Montar as duplas: quem criou é sempre o primeiro do time A
-	if host and total > 2 and not bot and not me:
+	if host and total > 2 and not cup and not bot and not me:
 		var mine: bool = slot == 2
 		var b := UiKit.paint(UiKit.button("Time B" if mine else "Time A", func() -> void: swap_requested.emit(slot, 1 if mine else 2), Vector2(96, 48)), UiKit.BLUE)
 		b.add_theme_font_size_override("font_size", 16)

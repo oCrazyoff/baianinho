@@ -9,7 +9,7 @@
 // Da sala para o jogo:   {"from": assento, "d": {...}}  e avisos {"sys": "..."}
 
 export const HOST = 1;
-export const MAX_SEATS = 4;
+export const MAX_SEATS = 8; // o torneio; a partida comum aceita 4, e quem recusa é o dono da sala
 export const MAX_MESSAGE = 32 * 1024;
 export const MAX_BATCH = 24;
 export const MAX_PER_SECOND = 40;

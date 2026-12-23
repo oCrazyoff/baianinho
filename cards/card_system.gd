@@ -62,13 +62,13 @@ static func _shuffle(list: Array[String], rng: RandomNumberGenerator) -> void:
 # --- mão, baralho e giz -----------------------------------------------------------
 
 static func hand(state: MatchState, player: int) -> Array[String]:
-	if not enabled(state):
+	if not enabled(state) or player < 0: # -1 = só está assistindo
 		return []
 	return state.card_slots[player]["hand"]
 
 
 static func chalk(state: MatchState, player: int) -> int:
-	return int(state.card_slots[player]["chalk"]) if enabled(state) else 0
+	return int(state.card_slots[player]["chalk"]) if enabled(state) and player >= 0 else 0
 
 
 static func add_chalk(state: MatchState, player: int, amount: int) -> void:
@@ -265,11 +265,11 @@ static func has_power(state: MatchState) -> bool:
 
 
 static func charge(state: MatchState, player: int) -> int:
-	return int(state.card_slots[player]["charge"]) if has_power(state) else 0
+	return int(state.card_slots[player]["charge"]) if has_power(state) and player >= 0 else 0
 
 
 static func power(state: MatchState, player: int) -> String:
-	return state.card_slots[player]["power"] if has_power(state) else ""
+	return state.card_slots[player]["power"] if has_power(state) and player >= 0 else ""
 
 
 ## Quantas vezes mais rápido a barra enche: cada bola que você tem a mais na mesa acelera.
@@ -371,7 +371,7 @@ static func enemies(state: MatchState, player: int) -> Array[int]:
 
 ## De quem o jogador está escolhendo uma carta para roubar (-1 = de ninguém).
 static func stealing_from(state: MatchState, player: int) -> int:
-	return int(state.card_slots[player].get("stealing", -1)) if enabled(state) else -1
+	return int(state.card_slots[player].get("stealing", -1)) if enabled(state) and player >= 0 else -1
 
 
 ## Rouba a carta escolhida ("" = uma qualquer). Devolve o id, ou "" se ela não está mais lá:

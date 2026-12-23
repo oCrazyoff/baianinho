@@ -13,7 +13,7 @@ signal ended(text: String)
 const REASONS: Dictionary = {
 	"room_not_found": "Não achei essa sala. Confira o código.",
 	"room_full": "Essa sala já está cheia.",
-	"in_match": "A partida dessa sala já começou.",
+	"in_match": "A partida (ou o torneio) dessa sala já começou.",
 	"version": "A sala está em outra versão do jogo. Quando todos atualizarem, entre de novo.",
 	"host_left": "Quem criou a sala saiu.",
 	"offline": "Não deu para conectar. Confira a internet e tente de novo.",
@@ -135,7 +135,7 @@ func open(profile: PlayerProfile, code: String = "") -> void:
 	_keep_awake(true)
 	_set_hello(profile)
 	if code == "":
-		_create_server(profile.map, profile.cards_on, 1)
+		_create_server(profile.map, profile.cards_on, 1, 7)
 		_client.create_room()
 	else:
 		_client.join_room(code)
@@ -145,9 +145,9 @@ func _set_hello(profile: PlayerProfile) -> void:
 	_hello = {"type": "hello", "v": NetProtocol.VERSION, "name": profile.name, "level": profile.level, "character": profile.character, "power": profile.power, "outfit": profile.outfit}
 
 
-func _create_server(map: String, cards: bool, difficulty: int) -> void:
+func _create_server(map: String, cards: bool, difficulty: int, balls: int) -> void:
 	server = MatchServer.new(_deliver, int(Time.get_unix_time_from_system() * 1000.0))
-	server.set_options(map, cards, difficulty)
+	server.set_options(map, cards, difficulty, balls)
 
 
 ## O que é preciso para voltar a esta sala depois de atualizar o jogo ({} = fora de sala).
@@ -156,7 +156,7 @@ func ticket() -> Dictionary:
 		return _refused
 	var t: Dictionary = {"code": _client.code, "token": _client.token()}
 	if server != null:
-		t.merge({"host": true, "map": server.map, "cards": server.cards_on, "difficulty": server.difficulty, "size": server.slots.size()})
+		t.merge({"host": true, "map": server.map, "cards": server.cards_on, "difficulty": server.difficulty, "size": server.slots.size(), "cup": server.cup_on, "balls": server.balls})
 	return t
 
 
@@ -166,8 +166,8 @@ func resume(profile: PlayerProfile, t: Dictionary) -> void:
 	_keep_awake(true)
 	_set_hello(profile)
 	if bool(t.get("host", false)):
-		_create_server(NetProtocol.text(t, "map"), bool(t.get("cards", true)), NetProtocol.integer(t, "difficulty", 1))
-		server.set_size(NetProtocol.integer(t, "size", 2))
+		_create_server(NetProtocol.text(t, "map"), bool(t.get("cards", true)), NetProtocol.integer(t, "difficulty", 1), NetProtocol.integer(t, "balls", 7))
+		server.set_size(NetProtocol.integer(t, "size", 2), bool(t.get("cup", false)))
 		_resumed = true
 	_client.resume(NetProtocol.text(t, "code"), NetProtocol.text(t, "token", 64))
 

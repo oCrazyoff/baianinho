@@ -102,7 +102,10 @@ const CATCH_UP_SPEED: int = 3
 var _updates: UpdateCheck
 var _update_ready: bool = false # baixou tudo: recarrega assim que puder
 var _online: OnlineSession
-var _me: int = 0 # sua posição na partida
+var _me: int = 0 # sua posição na partida (-1 = só assistindo, no torneio)
+var _cup: Cup # a chave do torneio (null = partida comum)
+var _cup_info: Dictionary = {} # a última mensagem "cup"
+var _cup_paid: bool = false
 var _inbox: Array[Dictionary] = [] # mensagens esperando a tela alcançar
 var _inbox_wait: float = 0.0
 var _table_wait: float = 0.0 # parado esperando o resultado ou a próxima vez
@@ -947,11 +950,11 @@ func _on_game_over_closed() -> void:
 ## "Sair da partida" no menu de pausa: sair no meio de uma partida da jornada conta como derrota.
 func _on_pause() -> void:
 	if phase == Phase.GAME_OVER:
-		_back_to_menu()
+		_on_game_over_closed()
 		return
 	var asked: MatchState = state
 	if _mode == "online":
-		_hud.confirm("Sair agora é desistir da partida. Quer sair mesmo?", "Sair", _leave_online)
+		_hud.confirm(("Quer sair do torneio?" if _is_spectator() else "Sair agora é desistir %s. Quer sair mesmo?" % ("da partida" if _cup == null else "do torneio")), "Sair", _leave_online)
 		return
 	if _mode != "run":
 		_hud.confirm("Sair agora perde esta partida. Quer sair mesmo?", "Sair", func() -> void:
@@ -1045,6 +1048,11 @@ func _viewer() -> int:
 	if _mode == "online":
 		return _me
 	return state.turn_index if _mode == "local_2p" else 0
+
+
+## Só assistindo à mesa de outros, no torneio?
+func _is_spectator() -> bool:
+	return _mode == "online" and _me < 0
 
 
 ## É gente jogando neste aparelho (e não um bot ou alguém pela internet)?
@@ -1458,7 +1466,7 @@ func _update_ball_balloon() -> void:
 	if ball.is_empty():
 		_hud.ball_balloon.hide_ball()
 	else:
-		_hud.ball_balloon.show_ball(ball, BallBalloon.info(state, ball["id"], _viewer() % 2))
+		_hud.ball_balloon.show_ball(ball, BallBalloon.info(state, ball["id"], -1 if _is_spectator() else _viewer() % 2))
 
 
 func _on_pocket_picked(pocket: int) -> void:
@@ -1641,9 +1649,10 @@ func _vote_note() -> String:
 	var names: PackedStringArray = _side_names(side)
 	var other: String = " e ".join(_side_names(1 - side))
 	var whose: String = "de " + " e ".join(names)
-	if _mode != "local_2p" and int(state.players[_viewer()]["side"]) == side:
+	var has_side: bool = _mode != "local_2p" and not _is_spectator()
+	if has_side and int(state.players[_viewer()]["side"]) == side:
 		whose = "sua" if names.size() == 1 else "da sua dupla"
-	elif _mode != "local_2p":
+	elif has_side:
 		other = "você" if names.size() == 1 else "a sua dupla"
 	return "Acabar agora: a vitória é %s\nTacada de ouro: se %s ganhar, o jogo volta de onde estava" % [whose, other]
 
@@ -1755,7 +1764,7 @@ func _show_turn(played: Array[Dictionary] = [], attacks: Array[Dictionary] = [])
 		_announce_play(a)
 	if not played.is_empty() or not attacks.is_empty():
 		_audio.play("card", 0.9)
-	_hud.set_hand_visible(true)
+	_hud.set_hand_visible(not _is_spectator())
 	_table.hide_guide()
 	var angle: float = _first_angle()
 	_aim.angle = angle
@@ -1796,7 +1805,7 @@ func _announce_turn() -> bool:
 		note = "Falta! Coloque a branca onde quiser" if _is_local(i) else "Falta! Vai colocar a branca"
 	elif GoldenShot.shooting(state):
 		note = "Tacada de ouro: a mesma jogada para todos"
-	elif _mode != "local_2p" and not mine:
+	elif _mode != "local_2p" and not mine and not _is_spectator():
 		note = "Sua dupla" if i % 2 == _viewer() % 2 else "Adversário"
 	_hud.show_turn_banner("SUA VEZ!" if mine else "VEZ DE %s" % String(state.players[i]["name"]).to_upper(), note, i % 2, _is_local(i))
 	_audio.play("my_turn" if _is_local(i) else "other_turn", 1.0 if _is_local(i) else 0.7, 0.0)
@@ -2155,12 +2164,14 @@ func _show_result(shooter: int, shooter_side: int, result: Dictionary) -> bool:
 		_update_cue(Vector2.ZERO, 0.0, 0.0, false)
 		var winner_side: int = int(result["winner_side"])
 		var winner: String = _side_label(winner_side)
-		var won: bool = _mode != "local_2p" and winner_side == int(state.players[_viewer()]["side"])
-		_audio.play("win" if (won or _mode == "local_2p") else "foul", 1.0, 0.0)
+		var won: bool = _mode != "local_2p" and not _is_spectator() and winner_side == int(state.players[_viewer()]["side"])
+		_audio.play("win" if (won or _mode == "local_2p" or _is_spectator()) else "foul", 1.0, 0.0)
 		var reward: String = _give_rewards(won)
 		_hud.set_message("")
 		_hud.set_hand_visible(false)
 		_hud.show_game_over("%s\n%s venceu!\nPlacar: %d a %d\n%s" % [result["message"], winner, _score(0), _score(1), reward], not _mode in ["run", "story"])
+		if _cup != null:
+			_hud.offer_cup()
 		_update_help()
 		return reacted
 	if result["foul"]:
@@ -2224,7 +2235,7 @@ func _react_to_shot(shooter: int, shooter_side: int, result: Dictionary) -> bool
 
 ## Recompensa de progressão (moedas e XP) no fim da partida.
 func _give_rewards(won: bool) -> String:
-	if _mode == "local_2p":
+	if _mode == "local_2p" or _is_spectator():
 		return ""
 	if _mode == "online":
 		if _rewarded_game == _net_game:
@@ -2287,13 +2298,14 @@ func _setup_online() -> void:
 		screen.open())
 	screen.start_requested.connect(func() -> void: _online.server.start())
 	_hud.customize_closed.connect(func() -> void: _online.update_profile(profile))
-	screen.size_requested.connect(func(n: int) -> void:
-		if not _online.server.set_size(n):
-			_hud.toast("Tem gente demais na sala para 1 contra 1")
-			_online.server.sync_all())
+	screen.size_requested.connect(_on_room_size)
+	_hud.cup_view.leave_requested.connect(_on_cup_leave)
+	_hud.cup_view.room_requested.connect(func() -> void: _online.send({"type": "rematch"}))
+	_hud.cup_requested.connect(_open_cup)
+	_hud.table_requested.connect(func() -> void: _online.send({"type": "watch"}))
 	screen.swap_requested.connect(func(a: int, b: int) -> void: _online.server.swap_slots(a, b))
-	screen.options_changed.connect(func(map: String, cards: bool, difficulty: int) -> void:
-		_online.server.set_options(map, cards, difficulty))
+	screen.options_changed.connect(func(map: String, cards: bool, difficulty: int, balls: int) -> void:
+		_online.server.set_options(map, cards, difficulty, balls))
 	_setup_update()
 	# Acabou de atualizar com uma sala aberta: volta para ela
 	var room: Dictionary = UpdateCheck.room_to_resume()
@@ -2306,6 +2318,63 @@ func _setup_online() -> void:
 	var code: String = NetConfig.invited_code()
 	if code != "" and NetConfig.server_url() != "":
 		_open_online(code)
+
+
+## Trocou o modo da sala: 1x1, 2x2 ou torneio de 4 ou 8.
+func _on_room_size(n: int, cup: bool) -> void:
+	var server: MatchServer = _online.server
+	if cup and not server.cup_on and server.balls == 7:
+		server.balls = 5 # torneio com partida completa demora: começa na média, e dá para mudar
+	if not server.set_size(n, cup):
+		_hud.toast("Tem gente demais na sala para isso")
+		server.sync_all()
+
+
+# --- torneio -------------------------------------------------------------------------------
+# O CupServer manda "cup" a cada mudança da chave. Antes de cada fase e no fim ela aparece
+# sozinha; durante as partidas, quem assiste abre pelo botão.
+
+func _on_cup_message(d: Dictionary) -> void:
+	var cup: Cup = Cup.unpack(NetProtocol.dict(d, "cup"))
+	if cup == null:
+		return
+	if _cup == null:
+		_cup_paid = false
+	_cup = cup
+	_cup_info = d
+	_hud.set_watching(_is_spectator(), NetProtocol.integer(d, "tables") > 1)
+	if NetProtocol.text(d, "phase") == "play":
+		_hud.cup_view.update_cup(cup, d)
+	elif _mode == "online":
+		_inbox.append(d) # espera a última bola parar
+	else:
+		_open_cup()
+
+
+func _open_cup() -> void:
+	if _cup == null:
+		return
+	_hud.online_screen.close()
+	if NetProtocol.text(_cup_info, "phase") != "play":
+		_hud.hide_game_over()
+	_hud.cup_view.show_cup(_cup, _cup_info)
+	if _cup.champion() < 0 or _cup_paid:
+		return
+	_cup_paid = true
+	_audio.play("win", 1.0, 0.0)
+	if _cup.champion() == NetProtocol.integer(_cup_info, "you", -1):
+		_hud.toast("Prêmio de campeão: " + _reward_text(100, 100).replace("\n", "  "))
+
+
+func _on_cup_leave() -> void:
+	_hud.confirm("Quer sair do torneio?", "Sair", _leave_online)
+
+
+func _close_cup() -> void:
+	_cup = null
+	_cup_info = {}
+	_hud.cup_view.visible = false
+	_hud.set_watching(false, false)
 
 
 # --- versão nova ---------------------------------------------------------------------------
@@ -2327,7 +2396,7 @@ func _setup_update() -> void:
 
 ## O aviso só aparece no menu e na sala. Se a partida começar enquanto baixa, a troca espera.
 func _watch_update(delta: float) -> void:
-	var here: bool = phase == Phase.MENU and _hud.on_menu()
+	var here: bool = phase == Phase.MENU and _hud.on_menu() and _cup == null
 	if here and not _updates.watching:
 		_updates.check_now()
 	_updates.watching = here
@@ -2355,6 +2424,7 @@ func _leave_online() -> void:
 
 
 func _end_online() -> void:
+	_close_cup()
 	_mode = ""
 	_inbox.clear()
 	_shot_wait = -1.0
@@ -2362,6 +2432,7 @@ func _end_online() -> void:
 
 func _on_online_ended(text: String) -> void:
 	if _mode != "online":
+		_close_cup()
 		_hud.online_screen.open(text)
 		return
 	# O fim da partida pode ter chegado junto: mostra antes de sair
@@ -2370,7 +2441,7 @@ func _on_online_ended(text: String) -> void:
 			_inbox.clear()
 			_apply_result(d)
 			break
-	if phase == Phase.GAME_OVER:
+	if phase == Phase.GAME_OVER and _cup == null:
 		_hud.toast(text)
 		return
 	_end_online()
@@ -2379,6 +2450,9 @@ func _on_online_ended(text: String) -> void:
 
 
 func _ask_rematch() -> void:
+	if _cup != null:
+		_open_cup()
+		return
 	if _online.is_active():
 		_hud.toast("Pedido de revanche enviado!")
 		_online.send({"type": "rematch"})
@@ -2389,7 +2463,10 @@ func _ask_rematch() -> void:
 
 func _on_online_message(d: Dictionary) -> void:
 	match NetProtocol.text(d, "type"):
+		"cup":
+			_on_cup_message(d)
 		"room":
+			_close_cup()
 			if _mode == "online":
 				_end_online()
 				_back_to_menu()
@@ -2423,7 +2500,7 @@ func _start_online(d: Dictionary) -> void:
 	_table_wait = 0.0
 	_mode = "online"
 	_run = null
-	_me = maxi(int(d["you"]), 0)
+	_me = int(d["you"])
 	_net_game = int(d["game"])
 	_shot_wait = -1.0
 	_inbox_wait = 0.0
@@ -2436,11 +2513,13 @@ func _start_online(d: Dictionary) -> void:
 		_player_looks.append(CharacterKit.look_for(int(p["character"]), p.get("outfit", {})))
 	if _picking >= 0:
 		_on_pocket_picked(-1)
-	state = MatchState.create(players)
+	state = MatchState.create(players, clampi(NetProtocol.integer(d, "balls", 7), 1, 7))
 	NetProtocol.apply_state(state, d["state"])
 	_set_map(MapCatalog.get_map(d["map"])["id"])
 	_hud.set_rematch_mode("online")
 	_set_up_table(Phase.REACTING)
+	_hud.set_hand_visible(not _is_spectator())
+	_hud.set_watching(_is_spectator(), NetProtocol.integer(_cup_info, "tables") > 1)
 	_aim.enabled = false
 	_hud.set_power_interactive(false)
 	_hud.set_spin_visible(false)
@@ -2509,7 +2588,7 @@ func _read_inbox(delta: float) -> void:
 	while not _inbox.is_empty():
 		var d: Dictionary = _inbox[0]
 		var type: String = d["type"]
-		if type in ["result", "turn", "shot", "start", "golden"] and phase in [Phase.STRIKING, Phase.ROLLING]:
+		if type in ["result", "turn", "shot", "start", "golden", "cup"] and phase in [Phase.STRIKING, Phase.ROLLING]:
 			# A bola ainda está rolando nesta tela. Se demorar demais, pula para o resultado
 			_inbox_wait += delta
 			if _inbox_wait < 12.0:
@@ -2520,6 +2599,8 @@ func _read_inbox(delta: float) -> void:
 		match type:
 			"start":
 				_start_online(d)
+			"cup":
+				_open_cup()
 			"turn":
 				_apply_turn(d)
 			"aim":

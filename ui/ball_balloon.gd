@@ -95,7 +95,7 @@ static func info(state: MatchState, id: int, side: int) -> Dictionary:
 		out["group"] = "Bola da tacada"
 		out["text"] = "É nela que o taco bate. Se cair na caçapa, é falta."
 		return out
-	var mine: int = state.side_groups[side]
+	var mine: int = state.side_groups[side] if side >= 0 else MatchState.Group.NONE # -1 = só assiste
 	if id == 8:
 		out["group"] = "Última bola"
 		if GoldenShot.shooting(state):
@@ -109,6 +109,8 @@ static func info(state: MatchState, id: int, side: int) -> Dictionary:
 	out["group"] = "Lisa" if group == MatchState.Group.SOLIDS else "Listrada"
 	out["mine"] = group == mine
 	out["owner"] = "Ainda sem dono" if mine == MatchState.Group.NONE else "Sua" if group == mine else "Do adversário"
+	if side < 0 and group in state.side_groups:
+		out["owner"] = "De %s" % state.players[state.side_groups.find(group)]["name"]
 	var kind: String = state.specials.get(id, "")
 	if kind != "":
 		out["special"] = kind

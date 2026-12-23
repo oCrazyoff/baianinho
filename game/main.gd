@@ -206,6 +206,8 @@ func _ready() -> void:
 	_cam_smoothed = _cam_target
 	_camera.transform = _cam_target
 	_setup_online()
+	if OS.has_feature("web"):
+		get_tree().create_timer(0.5).timeout.connect(func() -> void: ShaderWarmup.run(_camera, RoomView.FLOOR_Y))
 
 
 func _build_world() -> void:
@@ -282,9 +284,20 @@ func _set_map(id: String) -> void:
 	_table.set_felt(m["felt"])
 
 
+## A barra de mira nunca tapa a branca. Parada, a câmera já garante isso; enquanto ela ainda
+## está chegando à bola, a barra espera.
+func _slider_hides_cue_ball() -> bool:
+	var ball: Vector3 = TableView.to_world(state.ball(0).pos)
+	if _camera.is_position_behind(ball):
+		return false
+	var at: Vector2 = _camera.unproject_position(ball)
+	var r: float = at.distance_to(_camera.unproject_position(ball + _camera.global_basis.x * C.BALL_RADIUS))
+	return _aim_slider.get_global_rect().grow(r + 2.0).has_point(at)
+
+
 func _process(delta: float) -> void:
 	_elev_slider.visible = phase == Phase.AIMING and not _aim_top and _first_person and _picking < 0
-	_aim_slider.visible = _elev_slider.visible and _aim.enabled
+	_aim_slider.visible = _elev_slider.visible and _aim.enabled and (_aim_slider.is_busy() or not _slider_hides_cue_ball())
 	if _mode == "online":
 		_update_online(delta)
 	_update_cue_power()
@@ -415,8 +428,11 @@ func _set_camera_shot(cue_pos: Vector2, angle: float) -> void:
 	var slope: float = _table.cue_slope(cue_pos, angle)
 	var up: float = maxf(SHOT_CAM_UP, C.BALL_RADIUS + slope * SHOT_CAM_BACK + 0.16)
 	var pos: Vector3 = ball - dir * SHOT_CAM_BACK + Vector3(0, up, 0)
-	var look: Vector3 = ball + dir * 0.7
-	_cam_target = _look_transform(pos, look)
+	# A branca fica sempre na mesma altura da tela: quando os olhos sobem, a câmera olha mais
+	# para baixo. Senão a bola desce até a barra de mira.
+	var ball_down: float = atan(SHOT_CAM_UP / SHOT_CAM_BACK) - atan(SHOT_CAM_UP / (SHOT_CAM_BACK + 0.7))
+	var tilt: float = maxf(atan(up / (SHOT_CAM_BACK + 0.7)), atan(up / SHOT_CAM_BACK) - ball_down)
+	_cam_target = _look_transform(pos, pos + dir * cos(tilt) + Vector3.DOWN * sin(tilt))
 	_first_person = true
 	_room.set_lamps_visible(true)
 

@@ -6,11 +6,14 @@ O projeto segue [versionamento semântico](https://semver.org/lang/pt-BR/) e fic
 - **0.MINOR.0**: funcionalidade nova (uma fase do roadmap, um sistema novo).
 - **0.x.PATCH**: correção ou ajuste pequeno.
 
-## [Não lançado]
+## [0.12.0] - 2026-12-23
 
 ### Adicionado
 - **Taco com poder:** o taco de cada jogador brilha conforme a Barra de Poder enche. Azul no começo, roxo com faíscas quando está quase cheia e dourado pulsando, com chama na ponta, quando está cheia. Todos na mesa veem, também no online. Na sua própria tacada em primeira pessoa o brilho fica mais fraco, para não tapar a branca.
 - **Qual é essa bola?** Passar o mouse em cima de uma bola mostra um balão com o nome, o grupo e se ela é sua ou do adversário. Nas especiais, mostra também o que ela faz. No celular, é só tocar na bola; tocar fora esconde.
+
+### Corrigido
+- **Barra de mira em cima da branca:** com a bola perto da tabela, ou com o taco inclinado, ela descia na tela até ficar atrás da barra. Agora a branca fica sempre na mesma altura da tela.
 
 ## [0.11.0] - 2026-12-23
 

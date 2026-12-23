@@ -40,6 +40,11 @@ func _notification(what: int) -> void:
 		_release()
 
 
+## Alguém está com o dedo ou o mouse nela.
+func is_busy() -> bool:
+	return _dragging or _arrow != 0
+
+
 ## Quanto a mira gira com o puxador em `x`.
 static func offset(x: float) -> float:
 	return FINE * x + WIDE * x * x * x

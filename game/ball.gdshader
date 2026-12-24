@@ -131,15 +131,15 @@ void fragment() {
 	} else if (kind == 3) {
 		// Gelo: miolo azul fundo que parece transparente, borda branca de geada,
 		// rachaduras em duas camadas (a de dentro anda com o olhar) e brilhinhos
-		vec3 deep = vec3(0.12, 0.5, 0.78);
-		vec3 pale = vec3(0.78, 0.94, 1.0);
+		vec3 deep = vec3(0.05, 0.42, 0.8);
+		vec3 pale = vec3(0.62, 0.88, 1.0);
 		vec3 c = mix(pale, deep, pow(facing, 1.3) * 0.8);
 		float crack = 1.0 - smoothstep(0.015, 0.06, cell_edge(n * 2.6));
 		vec3 inner_p = n * 1.7 + VIEW * 0.35;
 		float inner = 1.0 - smoothstep(0.02, 0.09, cell_edge(inner_p + 7.0));
 		float frost = noise3(n * 11.0) * noise3(n * 23.0 + 3.0);
 		c = mix(c, vec3(0.55, 0.8, 0.95), inner * 0.45 * facing);
-		c = mix(c, vec3(0.96, 1.0, 1.0), clamp(crack * 0.85 + frost * 0.5 + fres * 0.6, 0.0, 1.0));
+		c = mix(c, vec3(0.96, 1.0, 1.0), clamp(crack * 0.7 + frost * 0.3 + fres * 0.4, 0.0, 1.0));
 		ALBEDO = c;
 		ROUGHNESS = 0.06;
 		SPECULAR = 1.0;

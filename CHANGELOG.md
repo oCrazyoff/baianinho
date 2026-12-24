@@ -8,6 +8,9 @@ O projeto segue [versionamento semântico](https://semver.org/lang/pt-BR/) e fic
 
 ## [Não lançado]
 
+### Adicionado
+- **Bolas especiais com cara do que fazem:** a dourada é de ouro polido com uma estrela, a bomba é uma bombinha de ferro com pavio e faísca, e a de gelo tem gelo rachado com geada e brilhinhos. Elas não mostram mais cor nem número, porque não têm dono.
+
 ## [0.21.0] - 2026-12-24
 
 ### Adicionado

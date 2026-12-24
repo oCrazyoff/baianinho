@@ -23,6 +23,8 @@ const BALL_COLORS: Array[Color] = [
 
 ## Brilho de cada tipo de bola especial (SpecialBalls.KINDS).
 const SPECIAL_COLORS: Dictionary = {"gold": Color(1.0, 0.76, 0.15), "bomb": Color(1.0, 0.22, 0.08), "ice": Color(0.25, 0.8, 1.0)}
+## Desenho de cada uma no ball.gdshader (uniform kind).
+const SPECIAL_KINDS: Dictionary = {"gold": 1, "bomb": 2, "ice": 3}
 const CUE_LENGTH: float = 1.45
 const TILT_PULL: float = 0.4 # puxão da carta Mesa Torta: a força "normal" das setas
 const GUIDE_PIECES: int = 1200
@@ -69,6 +71,7 @@ var _guide_ring: MeshInstance3D
 var _guide_rings: MultiMesh # anéis da Mão de Mestre
 var _specials: Dictionary = {} # id -> tipo, como em MatchState.specials
 var _halos: Dictionary = {} # id -> MeshInstance3D (anel no pano)
+var _fuses: Dictionary = {} # id -> Node3D (tampa, pavio e faísca da bola bomba)
 var _hole: MeshInstance3D
 var _tilt: MeshInstance3D
 var _level_tween: Tween # a mesa voltando ao plano
@@ -94,6 +97,11 @@ func _process(_delta: float) -> void:
 		var ball: MeshInstance3D = _balls[id]
 		_halos[id].visible = _specials.has(id) and ball.visible and ball.position.y > 0.0
 		_halos[id].position = Vector3(ball.position.x, 0.002, ball.position.z)
+	for id: int in _fuses:
+		var ball: MeshInstance3D = _balls[id]
+		var fuse: Node3D = _fuses[id]
+		fuse.visible = ball.visible
+		fuse.position = ball.position
 
 
 ## Cor da bola: as brancas extras (Chuva de Brancas) têm id a partir de EXTRA_CUE.
@@ -109,14 +117,19 @@ func set_specials(specials: Dictionary) -> void:
 		return
 	for id: int in _specials:
 		if not specials.has(id) and _balls.has(id):
-			_ball_material(id).set_shader_parameter("glow", 0.0)
+			_ball_material(id).set_shader_parameter("kind", 0)
+			if _fuses.has(id):
+				_fuses[id].queue_free()
+				_fuses.erase(id)
 	_specials = specials.duplicate()
 	for id: int in _specials:
 		if not _balls.has(id):
 			continue
 		var color: Color = SPECIAL_COLORS[_specials[id]]
-		_ball_material(id).set_shader_parameter("glow_color", color)
-		_ball_material(id).set_shader_parameter("glow", 1.0)
+		# Sem dono: a bola vira por inteiro o que faz (ball.gdshader, kind)
+		_ball_material(id).set_shader_parameter("kind", SPECIAL_KINDS[_specials[id]])
+		if _specials[id] == "bomb" and not _fuses.has(id):
+			_fuses[id] = _make_fuse()
 		if not _halos.has(id):
 			_halos[id] = _felt_quad(Vector2.ONE * C.BALL_RADIUS * 4.6, "special_ring")
 		_quad_material(_halos[id]).set_shader_parameter("color", color)
@@ -129,6 +142,77 @@ func spend_special(id: int) -> void:
 		left.erase(id)
 		set_specials(left)
 
+
+## Tampa de metal, pavio curvo e faísca da bombinha. Fica em pé em cima da bola (não gira
+## com ela) e usa o mesmo shader das bolas, para não compilar shader novo na partida.
+func _make_fuse() -> Node3D:
+	var r: float = C.BALL_RADIUS
+	var root := Node3D.new()
+	add_child(root)
+	var cap := _cyl(r * 0.3, r * 0.34, r * 0.24, Vector3(0, r * 0.98, 0), _fuse_mat(6), 12, root)
+	cap.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var at := Vector3(0, r * 1.08, 0)
+	var dir := Vector3.UP
+	var tip := at
+	for i: int in 4:
+		dir = (dir + Vector3(0.45, -0.05, 0.15)).normalized()
+		var length: float = r * 0.24
+		var seg := _cyl(r * 0.065, r * 0.075, length, Vector3.ZERO, _fuse_mat(4), 6, root)
+		seg.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		seg.basis = Basis(Quaternion(Vector3.UP, dir))
+		seg.position = at + dir * length * 0.5
+		at += dir * length * 0.92
+		tip = at
+	var spark := MeshInstance3D.new()
+	var ball := SphereMesh.new()
+	ball.radius = r * 0.14
+	ball.height = r * 0.28
+	ball.radial_segments = 8
+	ball.rings = 4
+	ball.material = _fuse_mat(5)
+	spark.mesh = ball
+	spark.position = tip
+	spark.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	root.add_child(spark)
+	var sparks := CPUParticles3D.new()
+	var bit := SphereMesh.new()
+	bit.radius = r * 0.04
+	bit.height = r * 0.08
+	bit.radial_segments = 4
+	bit.rings = 2
+	bit.material = _fuse_mat(5)
+	sparks.mesh = bit
+	sparks.amount = 10
+	sparks.lifetime = 0.35
+	sparks.direction = Vector3.UP
+	sparks.spread = 70.0
+	sparks.initial_velocity_min = 0.08
+	sparks.initial_velocity_max = 0.2
+	sparks.gravity = Vector3(0, -0.4, 0)
+	sparks.scale_amount_curve = _shrink_curve()
+	sparks.position = tip
+	sparks.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	root.add_child(sparks)
+	return root
+
+
+static var _fuse_mats: Dictionary = {}
+
+
+static func _fuse_mat(kind: int) -> ShaderMaterial:
+	if not _fuse_mats.has(kind):
+		var m := ShaderMaterial.new()
+		m.shader = BALL_SHADER
+		m.set_shader_parameter("kind", kind)
+		_fuse_mats[kind] = m
+	return _fuse_mats[kind]
+
+
+static func _shrink_curve() -> Curve:
+	var c := Curve.new()
+	c.add_point(Vector2(0, 1))
+	c.add_point(Vector2(1, 0))
+	return c
 
 func _ball_material(id: int) -> ShaderMaterial:
 	return (_balls[id].mesh as SphereMesh).material as ShaderMaterial

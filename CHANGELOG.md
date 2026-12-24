@@ -41,6 +41,10 @@ Continuam 33 cartas e 6 poderes, com os mesmos nomes e desenhos. Carta de ajuda 
 
 ### Adicionado
 - **Moldura de proteção:** com o Escudo de Giz ou o Espelho ligado, uma borda brilha em volta da tela inteira. Só você vê.
+
+## [0.25.0] - 2026-12-24
+
+### Adicionado
 - **O aviso conta o resultado:** quando o Espelho devolve uma carta, a segunda linha diz o que aconteceu ("2 bolas de Caio voltaram para a mesa"). O mesmo vale para a Volta dos Mortos e o Imposto do Giz jogados normalmente.
 - **Bola que volta acende no placar** por alguns segundos.
 - "Não adianta usar agora" agora diz o motivo de cada carta e poder.
@@ -56,6 +60,7 @@ Continuam 33 cartas e 6 poderes, com os mesmos nomes e desenhos. Carta de ajuda 
 - O Buraco Negro só pode ser usado depois que alguém fica com as lisas ou as listradas. Com a mesa aberta ele engolia umas 10 bolas de uma vez.
 
 ### Corrigido
+- **Tracejado da mira sem curva**, na Mira Longa e na Mão de Mestre: ele vai reto de uma batida até a outra. Onde a bola bate, cai e para continua igual ao da tacada de verdade. Só entorta com carta que puxa as bolas, como a Mesa Torta e o Ímã.
 - **Efeito das cartas do inimigo:** a carta que o bot usa no começo da vez dele (o Parar o Tempo do adversário, por exemplo) não mostrava nada na mesa, nem o relógio. Agora o efeito de toda carta jogada por outra pessoa aparece logo depois que o aviso dela sai da tela, e o bot espera o efeito acabar para tacar, na história, no 1v1, na dupla, no Campeonato e no online.
 - **Relógio do Parar o Tempo legível:** debaixo da luz da mesa ele virava uma bola branca. Agora dá para ver o mostrador, os riscos e os ponteiros.
 - **Cor dos olhos só nos olhos:** ela pintava também a ponta da franja, a ponta do bigode e o tapa-olho em algumas cabeças. Agora isso fica com a cor do cabelo ou com a cor de antes.

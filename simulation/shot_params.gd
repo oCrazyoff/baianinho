@@ -4,7 +4,7 @@ extends RefCounted
 ## Sem cartas, os valores padrão dão a física normal da mesa.
 
 ## Quanto da batida na tabela as bolas no gelo de quem taca devolvem: quase tudo.
-const ICE_BOUNCE: float = 0.97
+const ICE_BOUNCE: float = 0.93
 
 ## Multiplica o atrito do pano (0.3 = mesa de gelo).
 var friction_scale: float = 1.0

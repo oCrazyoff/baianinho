@@ -182,16 +182,15 @@ adb logcat -c
 case $PART in
 aviso)
 	mkdir -p "$OUT/site"
-	echo '{"version": "999.0.0", "protocol": 999, "apk": "https://ocrazyoff.github.io/baianinho/TacoTorto.apk", "files": []}' > "$OUT/site/version.json"
+	echo '{"version": "999.0.0", "protocol": 999, "apk": "http://10.0.2.2:8088/TacoTorto.apk", "files": []}' > "$OUT/site/version.json"
 	python3 -m http.server 8088 --directory "$OUT/site" > "$OUT/site.log" 2>&1 &
 	relay
 	seed_profile
 	pc Dono --role=host --people=2 --shots=14
 	start_app
-	press Atualizar 200; shot aviso; sleep 3
-	adb logcat -d | grep -qE "START .*VIEW dat=https:..ocrazyoff" || bad "Atualizar não abriu o endereço do app"
-	open_app; sleep 6
-	[ -z "$(where Depois)" ] || bad "o aviso continuou aberto depois de Atualizar"
+	press Atualizar 200; sleep 3; shot aviso # o arquivo não existe: tem de avisar e deixar tentar de novo
+	press Depois; sleep 2
+	[ -z "$(where Depois)" ] || bad "o aviso continuou aberto depois de Depois"
 	press Personalizar; shot personalizar
 	press Pronto
 	join_room; shot sala

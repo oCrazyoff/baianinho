@@ -73,6 +73,9 @@ var _upright: Array[Node3D] = []
 static var _outline_mat: ShaderMaterial
 static var _outlined: Dictionary = {} # material original -> cópia com contorno
 static var _ghost_shaders: Dictionary = {} # shader -> cópia que some (ghost_shader)
+static var _depth_mat: StandardMaterial3D
+## Os bonecos meio transparentes vão por último entre os transparentes (depois dos desenhos no pano)
+const GHOST_PRIORITY: int = 100
 
 var _model: Node3D
 var _skeleton: Skeleton3D
@@ -229,12 +232,12 @@ func _ghost(part: GeometryInstance3D, f: float) -> void:
 	if g.is_empty():
 		g = {"on": false, "override": mi.material_override, "surfaces": [], "copies": []}
 		if mi.material_override != null:
-			g["copies"].append(_ghost_copy(mi.material_override))
+			g["copies"].append(_with_depth(_ghost_copy(mi.material_override)))
 		else:
 			for s: int in mi.get_surface_override_material_count():
 				g["surfaces"].append(mi.get_surface_override_material(s))
 				var active: Material = mi.get_active_material(s)
-				g["copies"].append(_ghost_copy(active) if active != null else null)
+				g["copies"].append(_with_depth(_ghost_copy(active)) if active != null else null)
 		_ghosts[mi] = g
 	if not g["on"]:
 		if g["override"] != null:
@@ -249,6 +252,9 @@ func _ghost(part: GeometryInstance3D, f: float) -> void:
 	for m: Variant in g["copies"]:
 		var c := m as Material
 		while c != null:
+			if c.has_meta("depth"):
+				c = c.next_pass
+				continue
 			if c is BaseMaterial3D:
 				(c as BaseMaterial3D).albedo_color.a = float(c.get_meta("alpha", 1.0)) * (1.0 - f)
 			elif c is ShaderMaterial:
@@ -258,6 +264,7 @@ func _ghost(part: GeometryInstance3D, f: float) -> void:
 
 static func _ghost_copy(m: Material) -> Material:
 	var c: Material = m.duplicate()
+	c.render_priority = GHOST_PRIORITY + 1
 	if c is BaseMaterial3D:
 		var b := c as BaseMaterial3D
 		b.set_meta("alpha", b.albedo_color.a)
@@ -269,6 +276,22 @@ static func _ghost_copy(m: Material) -> Material:
 		c.next_pass = _ghost_copy(m.next_pass)
 	return c
 
+
+## Passe que só grava a profundidade do boneco inteiro antes das cores. Sem ele, as peças
+## meio transparentes eram desenhadas na ordem da distância, que troca quando a câmera ou o
+## boneco se mexe: uma peça aparecia por trás da outra e sumia de novo (o boneco piscava).
+static func _with_depth(color: Material) -> Material:
+	if _depth_mat == null:
+		_depth_mat = StandardMaterial3D.new()
+		_depth_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		_depth_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		_depth_mat.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_ALWAYS
+		_depth_mat.albedo_color = Color(0, 0, 0, 0)
+		_depth_mat.render_priority = GHOST_PRIORITY
+		_depth_mat.set_meta("depth", true)
+	var d: Material = _depth_mat.duplicate()
+	d.next_pass = color
+	return d
 
 ## Cópia do shader que mistura com o fundo (ALPHA = 1 - ghost), com depth prepass para só a
 ## frente de cada peça aparecer. A Godot no modo Compatibility não faz alpha hash nem
@@ -318,12 +341,22 @@ func _cover(part: GeometryInstance3D, cam: Camera3D, area: PackedVector2Array, s
 			return 0.0
 		var s: Vector2 = cam.unproject_position(p)
 		rect = Rect2(s, Vector2.ZERO) if i == 0 else rect.expand(s)
-	var inside: int = 0
-	for y: int in 3:
-		for x: int in 3:
-			if Geometry2D.is_point_in_polygon(rect.position + rect.size * Vector2(0.2 + x * 0.3, 0.2 + y * 0.3), area):
-				inside += 1
-	return clampf((inside / 9.0 - 0.05) / 0.25, 0.0, 1.0)
+	if rect.get_area() < 1.0:
+		return 0.0
+	# Parte da peça que fica em cima da mesa na tela, medida pela área (contínua: com pontos
+	# soltos ela pulava aos degraus e o boneco piscava com a câmera andando)
+	var box2 := PackedVector2Array([rect.position, Vector2(rect.end.x, rect.position.y), rect.end, Vector2(rect.position.x, rect.end.y)])
+	var inside: float = 0.0
+	for poly: PackedVector2Array in Geometry2D.intersect_polygons(box2, area):
+		inside += _area(poly)
+	return smoothstep(0.03, 0.3, inside / rect.get_area())
+
+
+static func _area(poly: PackedVector2Array) -> float:
+	var sum: float = 0.0
+	for i: int in poly.size():
+		sum += poly[i].cross(poly[(i + 1) % poly.size()])
+	return absf(sum) * 0.5
 
 
 ## Contorno escuro (casco invertido) em cima do material original da Kenney.

@@ -8,6 +8,9 @@ O projeto segue [versionamento semântico](https://semver.org/lang/pt-BR/) e fic
 
 ## [Não lançado]
 
+### Corrigido
+- Os personagens não piscam mais quando ficam meio transparentes na frente da mesa: as peças deixaram de trocar de ordem com a câmera andando, e o quanto cada uma some muda aos poucos, sem pulos.
+
 ## [0.21.0] - 2026-12-24
 
 ### Adicionado

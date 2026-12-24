@@ -357,11 +357,11 @@ func refresh_loadout() -> void:
 	if _data.is_empty():
 		return
 	_loadout.visible = bool(_data["cards"])
-	_power.text = "Poder: %s" % CardLibrary.get_card(profile.power).title
-	var closed: bool = Deck.is_closed(profile.deck)
+	_power.text = "Poder: %s" % CardLibrary.get_card(profile.power_in(true)).title
+	var closed: bool = Deck.is_closed(profile.deck_in(true))
 	if not bool(_data["host"]):
 		_start_note.text = "Feche o seu deck para a partida começar" if bool(_data["cards"]) and not closed else "Esperando %s começar..." % _host_name
-	_deck.text = "Seu deck" if closed else "Deck %d/%d" % [profile.deck.size(), Deck.SIZE]
+	_deck.text = "Seu deck" if closed else "Deck %d/%d" % [profile.deck_in(true).size(), Deck.SIZE]
 	UiKit.paint(_deck, UiKit.PURPLE if closed else UiKit.ERROR)
 
 

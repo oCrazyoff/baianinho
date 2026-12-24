@@ -460,6 +460,39 @@ static func deck_check() -> String:
 	return ""
 
 
+## Online liberado: o deck e o poder do online são outros, aceitam tudo, e a história não muda.
+static func open_online() -> String:
+	var was: bool = Unlocks.online_open
+	Unlocks.online_open = true
+	var p := PlayerProfile.new()
+	if p.cards(true).size() != CardLibrary.all_ids().size() or p.powers(true).size() != CardLibrary.power_ids().size():
+		return "tem carta ou poder trancado no online"
+	if p.cards() != Deck.BASE or p.has_power("curse"):
+		return "a história ficou liberada junto"
+	p.deck_in(true).assign(["meteor", "mirror", "magnet", "turbo", "recycle"])
+	p.set_power("curse", true)
+	if p.deck != Deck.BASE or p.power != CardLibrary.FIRST_POWER or p.online_deck == Deck.BASE:
+		return "montar o do online mexeu no da história"
+	# Quem hospeda confere pelo que o jogo da pessoa diz: tem de passar inteiro
+	var session := OnlineSession.new()
+	session._set_hello(p)
+	var hello: Dictionary = session._hello.duplicate(true)
+	session.solo = true
+	session._set_hello(p)
+	var alone: Dictionary = session._hello.duplicate(true)
+	session.free()
+	var t := Table.new(1)
+	t.say(2, hello)
+	if t.server.seats[2]["deck"] != p.online_deck or t.server.seats[2]["power"] != "curse" or not t.server.start():
+		return "a sala não aceitou: %s, %s" % [t.server.seats[2]["deck"], t.server.seats[2]["power"]]
+	if alone["deck"] != p.deck or alone["power"] != p.power or int(alone["story"]) != 0:
+		return "o Campeonato do Solo usou o deck do online"
+	Unlocks.online_open = false
+	var closed: bool = p.deck_in(true) == p.deck and p.power_in(true) == p.power and p.cards(true) == Deck.BASE
+	Unlocks.online_open = was
+	return "" if closed else "a chave da 1.0 não fecha o online"
+
+
 ## Poder, bolas especiais e cartas que mexem na mesa chegam iguais para todos.
 static func chaos_online() -> String:
 	var t := Table.new(2)

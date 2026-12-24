@@ -7,6 +7,7 @@ signal changed
 const TILE := Vector2(330, 172)
 
 var profile: PlayerProfile
+var online: bool = false ## escolhendo o do online, que pode ser outro
 var _dim: Control
 var _grid: GridContainer
 
@@ -36,7 +37,8 @@ func _ready() -> void:
 	box.add_child(done)
 
 
-func open() -> void:
+func open(for_online: bool = false) -> void:
+	online = for_online
 	_refresh()
 	_dim.visible = true
 
@@ -57,8 +59,8 @@ func _refresh() -> void:
 
 func _tile(id: String) -> Button:
 	var card: CardData = CardLibrary.get_card(id)
-	var mine: bool = profile.has_power(id)
-	var on: bool = profile.power == id
+	var mine: bool = profile.has_power(id, online)
+	var on: bool = profile.power_in(online) == id
 	var b := UiKit.paint(UiKit.button("", _choose.bind(id), TILE), UiKit.PURPLE if on else UiKit.PANEL_LIGHT)
 	b.disabled = not mine
 	var row := HBoxContainer.new()
@@ -113,7 +115,7 @@ static func padlock(side: float) -> Control:
 
 
 func _choose(id: String) -> void:
-	profile.power = id
+	profile.set_power(id, online)
 	profile.save()
 	_refresh()
 	changed.emit()

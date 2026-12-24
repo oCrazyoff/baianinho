@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://bmpfa4xd3uwda"
-path="res://.godot/imported/storefront.svg-c83eb17b2899a88f33c8b2a70a458ad6.ctex"
+uid="uid://drh65wwxaov8h"
+path="res://.godot/imported/shop.svg-c4a57fd70dcc8fa9a0688710b9d9dee4.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/ui/icons/storefront.svg"
-dest_files=["res://.godot/imported/storefront.svg-c83eb17b2899a88f33c8b2a70a458ad6.ctex"]
+source_file="res://assets/ui/icons/shop.svg"
+dest_files=["res://.godot/imported/shop.svg-c4a57fd70dcc8fa9a0688710b9d9dee4.ctex"]
 
 [params]
 

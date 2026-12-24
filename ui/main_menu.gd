@@ -177,9 +177,10 @@ func _tile(title: String, color: Color, on_press: Signal, icon: String = "") -> 
 		sb.content_margin_right = 6
 		sb.content_margin_top = TILE.y * 0.66 # o nome fica na parte de baixo
 	if icon != "":
-		var ic := GameIcon.new(icon, GameIcon.WHITE)
-		ic.size = Vector2.ONE * TILE.y * 0.48
-		ic.position = Vector2((TILE.x - ic.size.x) * 0.5, TILE.y * 0.12)
+		var colored: bool = icon == "shop" # tem as próprias cores e ocupa mais espaço, como as cartas do deck
+		var ic := GameIcon.new(icon, Color.WHITE if colored else GameIcon.WHITE)
+		ic.size = Vector2.ONE * TILE.y * (0.54 if colored else 0.48)
+		ic.position = Vector2((TILE.x - ic.size.x) * 0.5, TILE.y * (0.11 if colored else 0.12))
 		b.add_child(ic)
 	return b
 

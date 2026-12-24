@@ -8,6 +8,11 @@ O projeto segue [versionamento semântico](https://semver.org/lang/pt-BR/) e fic
 
 ## [Não lançado]
 
+### Corrigido
+- **História sem spoiler:** o cartão do Tony e o da final não contam mais que ele vira a sua dupla antes da cena em que ele se oferece.
+- **Furos de roteiro nas falas dos três atos:** entre outros, o cartão preto que leva a Neo-Tóquio agora aparece dentro da caixa, e fica claro como você reconhece o Seu Zé na foto do Mestre Kurosawa.
+- Na loja, a lâmina do Kenji diz que fica nas costas, e o taco do Seu Zé não se confunde mais com o seu taco torto.
+
 ## [0.19.0] - 2026-12-23
 
 ### Mudado

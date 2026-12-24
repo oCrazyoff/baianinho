@@ -405,7 +405,8 @@ func _pick(i: int) -> void:
 	_title.text = Story.title_of(i)
 	_about.text = String(Story.PEOPLE[f["rivals"][0]]["about"])
 	if f.has("partner"):
-		_about.text = "Final em dupla: você e %s contra a dupla campeã nacional." % Story.PEOPLE[f["partner"]]["name"]
+		# O parceiro é surpresa: só aparece quando a final abre
+		_about.text = "Final em dupla: você e %s contra a dupla campeã nacional." % Story.PEOPLE[f["partner"]]["name"] if open_now else "A dupla campeã nacional: uniforme idêntico, sorriso de comercial."
 	_prize.text = "Chefe  •  Vença e ganhe o poder %s" % CardLibrary.get_card(f["power"]).title if f.has("power") else UiKit.match_size(int(f["balls"]))
 	_play.disabled = not open_now
 	_play.text = "Jogar" if i == profile.story_step else "Jogar de novo" if open_now else "Vença %s primeiro" % Story.short_name(Story.fight(profile.story_step)["rivals"][0])

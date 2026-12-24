@@ -1392,7 +1392,7 @@ const SLOT_NAMES: Dictionary = {
 	"guarana": "Copo de guaraná",
 	"phone": "Celular", "notebook": "Caderno", "chalk": "Giz", "headset": "Fone no pescoço", "jacket": "Jaqueta de couro",
 	"jersey_r": "Uniforme (capitão)", "jersey_m": "Uniforme",
-	"hachimaki": "Faixa de treino", "topknot": "Coque de samurai", "gi": "Quimono de treino", "thin_blade": "Lâmina na cintura",
+	"hachimaki": "Faixa de treino", "topknot": "Coque de samurai", "gi": "Quimono de treino", "thin_blade": "Lâmina nas costas",
 	"crow_cape": "Capa de corvo", "haori": "Casaco haori", "kamishimo": "Traje do mestre", "umbrella": "Guarda-chuva", "denim_jacket": "Jaqueta jeans", "round_shades": "Óculos escuros redondos",
 }
 ## Cores para camisa e calça (o guia de design pede cores fortes).

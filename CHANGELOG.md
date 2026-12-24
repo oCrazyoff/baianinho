@@ -8,6 +8,8 @@ O projeto segue [versionamento semântico](https://semver.org/lang/pt-BR/) e fic
 
 ## [Não lançado]
 
+## [0.26.0] - 2026-12-24
+
 ### Cartas e poderes refeitos
 Continuam 33 cartas e 6 poderes, com os mesmos nomes e desenhos. Carta de ajuda agora só ajuda quem jogou, e carta de atrapalhar só atrapalha o inimigo.
 

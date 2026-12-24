@@ -21,6 +21,11 @@ func can_play(_state: MatchState, _player: int, _victim: int = -1) -> bool:
 	return true
 
 
+## O motivo, quando `can_play` diz que não: aparece para quem tentou.
+func why_not(_state: MatchState, _player: int, _victim: int = -1) -> String:
+	return "Não teria efeito agora"
+
+
 ## É jogada na vez do inimigo, e não na sua? Só as que atrapalham a tacada dele: tirar algo
 ## dele para você (TakeEffect) é jogada da sua vez.
 func can_react() -> bool:

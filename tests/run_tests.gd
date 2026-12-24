@@ -82,6 +82,11 @@ func _initialize() -> void:
 	_run("campanha nova: capítulos de tamanhos diferentes até o chefe final", _test_campaign)
 	_run("ritmo das cartas: carta e giz em toda vez", _test_card_pace)
 	_run("caos: avisos dizem quem fez o quê com quem", ChaosTests.play_notice)
+	_run("caos: o Espelho devolve a Volta dos Mortos", ChaosTests.mirror_revives)
+	_run("caos: o inimigo espera para usar a lendária", ChaosTests.rival_waits)
+	_run("caos: o Corte do Samurai vale na 8", ChaosTests.samurai_eight)
+	_run("caos: a carta diz por que não dá", ChaosTests.says_why)
+	_run("caos: puxar só as bolas de quem jogou", ChaosTests.pulls_only_mine)
 	_run("caos: o balão da bola", ChaosTests.ball_info)
 	_run("caos: a Mesa Torta para na primeira bola e devolve a 8", ChaosTests.tilt_is_kind)
 	_run("caos: quem começa a vez sempre tem o que jogar", ChaosTests.always_something)
@@ -525,7 +530,7 @@ func _test_power_curve() -> String:
 # --- cartas -------------------------------------------------------------------------
 
 ## Poucas cartas e pouco giz, só para os testes contarem cada um sem surpresa.
-const CALM: Dictionary = {"start_hand": 3, "start_chalk": 1, "chalk_per_turn": 1, "cards_per_turn": 0,
+const CALM: Dictionary = {"start_hand": 3, "start_chalk": 1, "chalk_per_turn": 1, "cards_per_turn": 0, "luck": 0.0, "legendary_luck": 0.0, "legendary_after": 0,
 	"legendary": 0.0, "power": false, "specials": false}
 
 

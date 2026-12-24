@@ -60,6 +60,7 @@ static func setup(state: MatchState, decks: Array, perks: Array, seed_value: int
 			"charge": 0,
 			"misses": 0,
 			"played": false, # já teve a primeira vez dele
+			"turns": 0, # vezes que ele já terminou
 		})
 		if perk.get("plan", false):
 			RivalPlan.setup(state.card_slots[i], decks[i])
@@ -97,6 +98,31 @@ static func add_chalk(state: MatchState, player: int, amount: int) -> void:
 	slot["chalk"] = clampi(int(slot["chalk"]) + amount, 0, MAX_CHALK)
 
 
+## A lendária já pode aparecer? Só depois de `pace.legendary_after` rodadas completas, em que todos na mesa
+## jogaram (pedido do dono): antes disso, uma só acabava com a partida sem o outro lado ter jogado.
+static func legends_out(state: MatchState) -> bool:
+	return state.card_slots.all(func(slot: Dictionary) -> bool: return int(slot["turns"]) >= int(state.pace["legendary_after"]))
+
+
+## Quantas bolas a mais que o outro lado o jogador ainda tem na mesa (0 = empatado ou na frente, até 5).
+static func behind(state: MatchState, player: int) -> int:
+	var side: int = int(state.players[player]["side"])
+	if state.side_groups[side] == MatchState.Group.NONE:
+		return 0
+	return clampi(state.remaining_in_group(state.side_groups[side]) - state.remaining_in_group(state.side_groups[1 - side]), 0, 5)
+
+
+## Quem está perdendo compra cartas melhores (pedido do dono): quanto maior a desvantagem, maior a chance de
+## vir a mais rara do baralho, em vez da de cima. O topo é o fim da lista.
+static func _take_top(state: MatchState, player: int, deck: Array[String]) -> String:
+	var best: int = deck.size() - 1
+	if state.card_rng.randf() < behind(state, player) * float(state.pace["luck"]):
+		for i: int in range(deck.size() - 1, -1, -1):
+			if CardLibrary.get_card(deck[i]).rarity > CardLibrary.get_card(deck[best]).rarity:
+				best = i
+	return deck.pop_at(best)
+
+
 ## Compra até `count` cartas. Devolve quantas vieram.
 static func draw(state: MatchState, player: int, count: int) -> int:
 	var slot: Dictionary = state.card_slots[player]
@@ -105,8 +131,11 @@ static func draw(state: MatchState, player: int, count: int) -> int:
 	var discard: Array[String] = slot["discard"]
 	var drawn: int = 0
 	var legends: Array[String] = slot["legends"]
+	var chance: float = 0.0
+	if not legends.is_empty() and legends_out(state):
+		chance = float(state.pace["legendary"]) * (1.0 + behind(state, player) * float(state.pace["legendary_luck"]))
 	while drawn < count and in_hand.size() < MAX_HAND:
-		if not legends.is_empty() and state.card_rng.randf() < float(state.pace["legendary"]):
+		if not legends.is_empty() and state.card_rng.randf() < chance:
 			in_hand.append(legends.pop_back())
 			drawn += 1
 			continue
@@ -116,7 +145,7 @@ static func draw(state: MatchState, player: int, count: int) -> int:
 			deck.append_array(discard)
 			discard.clear()
 			_shuffle(deck, state.card_rng)
-		in_hand.append(deck.pop_back())
+		in_hand.append(_take_top(state, player, deck))
 		drawn += 1
 	return drawn
 
@@ -241,7 +270,7 @@ static func _why_not_on(state: MatchState, player: int, card: CardData, enemy: i
 		return "%s: %s" % [GUARDED, CardLibrary.get_card(guard_on(state, player)).title]
 	if _already_active(state, target_player(state, player, card, enemy), card):
 		return "Este efeito já está ativo"
-	return "" if card.effect.can_play(state, player, enemy) else "Não adianta usar agora"
+	return "" if card.effect.can_play(state, player, enemy) else card.effect.why_not(state, player, enemy)
 
 
 ## Em quem a carta `index` vai cair: o inimigo escolhido ou, sem escolha, o primeiro a jogar
@@ -303,7 +332,7 @@ static func play(state: MatchState, player: int, index: int, pocket: int = -1, e
 
 
 static func _new_play(id: String, by: int, to: int, on: int) -> Dictionary:
-	return {"id": id, "by": by, "to": to, "on": on, "how": "", "hit": true, "taken": [], "extra": [], "extra_on": []}
+	return {"id": id, "by": by, "to": to, "on": on, "how": "", "hit": true, "count": -1, "taken": [], "extra": [], "extra_on": []}
 
 
 static func _balls_valid(state: MatchState, player: int, card: CardData, balls: Array[int]) -> bool:
@@ -436,12 +465,7 @@ static func power(state: MatchState, player: int) -> String:
 
 ## Quantas vezes mais rápido a barra enche: cada bola que você tem a mais na mesa acelera.
 static func charge_speed(state: MatchState, player: int) -> float:
-	var side: int = int(state.players[player]["side"])
-	var mine: int = state.side_groups[side]
-	if mine == MatchState.Group.NONE:
-		return 1.0
-	var gap: int = state.remaining_in_group(mine) - state.remaining_in_group(state.side_groups[1 - side])
-	return 1.0 + CHARGE_BEHIND * clampi(gap, 0, 5)
+	return 1.0 + CHARGE_BEHIND * behind(state, player)
 
 
 static func add_charge(state: MatchState, player: int, amount: int) -> void:
@@ -473,7 +497,8 @@ static func why_not_power(state: MatchState, player: int) -> String:
 	if charge(state, player) < FULL_CHARGE:
 		return "Erre, leve cartas ou fique para trás para encher"
 	var card: CardData = CardLibrary.get_card(power(state, player))
-	return "" if card.effect.can_play(state, player, next_enemy(state, player)) else "Não adianta usar agora"
+	var enemy: int = next_enemy(state, player)
+	return "" if card.effect.can_play(state, player, enemy) else card.effect.why_not(state, player, enemy)
 
 
 ## Usa o poder com a barra cheia. Escudo e Espelho não param poder. Devolve o id ou "".
@@ -714,6 +739,7 @@ static func after_shot(state: MatchState, shooter: int, result: Dictionary) -> v
 		_charge_after(state, shooter, result)
 	if not result["continue_turn"]:
 		state.turn_started = false
+		state.card_slots[shooter]["turns"] = int(state.card_slots[shooter]["turns"]) + 1
 
 
 # --- bots ---------------------------------------------------------------------------

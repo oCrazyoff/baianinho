@@ -588,17 +588,137 @@ static func special_balls() -> String:
 	return ""
 
 
-## Lendária é rara: mesmo no deck, vem perto da chance combinada, e nunca para quem não a escolheu.
+## Lendária: só depois de 2 rodadas completas, rara, com mais chance para quem está perdendo, e nunca para quem
+## não a escolheu. As outras cartas também saem melhores para quem está perdendo.
 static func legendary_luck() -> String:
-	var s := _match([])
-	var got: int = 0
+	var got: Array[int] = [0, 0] # empatado, perdendo por 4
+	var epic: Array[int] = [0, 0]
 	for i: int in 4000:
-		s.pace = CardPace.CHAOS.merged({"start_hand": 1}, true)
-		CardSystem.setup(s, [["meteor", "turbo", "long_aim", "shaky_hand", "recycle"], Deck.BASE], [], i)
-		got += 1 if CardLibrary.is_legendary(CardSystem.hand(s, 0)[0]) else 0
-		if CardLibrary.is_legendary(CardSystem.hand(s, 1)[0]):
-			return "veio lendária para quem não tem no deck"
-	return "" if got > 80 and got < 165 else "%d lendárias em 4000 cartas" % got
+		var s := _match([])
+		s.pace = CardPace.CHAOS.merged({"specials": false}, true)
+		CardSystem.setup(s, [["meteor", "turbo", "long_aim", "shaky_hand", "recycle", "mirror"], Deck.BASE], [], i)
+		if CardSystem.hand(s, 0).any(CardLibrary.is_legendary):
+			return "lendária na mão do começo"
+		var losing: int = i % 2
+		for id: int in [9, 10, 11, 12] if losing else []:
+			s.ball(id).pocketed = true
+		for turns: Array in [[2, 1], [1, 2], [2, 2]]:
+			for k: int in 2:
+				s.card_slots[k]["turns"] = turns[k]
+			var slot: Dictionary = s.card_slots[0]
+			(slot["deck"] as Array[String]).append_array(slot["hand"])
+			slot["hand"].clear()
+			CardSystem._shuffle(slot["deck"], s.card_rng)
+			CardSystem.draw(s, 0, 1)
+			CardSystem.draw(s, 1, 1)
+			if CardSystem.hand(s, 1).any(CardLibrary.is_legendary):
+				return "veio lendária para quem não tem no deck"
+			if turns != [2, 2] and CardSystem.hand(s, 0).any(CardLibrary.is_legendary):
+				return "lendária antes de 2 rodadas completas: %s" % [turns]
+		got[losing] += int(CardLibrary.is_legendary(CardSystem.hand(s, 0)[0]))
+		epic[losing] += int(CardSystem.hand(s, 0)[0] == "mirror")
+	if got[0] < 60 or got[0] > 145 or got[1] < got[0] * 2:
+		return "lendárias em 2000: %d empatado, %d perdendo" % got
+	return "" if epic[1] > epic[0] * 2 else "épicas em 2000: %d empatado, %d perdendo" % epic
+
+
+## O plano dos inimigos também espera as 2 rodadas pela lendária.
+static func rival_waits() -> String:
+	var s := _match([])
+	s.players[1]["is_bot"] = true
+	CardSystem.setup(s, [Deck.BASE, ["meteor", "turbo", "recycle", "long_aim", "magnet"]], [{}, {"plan": true}], 1)
+	s.turn_index = 1
+	for turns: int in 3:
+		s.card_slots[0]["turns"] = turns
+		s.card_slots[1]["turns"] = turns
+		s.card_slots[1]["chalk"] = CardSystem.MAX_CHALK
+		var used: bool = CardSystem.bot_play(s, 1, RandomNumberGenerator.new()).any(func(p: Dictionary) -> bool: return p["id"] == "meteor")
+		if used != (turns >= 2):
+			return "com %d rodadas, usou a lendária: %s" % [turns, used]
+	return ""
+
+
+## Corte do Samurai quando só falta a 8: vale e ganha, sem a branca cair junto. Com bola própria na mesa, a 8 fica.
+static func samurai_eight() -> String:
+	var ready := func(places: Dictionary) -> MatchState:
+		var s := _match([])
+		s.card_slots[0]["power"] = "samurai_cut"
+		s.card_slots[0]["charge"] = 100
+		_only(s, places)
+		return s
+	# A 8 na boca da caçapa, com a branca indo atrás: sem parar, ela cairia junto
+	var corner: Vector2 = SimTable.pockets()[0]
+	var way: Vector2 = -corner.normalized()
+	var s: MatchState = ready.call({0: corner + way * 0.45, 8: corner + way * 0.12, 9: Vector2(0.0, 0.3)})
+	if CardSystem.use_power(s, 0) != "samurai_cut":
+		return "não deixou usar na 8: %s" % CardSystem.why_not_power(s, 0)
+	var r: Dictionary = Rules.resolve_shot(s, _shoot(s, (-way).angle(), 0.8))
+	if s.winner_side != 0 or 0 in r["pocketed"]:
+		return "bateu na 8 e não ganhou: %s" % r
+	# Bateu antes na do inimigo: falta, e a 8 não cai
+	s = ready.call({0: Vector2(-0.5, 0.0), 9: Vector2(-0.2, 0.0), 8: Vector2(0.0, 0.0), 10: Vector2(0.9, 0.4)})
+	CardSystem.use_power(s, 0)
+	r = Rules.resolve_shot(s, _shoot(s, 0.0, 0.5))
+	if not r["foul"] or s.is_over():
+		return "bateu antes na do inimigo: %s" % r
+	# Ainda falta uma sua: tocar na 8 não derruba nada
+	s = ready.call({0: Vector2(-0.5, 0.0), 8: Vector2.ZERO, 1: Vector2(0.0, 0.4), 9: Vector2(0.9, 0.4)})
+	CardSystem.use_power(s, 0)
+	r = Rules.resolve_shot(s, _shoot(s, 0.0, 0.15))
+	if s.ball(8).pocketed or s.is_over() or not r["foul"]:
+		return "derrubou a 8 antes da hora: %s" % r
+	# O bot usa e ganha com qualquer caminho livre até a 8
+	s = ready.call({0: Vector2(-0.4, 0.1), 8: Vector2(0.3, -0.2), 9: Vector2(0.9, 0.4)})
+	s.players[0]["is_bot"] = true
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 4
+	if not CardSystem.bot_play(s, 1, rng).any(func(p: Dictionary) -> bool: return p["id"] == "samurai_cut"):
+		return "o bot não usou na 8"
+	var shot: Dictionary = BotPlayer.choose_shot(s.clone(), 1, rng)
+	Rules.resolve_shot(s, _shoot(s, shot["angle"], shot["power"]))
+	return "" if s.winner_side == 0 else "o bot errou a 8 com o corte"
+
+
+## Carta que não dá para usar diz o motivo, e o Buraco Negro espera a mesa ter dono.
+static func says_why() -> String:
+	var s := _match(["black_hole", "meteor", "swap_fate", "extra_chalk", "ball_swap"])
+	_only(s, {0: Vector2(-0.5, 0.0), 8: Vector2.ZERO, 9: Vector2(0.9, 0.4)})
+	for want: Array in [[0, "a 8"], [1, "a 8"], [2, "na 8"], [3, "giz já está cheio"], [4, "2 bolas"]]:
+		if not CardSystem.why_not(s, 0, want[0]).contains(want[1]):
+			return "%s diz: %s" % [CardSystem.hand(s, 0)[want[0]], CardSystem.why_not(s, 0, want[0])]
+	s = _match(["black_hole", "living_dead"])
+	s.side_groups = [G.NONE, G.NONE]
+	for i: int in 2:
+		if not CardSystem.why_not(s, 0, i).contains("lisas"):
+			return "mesa aberta: %s" % CardSystem.why_not(s, 0, i)
+	return ""
+
+
+## O que puxa ou derruba por conta própria mexe só nas bolas de quem jogou: as sem dono e as do inimigo não
+## são puxadas. Com a mesa aberta ninguém tem bola, e valem todas.
+static func pulls_only_mine() -> String:
+	var near: Array[Vector2] = SimTable.pockets()
+	for id: String in ["whirlpool", "magnet", "giant_pocket", "black_hole"]:
+		for open: bool in [false, true]:
+			# Uma sua, uma do inimigo e uma sem dono, cada uma ao lado de uma caçapa
+			var s := _match([])
+			_only(s, {0: Vector2(0.0, 0.1), 1: near[0] * 0.85, 9: near[2] * 0.85, 2: near[3] * 0.85, 8: Vector2(0.3, 0.0)})
+			s.ownerless = [2] as Array[int]
+			if open:
+				s.side_groups = [G.NONE, G.NONE]
+			var pulled: Array[int] = s.own_targets()
+			pulled.sort()
+			if pulled != ([1, 2, 9] if open else [1]):
+				return "%s mexe em %s" % ["mesa aberta" if open else "com grupos", pulled]
+			CardSystem.add_modifier(s, id, 0, 1)
+			if id == "giant_pocket":
+				s.modifiers[-1]["data"] = {"pocket": 0}
+			_shoot(s, 0.0, 0.02)
+			if not open and (s.ball(9).pocketed or s.ball(2).pocketed):
+				return "%s derrubou bola que não é de quem jogou" % id
+			if id == "whirlpool" and (not s.ball(1).pocketed or open and not s.ball(9).pocketed):
+				return "Redemoinho não puxou as que devia"
+	return ""
 
 
 ## Acertou com a mão cheia: 1 giz por carta que não coube, até o máximo, e sem giz se deu falta.
@@ -705,8 +825,8 @@ static func play_notice() -> String:
 	CardSystem.add_modifier(s, "mirror", 1, -1)
 	s.turn_index = 1
 	CardSystem.play(s, 0, 0)
-	for want: Array in [[0, "Rubi inverteu a jogada!", "foi você", PlayNotice.Tone.BAD], [1, "O Espelho te protegeu!", "o efeito voltou", PlayNotice.Tone.GOOD],
-			[2, "Rubi inverteu a jogada!", "foi Ana", PlayNotice.Tone.NEUTRAL], [-1, "Rubi inverteu a jogada!", "foi Ana", PlayNotice.Tone.NEUTRAL]]:
+	for want: Array in [[0, "Rubi inverteu a jogada!", "\nNa sua próxima tacada, a força", PlayNotice.Tone.BAD], [1, "O Espelho te protegeu!", "e a carta voltou.\nNa próxima tacada de Ana, a força", PlayNotice.Tone.GOOD],
+			[2, "Rubi inverteu a jogada!", "tacada de Ana", PlayNotice.Tone.NEUTRAL], [-1, "Rubi inverteu a jogada!", "tacada de Ana", PlayNotice.Tone.NEUTRAL]]:
 		var d: Dictionary = PlayNotice.describe(s.last_play, names, want[0])
 		if d["title"] != want[1] or not String(d["note"]).contains(want[2]) or d["tone"] != want[3]:
 			return "Espelho para %d: %s" % [want[0], d]
@@ -714,7 +834,7 @@ static func play_notice() -> String:
 	CardSystem.add_modifier(s, "mirror", 1, -1)
 	s.turn_index = 0
 	CardSystem.play(s, 0, 0)
-	if s.last_play["hit"] or not String(PlayNotice.describe(s.last_play, names, 0)["note"]).contains("não teve efeito em você"):
+	if s.last_play["hit"] or not String(PlayNotice.describe(s.last_play, names, 0)["note"]).contains("Você não tinha carta para perder."):
 		return "devolvida sem efeito: %s" % s.last_play
 	# Bot rouba na hora: diz qual carta foi
 	s = _match(["light_fingers"])
@@ -924,3 +1044,47 @@ static func rival_plan() -> String:
 static func _all_cards(s: MatchState, player: int) -> Array:
 	var slot: Dictionary = s.card_slots[player]
 	return slot["hand"] + slot["deck"] + slot["discard"] + slot["legends"] + slot["resting"]
+
+
+## Volta dos Mortos em quem tem o Espelho: voltam as bolas de quem jogou, na mesa e na tela de quem está no
+## online, e o aviso conta quantas foram. Vale no 1x1 e na dupla.
+static func mirror_revives() -> String:
+	for duo: bool in [false, true]:
+		for case: Array in [ # encaçapadas de quem joga (listradas), o que voltou e o que o dono do Espelho lê
+				[[9, 10, 11], [9, 10], "2 bolas de Caio voltaram para a mesa."],
+				[[12], [12], "1 bola de Caio voltou para a mesa."],
+				[[], [], "Caio não tinha bola encaçapada para voltar."]]:
+			var s := _match([])
+			if duo:
+				var players: Array[Dictionary] = []
+				for i: int in 4:
+					players.append({"name": ["Ana", "Caio", "Bia", "Davi"][i], "side": i % 2, "is_bot": false, "difficulty": 1})
+				s = MatchState.create(players)
+				s.pace = CardPace.CHAOS.merged({"legendary": 0.0, "specials": false}, true)
+				CardSystem.setup(s, [Deck.BASE, Deck.BASE, Deck.BASE, Deck.BASE], [], 3)
+				s.is_break = false
+				s.side_groups = [G.SOLIDS, G.STRIPES]
+			for id: int in [1, 2] + case[0]:
+				s.ball(id).pocketed = true
+			CardSystem.add_modifier(s, "mirror", 0, -1)
+			s.turn_index = 1
+			s.turn_started = true
+			s.card_slots[1]["hand"] = ["living_dead"] as Array[String]
+			s.card_slots[1]["chalk"] = CardSystem.MAX_CHALK
+			if CardSystem.play(s, 1, 0, -1, 0) != "living_dead" or s.last_play["how"] != "reflected":
+				return "não foi devolvida: %s" % s.last_play
+			# Como chega para quem está em outro aparelho
+			var far := MatchState.create(s.players)
+			NetProtocol.apply_state(far, JSON.parse_string(JSON.stringify(NetProtocol.pack_state(s, 0))))
+			var play: Dictionary = NetProtocol.read_play(JSON.parse_string(JSON.stringify(s.last_play)), s.players.size())
+			for table: MatchState in [s, far]:
+				if not table.ball(1).pocketed or not table.ball(2).pocketed:
+					return "voltaram as de quem tinha o Espelho"
+				for id: int in case[0]:
+					if table.ball(id).pocketed == (id in case[1]):
+						return "bola %d: era para voltar %s" % [id, case[1]]
+			var names: Array[String] = ["Ana", "Caio", "Bia", "Davi"]
+			for p: Dictionary in [s.last_play, play]:
+				if not String(PlayNotice.describe(p, names, 0)["note"]).ends_with(case[2]):
+					return "o aviso diz: %s" % PlayNotice.describe(p, names, 0)["note"]
+	return ""

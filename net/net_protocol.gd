@@ -18,7 +18,7 @@ extends RefCounted
 ##   note {text}   beat (sinal de vida, se passou uns segundos sem mandar nada)
 
 ## Suba quando mudar mensagem, regra ou física: versões diferentes não jogam juntas.
-const VERSION: int = 16
+const VERSION: int = 17
 
 const C = preload("res://simulation/constants.gd")
 
@@ -30,7 +30,7 @@ static func read_play(d: Dictionary, players: int) -> Dictionary:
 	if CardLibrary.get_card(text(d, "id")) == null or by < 0 or by >= players or to >= players:
 		return {}
 	var known := func(id: Variant) -> bool: return CardLibrary.get_card(str(id)) != null
-	return {"id": text(d, "id"), "by": by, "to": to, "on": integer(d, "on"), "how": text(d, "how"), "hit": d.get("hit", true) != false,
+	return {"id": text(d, "id"), "by": by, "to": to, "on": integer(d, "on"), "how": text(d, "how"), "hit": d.get("hit", true) != false, "count": integer(d, "count", -1),
 		"taken": strings(list(d, "taken").filter(known)), "extra": strings(list(d, "extra").filter(known)), "extra_on": ints(list(d, "extra_on"))}
 
 

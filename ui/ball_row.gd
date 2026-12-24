@@ -6,12 +6,14 @@ extends Control
 ## 4x4 casas de 48 px: 0 = lugar vazio, 1 a 15 = bolas (uma imagem só, para desenhar tudo junto).
 const SHEET: Texture2D = preload("res://assets/ui/balls.svg")
 const GAP: float = 2.0
+const LIT: float = 7.0 ## segundos de brilho: dá tempo de o aviso da carta sair da frente
 const LAST: String = "Só falta a 8!"
 
 var _ids: Array[int] = []
 var _left: Array[int] = []
 var _total: int = 7
 var _d: float
+var _lit: Dictionary = {} # bola que voltou para a mesa -> segundos que ainda brilha
 var right: bool = false ## encosta na direita, no placar do lado de lá
 
 
@@ -25,9 +27,25 @@ func _init(d: float = 18.0) -> void:
 
 ## `ids`: bolas do grupo (vazio = mesa aberta). `left`: as que ainda estão na mesa.
 func set_balls(ids: Array[int], left: Array[int], total: int) -> void:
+	if ids == _ids: # a que voltou (Volta dos Mortos) acende: sem isso, ninguém percebia
+		for id: int in left:
+			if not id in _left:
+				_lit[id] = LIT
+	else:
+		_lit.clear()
+	set_process(not _lit.is_empty())
 	_ids = ids
 	_left = left
 	_total = total
+	queue_redraw()
+
+
+func _process(delta: float) -> void:
+	for id: int in _lit.keys():
+		_lit[id] = float(_lit[id]) - delta
+		if _lit[id] <= 0.0 or not id in _left:
+			_lit.erase(id)
+	set_process(not _lit.is_empty())
 	queue_redraw()
 
 
@@ -41,7 +59,13 @@ func _draw() -> void:
 	var start: float = size.x - _total * (_d + GAP) + GAP if right else 0.0
 	for i: int in _total:
 		var c := Vector2(start + _d * 0.5 + i * (_d + GAP), _d * 0.5)
-		paint_ball(self, c, _d * 0.5, _ids[i] if i < _ids.size() and _ids[i] in _left else 0)
+		var id: int = _ids[i] if i < _ids.size() and _ids[i] in _left else 0
+		var grow: float = 1.0
+		if _lit.has(id):
+			var beat: float = 0.5 + 0.5 * sin(float(_lit[id]) * 7.0)
+			grow = 1.1 + 0.15 * beat
+			draw_circle(c, _d * (0.62 + 0.16 * beat), Color(UiKit.SUCCESS.lightened(0.3), minf(float(_lit[id]), 0.9)), true, -1.0, true)
+		paint_ball(self, c, _d * 0.5 * grow, id)
 
 
 ## Uma bola de sinuca vista de frente (lisa, listrada ou a 8); 0 = lugar vazio.

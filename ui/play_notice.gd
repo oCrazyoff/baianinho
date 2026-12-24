@@ -5,7 +5,7 @@ extends Control
 ## no Espelho e, com o Espelho, volta para quem jogou. Vermelho = pegou em você; verde = você se
 ## livrou. Não segura o clique: dá para mirar com ele na tela.
 ##
-## Jogada: {"id", "by", "to", "how", "hit", "extra", "extra_on", "taken"}, como em
+## Jogada: {"id", "by", "to", "how", "hit", "count", "extra", "extra_on", "taken"}, como em
 ## `MatchState.last_play`. "extra_on" diz em quem caiu cada carta do Baralho Maluco e, em "how",
 ## "stolen" é a carta escolhida com a Mão Leve.
 
@@ -24,6 +24,16 @@ const LANE_H: float = 164.0
 const HOLD: float = 1.7
 const HOLD_GUARD: float = 3.2 # bloqueio e devolução: mais coisa para entender
 const MIN_SEEN: float = 1.0 # interrompido antes disso, o aviso volta depois
+
+## O que as cartas de atrapalhar fazem com quem levou.
+const LANDED: Dictionary = {
+	"blocked_pocket": "%s, uma caçapa fica fechada.",
+	"hiccup": "%s, a força sai diferente da escolhida.",
+	"inverted_cue": "%s, a força sai trocada.",
+	"shaky_hand": "%s, a mira balança.",
+	"one_eye": "%s, metade da tela some.",
+	"sticky_ball": "%s, a branca gruda na primeira bola.",
+}
 
 var _panel: PanelContainer
 var _box: StyleBoxFlat
@@ -117,12 +127,10 @@ static func describe(p: Dictionary, names: Array[String], me: int) -> Dictionary
 			out["title"] = "O Espelho te protegeu!" if you_to else "%s inverteu a jogada!" % whom
 			if card.effect is StealEffect and bool(p.get("hit", true)) and (you_to or you_by):
 				out["note"] = "%s tentou roubar uma carta sua. Agora é você que rouba!" % who if you_to else "%s tinha um Espelho: agora quem perde uma carta é você." % whom
-			elif you_to and bool(p.get("hit", true)):
-				out["note"] = "%s %s, e o efeito voltou." % [who, _tried(card)]
-			elif bool(p.get("hit", true)):
-				out["note"] = "%s voltou no Espelho: quem pegou o efeito foi %s." % [card.title, back]
 			else:
-				out["note"] = "%s voltou no Espelho, mas não teve efeito em %s." % [card.title, back]
+				# Primeiro o que houve, embaixo no que deu: a mesa muda longe daqui, e o aviso é quem explica
+				out["note"] = "%s %s, e a carta voltou.\n" % [who, _tried(card)] if you_to else "%s voltou no Espelho.\n" % card.title
+				out["note"] += _result(card, p, back, you_by)
 			out["tone"] = Tone.GOOD if you_to else Tone.BAD if you_by else Tone.NEUTRAL
 		"stolen":
 			out["title"] = "Você roubou uma carta!" if you_by else "%s roubou uma carta!" % who
@@ -138,6 +146,8 @@ static func describe(p: Dictionary, names: Array[String], me: int) -> Dictionary
 					out["note"] = "%s pegou em você." % card.title
 				else:
 					out["note"] = "%s pegou em %s." % [card.title, whom]
+				if int(p.get("count", -1)) >= 0:
+					out["note"] = _result(card, p, whom, you_to)
 			else:
 				out["title"] += " " + card.title if not CardLibrary.is_power(card.id) else ": " + card.title
 	var taken: Array[String] = _titles(p.get("taken", []))
@@ -149,6 +159,32 @@ static func describe(p: Dictionary, names: Array[String], me: int) -> Dictionary
 		if how == "" and you_to:
 			out["title"] = "%s roubou a sua carta!" % who if taken.size() == 1 else "%s roubou as suas cartas!" % who
 	return out
+
+
+## No que a carta deu em `who`, que levou o efeito (`you`: é quem está lendo).
+static func _result(card: CardData, p: Dictionary, who: String, you: bool) -> String:
+	var hit: bool = bool(p.get("hit", true))
+	var count: int = int(p.get("count", -1))
+	var name: String = "Você" if you else who
+	if card.effect is ReviveEffect:
+		if not hit:
+			return "%s não tinha bola encaçapada para voltar." % name
+		if count > 0:
+			var whose: String = ("sua" if count == 1 else "suas") if you else "de " + who
+			return "%d %s %s %s para a mesa." % [count, "bola" if count == 1 else "bolas", whose, "voltou" if count == 1 else "voltaram"]
+	elif card.effect is TaxEffect:
+		if not hit:
+			return "%s não tinha giz para perder." % name
+		if count > 0:
+			return "%s perdeu %d de giz." % [name, count]
+	elif card.effect is StealEffect:
+		if not hit:
+			return "%s não tinha carta para perder." % name
+	elif not hit:
+		return "Não teve efeito em %s." % who
+	elif LANDED.has(card.id):
+		return LANDED[card.id] % ("Na sua próxima tacada" if you else "Na próxima tacada de " + who)
+	return "Quem pegou o efeito foi %s." % who
 
 
 ## O que tentaram fazer com você.

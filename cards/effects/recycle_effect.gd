@@ -7,6 +7,10 @@ func can_play(state: MatchState, player: int, _victim: int = -1) -> bool:
 	return CardSystem.hand(state, player).size() > 1 and CardSystem.can_draw(state, player)
 
 
+func why_not(state: MatchState, player: int, _victim: int = -1) -> String:
+	return "Precisa de outra carta na mão para trocar" if CardSystem.hand(state, player).size() <= 1 else "Não há carta no deck para trocar"
+
+
 func on_play(state: MatchState, player: int, _victim: int = -1) -> void:
 	var cards: Array[String] = CardSystem.hand(state, player)
 	var count: int = cards.size()

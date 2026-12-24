@@ -35,6 +35,7 @@ var before_shot: Array[Array] = []
 ## A última carta ou poder usado, para a tela contar o que houve:
 ## {"id", "by", "to": inimigo em quem ela foi jogada (-1 = em ninguém), "on": quem ficou com o efeito,
 ##  "how": "" | "blocked" | "reflected", "hit": false = voltou e não teve efeito, "taken": cartas roubadas,
+##  "count": quantas bolas voltaram ou quanto giz saiu (-1 = a carta não é dessas),
 ##  "extra": ids soltos pelo Baralho Maluco, "extra_on": em quem caiu cada um}
 var last_play: Dictionary = {}
 ## Tacada de ouro: a 8 caiu antes da hora (veja GoldenShot). {} = partida normal.
@@ -166,11 +167,13 @@ func legal_targets(side: int = -1) -> Array[int]:
 	return out
 
 
-## As de `legal_targets` sem a 8: o que uma carta pode puxar ou derrubar por quem joga.
+## O que uma carta pode puxar ou derrubar por quem joga: só as bolas dele. As sem dono e a 8 ficam de
+## fora. Com a mesa aberta ninguém tem bola ainda, e valem todas (menos a 8).
 func own_targets(side: int = -1) -> Array[int]:
+	var open: bool = side_groups[side if side >= 0 else current_side()] == Group.NONE
 	var out: Array[int] = legal_targets(side)
 	out.erase(8)
-	return out
+	return out if open else out.filter(func(id: int) -> bool: return not id in ownerless)
 
 
 ## As que dão falta se a branca bater nelas primeiro.

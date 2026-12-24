@@ -63,5 +63,9 @@ func can_play(state: MatchState, player: int, _victim: int = -1) -> bool:
 	return not state.own_targets(int(state.players[player]["side"])).is_empty()
 
 
+func why_not(_state: MatchState, _player: int, _victim: int = -1) -> String:
+	return "Só falta a 8, e o meteoro não cai nela"
+
+
 func bot_value(_state: MatchState, _player: int) -> float:
 	return 1.4

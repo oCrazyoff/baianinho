@@ -5,6 +5,8 @@ extends RefCounted
 ## lendária se ele tem uma. A sorte não atrapalha: a carta que falta aparece na mão no lugar de outra, e o giz
 ## que faltar para ela aparece junto. Quem joga, o parceiro e os bots das salas online não têm nada disso.
 ##
+## A lendária também espera as rodadas de `CardSystem.legends_out`: partida que acaba antes fica sem ela.
+##
 ## Mora em `card_slots[i]["todo"]`: as cartas que faltam usar, da mais forte para a mais fraca.
 ## Código puro. Quem liga é o perk "plan" em `CardSystem.setup`; quem joga são `CardSystem.bot_play` e
 ## `bots_react`.
@@ -78,6 +80,8 @@ static func _fetch(state: MatchState, player: int, id: String, enemy: int) -> in
 	var pile: Array[String] = []
 	if at < 0:
 		for name: String in ["legends", "deck", "discard"]:
+			if name == "legends" and not CardSystem.legends_out(state):
+				continue
 			if id in slot[name]:
 				pile = slot[name]
 				break

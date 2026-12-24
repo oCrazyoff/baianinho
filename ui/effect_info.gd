@@ -36,7 +36,7 @@ const TEXTS: Dictionary = {
 	# Poderes
 	"hellfire": ["As 5 primeiras batidas da sua tacada explodem.", "As 5 primeiras batidas da tacada de {x} explodem."],
 	"master_hand": ["Você vê o caminho inteiro das bolas, e as caçapas ficam maiores.", "{x} vê o caminho inteiro das bolas, e as caçapas ficam maiores."],
-	"samurai_cut": ["A primeira bola sua que a branca tocar vai direto para a caçapa.", "A primeira bola de {x} que a branca tocar vai direto para a caçapa."],
+	"samurai_cut": ["A primeira bola sua que a branca tocar vai direto para a caçapa. Se só falta a 8, vale nela.", "A primeira bola de {x} que a branca tocar vai direto para a caçapa. Se só falta a 8, vale nela."],
 	"whirlpool": ["Todas as suas bolas saem rolando para a caçapa mais perto.", "Todas as bolas de {x} saem rolando para a caçapa mais perto."],
 	# Mesa toda
 	"ice_table": ["O pano virou gelo: as bolas deslizam muito mais, na tacada de qualquer um.", ""],

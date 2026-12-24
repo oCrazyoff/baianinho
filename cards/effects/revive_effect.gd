@@ -23,8 +23,15 @@ func can_play(state: MatchState, _player: int, victim: int = -1) -> bool:
 	return not _gone(state, victim).is_empty()
 
 
+func why_not(state: MatchState, _player: int, victim: int = -1) -> String:
+	var open_table: bool = victim >= 0 and state.side_groups[int(state.players[victim]["side"])] == MatchState.Group.NONE
+	return "Só depois de alguém ficar com as lisas ou as listradas" if open_table else "O inimigo não tem bola encaçapada para voltar"
+
+
 func on_play(state: MatchState, _player: int, victim: int = -1) -> void:
-	for id: int in _gone(state, victim).slice(0, count):
+	var back: Array[int] = _gone(state, victim).slice(0, count)
+	state.last_play["count"] = back.size()
+	for id: int in back:
 		var b: SimBall = state.ball(id)
 		b.pos = SimTable.free_spot(state.balls, SimTable.foot_spot(), id)
 		b.pocketed = false

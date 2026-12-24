@@ -18,6 +18,10 @@ func can_play(state: MatchState, _player: int, _victim: int = -1) -> bool:
 	return count >= 2
 
 
+func why_not(_state: MatchState, _player: int, _victim: int = -1) -> String:
+	return "Precisa de 2 bolas na mesa, sem contar a 8"
+
+
 func on_balls(state: MatchState, balls: Array[int]) -> void:
 	var a: SimBall = state.ball(balls[0])
 	var b: SimBall = state.ball(balls[1])

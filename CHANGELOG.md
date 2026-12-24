@@ -8,6 +8,20 @@ O projeto segue [versionamento semântico](https://semver.org/lang/pt-BR/) e fic
 
 ## [Não lançado]
 
+### Adicionado
+- **O aviso conta o resultado:** quando o Espelho devolve uma carta, a segunda linha diz o que aconteceu ("2 bolas de Caio voltaram para a mesa"). O mesmo vale para a Volta dos Mortos e o Imposto do Giz jogados normalmente.
+- **Bola que volta acende no placar** por alguns segundos.
+- "Não adianta usar agora" agora diz o motivo de cada carta e poder.
+
+### Mudado
+- **Corte do Samurai vale na 8** quando só falta ela, para você e para os inimigos. A branca para no lugar ao cortar a 8.
+- **Lendárias só depois de 2 rodadas completas**, para todos, inimigos também.
+- **Mais sorte para quem está perdendo:** a cada bola de desvantagem, cresce a chance de vir a carta mais rara do baralho e a lendária.
+- O Buraco Negro só pode ser usado depois que alguém fica com as lisas ou as listradas. Com a mesa aberta ele engolia umas 10 bolas de uma vez.
+
+### Corrigido
+- **Redemoinho, Ímã, Caçapa Gigante, Buraco Negro, Meteoro e Corte do Samurai** só mexem nas bolas de quem jogou. Antes levavam também as especiais, que não são de ninguém. Com a mesa aberta, Redemoinho e Ímã ainda puxam todas, e o texto avisa.
+
 ## [0.24.0] - 2026-12-24
 
 ### Adicionado

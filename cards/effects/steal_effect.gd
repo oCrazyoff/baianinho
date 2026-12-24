@@ -13,6 +13,10 @@ func can_play(state: MatchState, player: int, victim: int = -1) -> bool:
 	return CardSystem.stealing_from(state, player) < 0 and (not CardSystem.hand(state, victim).is_empty() or _has_guard(state, victim))
 
 
+func why_not(_state: MatchState, _player: int, _victim: int = -1) -> String:
+	return "O inimigo não tem carta para roubar"
+
+
 func on_play(state: MatchState, player: int, victim: int = -1) -> void:
 	state.card_slots[player]["stealing"] = victim
 	if bool(state.players[player]["is_bot"]):

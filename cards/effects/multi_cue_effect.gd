@@ -10,7 +10,9 @@ extends CardEffect
 
 
 func modify_params(params: ShotParams, state: MatchState, _mod: Dictionary) -> void:
-	var ids: Array[int] = state.legal_targets()
+	var ids: Array[int] = state.own_targets()
+	if ids.is_empty():
+		ids = state.legal_targets()
 	params.ghost_ids.append_array(state.foul_balls())
 	params.ghost_ids.append(0)
 	for i: int in extra:

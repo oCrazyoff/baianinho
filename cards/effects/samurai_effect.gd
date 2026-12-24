@@ -1,20 +1,25 @@
 class_name SamuraiEffect
 extends CardEffect
-## Poder Corte do Samurai: a primeira bola sua que a branca tocar cai direto. A 8 não.
-
-
-func can_play(state: MatchState, _player: int, _victim: int = -1) -> bool:
-	return not 8 in state.legal_targets()
+## Poder Corte do Samurai: a primeira bola sua que a branca tocar cai direto. Com bola sua na mesa, a 8 não.
+## Quando só falta a 8, vale nela (pedido do dono), se a branca bater nela antes de uma do inimigo. Aí a branca
+## para no lugar: cair junto faria perder uma partida que o corte já ganhou.
 
 
 func modify_params(params: ShotParams, state: MatchState, _mod: Dictionary) -> void:
 	var ids: Array[int] = state.legal_targets()
+	var last: bool = 8 in ids
 	var done: Array[bool] = [false]
-	params.on_collision.append(func(_balls: Array[SimBall], a: SimBall, b: SimBall, events: Array[Dictionary]) -> void:
-		if done[0] or not PhysicsStep.is_cue(a.id) and not PhysicsStep.is_cue(b.id):
+	params.on_collision.append(func(balls: Array[SimBall], a: SimBall, b: SimBall, events: Array[Dictionary]) -> void:
+		if done[0] or PhysicsStep.is_cue(a.id) == PhysicsStep.is_cue(b.id):
 			return
 		var ball: SimBall = b if PhysicsStep.is_cue(a.id) else a
-		if ball.id == 8 or not ball.id in ids:
+		if ball.id in state.ownerless:
+			return # tocar uma sem dono não é falta, e ela não é de ninguém: o corte continua esperando
+		if not ball.id in ids:
+			done[0] = last # bateu antes na do inimigo: é falta, e derrubar a 8 agora faria perder
+			return
+		var cue: SimBall = PhysicsStep.find_ball(balls, 0)
+		if ball.id == 8 and cue.pocketed:
 			return
 		done[0] = true
 		var pocket: int = MagnetEffect.nearest(ball.pos)
@@ -22,4 +27,6 @@ func modify_params(params: ShotParams, state: MatchState, _mod: Dictionary) -> v
 		ball.stop()
 		ball.pocketed = true
 		ball.pos = SimTable.pockets()[pocket]
+		if ball.id == 8:
+			cue.stop()
 		events.append({"type": "pocket", "ball": ball.id, "pocket": pocket}))

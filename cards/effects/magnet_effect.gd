@@ -1,6 +1,6 @@
 class_name MagnetEffect
 extends CardEffect
-## As caçapas puxam as suas bolas que estão rolando. Com `kick`, elas já saem andando para a caçapa mais perto.
+## As caçapas puxam as bolas de quem joga que estão rolando. Com `kick`, elas já saem andando para a caçapa mais perto.
 
 
 @export var reach: float = 0.4
@@ -9,8 +9,7 @@ extends CardEffect
 
 
 func modify_params(params: ShotParams, state: MatchState, _mod: Dictionary) -> void:
-	var ids: Array[int] = state.legal_targets()
-	ids.erase(8)
+	var ids: Array[int] = state.own_targets()
 	var pockets: Array[Vector2] = SimTable.pockets()
 	params.forces.append(func(b: SimBall, dt: float) -> void:
 		if not b.id in ids:
@@ -38,5 +37,14 @@ static func nearest(from: Vector2) -> int:
 	return best
 
 
-func bot_value(_state: MatchState, _player: int) -> float:
-	return 0.9
+func can_play(state: MatchState, player: int, _victim: int = -1) -> bool:
+	return not state.own_targets(int(state.players[player]["side"])).is_empty()
+
+
+func why_not(_state: MatchState, _player: int, _victim: int = -1) -> String:
+	return "Só falta a 8, e as caçapas não puxam ela"
+
+
+## Com a mesa aberta puxa as dos dois lados igual: o bot guarda.
+func bot_value(state: MatchState, player: int) -> float:
+	return 0.0 if state.side_groups[int(state.players[player]["side"])] == MatchState.Group.NONE else 0.9

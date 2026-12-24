@@ -8,8 +8,15 @@ O projeto segue [versionamento semântico](https://semver.org/lang/pt-BR/) e fic
 
 ## [Não lançado]
 
+### Adicionado
+- **Usar o mesmo deck nos dois modos:** um botão na tela do deck faz a História, o Solo e o Online usarem o mesmo deck e o mesmo poder. Ele começa igual ao da história e aceita só o que ela já liberou. Ao desligar, os dois decks de antes voltam como estavam.
+
 ### Mudado
+- **Inimigos mais injustos:** na história e no Solo, eles tentam usar todas as cartas do deck em cada partida, começando pela lendária ou pela mais forte. As suas regras não mudam, nem as dos parceiros e dos bots das salas online.
 - A sua defesa (Escudo de Giz ou Espelho) aparece só no selo em cima do giz, com o nome da carta e as rodadas que faltam. Antes ela se repetia no painel de efeitos, à esquerda. Na dupla, a defesa do parceiro continua no painel.
+
+### Corrigido
+- O som de poder pronto toca uma vez só, com o aviso no meio da tela.
 
 ## [0.22.0] - 2026-12-24
 

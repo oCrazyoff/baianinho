@@ -859,8 +859,8 @@ func _start_match(mode: String, difficulty: int, balls: int = 7, places: int = 4
 		var decks: Array = []
 		var perks: Array = []
 		for i: int in players.size():
-			decks.append(Deck.random(profile.cards(), _rng) if players[i]["is_bot"] else profile.deck)
-			perks.append({"power": profile.power if i == 0 else profile.powers().pick_random()})
+			decks.append(Deck.random(profile.cards(), _rng) if players[i]["is_bot"] else profile.deck_in(false))
+			perks.append({"power": profile.power_in(false) if i == 0 else profile.powers().pick_random(), "plan": i % 2 == 1 and _mode != "local_2p"})
 		CardSystem.setup(state, decks, perks, Time.get_ticks_usec())
 	_set_map(profile.map)
 	_launch_match()
@@ -924,7 +924,7 @@ func _start_run_match(route: int) -> void:
 	]
 	_player_looks = [profile.look(), CharacterPresets.rival_look(int(opp["look"]), profile.character)]
 	state = MatchState.create(players, _run.balls_per_group())
-	_run.setup_match(state, Time.get_ticks_usec(), profile.power)
+	_run.setup_match(state, Time.get_ticks_usec(), profile.power_in(false))
 	_launch_match()
 
 
@@ -983,10 +983,11 @@ func _start_story_match() -> void:
 	var decks: Array = []
 	var perks: Array = []
 	for i: int in players.size():
-		decks.append(profile.deck if i == 0 else Story.deck_for(_story_fight, i))
-		perks.append({"power": profile.power if i == 0 else Story.power_of(_story_fight) if i % 2 == 1 else CardLibrary.FIRST_POWER})
+		decks.append(profile.deck_in(false) if i == 0 else Story.deck_for(_story_fight, i))
+		perks.append({"power": profile.power_in(false) if i == 0 else Story.power_of(_story_fight) if i % 2 == 1 else CardLibrary.FIRST_POWER})
 		if i > 0:
 			perks[i]["hand"] = Story.rival_extra(_story_fight)
+			perks[i]["plan"] = i % 2 == 1
 	CardSystem.setup(state, decks, perks, Time.get_ticks_usec())
 	_launch_match()
 

@@ -799,9 +799,9 @@ func refresh_modes() -> void:
 		_pace_buttons[i].set_pressed_no_signal(profile.cards_on == (i == 1))
 	menu.refresh(profile)
 	_deck_button.visible = profile.cards_on
-	_deck_button.text = "Deck" if Deck.is_closed(profile.deck) else "Deck %d/%d" % [profile.deck.size(), Deck.MIN_SIZE]
+	_deck_button.text = "Deck" if Deck.is_closed(profile.deck_in(false)) else "Deck %d/%d" % [profile.deck_in(false).size(), Deck.MIN_SIZE]
 	_power_button.visible = profile.cards_on
-	_power_button.text = "Poder: %s" % CardLibrary.get_card(profile.power).title
+	_power_button.text = "Poder: %s" % CardLibrary.get_card(profile.power_in(false)).title
 	for i: int in _size_buttons.size():
 		_size_buttons[i].set_pressed_no_signal(OnlineScreen.BALLS[i] == int(_match_balls.get(_room_mode, 7)))
 	_place_buttons[0].set_pressed_no_signal(_places == 4)
@@ -1397,8 +1397,10 @@ func _build_game() -> Control:
 	_power_meter.position = Vector2(24, -290)
 	_power_meter.pressed.connect(func() -> void: power_use_requested.emit())
 	_power_meter.visible = false
+	# Só no fim do quadro: a barra costuma encher junto com a troca de vez, e a faixa da vez interrompia a
+	# cena recém-aberta. Ela voltava depois, com o som tocando de novo
 	_power_meter.filled.connect(func(id: String) -> void:
-		_announce(func() -> void: power_scene.open_ready(id, _power_meter.spot() - _root.global_position)))
+		_announce(func() -> void: power_scene.open_ready(id, _power_meter.spot() - _root.global_position)), CONNECT_DEFERRED)
 	root.add_child(_power_meter)
 
 	_tags = NameTags.new()

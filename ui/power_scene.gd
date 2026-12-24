@@ -6,7 +6,7 @@ extends Control
 ## de mira, não segura o clique e some sozinha.
 
 signal finished
-## Abriu na tela: hora do som. `used` = alguém usou; false = o seu ficou pronto.
+## Abriu na tela pela primeira vez (não quando volta de uma interrupção): hora do som. `used` = alguém usou; false = o seu ficou pronto.
 signal started(used: bool)
 ## O poder saiu da faixa: hora de ele cair na mesa (ou em quem levou).
 signal released(play: Dictionary)
@@ -75,7 +75,7 @@ func open_used(play: Dictionary, top: String, note: String, face: Texture2D) -> 
 	_open({"id": play["id"], "used": true, "top": top, "title": CardLibrary.get_card(play["id"]).title, "note": note, "face": face, "play": play, "to": Vector2.INF})
 
 
-func _open(what: Dictionary) -> void:
+func _open(what: Dictionary, again: bool = false) -> void:
 	_now = what
 	_time = 0.0
 	_hold = HOLD_USED if what["used"] else HOLD_READY
@@ -97,7 +97,8 @@ func _open(what: Dictionary) -> void:
 	_texts.reset_size()
 	visible = true
 	_place()
-	started.emit(what["used"])
+	if not again:
+		started.emit(what["used"])
 
 
 func _process(delta: float) -> void:
@@ -208,7 +209,7 @@ func interrupt() -> Dictionary:
 
 ## Mostra de novo o que `interrupt` devolveu.
 func reopen(what: Dictionary) -> void:
-	_open(what)
+	_open(what, true)
 
 
 ## Você já vai tacar: sai da frente.

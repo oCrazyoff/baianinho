@@ -84,6 +84,7 @@ func _initialize() -> void:
 	_run("caos: quem começa a vez sempre tem o que jogar", ChaosTests.always_something)
 	_run("caos: deck e cartas da história", ChaosTests.deck_rules)
 	_run("caos: as cartas do deck giram", ChaosTests.deck_cycle)
+	_run("caos: os inimigos usam o deck todo", ChaosTests.rival_plan)
 	_run("caos: carta roubada volta para o dono", ChaosTests.borrowed_cards)
 	_run("caos: ninguém começa de mão cheia", ChaosTests.room_to_win)
 	_run("caos: a 8 antes da hora", ChaosTests.early_eight)

@@ -30,5 +30,6 @@ func on_play(state: MatchState, _player: int, victim: int = -1) -> void:
 		b.pocketed = false
 
 
-func bot_value(_state: MatchState, _player: int) -> float:
-	return 1.2
+## Com uma bola só para voltar, dá para esperar.
+func bot_value(state: MatchState, player: int) -> float:
+	return 1.2 if _gone(state, CardSystem.next_enemy(state, player)).size() >= count else 0.4

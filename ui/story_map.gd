@@ -233,7 +233,7 @@ func _build_party() -> void:
 	box.add_child(row)
 	row.add_child(UiKit.paint(UiKit.button("Continuar", _end_party, Vector2(200, 60)), UiKit.GRAY))
 	_party_use = UiKit.primary(UiKit.button("Usar este poder", func() -> void:
-		profile.power = _party_use.get_meta("power")
+		profile.set_power(_party_use.get_meta("power"), false)
 		_end_party(), Vector2(280, 60)))
 	row.add_child(_party_use)
 
@@ -390,8 +390,8 @@ func refresh() -> void:
 	_land.queue_redraw()
 	var total: int = Story.playable()
 	_progress.text = "%d de %d vitórias" % [mini(profile.story_step, total), total]
-	_power.text = "Poder: %s" % CardLibrary.get_card(profile.power).title
-	_cards.set_own(profile.deck)
+	_power.text = "Poder: %s" % CardLibrary.get_card(profile.power_in(false)).title
+	_cards.set_own(profile.deck_in(false))
 	var fresh: int = profile.new_cards().size()
 	UiKit.set_badge(_deck_badge, str(fresh) if fresh > 0 else "")
 	for i: int in _points.size():
@@ -570,7 +570,7 @@ func _start_party() -> void:
 	_party_power.add_theme_color_override("font_color", PowerEmblem.colors(power.id)[0].lerp(Color.WHITE, 0.6))
 	_party_power.add_theme_color_override("font_outline_color", PowerEmblem.colors(power.id)[1].darkened(0.7))
 	_party_use.set_meta("power", power.id)
-	_party_use.visible = profile.power != power.id
+	_party_use.visible = profile.power_in(false) != power.id
 	_party_note.text = "%s\n%s já conhece o seu nome." % [power.description, act["known"]]
 	_party.visible = true
 	_party.modulate.a = 0.0
@@ -583,7 +583,7 @@ func _end_party() -> void:
 	profile.story_acts_done = Story.acts_won(profile.story_step)
 	profile.save()
 	_party.visible = false
-	_power.text = "Poder: %s" % CardLibrary.get_card(profile.power).title # pode ter trocado na festa
+	_power.text = "Poder: %s" % CardLibrary.get_card(profile.power_in(false)).title # pode ter trocado na festa
 	if profile.story_acts_done >= Story.OPEN_ACTS:
 		_show_soon()
 		_settle()

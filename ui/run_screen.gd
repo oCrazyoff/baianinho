@@ -230,7 +230,7 @@ func _footer() -> Control:
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 12)
 	row.add_child(UiKit.paint(UiKit.button("Meu baralho (%d)" % run.deck.size(), func() -> void: _open_deck(false), Vector2(220, 50)), UiKit.BLUE))
-	row.add_child(UiKit.paint(UiKit.button("Poder: %s" % CardLibrary.get_card(profile.power).title, func() -> void: power_requested.emit(), Vector2(260, 50)), UiKit.PURPLE))
+	row.add_child(UiKit.paint(UiKit.button("Poder: %s" % CardLibrary.get_card(profile.power_in(false)).title, func() -> void: power_requested.emit(), Vector2(260, 50)), UiKit.PURPLE))
 	for id: String in run.amulets:
 		var a: Dictionary = Amulets.get_amulet(id)
 		var chip := UiKit.panel(UiKit.PANEL_DARK, 12, 6)

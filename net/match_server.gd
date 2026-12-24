@@ -221,7 +221,7 @@ func start() -> bool:
 			best = maxi(best, int(s["story"]))
 		for i: int in players.size():
 			decks.append(Deck.random(Story.cards_at(best), _rng) if slots[i] == 0 else seats[slots[i]]["deck"])
-			perks.append({"power": powers[_rng.randi_range(0, powers.size() - 1)] if slots[i] == 0 else seats[slots[i]]["power"]})
+			perks.append({"power": powers[_rng.randi_range(0, powers.size() - 1)] if slots[i] == 0 else seats[slots[i]]["power"], "plan": solo and slots[i] == 0})
 		CardSystem.setup(state, decks, perks, int(_rng.randi()))
 	for seat: int in seats:
 		_send_start(seat)

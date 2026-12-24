@@ -521,6 +521,21 @@ static func open_online() -> String:
 		return "a sala não aceitou: %s, %s" % [t.server.seats[2]["deck"], t.server.seats[2]["power"]]
 	if alone["deck"] != p.deck or alone["power"] != p.power or int(alone["story"]) != 0:
 		return "o Campeonato do Solo usou o deck do online"
+	# Deck único: um terceiro, que começa igual ao da história e só aceita o que ela liberou. Desligou, voltam os dois
+	var theirs: Array[String] = p.online_deck.duplicate()
+	p.set_one_deck(true)
+	if p.deck_in(true) != Deck.BASE or p.deck_in(false) != Deck.BASE or p.power_in(true) != p.power or p.cards(true) != Deck.BASE or p.has_power("curse", true):
+		return "o deck único não começou pelo da história"
+	p.deck_in(true).erase("turbo")
+	if p.deck_in(false).size() != 4 or p.deck.size() != 5 or p.online_deck != theirs:
+		return "o deck único mexeu nos outros"
+	p.set_one_deck(false)
+	if p.deck_in(true) != theirs or p.deck_in(false) != Deck.BASE or p.power_in(true) != "curse":
+		return "desligar não trouxe os dois decks de volta"
+	p.set_one_deck(true)
+	if p.deck_in(true).size() != 4:
+		return "o deck único se perdeu ao desligar"
+	p.set_one_deck(false)
 	Unlocks.online_open = false
 	var closed: bool = p.deck_in(true) == p.deck and p.power_in(true) == p.power and p.cards(true) == Deck.BASE
 	Unlocks.online_open = was

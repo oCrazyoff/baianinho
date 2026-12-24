@@ -15,10 +15,13 @@ const DECK_CARD_W: float = 114.0
 const DECK_ROW: int = 3 ## duas fileiras de 3
 const CARD_W: float = 112.0
 const COLUMNS: int = 5
+const SAME_H: int = 54
 const MANY_NEW: int = 6 ## com mais novas que isso, o selo em todas só atrapalha
 
 var profile: PlayerProfile
 var audio: GameAudio
+var _both: bool = false # aberta do menu: dá para arrumar os dois decks
+var _same: Button # "Usar o mesmo deck nos dois modos"
 var online: bool = false ## montando o deck do online, que pode ser outro
 var _dim: Control
 var _name: Label
@@ -112,7 +115,7 @@ func _build_collection() -> Control:
 	var done := UiKit.primary(UiKit.button("Pronto", close, Vector2(160, 0)))
 	head.add_child(done)
 	_scroll = ScrollContainer.new()
-	_scroll.custom_minimum_size.y = 482
+	_scroll.custom_minimum_size.y = 482 - (SAME_H + 10 if Unlocks.online_open else 0)
 	_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	col.add_child(_scroll)
@@ -120,7 +123,42 @@ func _build_collection() -> Control:
 	_list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_list.add_theme_constant_override("separation", 4)
 	_scroll.add_child(_list)
+	if Unlocks.online_open: # sem ela, os dois modos já usam o mesmo
+		_same = _build_same()
+		col.add_child(_same)
 	return col
+
+
+## Liga e desliga o deck único, com o interruptor desenhado à direita.
+func _build_same() -> Button:
+	var b := UiKit.paint(UiKit.button("Usar o mesmo deck nos dois modos", func() -> void: pass, Vector2(0, SAME_H)), UiKit.PANEL_LIGHT)
+	b.toggle_mode = true
+	b.alignment = HORIZONTAL_ALIGNMENT_LEFT
+	b.add_theme_font_size_override("font_size", 18)
+	b.toggled.connect(_on_same)
+	var about := UiKit.label("", 15, UiKit.SOFT)
+	b.set_meta("about", about)
+	about.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	about.set_anchors_and_offsets_preset(Control.PRESET_CENTER_RIGHT)
+	about.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+	about.grow_vertical = Control.GROW_DIRECTION_BOTH
+	about.offset_left = -92
+	about.offset_right = -92
+	b.add_child(about)
+	b.draw.connect(func() -> void:
+		var track := Rect2(b.size.x - 76.0, b.size.y * 0.5 - 15.0, 58, 30)
+		b.draw_style_box(UiKit.flat(UiKit.SUCCESS if b.button_pressed else UiKit.PANEL_DARK, 15), track)
+		b.draw_circle(Vector2(track.end.x - 15.0 if b.button_pressed else track.position.x + 15.0, track.get_center().y), 11.0, Color.WHITE, true, -1.0, true))
+	return b
+
+
+func _on_same(on: bool) -> void:
+	profile.set_one_deck(on)
+	profile.save()
+	if audio != null:
+		audio.play("click", 0.6)
+	_show_deck(online)
+	changed.emit()
 
 
 ## O que faz a carta em que o mouse está, ou a última tocada.
@@ -153,7 +191,7 @@ func _build_info() -> Control:
 ## `for_online`: o deck do online. `both`: com os botões para arrumar os dois.
 func open(for_online: bool = false, both: bool = false) -> void:
 	_fresh = profile.new_cards()
-	_tabs.visible = both and Unlocks.online_open
+	_both = both
 	_show_deck(for_online)
 	_dim.visible = true
 
@@ -161,6 +199,11 @@ func open(for_online: bool = false, both: bool = false) -> void:
 func _show_deck(for_online: bool) -> void:
 	online = for_online
 	_incoming = ""
+	_tabs.visible = _both and Unlocks.online_open and not profile.shares_deck()
+	if _same != null:
+		_same.set_pressed_no_signal(profile.shares_deck())
+		(_same.get_meta("about") as Label).text = "Só as cartas já liberadas na história" if profile.shares_deck() else "História, Solo e Online"
+		_same.queue_redraw()
 	for i: int in 2:
 		_tab_buttons[i].set_pressed_no_signal((i == 1) == online)
 	_scroll.scroll_vertical = 0
@@ -193,7 +236,7 @@ func refresh_power() -> void:
 
 func _refresh() -> void:
 	refresh_power()
-	_name.text = "Deck do online" if PlayerProfile.split_online(online) else "Seu deck"
+	_name.text = "Deck do online" if profile.split_online(online) else "Seu deck"
 	_count.text = "%d/%d" % [_deck().size(), Deck.MAX_SIZE]
 	_count.add_theme_color_override("font_color", UiKit.TEXT if Deck.is_closed(_deck()) else UiKit.WARNING)
 	_say()
@@ -261,7 +304,9 @@ func _say() -> void:
 		color = UiKit.WARNING
 	elif _deck().size() < Deck.MAX_SIZE:
 		_note.text = "Pronto para jogar. Cabe mais 1 carta, se quiser"
-	elif PlayerProfile.split_online(online):
+	elif profile.shares_deck():
+		_note.text = "Vale em todos os modos, com o que a história já liberou"
+	elif profile.split_online(online):
 		_note.text = "Tudo liberado até a versão 1.0. Só cabe 1 lendária"
 	else:
 		_note.text = "Cada partida começa com 3 destas. Só cabe 1 lendária"

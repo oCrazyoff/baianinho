@@ -32,7 +32,8 @@ const GUARDED: String = "Você já está protegido"
 # --- preparação ------------------------------------------------------------------
 
 ## Liga as cartas nesta partida. `decks[i]` é o baralho do jogador i e `perks[i]`
-## os bônus dele: {"chalk", "chalk_gain", "hand", "guide", "capture", "power": id do poder}. O ritmo sai de
+## os bônus dele: {"chalk", "chalk_gain", "hand", "guide", "capture", "power": id do poder,
+## "plan": inimigo que usa todas as cartas (RivalPlan)}. O ritmo sai de
 ## `state.pace`: para mudar, troque antes de chamar.
 static func setup(state: MatchState, decks: Array, perks: Array, seed_value: int) -> void:
 	state.card_rng.seed = seed_value
@@ -60,6 +61,8 @@ static func setup(state: MatchState, decks: Array, perks: Array, seed_value: int
 			"misses": 0,
 			"played": false, # já teve a primeira vez dele
 		})
+		if perk.get("plan", false):
+			RivalPlan.setup(state.card_slots[i], decks[i])
 		draw(state, i, int(state.pace["start_hand"]) + int(perk.get("hand", 0)))
 	if state.pace["specials"]:
 		SpecialBalls.deal(state)
@@ -277,6 +280,7 @@ static func play(state: MatchState, player: int, index: int, pocket: int = -1, e
 	enemy = victim(state, player, index, enemy)
 	cards.remove_at(index)
 	put_away(state, player, card.id, true)
+	RivalPlan.used(state, player, card.id)
 	slot["chalk"] = int(slot["chalk"]) - card.cost
 	state.last_play = _new_play(card.id, player, enemy, target_player(state, player, card, enemy))
 	var by: int = player
@@ -726,6 +730,12 @@ static func bot_play(state: MatchState, difficulty: int, rng: RandomNumberGenera
 	var max_cards: int = 1 if difficulty == 0 else 2
 	var eagerness: float = [0.45, 0.7, 0.9][clampi(difficulty, 0, 2)]
 	var used: int = 0
+	while used < RivalPlan.per_turn(state):
+		var planned: int = RivalPlan.next(state, me, false)
+		if planned < 0 or play(state, me, planned) == "":
+			break
+		used += 1
+		played.append(state.last_play)
 	while used < max_cards and rng.randf() < eagerness:
 		var best: int = -1
 		var best_value: float = 0.0
@@ -752,7 +762,14 @@ static func bots_react(state: MatchState, difficulty: int, rng: RandomNumberGene
 	if not enabled(state):
 		return played
 	for bot: int in enemies(state, state.turn_index):
-		if not bool(state.players[bot]["is_bot"]) or rng.randf() > [0.3, 0.5, 0.7][clampi(difficulty, 0, 2)]:
+		if not bool(state.players[bot]["is_bot"]):
+			continue
+		if not RivalPlan.todo(state, bot).is_empty() and (RivalPlan.is_late(state) or rng.randf() < RivalPlan.REACT_CHANCE):
+			var planned: int = RivalPlan.next(state, bot, true, state.turn_index)
+			if planned >= 0 and play(state, bot, planned, -1, state.turn_index) != "":
+				played.append(state.last_play.merged({"player": bot}))
+				continue
+		if rng.randf() > [0.3, 0.5, 0.7][clampi(difficulty, 0, 2)]:
 			continue
 		var best: int = -1
 		var enemy: int = -1

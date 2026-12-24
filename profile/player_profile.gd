@@ -46,6 +46,11 @@ var deck: Array[String] = Deck.BASE.duplicate()
 ## `deck_in` e `power_in`, que sabem quando os dois são os mesmos da história.
 var online_deck: Array[String] = Deck.BASE.duplicate()
 var online_power: String = CardLibrary.FIRST_POWER
+## Usar o mesmo deck e o mesmo poder na história, no Solo e no online (pedido do dono). É um terceiro deck, só com
+## o que a história liberou: os outros dois ficam guardados e voltam ao desligar.
+var one_deck: bool = false
+var shared_deck: Array[String] = []
+var shared_power: String = ""
 ## Até que vitória as cartas novas já foram anunciadas no mapa e já foram vistas na tela do deck.
 var cards_told: int = 0
 var cards_seen: int = 0
@@ -93,6 +98,11 @@ static func load_or_create() -> PlayerProfile:
 		p.online_power = cfg.get_value("player", "online_power", p.power)
 		if not CardLibrary.is_power(p.online_power):
 			p.online_power = CardLibrary.FIRST_POWER
+		p.one_deck = cfg.get_value("player", "one_deck", false)
+		p.shared_deck = Deck.clean(cfg.get_value("player", "shared_deck", []), p.cards())
+		p.shared_power = cfg.get_value("player", "shared_power", "")
+		if p.shared_power != "" and not p.has_power(p.shared_power):
+			p.shared_power = CardLibrary.FIRST_POWER
 		p.cards_told = cfg.get_value("player", "cards_told", p.cards_told)
 		p.cards_seen = cfg.get_value("player", "cards_seen", p.cards_seen)
 		p.stats = PlayerStats.unpack(cfg.get_value("stats", "all", {}))
@@ -131,6 +141,9 @@ func save() -> void:
 	cfg.set_value("player", "deck", deck)
 	cfg.set_value("player", "online_deck", online_deck)
 	cfg.set_value("player", "online_power", online_power)
+	cfg.set_value("player", "one_deck", one_deck)
+	cfg.set_value("player", "shared_deck", shared_deck)
+	cfg.set_value("player", "shared_power", shared_power)
 	cfg.set_value("player", "cards_told", cards_told)
 	cfg.set_value("player", "cards_seen", cards_seen)
 	cfg.set_value("stats", "all", stats.pack())
@@ -215,20 +228,33 @@ func add_rewards(p_coins: int, p_xp: int) -> PackedStringArray:
 
 
 ## O online tem deck e poder próprios?
-static func split_online(online: bool) -> bool:
-	return online and Unlocks.online_open
+func split_online(online: bool) -> bool:
+	return online and Unlocks.online_open and not one_deck
+
+
+## Está valendo o deck único?
+func shares_deck() -> bool:
+	return one_deck and Unlocks.online_open
+
+
+## Liga ou desliga o deck único. Na primeira vez, ele começa igual ao da história.
+func set_one_deck(on: bool) -> void:
+	if on and shared_power == "":
+		shared_deck = deck.duplicate()
+		shared_power = power
+	one_deck = on
 
 
 ## Até que vitória da história conta para liberar cartas e poderes. É o que o jogo diz a quem hospeda
 ## a sala, então vale também com quem está numa versão que ainda confere pela história.
 func unlock_step(online: bool = false) -> int:
-	return Story.total() if split_online(online) else story_step
+	return Story.total() if online and Unlocks.online_open else story_step
 
 
 ## Os poderes que dá para usar: o primeiro e os dos chefes da história já vencidos (pedido do dono:
 ## ao contrário dos mapas, isto vale já antes da 1.0). No online, veja `Unlocks.online_open`.
 func powers(online: bool = false) -> Array[String]:
-	return Story.powers_at(unlock_step(online))
+	return Story.powers_at(Story.total() if split_online(online) else story_step)
 
 
 func has_power(id: String, online: bool = false) -> bool:
@@ -236,11 +262,13 @@ func has_power(id: String, online: bool = false) -> bool:
 
 
 func power_in(online: bool) -> String:
-	return online_power if split_online(online) else power
+	return shared_power if shares_deck() else online_power if split_online(online) else power
 
 
 func set_power(id: String, online: bool) -> void:
-	if split_online(online):
+	if shares_deck():
+		shared_power = id
+	elif split_online(online):
 		online_power = id
 	else:
 		power = id
@@ -248,7 +276,7 @@ func set_power(id: String, online: bool) -> void:
 
 ## O próprio deck, não uma cópia: a tela mexe nele direto.
 func deck_in(online: bool) -> Array[String]:
-	return online_deck if split_online(online) else deck
+	return shared_deck if shares_deck() else online_deck if split_online(online) else deck
 
 
 ## Venceu o confronto `index` da história: anda no mapa (se era o próximo) e ganha o poder do
@@ -262,7 +290,7 @@ func win_story(index: int) -> String:
 
 ## As cartas que dá para pôr no deck: as base e as dos adversários vencidos.
 func cards(online: bool = false) -> Array[String]:
-	return Story.cards_at(unlock_step(online))
+	return Story.cards_at(Story.total() if split_online(online) else story_step)
 
 
 ## As que ainda não viu na tela do deck.

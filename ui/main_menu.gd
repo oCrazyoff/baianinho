@@ -57,7 +57,7 @@ func refresh(profile: PlayerProfile) -> void:
 	UiKit.set_badge(_deck_badge, str(cards) if cards > 0 else "")
 	var items: int = profile.new_items().size()
 	UiKit.set_badge(_shop_badge, "%d novidade%s" % [items, "" if items == 1 else "s"] if items > 0 else "")
-	_deck_fan.show_cards(profile.deck)
+	_deck_fan.show_cards(profile.deck_in(false))
 
 
 # --- peças ------------------------------------------------------------------------

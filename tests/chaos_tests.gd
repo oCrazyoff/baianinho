@@ -150,7 +150,7 @@ static func table_cards() -> String:
 		return "Troca-Troca não trocou"
 	if CardSystem.why_not(s, 0, 0) == "":
 		return "Volta dos Mortos sem bola para voltar"
-	for id: int in [9, 10, 11]:
+	for id: int in [1, 2, 3, 9, 10, 11]:
 		s.ball(id).pocketed = true
 	s.shot_running = true
 	if CardSystem.why_not(s, 0, 0) == "":
@@ -882,3 +882,45 @@ static func effect_panel() -> String:
 		if CardLibrary.get_card(id) == null or CardLibrary.get_card(id).effect.target == CardEffect.Target.INSTANT:
 			return "texto de efeito que não existe: %s" % id
 	return ""
+
+
+## Os inimigos usam o deck todo, com a lendária (pedido do dono). Quem joga e os outros bots não têm essa ajuda.
+static func rival_plan() -> String:
+	for index: int in Story.total():
+		for seed_value: int in 5:
+			var rng := RandomNumberGenerator.new()
+			rng.seed = seed_value
+			var deck: Array[String] = Story.deck_for(index, 1)
+			var s := _match([])
+			s.players[1]["is_bot"] = true
+			# Nada repetido entre os dois: assim dá para contar as cartas dele mesmo com a Mão Leve
+			var mine: Array = CardLibrary.unlocked_ids(99).filter(func(id: String) -> bool: return not id in deck)
+			CardSystem.setup(s, [mine, deck], [{}, {"plan": true}], seed_value + 1)
+			if not RivalPlan.todo(s, 0).is_empty() or RivalPlan.todo(s, 1).size() != deck.size():
+				return "o plano foi para a pessoa errada"
+			var before: Array = _all_cards(s, 1)
+			for id: int in [1, 2, 3, 9, 10, 11]: # algo para a Volta dos Mortos trazer
+				s.ball(id).pocketed = true
+			for turn: int in 20:
+				s.turn_index = turn % 2
+				s.turn_started = false
+				CardSystem.begin_turn(s)
+				if s.turn_index == 1:
+					CardSystem.bot_play(s, 1, rng)
+				else:
+					CardSystem.bots_react(s, 1, rng)
+				if CardSystem.chalk(s, 1) < 0:
+					return "giz negativo no confronto %d" % index
+				CardSystem.after_shot(s, s.turn_index, {"foul": true, "continue_turn": false, "own_pocketed": 0})
+			if not RivalPlan.todo(s, 1).is_empty():
+				return "confronto %d terminou sem usar %s" % [index, RivalPlan.todo(s, 1)]
+			var after: Array = _all_cards(s, 1)
+			for id: String in after:
+				if after.count(id) > maxi(1, before.count(id)): # 1: pode ter roubado uma
+					return "%s apareceu duas vezes no confronto %d" % [id, index]
+	return ""
+
+
+static func _all_cards(s: MatchState, player: int) -> Array:
+	var slot: Dictionary = s.card_slots[player]
+	return slot["hand"] + slot["deck"] + slot["discard"] + slot["legends"] + slot["resting"]

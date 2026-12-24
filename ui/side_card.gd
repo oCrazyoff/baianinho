@@ -22,6 +22,8 @@ var _faces: Array[Portrait] = []
 var _frames: Array[Panel] = []
 var _names: Array[Label] = []
 var _strips: Array[PowerStrip] = []
+var _note: PanelContainer # o grupo por extenso, enquanto o aviso da vez está escondido
+var _note_label: Label
 var _looks: Array[Dictionary] = [{}, {}]
 var _place: int = 0 # quem deste lado joga agora, ou jogou por último
 var _active: bool = false
@@ -41,6 +43,7 @@ func _init(side: int) -> void:
 	box.add_child(_below)
 	_balls = BallRow.new(20.0)
 	_build_extras()
+	_build_note()
 	set_players([{}], [""])
 
 
@@ -81,6 +84,28 @@ func _build_extras() -> void:
 	row.add_child(_chalk)
 
 
+## Etiqueta com o grupo ("Listradas"), ao lado do nome ou, em dupla, das bolas.
+func _build_note() -> void:
+	_note = PanelContainer.new()
+	_note.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_note.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	_note.visible = false
+	var sb := UiKit.flat(Color("b86a00f0"), 8)
+	sb.content_margin_left = 8
+	sb.content_margin_right = 8
+	sb.content_margin_top = 1
+	sb.content_margin_bottom = 1
+	_note.add_theme_stylebox_override("panel", sb)
+	_note_label = UiKit.label("", 14)
+	_note.add_child(_note_label)
+
+
+## Vazio esconde a etiqueta.
+func set_note(text: String) -> void:
+	_note_label.text = text
+	_note.visible = text != ""
+
+
 ## `looks` e `names`: um ou os dois da dupla.
 func set_players(looks: Array, names: Array) -> void:
 	if names.size() != _names.size():
@@ -93,7 +118,7 @@ func set_players(looks: Array, names: Array) -> void:
 
 
 func _build_seats(count: int) -> void:
-	for lone: Control in [_balls, _extras]:
+	for lone: Control in [_balls, _extras, _note]:
 		if lone.get_parent() != null:
 			lone.get_parent().remove_child(lone)
 	UiKit.clear(_seats)
@@ -116,8 +141,17 @@ func _build_seats(count: int) -> void:
 		n.clip_text = true
 		n.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 		n.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT if _side == 1 else HORIZONTAL_ALIGNMENT_LEFT
-		texts.add_child(n)
 		_names.append(n)
+		if pair:
+			texts.add_child(n)
+		else:
+			var title := _row(6)
+			n.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			title.add_child(n)
+			title.add_child(_note)
+			if _side == 1:
+				_mirror(title)
+			texts.add_child(title)
 		if not pair:
 			var line := _row(6)
 			line.add_child(_balls)
@@ -137,6 +171,9 @@ func _build_seats(count: int) -> void:
 	_below.visible = pair
 	if pair:
 		_below.add_child(_balls)
+		_below.add_child(_note)
+		if _side == 1:
+			_mirror(_below)
 		_below.alignment = BoxContainer.ALIGNMENT_END if _side == 1 else BoxContainer.ALIGNMENT_BEGIN
 	_balls.right = _side == 1
 

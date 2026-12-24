@@ -8,6 +8,10 @@ O projeto segue [versionamento semântico](https://semver.org/lang/pt-BR/) e fic
 
 ## [Não lançado]
 
+### Mudado
+- **O fundo da mesa fica livre na hora de mirar.** O aviso "Sua vez" aparece quando a vez começa e, com você na mira, sai de cima da mesa: o seu cartão no placar fica aceso e mostra o seu grupo (Lisas, Listradas, Mesa aberta, Falta a bola 8).
+- **A barra da mira desceu** para perto das cartas e desce até a madeira quando a mão está vazia ou escondida. O selo "Protegido!" abre espaço para ela.
+
 ## [0.24.0] - 2026-12-24
 
 ### Adicionado

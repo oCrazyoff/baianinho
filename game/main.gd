@@ -20,6 +20,7 @@ const TABLE_EDGE_Z: float = C.HALF_W + 0.19
 const STAND_GAP: float = 0.3 # distância do corpo do personagem até a borda da mesa
 const SHOT_SIDE: float = 0.23 # o taco passa do lado direito do corpo, abaixo da bochecha (nunca na boca)
 const SHOT_GAP: float = 0.2 # na tacada o corpo chega mais perto da borda (a mão de apoio fica na madeira)
+const AIM_SLIDER_UP: float = 238.0 # o mais alto que a barra de mira fica, contado de baixo da tela
 const SHOT_CAM_BACK: float = 0.95 # câmera da tacada (1ª pessoa): distância atrás da bola, em cima do taco
 const MOUSE_REACH: float = 5.0 # folga em volta da bola para o mouse, em pixels
 const TOUCH_REACH: float = 30.0 # e para o dedo
@@ -171,8 +172,7 @@ func _ready() -> void:
 	_aim_slider.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
 	_aim_slider.offset_left = -AimSlider.SIZE.x * 0.5
 	_aim_slider.offset_right = AimSlider.SIZE.x * 0.5
-	_aim_slider.offset_top = -238
-	_aim_slider.offset_bottom = -238 + AimSlider.SIZE.y
+	_place_aim_slider(AIM_SLIDER_UP)
 	_aim_slider.visible = false
 	_aim_slider.turned.connect(_aim.turn)
 	elev_layer.add_child(_aim_slider)
@@ -326,6 +326,21 @@ static func _shared_table(players: Array) -> String:
 	return "" if players.is_empty() else str(CharacterKit.sanitize(players[0].get("outfit", {})).get("table", ""))
 
 
+## Altura da barra de mira, contada de baixo da tela: AIM_SLIDER_UP com a mão cheia.
+func _place_aim_slider(up: float) -> void:
+	_aim_slider.offset_top = -up
+	_aim_slider.offset_bottom = -up + AimSlider.SIZE.y
+
+
+## A barra desce até perto das cartas, para tapar menos a mesa. Parada enquanto alguém mexe nela.
+func _settle_aim_slider(delta: float) -> void:
+	if _aim_slider.is_busy():
+		return
+	var up: float = minf(_hud.hand_height(AimSlider.SIZE.x) + 8.0 + AimSlider.SIZE.y, AIM_SLIDER_UP)
+	var now: float = -_aim_slider.offset_top
+	_place_aim_slider(up if not _aim_slider.visible or absf(up - now) < 0.5 else lerpf(now, up, 1.0 - exp(-delta * 12.0)))
+
+
 ## A barra de mira nunca tapa a branca. Parada, a câmera já garante isso; enquanto ela ainda
 ## está chegando à bola, a barra espera.
 func _slider_hides_cue_ball() -> bool:
@@ -339,7 +354,10 @@ func _slider_hides_cue_ball() -> bool:
 
 func _process(delta: float) -> void:
 	_wait_to_steal(delta)
+	_hud.set_clear_view(_first_person and _picking < 0)
+	_settle_aim_slider(delta)
 	_elev_slider.visible = phase == Phase.AIMING and not _aim_top and _first_person and _picking < 0
+	_hud.set_hand_roof(-_aim_slider.offset_bottom if _aim_slider.visible else INF)
 	_aim_slider.visible = _elev_slider.visible and _aim.enabled and (_aim_slider.is_busy() or not _slider_hides_cue_ball())
 	if _mode == "online":
 		_update_online(delta)
@@ -1109,18 +1127,22 @@ func _refresh_hud() -> void:
 	var group: int = state.side_groups[state.current_side()]
 	var mine: bool = state.turn_index == _viewer() and _mode != "local_2p"
 	var note: String = MatchState.group_name(group)
+	var short: String = note
 	if _placing:
 		note = "Falta! Coloque a branca onde quiser" if mine or _mode == "local_2p" else "Colocando a branca"
 	elif GoldenShot.shooting(state):
 		note = "Tacada de ouro: encaçape a 8"
+		short = "Encaçape a 8"
 	elif group == MatchState.Group.NONE:
 		note = "Mesa aberta: a primeira bola define o grupo"
+		short = "Mesa aberta"
 	elif state.remaining_in_group(group) == 0:
 		note = "Falta a bola 8"
+		short = note
 	var who: String = "Sua vez" if mine else "Vez de %s" % p["name"]
 	if state.players.size() > 2 and not mine:
 		who += " (sua dupla)" if state.turn_index % 2 == _viewer() % 2 else " (adversário)"
-	_hud.set_turn(who, note, mine)
+	_hud.set_turn(who, note, mine, short)
 	_hud.set_active_player(state.current_side(), state.turn_index >> 1, _player_looks[state.turn_index])
 	_hud.set_scores(_score(0), _score(1))
 	_refresh_cards()

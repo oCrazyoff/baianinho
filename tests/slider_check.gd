@@ -22,6 +22,7 @@ func _initialize() -> void:
 	var camera: Camera3D = main.get("_camera")
 	var slider: Control = main.get("_aim_slider")
 	var bar: Rect2 = slider.get_global_rect()
+	bar.position.y = root.get_visible_rect().size.y - float(main.get("AIM_SLIDER_UP")) # o mais alto que ela fica
 	var worst: float = INF
 	var worst_case: String = ""
 	var bad: int = 0

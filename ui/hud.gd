@@ -88,6 +88,9 @@ var _sides: Array[SideCard] = []
 var _timer_label: Label
 var _turn_box: PanelContainer
 var _turn_label: Label
+var _clear_view: bool = false # mirando de perto: nada em cima do fundo da mesa
+var _short_note: String = ""
+var _turn_side: int = 0
 var _groups_label: Label
 var _message_box: PanelContainer
 var _turn_banner: TurnBanner
@@ -1534,7 +1537,7 @@ func _build_game() -> Control:
 	_message_box = _pill(20)
 	_message_box.set_anchors_preset(Control.PRESET_CENTER_TOP)
 	_message_box.grow_horizontal = Control.GROW_DIRECTION_BOTH
-	_message_box.offset_top = 142
+	_message_box.offset_top = MESSAGE_TOP
 	(_message_box.get_theme_stylebox("panel") as StyleBoxFlat).border_color = UiKit.ORANGE
 	_message_label = UiKit.label("", 24, UiKit.YELLOW)
 	_message_box.get_child(0).add_child(_message_label)
@@ -1930,6 +1933,8 @@ func set_sides(looks: Array, names: Array) -> void:
 
 ## Quem está na vez: acende o lado e, na dupla, o rosto e o nome dele.
 func set_active_player(side: int, place: int, look: Dictionary) -> void:
+	_turn_side = side
+	_refresh_note()
 	_sides[side].set_look(place, look)
 	for s: int in 2:
 		_sides[s].set_active(place if s == side else -1)
@@ -1949,6 +1954,16 @@ func is_over_table() -> bool:
 	return (over == null or over is TablePicker or over is CuePlacer) and _hand.hit(_hand.get_local_mouse_position()) < 0
 
 
+## Quanto a mão de cartas ocupa, de baixo para cima, no meio da tela.
+func hand_height(wide: float) -> float:
+	return _hand.height_in(wide) if _hand.is_visible_in_tree() else 0.0
+
+
+## Até onde, de baixo para cima, uma carta levantada segura o mouse (a barra de mira fica logo acima).
+func set_hand_roof(height: float) -> void:
+	_hand.roof = height
+
+
 func set_partner(who: String, ids: Array[String], chalk: int) -> void:
 	_partner.set_partner(who, ids, chalk)
 
@@ -1963,8 +1978,30 @@ func set_timer(seconds: float) -> void:
 	_timer_label.text = "%02d:%02d" % [s / 60, s % 60]
 
 
-## De quem é a vez. `mine` deixa a pastilha laranja; `note` é o apoio ao lado.
-func set_turn(text: String, note: String, mine: bool) -> void:
+const MESSAGE_TOP: float = 142.0
+
+## Com o taco inclinado, o fundo da mesa sobe até embaixo do placar. Enquanto a pessoa mira de perto, o
+## aviso da vez sai de lá (o cartão de quem joga já está aceso) e o grupo passa para esse cartão.
+func set_clear_view(on: bool) -> void:
+	if on == _clear_view:
+		return
+	_clear_view = on
+	_turn_box.visible = not on
+	_message_box.offset_top = MESSAGE_TOP - 44.0 if on else MESSAGE_TOP
+	_message_box.reset_size()
+	_refresh_note()
+
+
+func _refresh_note() -> void:
+	for side: int in 2:
+		_sides[side].set_note(_short_note if _clear_view and side == _turn_side else "")
+
+
+## De quem é a vez. `mine` deixa a pastilha laranja; `note` é o apoio ao lado, e `short`, o mesmo em
+## poucas letras, para o cartão de quem joga.
+func set_turn(text: String, note: String, mine: bool, short: String = "") -> void:
+	_short_note = short
+	_refresh_note()
 	if text != _turn_label.text:
 		_pulse_turn()
 	_turn_label.text = text

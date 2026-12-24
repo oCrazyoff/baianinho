@@ -132,6 +132,7 @@ static func _to_vote(t: NetTests.Table) -> bool:
 	s.is_break = false
 	s.side_groups = [1, 2]
 	s.turn_index = 0
+	s.ownerless.clear()
 	s.specials.clear() # nem bola especial nem carta de bot desvia a 8
 	for slot: Dictionary in s.card_slots:
 		slot["hand"].clear()

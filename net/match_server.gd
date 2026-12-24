@@ -347,6 +347,8 @@ func handle(seat: int, d: Dictionary) -> void:
 			_play_card(me, d)
 		"power":
 			_use_power(me)
+		"sell_card":
+			_sell_card(me, d)
 		"steal":
 			if NetProtocol.text(d, "id") != "":
 				_steal(me, NetProtocol.text(d, "id"))
@@ -472,6 +474,26 @@ func _play_card(me: int, d: Dictionary) -> void:
 		_start_bot(false) # mudou a mesa dele: ele repensa a tacada
 
 
+func _sell_card(me: int, d: Dictionary) -> void:
+	if me < 0 or not in_match() or step == Step.OVER:
+		return
+	var index: int = NetProtocol.integer(d, "index", -1)
+	var id: String = NetProtocol.text(d, "id")
+	var hand: Array[String] = CardSystem.hand(state, me)
+	var gain: int = 0
+	if step == Step.HUMAN and index >= 0 and index < hand.size() and hand[index] == id:
+		gain = CardSystem.sell(state, me, index)
+	if gain == 0:
+		_send_cards(me)
+		return
+	for seat: int in seats:
+		if seat == slots[me]:
+			out.call(seat, {"type": "sold", "id": id, "chalk": gain})
+		else:
+			out.call(seat, {"type": "note", "text": "%s vendeu uma carta por %d de giz" % [state.players[me]["name"], gain]})
+		out.call(seat, {"type": "card", "play": {}, "state": NetProtocol.pack_state(state, slots.find(seat))})
+
+
 func _use_power(me: int) -> void:
 	if me < 0 or step != Step.HUMAN or CardSystem.use_power(state, me) == "":
 		if me >= 0 and in_match() and step != Step.OVER:
@@ -480,9 +502,11 @@ func _use_power(me: int) -> void:
 	_tell_play()
 
 
-## Conta para todos a carta ou o poder que acabou de ser usado.
+## Conta para todos a carta ou o poder que acabou de ser usado. A defesa, só para o time dela.
 func _tell_play() -> void:
 	for seat: int in seats:
+		if CardSystem.is_secret_play(state, state.last_play, slots.find(seat)):
+			continue
 		out.call(seat, {"type": "card", "play": state.last_play, "state": NetProtocol.pack_state(state, slots.find(seat))})
 
 
@@ -666,7 +690,7 @@ func _begin_turn() -> void:
 
 
 func _send_turn(seat: int, played: Array[Dictionary], attacks: Array[Dictionary] = []) -> void:
-	out.call(seat, {"type": "turn", "played": played, "attacks": attacks, "state": NetProtocol.pack_state(state, slots.find(seat))})
+	out.call(seat, {"type": "turn", "played": CardSystem.seen_plays(state, played, slots.find(seat)), "attacks": attacks, "state": NetProtocol.pack_state(state, slots.find(seat))})
 
 
 ## Um bot vai tacar (o da vaga ou no lugar de quem caiu ou demorou).

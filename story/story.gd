@@ -399,10 +399,10 @@ static func rival_deck(index: int, who: int = 0) -> Array[String]:
 		if who == 1:
 			ids.reverse()
 		for id: String in ids:
-			if Deck.fits(out, id):
+			if Deck.fits(out, id, Deck.MIN_SIZE):
 				out.append(id)
 	for id: String in Deck.BASE:
-		if Deck.fits(out, id):
+		if Deck.fits(out, id, Deck.MIN_SIZE):
 			out.append(id)
 	return out
 

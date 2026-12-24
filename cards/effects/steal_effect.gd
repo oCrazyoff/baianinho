@@ -10,7 +10,7 @@ func random_enemy() -> bool:
 
 
 func can_play(state: MatchState, player: int, victim: int = -1) -> bool:
-	return CardSystem.stealing_from(state, player) < 0 and not CardSystem.hand(state, victim).is_empty()
+	return CardSystem.stealing_from(state, player) < 0 and (not CardSystem.hand(state, victim).is_empty() or _has_guard(state, victim))
 
 
 func on_play(state: MatchState, player: int, victim: int = -1) -> void:

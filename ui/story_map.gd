@@ -623,17 +623,13 @@ class _Land extends Control:
 
 	func _draw() -> void:
 		for i: int in Story.OPEN_ACTS:
-			var act: Dictionary = Story.ACTS[i]
 			draw_texture_rect(_art[i], Rect2(act_w * i, 0, act_w, size.y), false)
-			var f: Font = UiKit.font(900)
-			var at := Vector2(act_w * i + 28.0, 110.0)
-			draw_string_outline(f, at, "ATO %d  •  %s" % [i + 1, act["place"]], HORIZONTAL_ALIGNMENT_LEFT, -1, 22, 10, UiKit.OUTLINE)
-			draw_string(f, at, "ATO %d  •  %s" % [i + 1, act["place"]], HORIZONTAL_ALIGNMENT_LEFT, -1, 22, UiKit.YELLOW)
-			draw_string_outline(f, at + Vector2(0, 46), String(act["name"]).to_upper(), HORIZONTAL_ALIGNMENT_LEFT, -1, 46, 16, UiKit.OUTLINE)
-			draw_string(f, at + Vector2(0, 46), String(act["name"]).to_upper(), HORIZONTAL_ALIGNMENT_LEFT, -1, 46, Color.WHITE)
 		# Um desenho some no escuro antes do próximo, sem um corte seco
 		for i: int in range(1, Story.OPEN_ACTS):
 			_seam(act_w * i)
+		# Os títulos vão por cima do escuro, senão ele apaga o começo das palavras
+		for i: int in Story.OPEN_ACTS:
+			_act_title(i)
 		if Story.OPEN_ACTS >= Story.ACTS.size():
 			return
 		var x: float = act_w * Story.OPEN_ACTS
@@ -645,6 +641,15 @@ class _Land extends Control:
 		if not secret:
 			_scenery(Story.OPEN_ACTS, area, c)
 		_seam(x)
+
+	func _act_title(i: int) -> void:
+		var act: Dictionary = Story.ACTS[i]
+		var f: Font = UiKit.font(900)
+		var at := Vector2(act_w * i + 28.0, 110.0)
+		draw_string_outline(f, at, "ATO %d  •  %s" % [i + 1, act["place"]], HORIZONTAL_ALIGNMENT_LEFT, -1, 22, 10, UiKit.OUTLINE)
+		draw_string(f, at, "ATO %d  •  %s" % [i + 1, act["place"]], HORIZONTAL_ALIGNMENT_LEFT, -1, 22, UiKit.YELLOW)
+		draw_string_outline(f, at + Vector2(0, 46), String(act["name"]).to_upper(), HORIZONTAL_ALIGNMENT_LEFT, -1, 46, 16, UiKit.OUTLINE)
+		draw_string(f, at + Vector2(0, 46), String(act["name"]).to_upper(), HORIZONTAL_ALIGNMENT_LEFT, -1, 46, Color.WHITE)
 
 	func _seam(x: float) -> void:
 		var fade := Color(0.03, 0.02, 0.08)

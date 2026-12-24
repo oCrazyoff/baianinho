@@ -3,7 +3,7 @@ extends CardEffect
 ## A branca gruda na primeira bola: para na hora e a batida sai fraca.
 
 
-@export var keep: float = 0.4
+@export var keep: float = 0.55
 
 
 func modify_params(params: ShotParams, _state: MatchState, _mod: Dictionary) -> void:

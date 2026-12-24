@@ -3,8 +3,8 @@ extends CardEffect
 ## As caçapas puxam as suas bolas que estão rolando. Com `kick`, elas já saem andando para a caçapa mais perto.
 
 
-@export var reach: float = 0.45
-@export var pull: float = 1.6
+@export var reach: float = 0.4
+@export var pull: float = 1.2
 @export var kick: float = 0.0
 
 

@@ -25,6 +25,7 @@ signal run_requested(restart: bool)
 signal story_requested
 ## O aviso de uma jogada de carta apareceu na tela.
 signal play_shown(play: Dictionary)
+signal card_sell_requested(index: int)
 signal card_play_requested(index: int)
 ## Caçapa escolhida na mesa (-1 = desistiu).
 signal pocket_picked(pocket: int)
@@ -514,7 +515,7 @@ func deck_ready(online: bool = false) -> bool:
 	var deck: Array[String] = profile.deck_in(online)
 	if Deck.is_closed(deck):
 		return true
-	confirm("Seu deck tem %d de %d cartas. Feche o deck para poder jogar." % [deck.size(), Deck.SIZE], "Montar deck", deck_screen.open.bind(online), "Agora não", true)
+	confirm("Seu deck tem %d cartas, e precisa de pelo menos %d para jogar." % [deck.size(), Deck.MIN_SIZE], "Montar deck", deck_screen.open.bind(online), "Agora não", true)
 	return false
 
 
@@ -798,7 +799,7 @@ func refresh_modes() -> void:
 		_pace_buttons[i].set_pressed_no_signal(profile.cards_on == (i == 1))
 	menu.refresh(profile)
 	_deck_button.visible = profile.cards_on
-	_deck_button.text = "Deck" if Deck.is_closed(profile.deck) else "Deck %d/%d" % [profile.deck.size(), Deck.SIZE]
+	_deck_button.text = "Deck" if Deck.is_closed(profile.deck) else "Deck %d/%d" % [profile.deck.size(), Deck.MIN_SIZE]
 	_power_button.visible = profile.cards_on
 	_power_button.text = "Poder: %s" % CardLibrary.get_card(profile.power).title
 	for i: int in _size_buttons.size():
@@ -1414,6 +1415,7 @@ func _build_game() -> Control:
 	root.add_child(_partner)
 	_hand = HandView.new()
 	_hand.process_mode = Node.PROCESS_MODE_PAUSABLE
+	_hand.sell_requested.connect(func(i: int) -> void: card_sell_requested.emit(i))
 	_hand.play_requested.connect(func(i: int) -> void: card_play_requested.emit(i))
 	root.add_child(_hand)
 	_play_notice = PlayNotice.new()
@@ -1884,6 +1886,21 @@ func set_hand(ids: Array[String], chalk: int, max_chalk: int, reasons: Array[Str
 	_hand.set_hand(ids, chalk, max_chalk, reasons)
 
 
+## O que dá para vender agora (vazio = não é hora): por que não (`""` = dá) e quanto giz rende cada carta.
+func set_sale(reasons: Array[String], values: Array[int]) -> void:
+	_hand.set_sale(reasons, values)
+
+
+## Vendeu: a carta vai para o giz em vez de voar para a mesa.
+func sell_card(id: String) -> void:
+	_hand.sell(id)
+
+
+## A defesa que está protegendo você ("" = nenhuma) e quantas rodadas faltam.
+func set_guard(id: String, rounds: int) -> void:
+	_hand.set_guard(id, rounds)
+
+
 func set_hand_visible(v: bool) -> void:
 	_hand.set_hand_visible(v)
 
@@ -1933,6 +1950,11 @@ func announce_power(play: Dictionary, top: String, note: String, side: int, mine
 		show_it.call()
 	else:
 		_announce(show_it)
+
+
+## Tem aviso na tela, ou esperando a vez dele?
+func is_telling() -> bool:
+	return _turn_banner.visible or _hand.is_announcing() or _play_notice.visible or power_scene.visible or not _cards_waiting.is_empty()
 
 
 ## Um aviso de cartas por vez, e nenhum por cima da faixa da vez.

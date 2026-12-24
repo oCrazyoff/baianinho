@@ -8,12 +8,13 @@ script = ExtResource("2")
 target = 0
 shots = -1
 reflects = true
+rounds = 2
 
 [resource]
 script = ExtResource("1")
 id = "mirror"
 title = "Espelho"
-description = "A próxima carta contra você volta para quem jogou."
+description = "Em segredo, devolve a próxima carta contra você. Dura 2 rodadas."
 cost = 2
 rarity = 2
 unlock_level = 7

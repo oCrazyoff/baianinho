@@ -111,12 +111,16 @@ static func info(state: MatchState, id: int, side: int) -> Dictionary:
 	out["owner"] = "Ainda sem dono" if mine == MatchState.Group.NONE else "Sua" if group == mine else "Do adversário"
 	if side < 0 and group in state.side_groups:
 		out["owner"] = "De %s" % state.players[state.side_groups.find(group)]["name"]
+	if id in state.ownerless:
+		out["mine"] = false
+		out["owner"] = "De ninguém"
+		out["text"] = "Já usou o poder, mas continua de ninguém: qualquer um pode encaçapar."
 	var kind: String = state.specials.get(id, "")
 	if kind != "":
 		out["special"] = kind
 		out["title"] = SpecialBalls.TITLES[kind]
 		out["group"] = "%s %d" % [out["group"], id]
-		out["text"] = "Especial: " + SpecialBalls.ABOUT[kind]
+		out["text"] = "Especial: " + SpecialBalls.ABOUT[kind] + " Não tem dono: qualquer um pode encaçapar."
 		if state.is_break:
 			out["text"] += " Na saída, não faz nada."
 	return out

@@ -142,6 +142,11 @@ func _chip(e: Dictionary) -> Control:
 	plate.position = Vector2(CHIP.x - 54, 6)
 	p.add_child(plate)
 	var count: int = e["count"]
+	if e.has("plate"):
+		var big: bool = String(e["plate"][0]).is_valid_int()
+		plate.add_child(_label(e["plate"][0], 19 if big else 13, UiKit.TEXT, Rect2(0, 2 if big else 4, 48, 22 if big else 16), true))
+		plate.add_child(_label(e["plate"][1], 11 if big else 13, UiKit.SOFT if big else UiKit.TEXT, Rect2(0, 22 if big else 20, 48, 16), true))
+		return p
 	plate.add_child(_label("até" if count < 0 else str(count), 12 if count < 0 else 19, UiKit.TEXT, Rect2(0, 2 if count >= 0 else 5, 48, 22 if count >= 0 else 16), true))
 	plate.add_child(_label("usar" if count < 0 else "tacada" if count == 1 else "tacadas", 12 if count < 0 else 11, UiKit.TEXT if count < 0 else UiKit.SOFT, Rect2(0, 20 if count < 0 else 22, 48, 16), true))
 	return p

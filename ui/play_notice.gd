@@ -16,11 +16,13 @@ signal opened(play: Dictionary)
 enum Tone { NEUTRAL, BAD, GOOD }
 
 const FACE: float = 96.0
+const EXTRA_CARD: float = 92.0 # as do Baralho Maluco
 const CARD: float = 104.0
 const GAP: float = 118.0 # entre a carta parada no meio e cada rosto
+const GUARD: float = 108.0 # o Escudo ou o Espelho, na frente do rosto
 const LANE_H: float = 164.0
 const HOLD: float = 1.7
-const HOLD_GUARD: float = 2.7 # bloqueio e devolução: mais coisa para entender
+const HOLD_GUARD: float = 3.2 # bloqueio e devolução: mais coisa para entender
 const MIN_SEEN: float = 1.0 # interrompido antes disso, o aviso volta depois
 
 var _panel: PanelContainer
@@ -104,14 +106,20 @@ static func describe(p: Dictionary, names: Array[String], me: int) -> Dictionary
 	var out: Dictionary = {"title": "", "note": "", "tone": Tone.NEUTRAL}
 	match how:
 		"blocked":
-			out["title"] = "Você bloqueou a carta!" if you_to else "%s bloqueou a carta!" % whom
+			out["title"] = "O Escudo de Giz te protegeu!" if you_to else "%s bloqueou a carta!" % whom
 			out["note"] = "O Escudo de Giz parou %s, de %s." % [card.title, who]
 			if you_by:
-				out["note"] = "O Escudo de Giz parou %s. A sua carta não fez efeito." % card.title
+				out["note"] = "%s tinha um Escudo de Giz: %s não fez efeito." % [whom, card.title]
+			elif you_to:
+				out["note"] = "%s %s, e não conseguiu." % [who, _tried(card)]
 			out["tone"] = Tone.GOOD if you_to else Tone.BAD if you_by else Tone.NEUTRAL
 		"reflected":
-			out["title"] = "Você inverteu a jogada!" if you_to else "%s inverteu a jogada!" % whom
-			if bool(p.get("hit", true)):
+			out["title"] = "O Espelho te protegeu!" if you_to else "%s inverteu a jogada!" % whom
+			if card.effect is StealEffect and bool(p.get("hit", true)) and (you_to or you_by):
+				out["note"] = "%s tentou roubar uma carta sua. Agora é você que rouba!" % who if you_to else "%s tinha um Espelho: agora quem perde uma carta é você." % whom
+			elif you_to and bool(p.get("hit", true)):
+				out["note"] = "%s %s, e o efeito voltou." % [who, _tried(card)]
+			elif bool(p.get("hit", true)):
 				out["note"] = "%s voltou no Espelho: quem pegou o efeito foi %s." % [card.title, back]
 			else:
 				out["note"] = "%s voltou no Espelho, mas não teve efeito em %s." % [card.title, back]
@@ -141,6 +149,15 @@ static func describe(p: Dictionary, names: Array[String], me: int) -> Dictionary
 		if how == "" and you_to:
 			out["title"] = "%s roubou a sua carta!" % who if taken.size() == 1 else "%s roubou as suas cartas!" % who
 	return out
+
+
+## O que tentaram fazer com você.
+static func _tried(card: CardData) -> String:
+	if card.effect is StealEffect:
+		return "tentou roubar uma carta sua"
+	if card.effect is TaxEffect:
+		return "tentou tirar o seu giz"
+	return "jogou %s em você" % card.title
 
 
 static func _titles(ids: Array) -> Array[String]:
@@ -202,18 +219,16 @@ func _build_extras(play: Dictionary, names: Array[String], me: int) -> void:
 	for i: int in extra.size():
 		var card: CardData = CardLibrary.get_card(String(extra[i]))
 		var col := VBoxContainer.new()
-		col.add_theme_constant_override("separation", 1)
+		col.add_theme_constant_override("separation", 4)
 		_extras.add_child(col)
-		var art: Control = CardView.art_view(card.id, 58)
-		art.custom_minimum_size = Vector2(58, 58)
-		art.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-		col.add_child(art)
+		var view := CardView.new(card.id, EXTRA_CARD, false) # sempre no formato de carta, com a cor da raridade
+		view.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+		col.add_child(view)
 		var who: int = int(on[i]) if i < on.size() else -1
-		for line: Array in [[card.title, 16, UiKit.TEXT], ["em todos" if who < 0 else "em você" if who == me else "em " + names[who], 16,
-				UiKit.ERROR.lightened(0.35) if who == me and card.is_attack() else UiKit.SOFT]]:
-			var l := UiKit.label(line[0], line[1], line[2])
-			l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-			col.add_child(l)
+		var l := UiKit.label("em todos" if who < 0 else "em você" if who == me else "em " + names[who], 16,
+			UiKit.ERROR.lightened(0.35) if who == me and card.is_attack() else UiKit.SOFT)
+		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		col.add_child(l)
 	_let_through(_extras)
 
 
@@ -241,11 +256,11 @@ func _build_lane(play: Dictionary, players: Array[Dictionary], me: int, by: int,
 	_card.focus_mode = Control.FOCUS_NONE
 	var how: String = play.get("how", "")
 	if how in ["blocked", "reflected"]:
-		_guard = CardView.art_view("chalk_shield" if how == "blocked" else "mirror", 84)
+		_guard = CardView.art_view("chalk_shield" if how == "blocked" else "mirror", GUARD)
 		_lane.add_child(_guard)
-		_guard.size = Vector2(84, 84)
+		_guard.size = Vector2(GUARD, GUARD)
 		_guard.pivot_offset = _guard.size * 0.5
-		_guard.position = Vector2(_faces[1].position.x - 60.0, 6.0)
+		_guard.position = Vector2(_faces[1].position.x - 74.0, -4.0)
 		_guard.scale = Vector2.ZERO
 	_let_through(_lane)
 	_lane.queue_redraw()
@@ -268,14 +283,16 @@ func _animate_lane(play: Dictionary, how: String, tone: int) -> void:
 	match how:
 		"blocked":
 			_tween.parallel().tween_property(_guard, "scale", Vector2.ONE, 0.25).set_delay(0.18).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_BACK)
+			_tween.tween_callback(_clash.bind(tone))
 			_tween.tween_property(_card, "position", _card_spot(0.5) + Vector2(0, 8), 0.22).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_QUAD)
 			_tween.parallel().tween_property(_card, "rotation", deg_to_rad(-14.0), 0.22)
 			_tween.parallel().tween_property(_card, "modulate", Color(0.45, 0.45, 0.5), 0.22)
-			_tween.tween_callback(_faces[1].mark.bind("Bloqueou", UiKit.SUCCESS))
+			_tween.tween_callback(_faces[1].mark.bind("Protegido!", UiKit.SUCCESS))
 		"reflected":
 			_tween.parallel().tween_property(_guard, "scale", Vector2.ONE, 0.25).set_delay(0.18).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_BACK)
-			_tween.tween_callback(_faces[1].mark.bind("Inverteu", UiKit.SUCCESS))
-			_tween.tween_interval(0.15)
+			_tween.tween_callback(_clash.bind(tone))
+			_tween.tween_callback(_faces[1].mark.bind("Protegido!", UiKit.SUCCESS))
+			_tween.tween_interval(0.35)
 			_tween.tween_property(_card, "position", _card_spot(0.0), 0.45).set_ease(Tween.EASE_IN_OUT).set_trans(Tween.TRANS_QUAD)
 			if bool(play.get("hit", true)):
 				_tween.tween_callback(_hit.bind(from, tone == Tone.BAD))
@@ -300,10 +317,34 @@ func _hit(face: _Face, me: bool) -> void:
 		_flash_edges()
 
 
-func _flash_edges() -> void:
+## A carta bateu na defesa: ela cresce, solta um anel de luz e, se foi você que se livrou, a borda da
+## tela pisca em verde.
+func _clash(tone: int) -> void:
+	_guard.create_tween().tween_property(_guard, "scale", Vector2.ONE, 0.45).from(Vector2.ONE * 1.5).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_BACK)
+	var ring := Panel.new()
 	var sb := StyleBoxFlat.new()
 	sb.draw_center = false
-	sb.border_color = Color(UiKit.ERROR, 0.75)
+	sb.border_color = UiKit.SUCCESS.lightened(0.5)
+	sb.set_border_width_all(8)
+	sb.set_corner_radius_all(int(GUARD))
+	ring.add_theme_stylebox_override("panel", sb)
+	ring.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	ring.size = _guard.size
+	ring.position = _guard.position
+	ring.pivot_offset = ring.size * 0.5
+	_lane.add_child(ring)
+	var tw := ring.create_tween().set_parallel()
+	tw.tween_property(ring, "scale", Vector2.ONE * 2.6, 0.55).from(Vector2.ONE * 0.5).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_QUAD)
+	tw.tween_property(ring, "modulate:a", 0.0, 0.55)
+	tw.chain().tween_callback(ring.queue_free)
+	if tone == Tone.GOOD:
+		_flash_edges(UiKit.SUCCESS)
+
+
+func _flash_edges(color: Color = UiKit.ERROR) -> void:
+	var sb := StyleBoxFlat.new()
+	sb.draw_center = false
+	sb.border_color = Color(color, 0.75)
 	sb.set_border_width_all(26)
 	sb.border_blend = true
 	_flash.add_theme_stylebox_override("panel", sb)

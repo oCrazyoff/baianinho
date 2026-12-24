@@ -86,8 +86,9 @@ func _chip(content: Label) -> PanelContainer:
 
 
 ## `reason`: por que não dá para jogar ("" = dá). `two_steps`: toque e teclado pedem confirmar.
-func show_card(card: CardData, reason: String, two_steps: bool) -> void:
-	var key: String = "%s|%s|%s" % [card.id, reason, two_steps]
+## `sale`: está vendendo, e é isto que rende.
+func show_card(card: CardData, reason: String, two_steps: bool, sale: String = "") -> void:
+	var key: String = "%s|%s|%s|%s" % [card.id, reason, two_steps, sale]
 	if key == _key:
 		return
 	_key = key
@@ -96,7 +97,7 @@ func show_card(card: CardData, reason: String, two_steps: bool) -> void:
 		_foot.text = reason
 		_foot.add_theme_color_override("font_color", UiKit.WARNING)
 	else:
-		_foot.text = "Escolha de novo para jogar" if two_steps else "Clique para jogar"
+		_foot.text = ("Escolha de novo para %s" if two_steps else "Clique para %s") % ("jogar" if sale == "" else "vender: " + sale)
 		_foot.add_theme_color_override("font_color", UiKit.SUCCESS.lightened(0.35))
 	_panel.reset_size()
 

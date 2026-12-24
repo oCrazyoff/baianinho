@@ -460,6 +460,40 @@ static func deck_check() -> String:
 	return ""
 
 
+## A defesa é segredo também no que vai pela rede, e vender chega certo para cada um.
+static func secret_guard() -> String:
+	var t := Table.new(2)
+	t.server.start()
+	t.run_until(MatchServer.Step.HUMAN)
+	var st: MatchState = t.server.state
+	st.turn_index = 0
+	st.card_slots[0]["hand"] = ["chalk_shield", "mirror", "turbo"] as Array[String]
+	st.card_slots[0]["chalk"] = 3
+	t.inbox.clear()
+	t.say(1, {"type": "play_card", "index": 0, "id": "chalk_shield"})
+	if t.last(1, "card")["play"].get("id") != "chalk_shield" or not (t.inbox.get(2, []) as Array).is_empty():
+		return "o outro recebeu alguma coisa: %s" % [t.inbox.get(2)]
+	t.say(2, {"type": "sync"})
+	var theirs: Dictionary = t.last(2, "start")["state"]
+	if not (theirs["mods"] as Array).is_empty() or int(theirs["slots"][0]["count"]) != 3 or int(theirs["slots"][0]["chalk"]) != 3:
+		return "o estado do outro denuncia: %s" % theirs["slots"][0]
+	if JSON.stringify(t.inbox[2]).contains("chalk_shield\",\"player"):
+		return "o efeito foi pela rede"
+	t.say(1, {"type": "play_card", "index": 0, "id": "mirror"})
+	if CardSystem.hand(st, 0).size() != 2:
+		return "aceitou a segunda defesa"
+	t.say(2, {"type": "sell_card", "index": 0, "id": CardSystem.hand(st, 1)[0]})
+	if not t.last(2, "sold").is_empty():
+		return "vendeu fora da vez"
+	var before: int = CardSystem.chalk(st, 0)
+	t.say(1, {"type": "sell_card", "index": 1, "id": "turbo"})
+	if int(t.last(1, "sold").get("chalk", 0)) != 1 or CardSystem.chalk(st, 0) != before + 1:
+		return "a venda não rendeu"
+	if JSON.stringify(t.last(2, "note")).contains("Turbo") or t.last(2, "note").is_empty() or not t.last(2, "sold").is_empty():
+		return "o outro soube demais, ou não soube da venda"
+	return ""
+
+
 ## Online liberado: o deck e o poder do online são outros, aceitam tudo, e a história não muda.
 static func open_online() -> String:
 	var was: bool = Unlocks.online_open
@@ -507,7 +541,7 @@ static func chaos_online() -> String:
 		return "poderes errados: %s e %s" % [CardSystem.power(st, 0), CardSystem.power(st, 1)]
 	var s := MatchState.new()
 	NetProtocol.apply_state(s, t.last(2, "turn")["state"])
-	if s.specials != st.specials or s.specials.size() != 3:
+	if s.specials != st.specials or s.specials.size() != 4 or s.ownerless != st.ownerless:
 		return "as bolas especiais não chegaram: %s" % s.specials
 	st.is_break = false
 	st.modifiers.clear()

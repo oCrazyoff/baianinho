@@ -27,6 +27,9 @@ var modifiers: Array[Dictionary] = []
 var pace: Dictionary = CardPace.CHAOS
 ## Bolas especiais que ainda estão na mesa: número da bola -> tipo (veja SpecialBalls).
 var specials: Dictionary = {}
+## Bolas sem dono: as que nasceram especiais, mesmo depois de usadas. Qualquer um acerta e encaçapa
+## sem falta, e ninguém precisa delas para ir para a 8.
+var ownerless: Array[int] = []
 ## Onde as bolas estavam antes desta tacada: [id, posição, encaçapada] (Segunda Chance).
 var before_shot: Array[Array] = []
 ## A última carta ou poder usado, para a tela contar o que houve:
@@ -69,6 +72,7 @@ func clone() -> MatchState:
 	s.card_slots = card_slots.duplicate(true)
 	s.pace = pace
 	s.specials = specials.duplicate()
+	s.ownerless = ownerless.duplicate()
 	s.golden = golden.duplicate(true)
 	s.before_shot = before_shot.duplicate()
 	s.modifiers = modifiers.duplicate(true)
@@ -111,6 +115,16 @@ static func group_of(id: int) -> int:
 	return Group.NONE
 
 
+## De que grupo a bola é nesta partida: as especiais não são de ninguém.
+func owner_group(id: int) -> int:
+	return Group.NONE if id in ownerless else group_of(id)
+
+
+## Quantas bolas cada lado precisa encaçapar antes da 8.
+func own_count() -> int:
+	return per_group - (ownerless.size() >> 1)
+
+
 static func group_name(g: int) -> String:
 	match g:
 		Group.SOLIDS:
@@ -124,7 +138,7 @@ static func group_name(g: int) -> String:
 func remaining_in_group(g: int) -> int:
 	var count: int = 0
 	for b: SimBall in balls:
-		if not b.pocketed and group_of(b.id) == g:
+		if not b.pocketed and owner_group(b.id) == g:
 			count += 1
 	return count
 
@@ -143,8 +157,32 @@ func legal_targets(side: int = -1) -> Array[int]:
 			out.append(8)
 	elif remaining_in_group(g) > 0:
 		for b: SimBall in balls:
-			if not b.pocketed and group_of(b.id) == g:
+			if not b.pocketed and owner_group(b.id) == g:
 				out.append(b.id)
+		out.append_array(_free_balls())
 	else:
 		out.append(8)
+		out.append_array(_free_balls())
 	return out
+
+
+## As de `legal_targets` sem a 8: o que uma carta pode puxar ou derrubar por quem joga.
+func own_targets(side: int = -1) -> Array[int]:
+	var out: Array[int] = legal_targets(side)
+	out.erase(8)
+	return out
+
+
+## As que dão falta se a branca bater nelas primeiro.
+func foul_balls() -> Array[int]:
+	var ok: Array[int] = legal_targets()
+	var out: Array[int] = []
+	for b: SimBall in balls:
+		if b.id != 0 and not b.pocketed and not b.id in ok:
+			out.append(b.id)
+	return out
+
+
+## As bolas sem dono que ainda estão na mesa.
+func _free_balls() -> Array[int]:
+	return ownerless.filter(func(id: int) -> bool: return not ball(id).pocketed)

@@ -8,6 +8,7 @@ extends Node3D
 ##  - Sua vez: câmera da tacada, atrás do taco e centralizada (só mãos, taco e branca).
 ##  - Vez dos outros / bolas rolando: "de cima" ou "andar em volta" (botão de câmera ou V).
 
+const STEAL_SCENE: float = 8.0 ## o máximo que a escolha do roubo espera os avisos (no online são 15 s para escolher)
 const C = preload("res://simulation/constants.gd")
 
 enum Phase { MENU, AIMING, BOT_THINKING, STRIKING, ROLLING, REACTING, GAME_OVER, VOTING }
@@ -83,6 +84,9 @@ var _sway: float = 0.0
 var _sway_time: float = 0.0
 var _guide_dirty: bool = false
 var _preview: ShotPreview = null # traçado sendo calculado
+var _guard_seen: String = "" # a defesa que você tinha da última vez que a tela mudou
+var _mirror_steal: bool = false # a escolha de roubo que vem é do seu Espelho
+var _steal_wait: float = -1.0 # há quanto tempo ela espera a cena (-1 = não espera)
 var _picking: int = -1 # carta esperando você escolher a caçapa ou o inimigo (índice na mão)
 var _pick_card: String = ""
 var _pick_enemy: int = -1
@@ -204,6 +208,7 @@ func _ready() -> void:
 		_hud.online_screen.refresh_loadout()
 		_online.update_profile(profile))
 	_hud.steal_picker.chosen.connect(_on_steal_chosen)
+	_hud.card_sell_requested.connect(_on_card_sell)
 	_hud.golden_vote.voted.connect(_on_golden_voted)
 	_hud.play_shown.connect(_animate_play)
 	_hud.power_scene.started.connect(func(used: bool) -> void: _audio.play("power_use" if used else "power_ready", 1.0, 0.0))
@@ -333,6 +338,7 @@ func _slider_hides_cue_ball() -> bool:
 
 
 func _process(delta: float) -> void:
+	_wait_to_steal(delta)
 	_elev_slider.visible = phase == Phase.AIMING and not _aim_top and _first_person and _picking < 0
 	_aim_slider.visible = _elev_slider.visible and _aim.enabled and (_aim_slider.is_busy() or not _slider_hides_cue_ball())
 	if _mode == "online":
@@ -1092,8 +1098,8 @@ func _score(side: int) -> int:
 	if g == MatchState.Group.NONE:
 		return 0
 	if not state.golden.is_empty(): # na disputa as outras bolas saem da mesa
-		return state.per_group - (state.golden["left"] as Array).filter(func(id: int) -> bool: return MatchState.group_of(id) == g).size()
-	return state.per_group - state.remaining_in_group(g)
+		return state.own_count() - (state.golden["left"] as Array).filter(func(id: int) -> bool: return state.owner_group(id) == g).size()
+	return state.own_count() - state.remaining_in_group(g)
 
 
 func _refresh_hud() -> void:
@@ -1156,11 +1162,13 @@ func _refresh_side_info() -> void:
 		if g != MatchState.Group.NONE and state.golden.is_empty():
 			for i: int in state.per_group:
 				var id: int = (1 if g == MatchState.Group.SOLIDS else 9) + i
+				if id in state.ownerless:
+					continue
 				ids.append(id)
 				if not state.ball(id).pocketed:
 					left.append(id)
-		_hud.set_side_info(side, ids, left, state.per_group,
-			CardSystem.hand(state, side).size() if show_cards else -1, CardSystem.chalk(state, side) if show_cards else 0,
+		_hud.set_side_info(side, ids, left, state.own_count(),
+			CardSystem.seen_hand(state, _viewer(), side) if show_cards else -1, CardSystem.seen_chalk(state, _viewer(), side) if show_cards else 0,
 			powers)
 
 
@@ -1203,6 +1211,18 @@ func _refresh_hand() -> void:
 	for i: int in CardSystem.hand(state, me).size():
 		reasons.append(CardSystem.why_not(state, me, i))
 	_hud.set_hand(CardSystem.hand(state, me), CardSystem.chalk(state, me), CardSystem.MAX_CHALK, reasons)
+	var no_sale: Array[String] = []
+	var values: Array[int] = []
+	if me == state.turn_index and not state.shot_running:
+		for i: int in reasons.size():
+			no_sale.append(CardSystem.why_not_sell(state, me, i))
+			values.append(CardSystem.sell_value(state, me, i))
+	_hud.set_sale(no_sale, values)
+	var guard: String = CardSystem.guard_on(state, me)
+	if guard == "" and _guard_seen != "" and state.shot_count > 0 and _mode != "local_2p":
+		_hud.toast("%s: acabou, você não está mais protegido" % CardLibrary.get_card(_guard_seen).title)
+	_guard_seen = guard
+	_hud.set_guard(guard, CardSystem.guard_rounds(state, me))
 	_hud.set_effects(EffectInfo.list(state, me))
 
 
@@ -1266,6 +1286,26 @@ func _on_card_play(index: int, pocket: int = -1, enemy: int = -1, balls: Array[i
 	_after_play()
 
 
+## Vende uma carta da mão pelo giz que ela custa.
+func _on_card_sell(index: int) -> void:
+	var me: int = _viewer()
+	if phase != Phase.AIMING or _is_choosing() or _shot_wait >= 0.0 or CardSystem.why_not_sell(state, me, index) != "":
+		return
+	var id: String = CardSystem.hand(state, me)[index]
+	if _mode == "online":
+		_online.send({"type": "sell_card", "index": index, "id": id})
+		return
+	_tell_sold(id, CardSystem.sell(state, me, index))
+	_refresh_hand()
+
+
+## A carta vendida cai no giz.
+func _tell_sold(id: String, gain: int) -> void:
+	_audio.play("chips", 0.8)
+	_hud.sell_card(id)
+	_hud.set_message("%s vendida: +%d de giz" % [CardLibrary.get_card(id).title, gain])
+
+
 ## Usa o poder da barra cheia (na sua vez, antes de tacar).
 func _use_power() -> void:
 	if phase != Phase.AIMING or _is_choosing() or _shot_wait >= 0.0 or CardSystem.why_not_power(state, _viewer()) != "":
@@ -1291,6 +1331,7 @@ func _after_play() -> void:
 
 ## Conta o que aconteceu com a carta ou o poder (`p` como em MatchState.last_play).
 func _tell_play(p: Dictionary) -> void:
+	_note_guard(p)
 	_count_play(p)
 	_card_table_fx(String(p["id"]))
 	var card: CardData = CardLibrary.get_card(String(p["id"]))
@@ -1301,6 +1342,9 @@ func _tell_play(p: Dictionary) -> void:
 	_audio.play("card", 0.9)
 	# A sua carta que pegou onde você queria só precisa da mensagem; o resto ganha o aviso grande
 	if by == _viewer() and p["how"] == "" and (p["extra"] as Array).is_empty() and (p["taken"] as Array).is_empty():
+		if card.effect.guards() != "":
+			_hud.set_message("Protegido com %s! O adversário não sabe" % card.title)
+			return
 		_hud.set_message("%s em %s!" % [card.title, _player_name(int(p["to"]))] if int(p["to"]) >= 0 else "%s!" % card.title)
 		_animate_play(p)
 		return
@@ -1501,9 +1545,39 @@ func _open_enemy_picker(index: int, card: CardData) -> void:
 func _refresh_steal() -> void:
 	var from: int = CardSystem.stealing_from(state, _viewer())
 	if from < 0 or phase == Phase.GAME_OVER:
+		_mirror_steal = false
+		_steal_wait = -1.0
 		_hud.steal_picker.close()
+	elif _mirror_steal and not _hud.steal_picker.visible:
+		if _steal_wait < 0.0:
+			_steal_wait = 0.0 # primeiro a cena do Espelho; `_wait_to_steal` abre a escolha
 	else:
-		_hud.steal_picker.open(state.players[from]["name"], CardSystem.hand(state, from))
+		_open_steal()
+
+
+func _open_steal() -> void:
+	var from: int = CardSystem.stealing_from(state, _viewer())
+	_hud.steal_picker.open(state.players[from]["name"], CardSystem.hand(state, from), _mirror_steal)
+
+
+## Tentaram roubar você e o seu Espelho devolveu: a escolha da carta só abre depois que a cena que conta
+## isso termina. Antes, abria por cima dela, e ninguém entendia por quê (pedido do dono).
+func _wait_to_steal(delta: float) -> void:
+	if _steal_wait < 0.0:
+		return
+	_steal_wait += delta
+	if (_steal_wait > 0.5 and not _hud.is_telling()) or _steal_wait > STEAL_SCENE:
+		_steal_wait = -1.0
+		if CardSystem.stealing_from(state, _viewer()) >= 0:
+			_open_steal()
+
+
+## A sua defesa segurou alguma coisa? E foi o Espelho, devolvendo um roubo?
+func _note_guard(p: Dictionary) -> void:
+	if String(p.get("how", "")) in ["blocked", "reflected"] and int(p.get("to", -1)) == _viewer():
+		_guard_seen = "" # foi gasta, não venceu o prazo
+	if String(p.get("how", "")) == "reflected" and int(p.get("to", -1)) == _viewer() and CardLibrary.get_card(p["id"]).effect is StealEffect:
+		_mirror_steal = true
 
 
 func _on_steal_chosen(id: String) -> void:
@@ -1518,7 +1592,7 @@ func _on_steal_chosen(id: String) -> void:
 
 ## A partida espera: você está escolhendo caçapa, inimigo ou carta para roubar.
 func _is_choosing() -> bool:
-	return _picking >= 0 or _hud.steal_picker.visible
+	return _picking >= 0 or _hud.steal_picker.visible or _steal_wait >= 0.0
 
 
 func _on_enemy_picked(enemy: int) -> void:
@@ -1535,7 +1609,8 @@ func _update_pocket_points() -> void:
 	for p: Vector2 in SimTable.pockets():
 		points.append(_camera.unproject_position(TableView.to_world(p, TableView.FRAME_H)))
 	_hud.set_pocket_points(points)
-	_hud.set_ball_points(_ball_points().filter(func(b: Dictionary) -> bool: return not b["id"] in [0, 8]))
+	_hud.set_ball_points(_ball_points().filter(func(b: Dictionary) -> bool: return not b["id"] in [0, 8] \
+			and (_pick_card == "" or CardLibrary.get_card(_pick_card).effect.ball_ok(state, _viewer(), int(b["id"])))))
 
 
 ## Onde cada bola da mesa aparece na tela: [{"id", "at", "radius"}].
@@ -1869,6 +1944,7 @@ func _bot_level() -> int:
 ## Prepara a tela para a vez que está em `state`. `played`: cartas que o bot jogou ao começar;
 ## `attacks`: as que os bots do outro time jogaram contra ele, como em `MatchState.last_play`.
 func _show_turn(played: Array[Dictionary] = [], attacks: Array[Dictionary] = []) -> void:
+	played = CardSystem.seen_plays(state, played, _viewer()) # a defesa do outro time é segredo
 	_hud.golden_vote.close()
 	_hud.set_cards_enabled(CardSystem.enabled(state)) # na tacada de ouro elas saem de cena
 	_sway = 0.0
@@ -1883,6 +1959,7 @@ func _show_turn(played: Array[Dictionary] = [], attacks: Array[Dictionary] = [])
 	for list: Array[Dictionary] in [played, attacks]:
 		for play: Dictionary in list:
 			_mark_stolen(play) # antes de a mão na tela mudar
+			_note_guard(play)
 	_refresh_hud()
 	var new_player: bool = _announce_turn()
 	# O que pegou em alguém (ou soltou mais efeitos) ganha o aviso grande; o resto, só a lista
@@ -2811,6 +2888,9 @@ func _read_inbox(delta: float) -> void:
 				_apply_place(d)
 			"card":
 				_apply_card(d)
+			"sold":
+				if CardLibrary.get_card(NetProtocol.text(d, "id")) != null:
+					_tell_sold(NetProtocol.text(d, "id"), NetProtocol.integer(d, "chalk"))
 			"stole":
 				var by: int = NetProtocol.integer(d, "player")
 				var from: int = NetProtocol.integer(d, "from")

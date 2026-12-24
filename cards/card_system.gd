@@ -18,10 +18,15 @@ extends RefCounted
 ##  - Lendária não se mistura no baralho: cada carta comprada tem a chance `pace.legendary` de ser a do
 ##    deck. Usou, foi embora até o fim da partida.
 ##  - Carta roubada volta para o deck do dono depois de usada.
+##  - Na sua vez, dá para vender carta da mão pelo giz que ela custa (`sell`).
+##  - Defesa (Escudo, Espelho): só uma por vez, e em segredo. O outro time não vê a jogada, o efeito, nem
+##    a carta e o giz gastos (`is_secret`, `seen_hand`, `seen_chalk`) até ela segurar alguma coisa. Tem prazo em
+##    rodadas (`GuardEffect.rounds`), que também acaba em segredo.
 
 const MAX_HAND: int = 5
 const MAX_CHALK: int = 5
 const CHALK_FOR_CARD: int = 1 ## giz por carta ganha que não veio
+const GUARDED: String = "Você já está protegido"
 
 
 # --- preparação ------------------------------------------------------------------
@@ -140,6 +145,38 @@ static func _take_loan(state: MatchState, player: int, id: String) -> int:
 	return -1
 
 
+## Por que não dá para vender esta carta agora ("" = dá).
+static func why_not_sell(state: MatchState, player: int, index: int) -> String:
+	if not enabled(state) or state.is_over() or index < 0 or index >= hand(state, player).size():
+		return "Não dá para vender"
+	if player != state.turn_index:
+		return "Só na sua vez"
+	if state.shot_running:
+		return "Espere as bolas pararem"
+	if CardLibrary.get_card(hand(state, player)[index]).cost <= 0:
+		return "Custa 0: não rende giz"
+	if chalk(state, player) >= MAX_CHALK:
+		return "Seu giz já está cheio"
+	return ""
+
+
+## Quanto giz a carta `index` rende: o que ela custa, até encher.
+static func sell_value(state: MatchState, player: int, index: int) -> int:
+	return mini(CardLibrary.get_card(hand(state, player)[index]).cost, MAX_CHALK - chalk(state, player))
+
+
+## Vende a carta `index` da mão: ela vira o giz que custa (pedido do dono). É como se tivesse sido usada:
+## descansa até o fim da tacada, a lendária não volta mais e a roubada vai para o dono. Assim, vender,
+## comprar e vender de novo na mesma tacada não rende giz sem fim. Devolve o giz ganho (0 = não podia).
+static func sell(state: MatchState, player: int, index: int) -> int:
+	if why_not_sell(state, player, index) != "":
+		return 0
+	var gain: int = sell_value(state, player, index)
+	put_away(state, player, hand(state, player).pop_at(index), true)
+	add_chalk(state, player, gain)
+	return gain
+
+
 static func _can_play_any(state: MatchState, player: int) -> bool:
 	for i: int in hand(state, player).size():
 		if why_not(state, player, i) == "":
@@ -197,6 +234,8 @@ static func why_not(state: MatchState, player: int, index: int, enemy: int = -1)
 
 
 static func _why_not_on(state: MatchState, player: int, card: CardData, enemy: int) -> String:
+	if card.effect.guards() != "" and guard_on(state, player) != "":
+		return "%s: %s" % [GUARDED, CardLibrary.get_card(guard_on(state, player)).title]
 	if _already_active(state, target_player(state, player, card, enemy), card):
 		return "Este efeito já está ativo"
 	return "" if card.effect.can_play(state, player, enemy) else "Não adianta usar agora"
@@ -233,7 +272,7 @@ static func play(state: MatchState, player: int, index: int, pocket: int = -1, e
 	if card.effect.needs_balls() > 0:
 		if balls.is_empty():
 			balls = card.effect.pick_balls(state, player)
-		if not _balls_valid(state, card, balls):
+		if not _balls_valid(state, player, card, balls):
 			return ""
 	enemy = victim(state, player, index, enemy)
 	cards.remove_at(index)
@@ -263,7 +302,7 @@ static func _new_play(id: String, by: int, to: int, on: int) -> Dictionary:
 	return {"id": id, "by": by, "to": to, "on": on, "how": "", "hit": true, "taken": [], "extra": [], "extra_on": []}
 
 
-static func _balls_valid(state: MatchState, card: CardData, balls: Array[int]) -> bool:
+static func _balls_valid(state: MatchState, player: int, card: CardData, balls: Array[int]) -> bool:
 	if balls.size() != card.effect.needs_balls():
 		return false
 	for i: int in balls.size():
@@ -272,7 +311,62 @@ static func _balls_valid(state: MatchState, card: CardData, balls: Array[int]) -
 		var b: SimBall = state.ball(balls[i])
 		if b == null or b.pocketed:
 			return false
-	return card.effect.balls_ok(state, balls)
+	return balls.all(func(id: int) -> bool: return card.effect.ball_ok(state, player, id))
+
+
+## A defesa que está protegendo o jogador ("" = nenhuma).
+static func guard_on(state: MatchState, player: int) -> String:
+	for m: Dictionary in state.modifiers:
+		if int(m["player"]) == player and _effect(m).guards() != "":
+			return m["card"]
+	return ""
+
+
+## Quantas rodadas a defesa do jogador ainda dura (0 = acaba no fim desta vez).
+static func guard_rounds(state: MatchState, player: int) -> int:
+	for m: Dictionary in state.modifiers:
+		if int(m["player"]) == player and _effect(m) is GuardEffect:
+			return (_effect(m) as GuardEffect).rounds_left(m)
+	return 0
+
+
+## Os dois são do mesmo time? `viewer` -1 = só assistindo: de nenhum.
+static func same_side(state: MatchState, viewer: int, player: int) -> bool:
+	return viewer >= 0 and int(state.players[viewer]["side"]) == int(state.players[player]["side"])
+
+
+## Este efeito é segredo para `viewer`? As defesas, para quem não é do time: senão ninguém jogaria
+## carta contra quem está protegido (pedido do dono).
+static func is_secret(state: MatchState, mod: Dictionary, viewer: int) -> bool:
+	return _effect(mod).guards() != "" and not same_side(state, viewer, int(mod["player"]))
+
+
+## A jogada `play` (como em `MatchState.last_play`) é segredo para `viewer`?
+static func is_secret_play(state: MatchState, play: Dictionary, viewer: int) -> bool:
+	return CardLibrary.get_card(play["id"]).effect.guards() != "" and not same_side(state, viewer, int(play["by"]))
+
+
+## As jogadas que `viewer` pode ver.
+static func seen_plays(state: MatchState, plays: Array[Dictionary], viewer: int) -> Array[Dictionary]:
+	return plays.filter(func(p: Dictionary) -> bool: return not is_secret_play(state, p, viewer))
+
+
+## Quantas cartas `viewer` acha que `player` tem: a defesa escondida ainda conta como na mão.
+static func seen_hand(state: MatchState, viewer: int, player: int) -> int:
+	var hidden: int = 0
+	for m: Dictionary in state.modifiers:
+		if int(m["player"]) == player and is_secret(state, m, viewer):
+			hidden += 1
+	return mini(hand(state, player).size() + hidden, MAX_HAND)
+
+
+## Quanto giz `viewer` acha que `player` tem: sem contar o que a defesa escondida custou.
+static func seen_chalk(state: MatchState, viewer: int, player: int) -> int:
+	var hidden: int = 0
+	for m: Dictionary in state.modifiers:
+		if int(m["player"]) == player and is_secret(state, m, viewer):
+			hidden += CardLibrary.get_card(m["card"]).cost
+	return mini(chalk(state, player) + hidden, MAX_CHALK)
 
 
 ## Gasta o Escudo ou o Espelho de quem ia levar a carta. Devolve o que ele fez ("" = não tem).
@@ -506,6 +600,9 @@ static func begin_turn(state: MatchState) -> void:
 	var me: int = state.turn_index
 	if not state.turn_started:
 		state.turn_started = true
+		for m: Dictionary in state.modifiers:
+			if int(m["player"]) == me:
+				_effect(m).on_new_turn(m)
 		add_chalk(state, me, int(state.pace["chalk_per_turn"]) + int(state.card_slots[me]["perks"].get("chalk_gain", 0)))
 		var slot: Dictionary = state.card_slots[me]
 		var due: int = int(state.pace["cards_per_turn"]) if slot["played"] else 0
@@ -591,7 +688,7 @@ static func after_shot(state: MatchState, shooter: int, result: Dictionary) -> v
 	for m: Dictionary in state.modifiers:
 		if int(m["player"]) in [shooter, -1] and int(m["shots"]) > 0:
 			m["shots"] = int(m["shots"]) - 1
-		if int(m["shots"]) != 0:
+		if int(m["shots"]) != 0 and not (int(m["player"]) == shooter and not result["continue_turn"] and _effect(m).is_spent(m)):
 			kept.append(m)
 	state.modifiers = kept
 	if result.get("frozen", false):

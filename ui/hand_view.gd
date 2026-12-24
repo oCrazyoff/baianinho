@@ -7,11 +7,13 @@ extends Control
 ##    balão com a explicação. Tirou o mouse, o balão some. Um clique joga a carta.
 ##  - Toque: o primeiro toque levanta a carta e mostra o balão (dá para deslizar o dedo
 ##    pelas cartas); outro toque nela joga. Tocar fora fecha.
-##  - Teclado: 1 a 5 funcionam como o toque; C esconde ou mostra a mão.
+##  - Teclado: 1 a 5 funcionam como o toque; C esconde ou mostra a mão; X liga e desliga a venda.
+##  - "Vender" (só na sua vez): as cartas mostram quanto giz rendem, e a próxima escolhida é vendida.
 ##
 ## Também cuida do giz, do tempo para reagir e do anúncio "Fulano usou...".
 
 signal play_requested(index: int)
+signal sell_requested(index: int)
 ## O anúncio de cartas saiu da tela.
 signal announced
 
@@ -30,8 +32,10 @@ var _zone: _Zone
 var _chalk: ChalkTray
 var _balloon: CardBalloon
 var _handle: Button
+var _sell: Button
 var _hint: PanelContainer
 var _hint_label: Label
+var _guard: _GuardBadge
 var _react: _ReactBar
 var _banner: Control
 var _banner_tween: Tween
@@ -39,6 +43,10 @@ var _views: Array[CardView] = []
 var _ids: Array[String] = []
 var _taken: Array[String] = [] # roubadas: saem na mão do ladrão, e não voando para a mesa
 var _reasons: Array[String] = []
+var _sold: Array[String] = [] # vendidas: vão para o giz, e não para a mesa
+var _no_sale: Array[String] = [] # por que cada uma não pode ser vendida; vazio = não é hora
+var _values: Array[int] = []
+var _selling: bool = false
 var _hover: int = -1 # carta levantada agora
 var _selected: int = -1 # escolhida por toque ou teclado
 var _touch: bool = false
@@ -82,6 +90,8 @@ func _ready() -> void:
 	add_child(_react)
 	_chalk = ChalkTray.new()
 	add_child(_chalk)
+	_guard = _GuardBadge.new()
+	add_child(_guard)
 
 	_handle = UiKit.paint(UiKit.button("", toggle_open, Vector2(126, 48)), UiKit.PANEL_LIGHT)
 	_handle.focus_mode = Control.FOCUS_NONE
@@ -93,6 +103,12 @@ func _ready() -> void:
 		sb.content_margin_left = 8
 		sb.content_margin_right = 10
 	add_child(_handle)
+	_sell = UiKit.button("", _toggle_sell, Vector2(126, 48))
+	_sell.focus_mode = Control.FOCUS_NONE
+	_sell.add_theme_constant_override("icon_max_width", 24)
+	_sell.add_theme_font_size_override("font_size", 16)
+	UiKit.tip(_sell, "Trocar uma carta pelo giz que ela custa (X)")
+	add_child(_sell)
 
 	_cards_root = Control.new()
 	_cards_root.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
@@ -116,6 +132,9 @@ func _unhandled_key_input(event: InputEvent) -> void:
 		if not _open:
 			set_open(true)
 		_tap(key - KEY_1)
+		get_viewport().set_input_as_handled()
+	elif key == KEY_X and _sell.visible:
+		_toggle_sell()
 		get_viewport().set_input_as_handled()
 	elif key == KEY_C:
 		toggle_open()
@@ -148,7 +167,75 @@ func set_hand(ids: Array[String], chalk: int, max_chalk: int, reasons: Array[Str
 	_chalk.set_value(chalk, max_chalk)
 	if ids != _ids:
 		_match_views(ids)
+	_stamp_all()
 	_layout()
+
+
+## O que dá para vender agora (vazio = não é hora): por que não ("" = dá) e quanto rende cada carta.
+func set_sale(reasons: Array[String], values: Array[int]) -> void:
+	_no_sale = reasons.duplicate()
+	_values = values.duplicate()
+	if _no_sale.is_empty():
+		_selling = false
+	_stamp_all()
+	_layout()
+
+
+## A carta `id` foi vendida: quando sair da mão, cai no giz.
+func sell(id: String) -> void:
+	_sold.append(id)
+	_selling = false
+
+
+func _toggle_sell() -> void:
+	_selling = not _selling and not _no_sale.is_empty()
+	if _selling and not _open:
+		_open = true
+	_selected = -1
+	_stamp_all()
+	_layout()
+
+
+## Por que a carta não serve para o que se está fazendo: jogar ou vender.
+func _why(i: int) -> String:
+	return _no_sale[i] if _selling and i < _no_sale.size() else _reasons[i]
+
+
+func _stamp_all() -> void:
+	for i: int in _views.size():
+		if _selling:
+			_stamp(_views[i], "+%d de giz" % _values[i] if i < _values.size() and _why(i) == "" else "", UiKit.BLUE)
+		else:
+			_stamp(_views[i], "Já protegido" if _reasons[i].begins_with(CardSystem.GUARDED) else "", UiKit.SUCCESS.darkened(0.35))
+
+
+## A defesa que está protegendo você ("" = nenhuma): o selo fica em cima do giz até ela ser gasta.
+func set_guard(id: String, rounds: int) -> void:
+	_guard.rounds = rounds
+	_guard.set_guard(id)
+	_layout()
+
+
+## Faixa em cima do desenho ("" = tira): "Já protegido" na outra defesa, para ninguém tentar jogar as
+## duas, ou quanto a carta rende na venda.
+func _stamp(v: CardView, text: String, color: Color) -> void:
+	var old: Node = v.get_node_or_null("stamp")
+	if (old.get_meta("text") if old != null else "") == text:
+		return
+	if old != null:
+		v.remove_child(old)
+		old.queue_free()
+	if text == "":
+		return
+	var p := UiKit.panel(color, 8, 4)
+	p.set_meta("text", text)
+	p.name = "stamp"
+	p.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var l := UiKit.label(text, 17)
+	p.add_child(l)
+	v.add_child(p)
+	p.reset_size()
+	p.position = Vector2((CARD_W - p.size.x) * 0.5, CARD_H * 0.3)
 
 
 ## Aproveita as cartas que continuam na mão, para elas deslizarem até o lugar novo.
@@ -177,11 +264,14 @@ func _match_views(ids: Array[String]) -> void:
 	for v: CardView in old:
 		if v.card.id in _taken:
 			v.queue_free()
+		elif v.card.id in _sold:
+			_drop_in_chalk(v)
 		elif old.size() == 1:
 			_fly_away(v)
 		else:
 			v.queue_free()
 	_taken.clear()
+	_sold.clear()
 	_views = now
 	_ids = ids.duplicate()
 	_selected = -1
@@ -214,6 +304,19 @@ func _fly_away(v: CardView) -> void:
 	tw.chain().tween_callback(v.queue_free)
 
 
+## Carta vendida: encolhe girando até o giz.
+func _drop_in_chalk(v: CardView) -> void:
+	v.z_index = 20
+	v.modulate = Color.WHITE
+	var to: Vector2 = _chalk.position + _chalk.size * 0.5 - _cards_root.position
+	var tw := v.create_tween()
+	tw.tween_property(v, "position:y", v.position.y - 50.0, 0.16).set_ease(Tween.EASE_OUT)
+	tw.tween_property(v, "position", to - v.pivot_offset, 0.32).set_ease(Tween.EASE_IN).set_trans(Tween.TRANS_QUAD)
+	tw.parallel().tween_property(v, "scale", Vector2.ONE * 0.12, 0.32)
+	tw.parallel().tween_property(v, "rotation", -TAU, 0.32)
+	tw.tween_callback(v.queue_free)
+
+
 func set_open(v: bool) -> void:
 	_open = v
 	_selected = -1
@@ -229,13 +332,20 @@ func _layout() -> void:
 	var half: float = _views.size() * STEP * 0.5
 	_chalk.visible = _shown and _open
 	_chalk.position = Vector2(size.x * 0.5 - half - _chalk.size.x - SIDE_GAP, size.y - _chalk.size.y - 12.0)
+	_guard.visible = _shown and _guard.id != ""
+	_guard.position = Vector2(_chalk.position.x, _chalk.position.y - _guard.size.y - 8.0)
 	_react.position = Vector2((size.x - _react.size.x) * 0.5, size.y - CARD_H * REST - 78.0)
 	_handle.visible = _shown and not _views.is_empty()
 	_handle.text = "Esconder" if _open else "Mostrar cartas (%d)" % _views.size()
 	_handle.icon = GameIcon.texture("down" if _open else "up")
 	_handle.reset_size()
 	_handle.position = Vector2(size.x * 0.5 + (half + SIDE_GAP if _open else -_handle.size.x * 0.5), size.y - _handle.size.y - 12.0)
-	_hint_label.text = "Mão cheia: encaçape uma bola sua, sem falta, e ganhe giz" if _views.size() >= CardSystem.MAX_HAND else "Encaçape uma bola sua, sem falta, e ganhe 1 carta e 1 giz"
+	_sell.visible = _handle.visible and _open and not _no_sale.is_empty()
+	_sell.text = "Cancelar" if _selling else "Vender"
+	_sell.icon = null if _selling else GameIcon.texture("sell")
+	UiKit.paint(_sell, UiKit.ORANGE if _selling else UiKit.PANEL_LIGHT)
+	_sell.position = _handle.position - Vector2(0, _sell.size.y + 8.0)
+	_hint_label.text = "Escolha a carta que vira giz" if _selling else "Mão cheia: encaçape uma bola sua, sem falta, e ganhe giz" if _views.size() >= CardSystem.MAX_HAND else "Encaçape uma bola sua, sem falta, e ganhe 1 carta e 1 giz"
 
 
 ## Carta embaixo do ponto (coordenadas desta tela), ou -1. Usa o lugar de repouso das
@@ -259,7 +369,7 @@ func _process(delta: float) -> void:
 	_hover = over if over >= 0 else _selected
 	if _hover >= _views.size() or not _shown or not _open:
 		_hover = -1
-	var playable: bool = _reasons.has("")
+	var playable: bool = _reasons.has("") or _selling
 	var k: float = 1.0 - exp(-delta * FOLLOW)
 	_low = lerpf(_low, 0.0 if playable or _hover >= 0 else LOW, k)
 	var middle: float = (_views.size() - 1) * 0.5
@@ -269,12 +379,12 @@ func _process(delta: float) -> void:
 		var at := Vector2(mid * STEP, mid * mid * 1.6 - 5.0 + _low)
 		var zoom: float = REST
 		var tilt: float = deg_to_rad(mid * 2.0)
-		var tone := Color.WHITE if _reasons[i] == "" else Color(0.5, 0.48, 0.58)
+		var tone := Color.WHITE if _why(i) == "" else Color(0.5, 0.48, 0.58)
 		if i == _hover:
 			at.y = -8.0
 			zoom = RAISED
 			tilt = 0.0
-			if _reasons[i] != "":
+			if _why(i) != "":
 				tone = Color(0.8, 0.78, 0.85)
 		elif _hover >= 0:
 			at.x += PUSH / float(i - _hover)
@@ -285,11 +395,11 @@ func _process(delta: float) -> void:
 		v.rotation = lerp_angle(v.rotation, tilt, k)
 		v.modulate = v.modulate.lerp(tone, k)
 		v.z_index = 10 if i == _hover else i
-	_zone.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND if _hover >= 0 and _reasons[_hover] == "" else Control.CURSOR_ARROW
-	_chalk.preview = _views[_hover].card.cost if _hover >= 0 else 0
-	_hint.visible = _shown and _open and _hover < 0 and not _react.visible and playable and (_views.size() < 3 or _views.size() >= CardSystem.MAX_HAND)
+	_zone.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND if _hover >= 0 and _why(_hover) == "" else Control.CURSOR_ARROW
+	_chalk.preview = _views[_hover].card.cost if _hover >= 0 and not _selling else 0
+	_hint.visible = _shown and _open and _hover < 0 and not _react.visible and playable and (_selling or _views.size() < 3 or _views.size() >= CardSystem.MAX_HAND)
 	if _hover >= 0:
-		_balloon.show_card(_views[_hover].card, _reasons[_hover], over < 0)
+		_balloon.show_card(_views[_hover].card, _why(_hover), over < 0, "+%d de giz" % _values[_hover] if _selling and _hover < _values.size() else "")
 		_balloon.follow(Vector2(size.x * 0.5 + (_hover - middle) * STEP, size.y - 20.0 - CARD_H * RAISED), size.x, k)
 	_balloon.fade(_hover >= 0, delta)
 
@@ -310,10 +420,13 @@ func _tap(i: int) -> void:
 func _try_play(i: int) -> void:
 	if i < 0 or i >= _views.size():
 		return
-	if _reasons[i] != "":
+	if _why(i) != "":
 		_balloon.shake()
 		return
-	play_requested.emit(i)
+	if _selling:
+		sell_requested.emit(i)
+	else:
+		play_requested.emit(i)
 
 
 func _zone_input(event: InputEvent) -> void:
@@ -439,6 +552,60 @@ class _Zone extends Control:
 
 	func _gui_input(event: InputEvent) -> void:
 		_hand._zone_input(event)
+
+
+## "Protegido", com o desenho da defesa e um brilho que pulsa. Só para quem está protegido.
+class _GuardBadge extends Control:
+	const SIDE: float = 42.0
+
+	var id: String = ""
+	var rounds: int = 0
+	var _art: Control
+	var _pop: float = 0.0 # acabou de proteger: dá um pulo
+	var _time: float = 0.0
+
+	func _init() -> void:
+		mouse_filter = Control.MOUSE_FILTER_IGNORE
+		visible = false
+
+	func _ready() -> void:
+		size = Vector2(CardSystem.MAX_CHALK * (ChalkTray.CUBE + 3.0) + 21.0, 54)
+		pivot_offset = size * 0.5
+
+	func set_guard(p_id: String) -> void:
+		if p_id == id:
+			return
+		id = p_id
+		if _art != null:
+			_art.queue_free()
+			_art = null
+		if id == "":
+			return
+		_pop = 1.0
+		_art = CardView.art_view(id, SIDE)
+		add_child(_art)
+		_art.size = Vector2(SIDE, SIDE)
+		_art.position = Vector2(7, (size.y - SIDE) * 0.5)
+
+	func _process(delta: float) -> void:
+		if not is_visible_in_tree():
+			return
+		_time += delta
+		_pop = move_toward(_pop, 0.0, delta * 1.8)
+		scale = Vector2.ONE * (1.0 + 0.25 * sin(_pop * PI))
+		queue_redraw()
+
+	func _draw() -> void:
+		var glow: float = 0.5 + 0.5 * sin(_time * 3.0)
+		var sb := UiKit.flat(UiKit.SUCCESS.darkened(0.68), 14)
+		sb.border_color = UiKit.SUCCESS.lightened(0.15 + 0.25 * glow)
+		sb.set_border_width_all(3)
+		sb.shadow_color = Color(UiKit.SUCCESS, 0.25 + 0.3 * glow)
+		sb.shadow_size = 8
+		draw_style_box(sb, Rect2(Vector2.ZERO, size))
+		var w: float = size.x - 64.0
+		draw_string(UiKit.font(800), Vector2(56, 24), "Protegido!", HORIZONTAL_ALIGNMENT_LEFT, w, 17, Color.WHITE)
+		draw_string(UiKit.text_font(600), Vector2(56, 42), "Só nesta vez" if rounds <= 0 else "Por 1 rodada" if rounds == 1 else "Por %d rodadas" % rounds, HORIZONTAL_ALIGNMENT_LEFT, w, 13, UiKit.SUCCESS.lightened(0.6))
 
 
 ## "Dá tempo de atrapalhar!" com a barra do tempo que falta.

@@ -361,7 +361,7 @@ func refresh_loadout() -> void:
 	var closed: bool = Deck.is_closed(profile.deck_in(true))
 	if not bool(_data["host"]):
 		_start_note.text = "Feche o seu deck para a partida começar" if bool(_data["cards"]) and not closed else "Esperando %s começar..." % _host_name
-	_deck.text = "Seu deck" if closed else "Deck %d/%d" % [profile.deck_in(true).size(), Deck.SIZE]
+	_deck.text = "Seu deck" if closed else "Deck %d/%d" % [profile.deck_in(true).size(), Deck.MIN_SIZE]
 	UiKit.paint(_deck, UiKit.PURPLE if closed else UiKit.ERROR)
 
 

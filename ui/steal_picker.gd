@@ -5,6 +5,7 @@ extends Control
 
 signal chosen(card_id: String)
 
+var _mirror: Control # o Espelho te protegeu: por que você está escolhendo
 var _title: Label
 var _row: HBoxContainer
 var _ids: Array[String] = []
@@ -32,6 +33,13 @@ func _ready() -> void:
 	var box := VBoxContainer.new()
 	box.add_theme_constant_override("separation", 34) # a coroa e a ponta das lendárias passam do retângulo da carta
 	panel.add_child(box)
+	_mirror = HBoxContainer.new()
+	(_mirror as HBoxContainer).alignment = BoxContainer.ALIGNMENT_CENTER
+	_mirror.add_theme_constant_override("separation", 12)
+	box.add_child(_mirror)
+	_mirror.add_child(CardView.art_view("mirror", 60))
+	(_mirror.get_child(0) as Control).custom_minimum_size = Vector2(60, 60)
+	_mirror.add_child(UiKit.label("", 21, UiKit.SUCCESS.lightened(0.45)))
 	_title = UiKit.label("", 26, UiKit.YELLOW)
 	_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	box.add_child(_title)
@@ -44,13 +52,15 @@ func _ready() -> void:
 	box.add_child(note)
 
 
-## Pode chamar de novo com a mesma mão: só refaz se algo mudou.
-func open(victim: String, ids: Array[String]) -> void:
+## Pode chamar de novo com a mesma mão: só refaz se algo mudou. `mirrored`: foi `victim` quem tentou roubar.
+func open(victim: String, ids: Array[String], mirrored: bool = false) -> void:
 	if visible and ids == _ids:
 		return
 	_ids = ids.duplicate()
 	_sent = false
-	_title.text = "Cartas de %s" % victim
+	_mirror.visible = mirrored
+	(_mirror.get_child(1) as Label).text = "%s tentou roubar você, e o seu Espelho virou o jogo!" % victim
+	_title.text = "Agora é você que rouba uma carta de %s" % victim if mirrored else "Cartas de %s" % victim
 	UiKit.clear(_row)
 	for id: String in ids:
 		var v := CardView.new(id, 178.0)

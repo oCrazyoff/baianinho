@@ -12,6 +12,20 @@ O projeto segue [versionamento semântico](https://semver.org/lang/pt-BR/) e fic
 - **Caçapa Gigante com cara de lendária:** a caçapa vira uma boca de demônio, com garganta escura, gengiva vermelha pulsando e dentes que mastigam em volta de onde ela alcança, como no desenho da carta.
 - **Lendárias com mais espetáculo, como nos desenhos:** o Meteoro vira uma pedra de lava em chamas que espera em cima da bola escolhida, com um alvo no pano, e despenca na batida. O Buraco Negro ganha um disco de luz girando e poeira roxa sendo puxada. Na Chuva de Brancas, cada branca a mais desce num feixe de luz azul. Na Volta dos Mortos, as bolas saem de dentro do pano com fumaça verde. Na Troca de Destino, cada bola gira num redemoinho roxo. No Parar o Tempo, um relógio de ouro aparece, os ponteiros correm para trás e ele congela. No Baralho Maluco, cartas explodem do meio da mesa.
 - **Bolas especiais com cara do que fazem:** a dourada é de ouro polido com uma estrela, a bomba é uma bombinha de ferro com pavio e faísca, e a de gelo tem gelo rachado com geada e brilhinhos. Elas não mostram mais cor nem número, porque não têm dono.
+- **Deck de até 6 cartas:** a sexta é opcional. Com menos de 5, o jogo avisa e não deixa jogar; continua valendo no máximo 1 lendária.
+- **Vender carta:** na sua vez, o botão "Vender" (tecla X) troca uma carta da mão pelo giz que ela custa. Carta de custo 0 não rende nada, e lendária vendida não volta na partida.
+- **O Espelho e o Escudo contam o que fizeram:** antes de qualquer escolha, uma cena mostra quem tentou, com qual carta, e que você foi protegido. Quando o Espelho devolve um roubo, a janela explica que agora é você que rouba.
+
+### Mudado
+- **Defesas em segredo:** quem usa o Escudo de Giz ou o Espelho vê o selo "Protegido!" com as rodadas que faltam, e o adversário não vê nada até a defesa agir, nem a carta nem o giz gastos. Só uma defesa vale por vez. O Escudo dura 1 rodada, e o Espelho, 2.
+- **Bolas especiais em pares e sem dono:** uma lisa e uma listrada do mesmo tipo, para os dois lados terem o mesmo tanto de bolas. Qualquer um pode acertar e encaçapar sem falta, vale mais uma tacada, e ninguém precisa delas para ir para a 8. São dois pares na partida completa e um nas curtas.
+- **Poder em destaque na tela do deck:** um cartaz grande, com o desenho e a cor do poder, no topo do seu deck.
+- **Lendárias mais fortes:** a Caçapa Gigante também suga as suas bolas. O Buraco Negro puxa de mais longe e só as suas. O Meteoro derruba a bola que você escolher e até 2 suas que estiverem perto. Na Chuva de Brancas saem 4 brancas a mais, cada uma atrás de uma bola sua. Parar o Tempo vale por 4 tacadas. O Baralho Maluco solta 5 efeitos: 3 ajudam você e 2 atrapalham o inimigo.
+- **Outras cartas:** Bola Fantasma custa 1, e as suas bolas também atravessam as do inimigo. Troca-Troca custa 2. Juiz Comprado virou rara, custa 1 e vale por 2 tacadas. Caçapas Gulosas ficou mais forte. Bola Explosiva e Mesa Torta custam 1. Mão Leve custa 2. Fechou um Olho virou rara. Soluço, Bola Chiclete e Ímã ficaram mais fracos.
+- O aviso do Baralho Maluco mostra as cartas no formato de carta.
+
+### Corrigido
+- No mapa da história, o título do ato aparece por cima da transição entre os mapas, e não embaixo dela.
 
 ## [0.21.0] - 2026-12-24
 

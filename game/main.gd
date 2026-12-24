@@ -2161,14 +2161,14 @@ func _play_event_sounds() -> void:
 				_shake = maxf(_shake, 0.012)
 				played += 1
 			"meteor":
-				_audio.play("boom", 1.0, 0.0)
+				_audio.play("meteor", 1.0, 0.0)
 				_shake = maxf(_shake, 0.03)
 				played += 1
 			"freeze":
-				_audio.play("chips", 0.9)
+				_audio.play("freeze", 0.9)
 				played += 1
 			"slash":
-				_audio.play("cue", 1.0)
+				_audio.play("slash", 1.0)
 				_shake = maxf(_shake, 0.006)
 				played += 1
 
@@ -2245,7 +2245,7 @@ func _show_result(shooter: int, shooter_side: int, result: Dictionary) -> bool:
 		var winner_side: int = int(result["winner_side"])
 		var winner: String = _side_label(winner_side)
 		var won: bool = _mode != "local_2p" and not _is_spectator() and winner_side == int(state.players[_viewer()]["side"])
-		_audio.play("win" if (won or _mode == "local_2p" or _is_spectator()) else "foul", 1.0, 0.0)
+		_audio.play("win" if (won or _mode == "local_2p" or _is_spectator()) else "lose", 1.0, 0.0)
 		var reward: String = _give_rewards(won)
 		_hud.set_message("")
 		_hud.set_hand_visible(false)

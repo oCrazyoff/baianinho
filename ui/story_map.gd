@@ -445,8 +445,7 @@ func _start_party() -> void:
 	_party.modulate.a = 0.0
 	create_tween().tween_property(_party, "modulate:a", 1.0, 0.3)
 	if audio != null:
-		audio.play("win", 0.8)
-		audio.play("power_ready", 0.9, 0.0)
+		audio.play("win", 1.0, 0.0) # sozinho: o acorde do poder por cima embolava com os metais
 
 
 func _end_party() -> void:

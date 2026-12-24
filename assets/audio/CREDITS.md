@@ -12,11 +12,18 @@ normalizados para o jogo; os originais estão nos links abaixo.
 | `sfx/cue_1..3.ogg` (tacada) | [SPRTIndor_Billiards Cue Strike x 3](https://freesound.org/s/886454/) | harrisonlace (Freesound) | CC0 |
 | `sfx/pocket_1.ogg` (caçapa) | [B_1 pool ball falling](https://freesound.org/s/441857/) | Yarmonics / Stuart Bowditch (Freesound) | CC0 |
 | `sfx/pocket_2.ogg` (caçapa) | [Potting snooker balls](https://freesound.org/s/365525/) | Caitlin_100 (Freesound) | CC0 |
-| `sfx/power_ready.ogg` e `sfx/power_use.ogg` (poder pronto e poder usado) | gerados por `tools/make_power_sounds.mjs`, sem amostras | feitos para o jogo | do próprio projeto |
-| `sfx/win.ogg` (fanfarra e palmas na vitória) | gerado por `tools/make_win_sound.mjs`, sem amostras | feito para o jogo | do próprio projeto |
+| `sfx/win.ogg` (vitória) | [Tada Fanfare F](https://freesound.org/s/397354/) + [Small Audience Cheer](https://freesound.org/s/863035/) | plasterbrain, Robo9418 (Freesound) | CC0 |
+| `sfx/lose.ogg` (derrota) | [crowd oh disappointed](https://freesound.org/s/619007/) | mrrap4food (Freesound) | CC0 |
+| `sfx/my_turn.ogg`, `sfx/other_turn.ogg` (aviso de vez), `sfx/foul.ogg` (falta), `sfx/talk.ogg` (fala nos diálogos) | [GASP_Marimba_Correct_2](https://freesound.org/s/542009/) | Rob_Marion (Freesound) | CC0 |
+| `sfx/power_ready.ogg` (poder pronto) | [Vibraphone Chord](https://freesound.org/s/495674/) + [PB Bar Chimes (long)](https://freesound.org/s/271355/) | jack_urbanski, petebuchwald (Freesound) | CC0 |
+| `sfx/power_use.ogg` (poder usado) | [whoosh+boom](https://freesound.org/s/118934/) + [Big impact](https://freesound.org/s/430977/) | Capashen, AudioPapkin (Freesound) | CC0 |
+| `sfx/boom.ogg` (Bola Explosiva) | [Short Explosion](https://freesound.org/s/207322/) | animationIsaac (Freesound) | CC0 |
+| `sfx/meteor.ogg` (Meteoro) | [Fiery Explosion](https://freesound.org/s/239569/) + [Big impact](https://freesound.org/s/430977/) | Kreastricon62, AudioPapkin (Freesound) | CC0 |
+| `sfx/freeze.ogg` (bola de gelo) | [Ice cracking](https://freesound.org/s/342546/) + [ice grinding cracking freezing designed](https://freesound.org/s/452645/) + [PB Bar Chimes (long)](https://freesound.org/s/271355/) | timbreknight, kyles, petebuchwald (Freesound) | CC0 |
+| `sfx/slash.ogg` (Corte do Samurai) | [samurai slash](https://freesound.org/s/370204/) + [Unsheathed blade](https://freesound.org/s/320521/) | nekoninja, deleted_user_2906614 (Freesound) | CC0 |
 | `sfx/click.ogg`, `sfx/turn.ogg`, `music/crowd_ambience.ogg` | [Pool And Billiards SFX Pack](https://papapleygames.itch.io/pool-and-billiards) | Suraj Kispotta (papapleygames) | CC0 — `LICENSE_pool_billiards_sfx.txt` |
-| `sfx/my_turn.ogg`, `sfx/other_turn.ogg` (aviso de vez) | gerados por `tools/make_turn_sounds.mjs`, sem amostras | feito para o jogo | do próprio projeto |
 | `music/songs/tarde_no_boteco.ogg`, `calculated_quiet.ogg`, `rack_and_rhythm.ogg` | Enviadas pelo dono do projeto (22/12/2026) | a confirmar | a confirmar |
-| `sfx/foul.ogg` (bong_001) | [Interface Sounds](https://opengameart.org/content/interface-sounds) | Kenney (kenney.nl) | CC0 — `LICENSE_kenney_interface_sounds.txt` |
 | `sfx/card_1..2.ogg`, `sfx/card_draw_1..2.ogg`, `sfx/chips.ogg` (cartas e fichas) | [Casino Audio](https://opengameart.org/content/54-casino-sound-effects-cards-dice-chips) | Kenney (kenney.nl) | CC0 — `LICENSE_kenney_casino_audio.txt` |
-| `sfx/boom.ogg` (explosionCrunch_000, carta Bola Explosiva) | [Sci-Fi Sounds](https://opengameart.org/content/sci-fi-sounds) | Kenney (kenney.nl) | CC0 |
+
+As misturas, os cortes e o volume de cada som saem de `tools/make_sfx.mjs`, que baixa as gravações do
+Freesound (a versão `-hq` da página de cada uma) e refaz os arquivos.

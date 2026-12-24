@@ -525,9 +525,8 @@ static func ownerless_balls() -> String:
 		var m := MatchState.create(_match([]).players, n)
 		for i: int in 20:
 			SpecialBalls.deal(m)
-			var pairs: int = 2 if n == 7 else 1
-			if m.ownerless.size() != pairs * 2 or m.own_count() != n - pairs or m.remaining_in_group(G.SOLIDS) != n - pairs \
-					or m.remaining_in_group(G.STRIPES) != n - pairs or m.ownerless.any(func(id: int) -> bool: return m.ball(id) == null):
+			if m.ownerless.size() != 2 or m.own_count() != n - 1 or m.remaining_in_group(G.SOLIDS) != n - 1 \
+					or m.remaining_in_group(G.STRIPES) != n - 1 or m.ownerless.any(func(id: int) -> bool: return m.ball(id) == null):
 				return "partida de %d com %s" % [n, m.ownerless]
 	# Mesa aberta: vale outra tacada, mas não escolhe o grupo
 	var s := _match([])
@@ -563,7 +562,7 @@ static func special_balls() -> String:
 	var s := _match([])
 	s.pace = CardPace.CHAOS
 	SpecialBalls.deal(s)
-	if s.specials.size() != 4 or s.specials.has(0) or s.specials.has(8) or s.clone().specials != s.specials:
+	if s.specials.size() != 2 or s.specials.has(0) or s.specials.has(8) or s.clone().specials != s.specials:
 		return "sorteio errado: %s" % s.specials
 	# Dourada: 2 cartas a mais para quem encaçapa
 	s.specials = {1: "gold"}

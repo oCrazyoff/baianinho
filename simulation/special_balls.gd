@@ -1,7 +1,7 @@
 class_name SpecialBalls
 extends RefCounted
-## Bolas especiais: algumas bolas numeradas nascem diferentes, sempre em pares do mesmo tipo (uma
-## lisa e uma listrada), para os dois lados ficarem com o mesmo tanto de bolas. Não têm dono, nem
+## Bolas especiais: algumas bolas numeradas nascem diferentes: por partida, só um par do mesmo tipo (uma
+## lisa e uma listrada, pedido do dono), para os dois lados ficarem com o mesmo tanto de bolas. Não têm dono, nem
 ## depois de usadas (`MatchState.ownerless`), e o poder delas vale uma vez. Na saída elas não fazem nada, senão gastariam todas na primeira batida.
 ##  - gold: quem encaçapa sem falta ganha 2 cartas.
 ##  - bomb: na primeira batida forte, explode e espalha as bolas em volta.
@@ -20,20 +20,14 @@ const BOMB_RADIUS: float = 0.32
 const BOMB_STRENGTH: float = 2.0
 
 
-## Dois pares, cada um de um tipo; nas partidas curtas, um só.
 static func deal(state: MatchState) -> void:
 	state.specials.clear()
 	state.ownerless.clear()
-	var kinds: Array[String] = KINDS.duplicate()
-	var numbers: Array[int] = []
-	for n: int in range(1, state.per_group + 1):
-		numbers.append(n)
-	for pair: int in 2 if state.per_group >= 7 else 1:
-		var kind: String = kinds.pop_at(state.card_rng.randi_range(0, kinds.size() - 1))
-		var solid: int = numbers.pop_at(state.card_rng.randi_range(0, numbers.size() - 1))
-		for id: int in [solid, solid + 8]: # a listrada de mesma cor
-			state.specials[id] = kind
-			state.ownerless.append(id)
+	var kind: String = KINDS[state.card_rng.randi_range(0, KINDS.size() - 1)]
+	var solid: int = state.card_rng.randi_range(1, state.per_group)
+	for id: int in [solid, solid + 8]: # a listrada de mesma cor
+		state.specials[id] = kind
+		state.ownerless.append(id)
 
 
 static func add_hooks(state: MatchState, params: ShotParams) -> void:

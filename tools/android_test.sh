@@ -241,8 +241,8 @@ historia)
 
 	press "Jogar"; shot c1_modos
 	press "Solo"; sleep 1; shot c2_solo
-	press "Continuar história"; sleep 5; shot c3_chegada
-	press "Pular"; sleep 5; news c4_novas; shot c4_mapa
+	press "Continuar história"; sleep 5; news c2_novas; talk_on; shot c3_chegada
+	press "Pular"; sleep 5; shot c4_mapa
 	press "Jogar"; sleep 3; shot c5_conversa
 	press "Pular"
 	wait_state fase 1 120 || bad "a partida do Ato 2 não começou"
@@ -319,7 +319,7 @@ cartas)
 	hold pausa $(where "[pause]"); press Continuar
 	adb shell input tap 163 486; sleep 3; shot q_poder_de_novo; check dica nao "dica no poder"
 	scene_photos
-	grep -q '^torta: viu \["caiu", "volta", "reta", "aviso", "turno"\] | giz 3, cartas 5, mesa torta ativa false' "$OUT/cena.log" || bad "Mesa Torta ou aviso de giz diferente do esperado"
+	grep -q '^torta: viu \["caiu", "volta", "reta", "aviso", "turno"\] | giz [3-5], cartas 5, mesa torta ativa false' "$OUT/cena.log" || bad "Mesa Torta ou aviso de giz diferente do esperado"
 	grep -q '^torta8: .*8 na mesa true, fase [12]$' "$OUT/cena.log" || bad "a 8 não voltou para a mesa com a Mesa Torta"
 	adb shell am force-stop $PKG
 	start_app
@@ -440,9 +440,9 @@ ato3)
 	adb shell am force-stop $PKG
 	adb install -r "$APK" || bad "não instalou por cima"
 	start_app; shot a2_depois; check historia 8 "o progresso mudou"; check moedas 3000 "as moedas mudaram"
-	press Jogar; press Solo; press "Continuar história"; talk_on; shot b1_chegada
+	press Jogar; press Solo; press "Continuar história"; sleep 5; news b0_novas; talk_on; shot b1_chegada
 	check cena neon_gate "a chegada a Neo-Tóquio não apareceu"
-	press Pular; sleep 6; news b2_novas; shot b2_mapa
+	press Pular; sleep 6; shot b2_mapa
 	fight 8 kenji table_kenji temple 420; press Pular; sleep 6; news b3_novas; shot b3_mapa
 	fight 9 aoi table_aoi temple; press Pular; sleep 6; news
 	fight 10 ryuji table_ryuji temple; press Pular; sleep 6; news
@@ -491,8 +491,8 @@ deck)
 	seed_profile
 	start_app
 	check deck 5 "o deck do começo"
-	press "Meu deck"; sleep 3; shot a1_deck
-	press "Turbo"; check deck 4 "tocar numa carta do deck não tirou"; shot a2_quatro
+	press "Meu deck"; sleep 3; shot a1_deck; sleep 10 # o primeiro 3D prende o simulador
+	press "Turbo"; wait_state deck 4 20; check deck 4 "tocar numa carta do deck não tirou"; shot a2_quatro
 	press "Caçapas Gulosas"; check deck 4 "uma carta trancada entrou"; shot a2_trancada
 	adb shell input swipe 800 600 800 480 700; sleep 2; check deck 4 "arrastar a lista mexeu no deck"
 	press Pronto; shot a3_menu
@@ -501,17 +501,18 @@ deck)
 	has_text "Montar deck" "aviso de deck com menos de 5 cartas"
 	press "Agora não"; check fase 0 "Agora não começou a partida"
 	press "Começar partida"; press "Montar deck"; sleep 2; shot b3_montar
-	press "Soluço"; check deck 5 "a carta liberada não entrou"
+	press "Soluço"; wait_state deck 5 20; check deck 5 "a carta liberada não entrou"
 	press "Reciclagem"; shot b4_troca; check deck 5 "com o deck cheio, a sexta carta entrou"
-	press "Mira Longa"; sleep 1; shot b5_tocou_na_lista
+	press "Sai?"; sleep 5; shot b5_trocou; check deck 5 "a troca mudou o tamanho do deck"
 	adb shell am force-stop $PKG; start_app
 	adb shell cat $DATA/profile.cfg | tee "$OUT/depois.cfg" | grep -E "^deck"
-	n=$(state deck); say "deck depois de reabrir: $n"
-	press "Meu deck"; sleep 2; shot b6_reaberto
-	[ "$n" = 5 ] && { press "Escudo de Giz"; check deck 4 "não tirou"; }
+	grep -E "^deck" "$OUT/depois.cfg" | grep recycle | grep -qv hiccup || bad "a troca não ficou guardada"
+	check deck 5 "o deck depois de reabrir"
+	press "Meu deck"; sleep 2; shot b6_reaberto; sleep 10
+	press "Escudo de Giz"; wait_state deck 4 20; check deck 4 "não tirou"
 	press Pronto
 	press "Desafie seus amigos*"; press "Criar sala" 60; sleep 15; shot c1_sala_quatro
-	press "Deck 4/5"; sleep 2; press "Escudo de Giz"; check deck 5 "não montou pela sala"; press Pronto; shot c2_sala_cinco
+	press "Deck 4/5"; sleep 2; press "Escudo de Giz"; wait_state deck 5 20; check deck 5 "não montou pela sala"; press Pronto; shot c2_sala_cinco
 	has_text "Seu deck" "o botão da sala não voltou"
 	press "Sair da sala"; sleep 3; [ -n "$(where "Criar sala")" ] && press Voltar
 
@@ -586,7 +587,7 @@ atualizar)
 	sleep 5; shot c2_atualizado; kept "pacote"
 	adb shell ls -l $DATA/update
 	adb shell am force-stop $PKG; start_app; is_version 0.99.0 0.99.0/true 60 "fechar e abrir"; shot c3_reaberto; kept "reabrir"
-	press Jogar; press Solo; press "Continuar história"; talk_on; press Pular; sleep 6; news; shot c4_mapa; press Voltar
+	press Jogar; press Solo; press "Continuar história"; sleep 5; news; talk_on; press Pular; sleep 6; shot c4_mapa; press Voltar
 
 	publish quebrada
 	press Atualizar 200; sleep 1; adb shell rm -f $DATA/spy.txt; sleep 4

@@ -8,6 +8,8 @@ O projeto segue [versionamento semântico](https://semver.org/lang/pt-BR/) e fic
 
 ## [Não lançado]
 
+## [0.24.0] - 2026-12-24
+
 ### Adicionado
 - **Cores de olhos, boca e tênis** na aba Cores, junto da pele, do cabelo, da blusa e da calça. Valem nas 13 cabeças e nos 13 corpos e aparecem para todos na sala (quem está numa versão antiga vê as cores originais).
 

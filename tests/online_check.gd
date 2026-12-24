@@ -187,6 +187,7 @@ func _go() -> void:
 	await _play(online, int(_args.get("shots", "6")))
 	print("ENVIOS ", (online.get("_client") as RoomClient).packets_sent)
 	print("FIM ", _main.get("phase"))
+	print("PERFIL ", JSON.stringify((_main.get("profile") as PlayerProfile).stats.pack()))
 	print("VISTAS %d de %d" % [_seen, _applied])
 	online.leave()
 	await _wait(0.5)

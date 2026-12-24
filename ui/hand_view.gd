@@ -569,7 +569,7 @@ class _GuardBadge extends Control:
 		visible = false
 
 	func _ready() -> void:
-		size = Vector2(CardSystem.MAX_CHALK * (ChalkTray.CUBE + 3.0) + 21.0, 54)
+		size = Vector2(CardSystem.MAX_CHALK * (ChalkTray.CUBE + 3.0) + 21.0, 66)
 		pivot_offset = size * 0.5
 
 	func set_guard(p_id: String) -> void:
@@ -604,8 +604,9 @@ class _GuardBadge extends Control:
 		sb.shadow_size = 8
 		draw_style_box(sb, Rect2(Vector2.ZERO, size))
 		var w: float = size.x - 64.0
-		draw_string(UiKit.font(800), Vector2(56, 24), "Protegido!", HORIZONTAL_ALIGNMENT_LEFT, w, 17, Color.WHITE)
-		draw_string(UiKit.text_font(600), Vector2(56, 42), "Só nesta vez" if rounds <= 0 else "Por 1 rodada" if rounds == 1 else "Por %d rodadas" % rounds, HORIZONTAL_ALIGNMENT_LEFT, w, 13, UiKit.SUCCESS.lightened(0.6))
+		draw_string(UiKit.font(800), Vector2(56, 23), "Protegido!", HORIZONTAL_ALIGNMENT_LEFT, w, 17, Color.WHITE)
+		draw_string(UiKit.text_font(700), Vector2(56, 40), CardLibrary.get_card(id).title if id != "" else "", HORIZONTAL_ALIGNMENT_LEFT, w, 13, Color.WHITE)
+		draw_string(UiKit.text_font(600), Vector2(56, 56), "Só nesta vez" if rounds <= 0 else "Por 1 rodada" if rounds == 1 else "Por %d rodadas" % rounds, HORIZONTAL_ALIGNMENT_LEFT, w, 13, UiKit.SUCCESS.lightened(0.6))
 
 
 ## "Dá tempo de atrapalhar!" com a barra do tempo que falta.

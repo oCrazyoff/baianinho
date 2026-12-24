@@ -86,8 +86,8 @@ static func secret_guard() -> String:
 		return "deixou jogar o Espelho por cima: %s" % CardSystem.why_not(s, 0, 0)
 	if not CardSystem.is_secret_play(s, s.last_play, 1) or CardSystem.is_secret_play(s, s.last_play, 0) or not CardSystem.is_secret_play(s, s.last_play, -1):
 		return "quem vê a jogada está errado"
-	if EffectInfo.list(s, 1).size() != 0 or EffectInfo.list(s, 0).size() != 1:
-		return "o painel conta o segredo, ou esconde de quem usou"
+	if EffectInfo.list(s, 1).size() != 0 or not EffectInfo.list(s, 0).is_empty():
+		return "o painel conta o segredo, ou repete a defesa que já está no selo"
 	if CardSystem.seen_hand(s, 1, 0) != 3 or CardSystem.seen_chalk(s, 1, 0) != CardSystem.MAX_CHALK or CardSystem.seen_hand(s, 0, 0) != 2:
 		return "a conta da mão ou do giz denuncia"
 	# Tirar de quem está protegido e sem nada: não pode recusar, e a defesa segura
@@ -861,8 +861,8 @@ static func effect_panel() -> String:
 		return "Mão Tremendo em você: %s" % [list]
 	if list[1]["id"] != "ice_table" or list[1]["count"] != 2 or list[1]["who"] != "A usou":
 		return "mesa do outro: %s" % [list]
-	var by_a := EffectInfo.list(s, 0) # só quem usou o Espelho vê que ele está valendo
-	if by_a.size() != 3 or by_a[0]["id"] != "mirror" or by_a[0]["line"] != "Protege você" or not String(by_a[2]["about"]).begins_with("A mira de B"):
+	var by_a := EffectInfo.list(s, 0) # o Espelho de quem usou fica no selo, e não aqui
+	if by_a.size() != 2 or not String(by_a[1]["about"]).begins_with("A mira de B"):
 		return "para quem jogou: %s" % [by_a]
 	# Pela rede, com quem usou; de um jogo mais antigo, sem
 	var d: Dictionary = JSON.parse_string(JSON.stringify(NetProtocol.pack_state(s, 1)))

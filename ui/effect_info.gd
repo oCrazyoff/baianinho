@@ -46,12 +46,13 @@ const TEXTS: Dictionary = {
 
 ## Os efeitos ativos para quem está olhando (`me`, -1 = só assistindo), os que mexem com ele primeiro.
 ## Cada um: {"id", "kind", "line": em quem e de quem, "count": tacadas que faltam (-1 = até usar),
-## "when": até quando vale, "plate" (só nas defesas): o que vai na plaquinha no lugar das tacadas, "who": quem usou, "about": o que faz}.
+## "when": até quando vale, "plate" (só na defesa do parceiro): o que vai na plaquinha no lugar das tacadas, "who": quem usou, "about": o que faz}.
 static func list(state: MatchState, me: int) -> Array[Dictionary]:
 	var out: Array[Dictionary] = []
 	for kind: int in Kind.values():
 		for m: Dictionary in state.modifiers:
-			if CardSystem.is_secret(state, m, me):
+			# A sua defesa já está no selo em cima do giz (`HandView.set_guard`): aqui também, ficava repetida
+			if CardSystem.is_secret(state, m, me) or int(m["player"]) == me and CardLibrary.get_card(m["card"]).effect.guards() != "":
 				continue
 			var e: Dictionary = describe(state, m, me)
 			if int(e["kind"]) == kind:
@@ -93,11 +94,10 @@ static func describe(state: MatchState, m: Dictionary, me: int) -> Dictionary:
 	else:
 		when = "Vale por %d tacadas" % later
 	if card.effect.guards() != "":
-		line = "Protege você" if to == me else "Protege %s" % to_name
+		line = "Protege %s" % to_name
 		who = "O outro time não sabe"
 		var rounds: int = (card.effect as GuardEffect).rounds_left(m)
-		var whose: String = "sua próxima vez" if to == me else "próxima vez de %s" % to_name
-		when = "Acaba no fim desta vez" if rounds <= 0 else "Vale até o fim da %s" % whose if rounds == 1 else "Vale por %d rodadas" % rounds
+		when = "Acaba no fim desta vez" if rounds <= 0 else "Vale até o fim da próxima vez de %s" % to_name if rounds == 1 else "Vale por %d rodadas" % rounds
 		return {"id": card.id, "kind": kind, "line": line, "count": rounds, "when": when, "who": who, "about": about(card, to == me, to_name),
 			"plate": ["só", "agora"] if rounds <= 0 else [str(rounds), "rodada" if rounds == 1 else "rodadas"]}
 	return {"id": card.id, "kind": kind, "line": line, "count": count if count < 0 else later, "when": when, "who": who,

@@ -8,6 +8,9 @@ O projeto segue [versionamento semântico](https://semver.org/lang/pt-BR/) e fic
 
 ## [Não lançado]
 
+### Mudado
+- A sua defesa (Escudo de Giz ou Espelho) aparece só no selo em cima do giz, com o nome da carta e as rodadas que faltam. Antes ela se repetia no painel de efeitos, à esquerda. Na dupla, a defesa do parceiro continua no painel.
+
 ## [0.22.0] - 2026-12-24
 
 ### Adicionado

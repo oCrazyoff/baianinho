@@ -176,6 +176,27 @@ func own_targets(side: int = -1) -> Array[int]:
 	return out if open else out.filter(func(id: int) -> bool: return not id in ownerless)
 
 
+## O time de `player` já tem lisas ou listradas?
+func has_group(player: int) -> bool:
+	return side_groups[int(players[player]["side"])] != Group.NONE
+
+
+## As de quem está na vez, com a 8 quando ela já vale: o que a tacada dele pode encaçapar a favor.
+func my_balls() -> Array[int]:
+	var out: Array[int] = own_targets()
+	if 8 in legal_targets():
+		out.append(8)
+	return out
+
+
+## Onde a bola estava antes da última tacada.
+func was_at(id: int) -> Vector2:
+	for saved: Array in before_shot:
+		if int(saved[0]) == id:
+			return saved[1]
+	return SimTable.foot_spot()
+
+
 ## As que dão falta se a branca bater nelas primeiro.
 func foul_balls() -> Array[int]:
 	var ok: Array[int] = legal_targets()

@@ -51,7 +51,6 @@ func _initialize() -> void:
 	_run("carta Taco Invertido troca a força do inimigo", _test_card_inverted)
 	_run("caçapa fechada vira tabela", _test_card_blocked_pocket)
 	_run("cartas de física: gelo e explosão", _test_card_physics)
-	_run("cartas de regra: tacada dupla e juiz", _test_card_results)
 	_run("taco inclinado: branca pula por cima de uma bola", _test_jump_over)
 	_run("taco inclinado e fraco: branca não pula", _test_no_jump_when_soft)
 	_run("tracejado mostra a altura do pulo", _test_jump_preview)
@@ -87,9 +86,12 @@ func _initialize() -> void:
 	_run("caos: o inimigo espera para usar a lendária", ChaosTests.rival_waits)
 	_run("caos: o Corte do Samurai vale na 8", ChaosTests.samurai_eight)
 	_run("caos: a carta diz por que não dá", ChaosTests.says_why)
+	_run("caos: o que dura a vez inteira", ChaosTests.whole_turn)
+	_run("caos: a Caçapa Gigante tem dono", ChaosTests.owned_mouth)
+	_run("caos: as cartas da reforma", ChaosTests.reformed_cards)
 	_run("caos: puxar só as bolas de quem jogou", ChaosTests.pulls_only_mine)
 	_run("caos: o balão da bola", ChaosTests.ball_info)
-	_run("caos: a Mesa Torta para na primeira bola e devolve a 8", ChaosTests.tilt_is_kind)
+	_run("caos: a Mesa Torta devolve a 8", ChaosTests.tilt_is_kind)
 	_run("caos: quem começa a vez sempre tem o que jogar", ChaosTests.always_something)
 	_run("caos: deck e cartas da história", ChaosTests.deck_rules)
 	_run("caos: as cartas do deck giram", ChaosTests.deck_cycle)
@@ -655,12 +657,16 @@ func _test_card_inverted() -> String:
 	var s := _card_match(["inverted_cue"])
 	s.one_screen = true # lado a lado: vale na própria vez, para a próxima do outro
 	CardSystem.play(s, 0, 0)
-	if CardSystem.resolve_intent(s, 0.0, 0.2, Vector2.ZERO)["power"] != 0.2:
-		return "mexeu na minha tacada"
-	s.turn_index = 1
-	var weak: float = CardSystem.resolve_intent(s, 0.0, 0.2, Vector2.ZERO)["power"]
-	var strong: float = CardSystem.resolve_intent(s, 0.0, 1.0, Vector2.ZERO)["power"]
-	return "" if weak > 0.8 and strong < 0.2 else "fraca=%.2f forte=%.2f" % [weak, strong]
+	if CardSystem.aim_flags(s, 0).has("inverted") or not CardSystem.aim_flags(s, 1).has("inverted"):
+		return "o taco invertido pegou na pessoa errada"
+	var aim := AimController.new()
+	aim.enabled = true
+	aim.turn(0.1)
+	aim.reversed = true
+	aim.turn(0.3)
+	var angle: float = aim.angle
+	aim.free()
+	return "" if is_equal_approx(angle, -0.2) else "a mira parou em %.2f" % angle
 
 
 func _test_card_blocked_pocket() -> String:
@@ -687,7 +693,7 @@ func _test_card_blocked_pocket() -> String:
 
 
 func _test_card_physics() -> String:
-	# Gelo anda mais longe, bola explosiva espalha, caçapa gulosa engole
+	# Gelo anda mais longe
 	var dist: Array[float] = []
 	for scale: float in [1.0, 0.3]:
 		var balls: Array[SimBall] = [SimBall.new(0, Vector2(-1.0, 0.0))]
@@ -698,31 +704,6 @@ func _test_card_physics() -> String:
 		dist.append(balls[0].pos.x)
 	if dist[1] <= dist[0] + 0.1:
 		return "gelo não deslizou mais (%s)" % [dist]
-	var s := _card_match(["explosive_ball"])
-	CardSystem.play(s, 0, 0)
-	var bomb: Array[SimBall] = [SimBall.new(0, Vector2(-0.3, 0.0)), SimBall.new(1, Vector2.ZERO), SimBall.new(2, Vector2(0.0, 0.2))]
-	PhysicsStep.strike(bomb, 0.0, 0.4)
-	var explosions: int = 0
-	for e: Dictionary in PhysicsStep.simulate_to_rest(bomb, C.MAX_SIM_TICKS, CardSystem.shot_params(s)):
-		explosions += 1 if e["type"] == "explosion" else 0
-	if explosions != 1 or bomb[2].pos.distance_to(Vector2(0.0, 0.2)) < 0.05:
-		return "explosões=%d, bola 2 em %s" % [explosions, bomb[2].pos]
-	return ""
-
-
-func _test_card_results() -> String:
-	var s := _card_match(["double_shot"])
-	CardSystem.play(s, 0, 0)
-	if not Rules.resolve_shot(s, [{"type": "collision", "a": 0, "b": 1}])["continue_turn"] or s.turn_index != 0:
-		return "tacada dupla não deu outra tacada"
-	Rules.resolve_shot(s, [{"type": "collision", "a": 0, "b": 1}])
-	if s.turn_index != 1:
-		return "tacada dupla valeu duas vezes"
-	s = _card_match(["bribed_referee"])
-	CardSystem.play(s, 0, 0)
-	var r := Rules.resolve_shot(s, [])
-	if r["foul"] or s.turn_index != 0:
-		return "juiz comprado não perdoou"
 	return ""
 
 
@@ -739,12 +720,13 @@ func _test_card_draws() -> String:
 	if CardSystem.hand(s, 1).size() != theirs - 1 or CardSystem.hand(s, 0).size() != 2:
 		return "não roubou"
 	CardSystem.play(s, 0, 0)
-	if CardSystem.hand(s, 0).size() != 3:
-		return "não comprou 2"
+	CardSystem.steal(s, 0) # Carta na Manga: qualquer uma do baralho
+	if CardSystem.hand(s, 0).size() != 2:
+		return "não pegou a carta do baralho"
 	# Encaçapar bola sua dá carta
 	s.ball(1).pocketed = true
 	Rules.resolve_shot(s, [{"type": "collision", "a": 0, "b": 1}, {"type": "pocket", "ball": 1, "pocket": 0}])
-	if CardSystem.hand(s, 0).size() != 4:
+	if CardSystem.hand(s, 0).size() != 3:
 		return "encaçapou e não ganhou carta"
 	return ""
 

@@ -156,6 +156,22 @@ static func can_draw(state: MatchState, player: int) -> bool:
 	return not (slot["deck"].is_empty() and slot["discard"].is_empty())
 
 
+## O resto do baralho, fora a mão, a lendária e as que descansam: o que a Carta na Manga mostra. Em ordem de nome, para
+## não contar qual vem primeiro.
+static func pile(state: MatchState, player: int) -> Array[String]:
+	var out: Array[String] = []
+	out.append_array(state.card_slots[player]["deck"])
+	out.append_array(state.card_slots[player]["discard"])
+	out.sort()
+	return out
+
+
+## As cartas entre as quais `player` está escolhendo: a mão do inimigo (Mão Leve) ou o próprio baralho.
+static func steal_options(state: MatchState, player: int) -> Array[String]:
+	var from: int = stealing_from(state, player)
+	return [] as Array[String] if from < 0 else pile(state, player) if from == player else hand(state, from)
+
+
 ## Tira da mão de `player` para a pilha certa do dono: a usada (`used`) descansa, a trocada vai direto
 ## para o descarte.
 static func put_away(state: MatchState, player: int, id: String, used: bool) -> void:
@@ -319,6 +335,10 @@ static func play(state: MatchState, player: int, index: int, pocket: int = -1, e
 			add_charge(state, enemy, CHARGE_HIT)
 		state.last_play["how"] = how
 		if how == "blocked":
+			# O Escudo fica com o giz que a carta custou
+			var before: int = chalk(state, enemy)
+			add_chalk(state, enemy, card.cost)
+			state.last_play["count"] = chalk(state, enemy) - before
 			return card.id
 		if how == "reflected":
 			by = enemy
@@ -344,6 +364,8 @@ static func _balls_valid(state: MatchState, player: int, card: CardData, balls: 
 		var b: SimBall = state.ball(balls[i])
 		if b == null or b.pocketed:
 			return false
+	if balls.size() == 2 and not card.effect.pair_ok(state, player, balls[0], balls[1]):
+		return false
 	return balls.all(func(id: int) -> bool: return card.effect.ball_ok(state, player, id))
 
 
@@ -424,8 +446,14 @@ static func _apply(state: MatchState, card: CardData, player: int, enemy: int, p
 	var late: int = 1 if state.shot_running and who == state.turn_index and card.effect.shots > 0 else 0
 	add_modifier(state, card.id, who, card.effect.shots + late)
 	var data: Dictionary = card.effect.new_data(state, who)
+	if card.effect.turns > 0:
+		data["turns"] = card.effect.turns
+		if state.shot_running and who == state.turn_index:
+			data["late"] = 1 # a tacada que está rolando não conta: se ela acabar com a vez, vale a próxima
+	if card.effect.needs_side():
+		data["side"] = pocket if pocket >= 0 and pocket < 4 else card.effect.pick_side(state, who)
 	if card.effect.needs_pocket():
-		data = {"pocket": pocket if pocket >= 0 else BlockedPocketEffect.best_pocket(state, int(state.players[who]["side"])), "chosen": true}
+		data = data.merged( {"pocket": pocket if pocket >= 0 else BlockedPocketEffect.best_pocket(state, int(state.players[who]["side"])), "chosen": true})
 	for i: int in balls.size():
 		data["ball%d" % i] = balls[i]
 	state.modifiers[-1]["data"] = data
@@ -442,7 +470,10 @@ static func _apply(state: MatchState, card: CardData, player: int, enemy: int, p
 static func apply_free(state: MatchState, id: String, player: int, enemy: int) -> void:
 	var card: CardData = CardLibrary.get_card(id)
 	if not _already_active(state, target_player(state, player, card, enemy), card):
-		_apply(state, card, player, enemy)
+		var balls: Array[int] = []
+		if card.effect.needs_balls() > 0:
+			balls = card.effect.pick_balls(state, player)
+		_apply(state, card, player, enemy, -1, balls)
 
 
 # --- barra de poder ------------------------------------------------------------------
@@ -572,7 +603,7 @@ static func steal(state: MatchState, player: int, card_id: String = "") -> Strin
 	var from: int = stealing_from(state, player)
 	if from < 0:
 		return ""
-	var theirs: Array[String] = hand(state, from)
+	var theirs: Array[String] = steal_options(state, player)
 	var i: int = theirs.find(card_id)
 	if card_id == "" and not theirs.is_empty():
 		i = state.card_rng.randi_range(0, theirs.size() - 1)
@@ -581,6 +612,13 @@ static func steal(state: MatchState, player: int, card_id: String = "") -> Strin
 	state.card_slots[player].erase("stealing")
 	if i < 0:
 		return ""
+	if from == player: # do próprio baralho (Carta na Manga)
+		for name: String in ["deck", "discard"]:
+			if theirs[i] in state.card_slots[player][name]:
+				(state.card_slots[player][name] as Array[String]).erase(theirs[i])
+				break
+		hand(state, player).append(theirs[i])
+		return theirs[i]
 	return take_card(state, player, from, i)
 
 
@@ -683,6 +721,11 @@ static func can_rewind(state: MatchState) -> bool:
 	return false
 
 
+## O que cair nesta tacada não conta? (Maldição)
+static func voids_pockets(state: MatchState) -> bool:
+	return active_for(state, state.turn_index).any(func(m: Dictionary) -> bool: return _effect(m).voids_pockets())
+
+
 ## Um efeito desta tacada impede de perder pela 8? (Mesa Torta)
 static func saves_eight(state: MatchState) -> bool:
 	for m: Dictionary in active_for(state, state.turn_index):
@@ -723,6 +766,9 @@ static func after_shot(state: MatchState, shooter: int, result: Dictionary) -> v
 	for m: Dictionary in state.modifiers:
 		if int(m["player"]) in [shooter, -1] and int(m["shots"]) > 0:
 			m["shots"] = int(m["shots"]) - 1
+		if int(m["player"]) == shooter and (m["data"] as Dictionary).has("turns"):
+			if not (m["data"] as Dictionary).erase("late") and not result["continue_turn"]:
+				m["data"]["turns"] = int(m["data"]["turns"]) - 1
 		if int(m["shots"]) != 0 and not (int(m["player"]) == shooter and not result["continue_turn"] and _effect(m).is_spent(m)):
 			kept.append(m)
 	state.modifiers = kept

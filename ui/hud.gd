@@ -133,6 +133,7 @@ var ball_balloon: BallBalloon
 var _partner: PartnerHand
 var _effects: EffectsPanel
 var _one_eye: ColorRect
+var _guard_border: GuardBorder # a tela inteira brilha enquanto você está protegido
 var _one_eye_tween: Tween
 var _one_eye_closed: bool = false
 var _one_eye_amount: float = 0.0 # 0 = aberto, 1 = fechado
@@ -1506,6 +1507,9 @@ func _build_game() -> Control:
 	_one_eye.visible = false
 	root.add_child(_one_eye)
 
+	_guard_border = GuardBorder.new()
+	root.add_child(_guard_border)
+
 	# Placar do guia: rosto, nome, bolas que faltam, cartas e giz de cada lado, e os pontos no meio
 	var top := VBoxContainer.new()
 	top.set_anchors_preset(Control.PRESET_CENTER_TOP)
@@ -2159,6 +2163,7 @@ func sell_card(id: String) -> void:
 ## A defesa que está protegendo você ("" = nenhuma) e quantas rodadas faltam.
 func set_guard(id: String, rounds: int) -> void:
 	_hand.set_guard(id, rounds)
+	_guard_border.set_guard(id)
 
 
 func set_hand_visible(v: bool) -> void:
@@ -2263,6 +2268,15 @@ func is_hand_busy() -> bool:
 func open_pocket_picker(card_id: String, closes: bool, who: String) -> void:
 	_game.visible = false
 	_picker.open(card_id, closes, who)
+
+
+func open_side_picker(card_id: String) -> void:
+	_game.visible = false
+	_picker.open_sides(card_id)
+
+
+func picked_balls() -> Array[int]:
+	return _ball_picker.picked()
 
 
 func open_ball_picker(card_id: String, need: int) -> void:

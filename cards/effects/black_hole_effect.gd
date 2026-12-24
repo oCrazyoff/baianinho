@@ -1,27 +1,34 @@
 class_name BlackHoleEffect
 extends CardEffect
-## Uma sétima caçapa no meio da mesa, que puxa só as bolas de quem joga. A branca, a 8, as
-## sem dono e as do inimigo não vão: puxar todas ajudava os dois lados igual, e a carta não valia o preço.
+## Um buraco no meio da mesa que, na vez do inimigo, puxa só as bolas dele para longe das caçapas. Não engole ninguém.
+## A branca, a 8, as sem dono e as de quem jogou não são puxadas.
 
-@export var reach: float = 0.8
-@export var pull: float = 1.5
-@export var kick: float = 0.45
+## Quanto puxa uma bola que está rolando (m/s²).
+@export var pull: float = 2.0
+## Perto do centro ele para de puxar, senão elas ficavam girando ali.
+const CALM: float = 0.1
 
 
 func can_play(state: MatchState, player: int, _victim: int = -1) -> bool:
-	var side: int = int(state.players[player]["side"])
-	return state.side_groups[side] != MatchState.Group.NONE and not state.own_targets(side).is_empty()
+	return state.has_group(player) and not state.own_targets(1 - int(state.players[player]["side"])).is_empty()
 
 
-## Com a mesa aberta, todas as bolas eram "suas": caíam 10 de uma vez, e a partida acabava ali.
-func why_not(state: MatchState, _player: int, _victim: int = -1) -> String:
-	return "Só depois de alguém ficar com as lisas ou as listradas" if MatchState.Group.NONE in state.side_groups else "Só falta a 8, e o buraco não puxa ela"
+func why_not(state: MatchState, player: int, _victim: int = -1) -> String:
+	return "Ao inimigo só falta a 8, e o buraco não puxa ela" if state.has_group(player) else "Só depois de alguém ficar com as lisas ou as listradas"
 
 
 func modify_params(params: ShotParams, state: MatchState, _mod: Dictionary) -> void:
 	params.hole = Vector2.ZERO
-	params.suck(state.own_targets(), Vector2.ZERO, reach, pull, kick)
+	var ids: Array[int] = state.own_targets()
+	params.forces.append(func(b: SimBall, dt: float) -> void:
+		var d: float = b.pos.length()
+		if d > CALM and b.id in ids:
+			ShotParams.push(b, -b.pos / d * pull * dt))
 
 
 func bot_value(_state: MatchState, _player: int) -> float:
+	return 1.4
+
+
+func bot_error_scale() -> float:
 	return 1.2

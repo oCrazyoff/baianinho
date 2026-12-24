@@ -1,14 +1,13 @@
 class_name MeteorEffect
 extends CardEffect
-## Um meteoro cai na bola escolhida, que é de quem joga: na primeira batida da branca, ela e as vizinhas
-## dele voam direto para a caçapa, e o resto se espalha. Só depois da batida, para a tacada
+## Um meteoro cai na bola escolhida, que é de quem joga: na primeira batida da branca, ela e as 2 dele mais perto dela
+## voam direto para a caçapa, e o resto se espalha. Só depois da batida, para a tacada
 ## ainda ter que acertar uma bola: se ela sumisse antes, a mira escolhida virava falta.
 
 @export var radius: float = 0.55
 @export var strength: float = 3.0
-## Quantas bolas caem, contando a escolhida, e até que distância dela.
+## Quantas bolas caem, contando a escolhida.
 @export var count: int = 3
-@export var crush: float = 0.35
 
 
 func needs_balls() -> int:
@@ -32,7 +31,7 @@ func modify_params(params: ShotParams, state: MatchState, mod: Dictionary) -> vo
 			return
 		var at: Vector2 = chosen.pos
 		var hit: Array[SimBall] = balls.filter(func(o: SimBall) -> bool:
-			return not o.pocketed and (o == chosen or o.id in ids and o.pos.distance_to(at) < crush))
+			return not o.pocketed and (o == chosen or o.id in ids))
 		hit.sort_custom(func(x: SimBall, y: SimBall) -> bool: return x.pos.distance_squared_to(at) < y.pos.distance_squared_to(at))
 		ExplosiveEffect.explode(balls, at, events, radius, strength)
 		events[-1]["type"] = "meteor"
@@ -44,19 +43,17 @@ func modify_params(params: ShotParams, state: MatchState, mod: Dictionary) -> vo
 			events.append({"type": "pocket", "ball": o.id, "pocket": pocket}))
 
 
-## A bola de quem joga com mais vizinhas também dele.
+## Qualquer uma leva as 2 mais perto: a melhor é a que está pior de encaçapar.
 func pick_balls(state: MatchState, player: int) -> Array[int]:
-	var ids: Array[int] = state.own_targets(int(state.players[player]["side"]))
-	var best: Array[int] = []
-	var best_n: int = -1
-	for id: int in ids:
-		var n: int = 0
-		for o: int in ids:
-			n += 1 if state.ball(o).pos.distance_to(state.ball(id).pos) < crush else 0
-		if n > best_n:
-			best = [id]
-			best_n = n
-	return best
+	var out: Array[int] = []
+	var best: float = -1.0
+	for id: int in state.own_targets(int(state.players[player]["side"])):
+		var p: Vector2 = state.ball(id).pos
+		var d: float = p.distance_to(SimTable.pockets()[SimTable.nearest_pocket(p)])
+		if d > best:
+			best = d
+			out = [id]
+	return out
 
 
 func can_play(state: MatchState, player: int, _victim: int = -1) -> bool:

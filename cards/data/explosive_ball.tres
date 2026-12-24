@@ -5,15 +5,16 @@
 
 [sub_resource type="Resource" id="effect"]
 script = ExtResource("2")
-target = 0
-shots = 1
+target = 1
+shots = -1
+turns = 1
 
 [resource]
 script = ExtResource("1")
 id = "explosive_ball"
 title = "Bola Explosiva"
-description = "A primeira batida da branca explode e espalha as bolas em volta."
-cost = 1
+description = "Arme uma bola do inimigo: se ele tocar nela nesta vez, ela explode e ele perde a vez."
+cost = 2
 rarity = 1
 unlock_level = 3
 effect = SubResource("effect")

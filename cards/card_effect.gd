@@ -14,6 +14,9 @@ enum Target { SELF, ENEMY, EVERYONE, INSTANT }
 @export var target: Target = Target.SELF
 ## Quantas tacadas o efeito dura.
 @export var shots: int = 1
+## Em vez de tacadas, quantas vezes inteiras de quem está com o efeito: ele acaba quando a pessoa perde a vez
+## (0 = conta em tacadas). Com isto, `shots` é -1.
+@export var turns: int = 0
 
 
 ## Dá para jogar esta carta agora? `_victim`: o inimigo escolhido (-1 se a carta não pede).
@@ -52,6 +55,17 @@ func needs_pocket() -> bool:
 	return false
 
 
+## Quem joga precisa escolher um dos 4 lados da mesa? Vai no lugar da caçapa: 0 direita, 1 baixo, 2 esquerda, 3 cima
+## (na mesa vista de cima; `SimTable.side_dir`).
+func needs_side() -> bool:
+	return false
+
+
+## O lado que o bot escolhe (ou o de quem não escolheu).
+func pick_side(_state: MatchState, _player: int) -> int:
+	return 0
+
+
 ## Quantas bolas quem joga precisa escolher na mesa.
 func needs_balls() -> int:
 	return 0
@@ -59,6 +73,11 @@ func needs_balls() -> int:
 
 ## Quem joga pode escolher esta bola? (Fora a branca e a 8, que nunca valem.)
 func ball_ok(_state: MatchState, _player: int, _id: int) -> bool:
+	return true
+
+
+## Estas duas combinam? (cartas que pedem 2 bolas)
+func pair_ok(_state: MatchState, _player: int, _a: int, _b: int) -> bool:
 	return true
 
 
@@ -103,8 +122,8 @@ func on_new_turn(_mod: Dictionary) -> void:
 
 
 ## A vez de quem está com o efeito acabou: ele vai embora?
-func is_spent(_mod: Dictionary) -> bool:
-	return false
+func is_spent(mod: Dictionary) -> bool:
+	return turns > 0 and int((mod["data"] as Dictionary).get("turns", 1)) <= 0
 
 
 ## Muda a intenção da tacada: {"angle", "power", "spin"}.
@@ -125,6 +144,11 @@ func always_on() -> bool:
 ## Muda o resultado das regras (falta, continuar jogando), antes de passar a vez.
 func modify_result(_result: Dictionary, _state: MatchState, _mod: Dictionary) -> void:
 	pass
+
+
+## Nada do que esta pessoa encaçapa conta, nem a 8 que ganharia a partida? (Maldição)
+func voids_pockets() -> bool:
+	return false
 
 
 ## Nesta tacada, a 8 que cairia fazendo alguém perder volta para a mesa?

@@ -161,3 +161,17 @@ static func free_spot(balls: Array[SimBall], spot: Vector2, ignore_id: int) -> V
 		p = spot + Vector2(-step * n * (1.0 if attempt % 2 == 0 else -1.0), 0.0)
 		p.x = clampf(p.x, -C.HALF_L + C.BALL_RADIUS * 2.0, C.HALF_L - C.BALL_RADIUS * 2.0)
 	return spot
+
+
+## A caçapa mais perto de `from`.
+static func nearest_pocket(from: Vector2) -> int:
+	var best: int = 0
+	for i: int in pockets().size():
+		if from.distance_squared_to(pockets()[i]) < from.distance_squared_to(pockets()[best]):
+			best = i
+	return best
+
+
+## Um dos 4 lados da mesa vista de cima: 0 direita, 1 baixo, 2 esquerda, 3 cima.
+static func side_dir(side: int) -> Vector2:
+	return [Vector2.RIGHT, Vector2.DOWN, Vector2.LEFT, Vector2.UP][posmod(side, 4)]

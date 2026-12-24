@@ -45,9 +45,12 @@ static func quick_cards() -> String:
 		return "Reciclagem não trocou a mão"
 	s = _match(["chalk_tax"])
 	s.card_slots[0]["chalk"] = 1
-	if CardSystem.play(s, 0, 0) != "chalk_tax" or CardSystem.chalk(s, 0) != 2 or CardSystem.chalk(s, 1) != 3:
+	if CardSystem.play(s, 0, 0) != "chalk_tax" or CardSystem.chalk(s, 0) != 3 or CardSystem.chalk(s, 1) != 2:
 		return "Imposto cobrou errado: %d e %d" % [CardSystem.chalk(s, 0), CardSystem.chalk(s, 1)]
 	s = _match(["swap_fate"])
+	if CardSystem.why_not(s, 0, 0) == "":
+		return "Troca de Destino para quem não está perdendo"
+	s.ball(9).pocketed = true
 	if CardSystem.play(s, 0, 0) != "swap_fate" or s.side_groups[0] != G.STRIPES or s.side_groups[1] != G.SOLIDS:
 		return "Troca de Destino não trocou os grupos"
 	if not s.card_slots[0]["discard"].is_empty():
@@ -143,7 +146,7 @@ static func table_cards() -> String:
 	var s := _match(["ball_swap", "living_dead"])
 	var p1: Vector2 = s.ball(1).pos
 	var p9: Vector2 = s.ball(9).pos
-	for wrong: Array[int] in [[1] as Array[int], [1, 1] as Array[int], [1, 8] as Array[int], [0, 1] as Array[int], [1, 99] as Array[int]]:
+	for wrong: Array[int] in [[1] as Array[int], [1, 1] as Array[int], [1, 8] as Array[int], [0, 1] as Array[int], [1, 99] as Array[int], [1, 2] as Array[int]]:
 		if CardSystem.play(s, 0, 0, -1, -1, wrong) != "":
 			return "aceitou trocar as bolas %s" % [wrong]
 	if CardSystem.play(s, 0, 0, -1, -1, [1, 9] as Array[int]) != "ball_swap" or s.ball(1).pos != p9 or s.ball(9).pos != p1:
@@ -170,17 +173,6 @@ static func physics_cards() -> String:
 	_shoot(s, 0.0, 0.5, Vector2(0, 0.8))
 	if s.ball(0).pos.x > -0.03:
 		return "Chiclete: a branca seguiu até %.2f" % s.ball(0).pos.x
-	# Turbo: a mesma força leva a bola mais longe
-	var reach: Array[float] = []
-	for turbo: bool in [false, true]:
-		s = _match([])
-		_only(s, {0: Vector2(-1.0, 0.0), 9: Vector2(0.9, 0.4)})
-		if turbo:
-			CardSystem.add_modifier(s, "turbo", 0, 1)
-		_shoot(s, 0.0, 0.28)
-		reach.append(s.ball(0).pos.x)
-	if reach[1] <= reach[0] + 0.1:
-		return "Turbo não ajudou: %s" % [reach]
 	# Fantasma: passa pela listrada e acerta a lisa atrás dela
 	s = _match([])
 	_only(s, {0: Vector2(-0.6, 0.0), 9: Vector2(-0.2, 0.0), 1: Vector2(0.3, 0.0)})
@@ -188,20 +180,23 @@ static func physics_cards() -> String:
 	var events := _shoot(s, 0.0, 0.5)
 	if Rules.resolve_shot(s, events)["first_hit"] != 1:
 		return "Bola Fantasma bateu na bola do inimigo"
-	# Ímã: puxa para a caçapa uma bola que passaria ao lado
+	# Ímã: a mira passa longe, a branca faz a curva, atravessa a do inimigo e bate na escolhida
 	s = _match([])
-	_only(s, {0: Vector2(0.1, 0.1), 1: Vector2(0.4, 0.25), 9: Vector2(-0.9, -0.4)})
-	CardSystem.add_modifier(s, "whirlpool", 0, 1)
-	_shoot(s, PI, 0.1)
-	if not s.ball(1).pocketed or s.ball(9).pocketed:
-		return "Redemoinho não levou a bola certa"
-	# Buraco Negro: engole a sua bola, mas não a do inimigo, a 8 nem a branca
-	s = _match([])
-	_only(s, {0: Vector2(-0.6, 0.3), 1: Vector2(0.1, 0.1), 8: Vector2(-0.1, -0.12), 9: Vector2(0.15, -0.1)})
-	CardSystem.add_modifier(s, "black_hole", 0, 1)
-	events = _shoot(s, 0.0, 0.35)
-	if not s.ball(1).pocketed or s.ball(8).pocketed or s.ball(0).pocketed or s.ball(9).pocketed:
-		return "Buraco Negro engoliu errado"
+	_only(s, {0: Vector2(-0.6, 0.0), 1: Vector2(0.4, 0.2), 9: Vector2(-0.1, 0.08), 8: Vector2(0.9, -0.4)})
+	CardSystem.add_modifier(s, "magnet", 0, 1)
+	s.modifiers[0]["data"] = {"ball0": 1}
+	if Rules.resolve_shot(s, _shoot(s, -0.15, 0.5))["first_hit"] != 1:
+		return "Ímã não levou a branca até a bola"
+	# Buraco Negro: na tacada dele, a bola que ia cair volta para o meio; a branca e a 8 não são puxadas
+	for hole: bool in [false, true]:
+		s = _match(["black_hole"])
+		s.turn_index = 1
+		_only(s, {0: Vector2(0.7, 0.2) - (SimTable.pocket_aim_point(5) - Vector2(0.7, 0.2)).normalized() * 0.25, 9: Vector2(0.7, 0.2), 1: Vector2(-0.9, 0.0), 8: Vector2(-0.6, -0.4)})
+		if hole and CardSystem.play(s, 0, 0) != "black_hole":
+			return "Buraco Negro: %s" % CardSystem.why_not(s, 0, 0)
+		_shoot(s, (SimTable.pocket_aim_point(5) - s.ball(9).pos).angle(), 0.35)
+		if s.ball(9).pocketed == hole or s.ball(8).pos != Vector2(-0.6, -0.4) or s.ball(1).pos != Vector2(-0.9, 0.0):
+			return "Buraco Negro (%s): a 9 em %s" % [hole, s.ball(9).pos]
 	# Caçapa Gigante
 	s = _match([])
 	_only(s, {0: Vector2(0.0, 0.0), 1: Vector2(0.95, 0.45), 9: Vector2(-0.9, -0.4)})
@@ -210,36 +205,23 @@ static func physics_cards() -> String:
 	_shoot(s, Vector2(0.95, 0.45).angle(), 0.4)
 	if not s.ball(1).pocketed:
 		return "Caçapa Gigante não alcançou"
-	# Mesa Torta: a tacada reta entorta, e para
+	# Mesa Torta: depois da batida, as outras bolas de quem jogou escorregam; a acertada e as do inimigo, não
 	s = _match([])
-	_only(s, {0: Vector2(-0.8, 0.0), 9: Vector2(0.9, 0.5)})
-	CardSystem.add_modifier(s, "tilted_table", -1, 2)
-	s.modifiers[0]["data"] = {"side": 2}
-	_shoot(s, 0.0, 0.25)
-	if s.ball(0).pos.y < 0.05 or PhysicsStep.any_moving(s.balls):
-		return "Mesa Torta: a branca parou em %s" % s.ball(0).pos
+	_only(s, {0: Vector2(-0.8, 0.0), 1: Vector2(-0.4, 0.0), 2: Vector2(0.0, -0.3), 9: Vector2(0.9, 0.3), 8: Vector2(0.5, -0.4)})
+	CardSystem.add_modifier(s, "tilted_table", 0, 1)
+	s.modifiers[0]["data"] = {"side": 1}
+	_shoot(s, 0.0, 0.2)
+	if s.ball(2).pos.y < -0.1 or absf(s.ball(1).pos.y) > 0.02 or s.ball(9).pos != Vector2(0.9, 0.3) or PhysicsStep.any_moving(s.balls):
+		return "Mesa Torta: a 2 em %s e a 1 em %s" % [s.ball(2).pos, s.ball(1).pos]
 	return ""
 
 
-## Mesa Torta: a primeira bola que cai nivela a mesa e gasta a carta; a 8 volta sem votação nem derrota.
+## Mesa Torta: a 8 que cairia fazendo perder volta para a mesa, sem votação nem derrota.
 static func tilt_is_kind() -> String:
-	var s := _match([])
-	_only(s, {0: Vector2(0.0, -0.1), 1: Vector2(0.0, 0.2), 8: Vector2(0.4, 0.3), 9: Vector2(-0.5, 0.3)})
-	CardSystem.add_modifier(s, "tilted_table", -1, 2)
-	s.modifiers[0]["data"] = {"side": 2}
-	var params := CardSystem.shot_params(s)
-	PhysicsStep.strike(s.balls, PI * 0.5, 0.4)
-	var events: Array[Dictionary] = []
-	while not _has(events, "pocket"):
-		if params.tilt == Vector2.ZERO:
-			return "ficou reta antes da hora"
-		if not PhysicsStep.tick(s.balls, events, params):
-			return "nada caiu"
-	if params.tilt != Vector2.ZERO:
-		return "continuou torta depois da primeira bola"
+	var s: MatchState
 	for late: bool in [false, true]: # a 8 antes da hora; a 8 na hora, mas com a branca
 		s = _match([])
-		CardSystem.add_modifier(s, "tilted_table", -1, 2)
+		CardSystem.add_modifier(s, "tilted_table", 0, 1)
 		s.ball(8).pocketed = true
 		var fallen: Array[Dictionary] = [{"type": "collision", "a": 0, "b": 8 if late else 1}, {"type": "pocket", "ball": 8, "pocket": 0}]
 		if late:
@@ -251,7 +233,7 @@ static func tilt_is_kind() -> String:
 			return "a 8 com a mesa torta (na hora: %s): %s" % [late, r]
 	# Na hora certa e sem falta, vence mesmo torta
 	s = _match([])
-	CardSystem.add_modifier(s, "tilted_table", -1, 2)
+	CardSystem.add_modifier(s, "tilted_table", 0, 1)
 	for id: int in range(1, 9):
 		s.ball(id).pocketed = true
 	Rules.resolve_shot(s, [{"type": "collision", "a": 0, "b": 8}, {"type": "pocket", "ball": 8, "pocket": 0}] as Array[Dictionary])
@@ -495,15 +477,24 @@ static func powers() -> String:
 		var s := _match(["long_aim", "one_eye"])
 		s.card_slots[0]["power"] = id
 		s.card_slots[0]["charge"] = 100
+		s.card_slots[1]["charge"] = 40
 		if CardSystem.use_power(s, 0) != id:
 			return "%s não foi usado" % id
 		match id:
 			"curse":
-				if CardSystem.aim_flags(s, 1).size() != 3:
-					return "Maldição pegou %s" % CardSystem.aim_flags(s, 1)
+				var cursed: String = _curse_works(s)
+				if cursed != "":
+					return cursed
+			"whirlpool":
+				for b: SimBall in s.balls:
+					var near: float = b.pos.distance_to(SimTable.pockets()[SimTable.nearest_pocket(b.pos)])
+					if b.id in s.own_targets(0) and (b.pocketed or near > 0.3):
+						return "Redemoinho deixou a %d a %.2f da caçapa" % [b.id, near]
+				if s.balls.any(func(b: SimBall) -> bool: return s.balls.any(func(o: SimBall) -> bool: return b.id < o.id and b.pos.distance_to(o.pos) < C.BALL_RADIUS * 1.99)):
+					return "Redemoinho pôs uma bola em cima da outra"
 			"heist":
-				if CardSystem.hand(s, 0).size() != 4 or not CardSystem.hand(s, 1).is_empty():
-					return "Assalto não levou as cartas"
+				if CardSystem.hand(s, 0).size() != 4 or not CardSystem.hand(s, 1).is_empty() or CardSystem.chalk(s, 1) != 0 or s.card_slots[1]["charge"] != 0 or s.card_slots[0]["charge"] != 40:
+					return "Assalto não levou tudo"
 			"samurai_cut":
 				_only(s, {0: Vector2(-0.5, 0.0), 1: Vector2.ZERO, 2: Vector2(0.2, 0.0), 9: Vector2(0.9, 0.4)})
 				Rules.resolve_shot(s, _shoot(s, 0.0, 0.3))
@@ -513,6 +504,124 @@ static func powers() -> String:
 				if _shoot(s, 0.0, 0.9).filter(func(e: Dictionary) -> bool: return e["type"] == "explosion").size() != 5:
 					return "Fogo do Inferno não explodiu 5 vezes"
 	return ""
+
+
+## Maldição: a bola que ele encaçapa volta, e a vez dele acaba; a 8 da vitória também volta.
+static func _curse_works(s: MatchState) -> String:
+	s.turn_index = 1
+	for last: bool in [false, true]:
+		var t: MatchState = s.clone()
+		var id: int = 8 if last else 9
+		if last:
+			for i: int in range(9, 16):
+				t.ball(i).pocketed = true
+		t.ball(id).pocketed = true
+		var r: Dictionary = Rules.resolve_shot(t, [{"type": "collision", "a": 0, "b": id}, {"type": "pocket", "ball": id, "pocket": 0}] as Array[Dictionary])
+		if t.is_over() or t.ball(id).pocketed or r["continue_turn"] or r["foul"] or t.turn_index != 0 or not t.modifiers.is_empty():
+			return "Maldição na %d: %s" % [id, r]
+	return ""
+
+
+## O que dura a vez inteira só acaba quando a pessoa perde a vez; jogado com as bolas dela rolando, vale na próxima.
+static func whole_turn() -> String:
+	var hit: Array[Dictionary] = [{"type": "collision", "a": 0, "b": 9}, {"type": "pocket", "ball": 9, "pocket": 0}]
+	var miss: Array[Dictionary] = [{"type": "collision", "a": 0, "b": 10}]
+	var s := _match(["bribed_referee", "blocked_pocket"])
+	s.turn_index = 1
+	CardSystem.play(s, 0, 0)
+	s.ball(9).pocketed = true
+	if Rules.resolve_shot(s, hit)["foul"] or s.modifiers.size() != 1:
+		return "Juiz Comprado marcou falta no acerto, ou acabou antes"
+	s.shot_running = true
+	CardSystem.play(s, 0, 0, 3)
+	var r: Dictionary = Rules.resolve_shot(s, miss)
+	if not r["foul"] or not s.cue_free or s.turn_index != 0:
+		return "Juiz Comprado não marcou falta: %s" % r
+	if s.modifiers.size() != 1 or s.modifiers[0]["card"] != "blocked_pocket":
+		return "a carta jogada com as bolas rolando não esperou a próxima vez: %s" % [s.modifiers]
+	Rules.resolve_shot(s, [{"type": "collision", "a": 0, "b": 1}] as Array[Dictionary])
+	if CardSystem.shot_params(s).blocked_pockets != ([3] as Array[int]):
+		return "a caçapa não fechou"
+	Rules.resolve_shot(s, miss)
+	return "" if s.modifiers.is_empty() else "a caçapa não abriu"
+
+
+## Caçapa Gigante: 3 tacadas de quem jogou, só as bolas dele entram (também na vez do outro), e outra na mesma caçapa
+## troca de dono.
+static func owned_mouth() -> String:
+	var s := _match(["giant_pocket"])
+	CardSystem.play(s, 0, 0, 5)
+	for turn: int in 2:
+		s.turn_index = turn
+		var p: ShotParams = CardSystem.shot_params(s)
+		if p.is_blocked(5, 1) or not p.is_blocked(5, 9) or not p.is_blocked(5, 0) or p.is_blocked(4, 9) or p.pocket_owner.get(5) != 0:
+			return "na vez de %d a boca não respeitou o dono" % turn
+	var miss := func(by: int) -> void:
+		s.turn_index = by
+		Rules.resolve_shot(s, [{"type": "collision", "a": 0, "b": 9 if by == 1 else 1}] as Array[Dictionary])
+	for i: int in 2:
+		miss.call(0)
+		miss.call(1)
+	if s.modifiers.size() != 1:
+		return "a boca sumiu antes da 3ª tacada"
+	s.card_slots[1]["hand"] = ["giant_pocket"] as Array[String]
+	s.card_slots[1]["chalk"] = 5
+	s.turn_index = 1
+	CardSystem.play(s, 1, 0, 5)
+	if s.modifiers.size() != 1 or CardSystem.shot_params(s).pocket_owner.get(5) != 1:
+		return "a caçapa não trocou de dono"
+	for i: int in 3:
+		miss.call(1)
+	return "" if s.modifiers.is_empty() else "a boca não acabou"
+
+
+## O resto das cartas novas: barra, baralho, par de bolas, bola armada e o giz do Escudo.
+static func reformed_cards() -> String:
+	var s := _match(["turbo", "card_up_sleeve"])
+	CardSystem.play(s, 0, 0)
+	if CardSystem.charge(s, 0) != 25:
+		return "Turbo encheu %d" % CardSystem.charge(s, 0)
+	CardSystem.play(s, 0, 0)
+	var rest: Array[String] = CardSystem.steal_options(s, 0)
+	if CardSystem.stealing_from(s, 0) != 0 or rest.is_empty() or rest.any(CardLibrary.is_legendary):
+		return "Carta na Manga mostrou %s" % [rest]
+	var other := MatchState.create(s.players, 7)
+	NetProtocol.apply_state(other, NetProtocol.pack_state(s, 0))
+	if CardSystem.steal_options(other, 0) != rest:
+		return "o baralho não chegou pela rede"
+	NetProtocol.apply_state(other, NetProtocol.pack_state(s, 1))
+	if not CardSystem.steal_options(other, 0).is_empty():
+		return "o inimigo viu o baralho"
+	if CardSystem.steal(s, 0, rest[0]) != rest[0] or CardSystem.hand(s, 0) != ([rest[0]] as Array[String]) or CardSystem.pile(s, 0).size() != rest.size() - 1:
+		return "Carta na Manga não entregou a carta"
+	# Tacada Dupla
+	s = _match(["double_shot"])
+	_only(s, {0: Vector2(0.7, 0.2) - (SimTable.pocket_aim_point(5) - Vector2(0.7, 0.2)).normalized() * 0.25, 1: Vector2(0.7, 0.2), 2: Vector2(-0.5, 0.0), 3: Vector2(-0.9, 0.3), 9: Vector2(0.0, -0.4), 8: Vector2(0.1, 0.3)})
+	CardSystem.play(s, 0, 0)
+	if Rules.resolve_shot(s, _shoot(s, (SimTable.pocket_aim_point(5) - s.ball(1).pos).angle(), 0.35))["pocketed"] != [1, 3]:
+		return "Tacada Dupla não levou a mais perto"
+	# Bola Explosiva: tocou, perdeu a vez, mesmo encaçapando
+	s = _match(["explosive_ball"])
+	s.turn_index = 1
+	if CardSystem.play(s, 0, 0, -1, -1, [1] as Array[int]) != "" or CardSystem.play(s, 0, 0, -1, -1, [9] as Array[int]) == "":
+		return "Bola Explosiva não armou a do inimigo"
+	_only(s, {0: Vector2(-0.4, 0.0), 9: Vector2.ZERO, 10: Vector2(0.9, 0.4), 1: Vector2(-0.9, 0.4), 8: Vector2(0.9, -0.4)})
+	var events: Array[Dictionary] = _shoot(s, 0.0, 0.3)
+	if not _has(events, "explosion") or Rules.resolve_shot(s, events)["continue_turn"] or s.turn_index != 0:
+		return "a bola armada não explodiu"
+	# Gelo: só as de quem jogou
+	s = _match(["ice_table"])
+	CardSystem.play(s, 0, 0)
+	var p: ShotParams = CardSystem.shot_params(s)
+	if p.friction_of(1) >= 0.5 or p.friction_of(9) != 1.0 or p.friction_of(0) != 1.0:
+		return "Mesa de Gelo mudou a bola errada"
+	# Escudo: bloqueia e fica com o giz
+	s = _match(["one_eye"])
+	CardSystem.add_modifier(s, "chalk_shield", 1, -1)
+	s.card_slots[1]["chalk"] = 0
+	s.turn_index = 1
+	CardSystem.play(s, 0, 0)
+	return "" if CardSystem.chalk(s, 1) == 2 and s.last_play["how"] == "blocked" else "Escudo ficou com %d de giz" % CardSystem.chalk(s, 1)
 
 
 ## Vêm em pares de uma lisa e uma listrada, não têm dono e ninguém precisa delas para ir para a 8.
@@ -682,12 +791,13 @@ static func samurai_eight() -> String:
 static func says_why() -> String:
 	var s := _match(["black_hole", "meteor", "swap_fate", "extra_chalk", "ball_swap"])
 	_only(s, {0: Vector2(-0.5, 0.0), 8: Vector2.ZERO, 9: Vector2(0.9, 0.4)})
-	for want: Array in [[0, "a 8"], [1, "a 8"], [2, "na 8"], [3, "giz já está cheio"], [4, "2 bolas"]]:
+	for want: Array in [[0, "vez do adversário"], [1, "a 8"], [2, "na 8"], [3, "giz já está cheio"], [4, "uma bola sua"]]:
 		if not CardSystem.why_not(s, 0, want[0]).contains(want[1]):
 			return "%s diz: %s" % [CardSystem.hand(s, 0)[want[0]], CardSystem.why_not(s, 0, want[0])]
 	s = _match(["black_hole", "living_dead"])
 	s.side_groups = [G.NONE, G.NONE]
 	for i: int in 2:
+		s.turn_index = 1 - i # o buraco é jogado na vez dele
 		if not CardSystem.why_not(s, 0, i).contains("lisas"):
 			return "mesa aberta: %s" % CardSystem.why_not(s, 0, i)
 	return ""
@@ -697,7 +807,7 @@ static func says_why() -> String:
 ## são puxadas. Com a mesa aberta ninguém tem bola, e valem todas.
 static func pulls_only_mine() -> String:
 	var near: Array[Vector2] = SimTable.pockets()
-	for id: String in ["whirlpool", "magnet", "giant_pocket", "black_hole"]:
+	for id: String in ["whirlpool", "giant_pocket", "hellfire", "tilted_table"]:
 		for open: bool in [false, true]:
 			# Uma sua, uma do inimigo e uma sem dono, cada uma ao lado de uma caçapa
 			var s := _match([])
@@ -709,14 +819,19 @@ static func pulls_only_mine() -> String:
 			pulled.sort()
 			if pulled != ([1, 2, 9] if open else [1]):
 				return "%s mexe em %s" % ["mesa aberta" if open else "com grupos", pulled]
+			if id == "whirlpool":
+				if not open:
+					var before: Array[Vector2] = [s.ball(9).pos, s.ball(2).pos, s.ball(8).pos]
+					CardLibrary.get_card(id).effect.on_play(s, 0)
+					if before != ([s.ball(9).pos, s.ball(2).pos, s.ball(8).pos] as Array[Vector2]):
+						return "Redemoinho mexeu em bola que não é de quem usou"
+				continue
 			CardSystem.add_modifier(s, id, 0, 1)
 			if id == "giant_pocket":
 				s.modifiers[-1]["data"] = {"pocket": 0}
 			_shoot(s, 0.0, 0.02)
 			if not open and (s.ball(9).pocketed or s.ball(2).pocketed):
 				return "%s derrubou bola que não é de quem jogou" % id
-			if id == "whirlpool" and (not s.ball(1).pocketed or open and not s.ball(9).pocketed):
-				return "Redemoinho não puxou as que devia"
 	return ""
 
 
@@ -824,7 +939,7 @@ static func play_notice() -> String:
 	CardSystem.add_modifier(s, "mirror", 1, -1)
 	s.turn_index = 1
 	CardSystem.play(s, 0, 0)
-	for want: Array in [[0, "Rubi inverteu a jogada!", "\nNa sua próxima tacada, a força", PlayNotice.Tone.BAD], [1, "O Espelho te protegeu!", "e a carta voltou.\nNa próxima tacada de Ana, a força", PlayNotice.Tone.GOOD],
+	for want: Array in [[0, "Rubi inverteu a jogada!", "\nNa sua próxima tacada, a mira", PlayNotice.Tone.BAD], [1, "O Espelho te protegeu!", "e a carta voltou.\nNa próxima tacada de Ana, a mira", PlayNotice.Tone.GOOD],
 			[2, "Rubi inverteu a jogada!", "tacada de Ana", PlayNotice.Tone.NEUTRAL], [-1, "Rubi inverteu a jogada!", "tacada de Ana", PlayNotice.Tone.NEUTRAL]]:
 		var d: Dictionary = PlayNotice.describe(s.last_play, names, want[0])
 		if d["title"] != want[1] or not String(d["note"]).contains(want[2]) or d["tone"] != want[3]:
@@ -883,6 +998,9 @@ static func greedy_cue() -> String:
 			var t := _match([])
 			for b: SimBall in t.balls:
 				b.pocketed = b.id != id
+			if id == 0 and "giant_pocket" in cards:
+				continue # na boca que tem dono a branca bate como na tabela
+			s.ball(1).pocketed = false # a caçapa maior é só para as bolas de quem joga
 			var b: SimBall = t.ball(id)
 			b.pos = corner + inward * lerpf(C.CORNER_CAPTURE, edge, 0.5)
 			params = CardSystem.shot_params(s)
@@ -972,7 +1090,8 @@ static func taking_turn() -> String:
 static func effect_panel() -> String:
 	var s := _match(["shaky_hand", "mirror", "ice_table"])
 	CardSystem.play(s, 0, 1)
-	CardSystem.play(s, 0, 1)
+	CardSystem.add_modifier(s, "ice_table", -1, 2) # a mesa congelada, sem dono
+	s.modifiers[-1]["by"] = 0
 	s.turn_index = 1
 	CardSystem.play(s, 0, 0)
 	var list := EffectInfo.list(s, 1)
@@ -998,7 +1117,7 @@ static func effect_panel() -> String:
 	if EffectInfo.list(s, 1)[0]["when"] != "Acaba com esta tacada" or EffectInfo.list(s, 1)[1]["count"] != 1:
 		return "com as bolas rolando: %s" % [EffectInfo.list(s, 1)]
 	for id: String in EffectInfo.TEXTS:
-		if CardLibrary.get_card(id) == null or CardLibrary.get_card(id).effect.target == CardEffect.Target.INSTANT:
+		if CardLibrary.get_card(id) == null or CardLibrary.get_card(id).effect.target == CardEffect.Target.INSTANT and id != "curse": # ela deixa o efeito por conta própria
 			return "texto de efeito que não existe: %s" % id
 	return ""
 

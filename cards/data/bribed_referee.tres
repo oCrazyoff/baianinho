@@ -1,19 +1,20 @@
 [gd_resource type="Resource" script_class="CardData" load_steps=4 format=3]
 
 [ext_resource type="Script" path="res://cards/card_data.gd" id="1"]
-[ext_resource type="Script" path="res://cards/effects/forgive_foul_effect.gd" id="2"]
+[ext_resource type="Script" path="res://cards/effects/referee_effect.gd" id="2"]
 
 [sub_resource type="Resource" id="effect"]
 script = ExtResource("2")
-target = 0
-shots = 2
+target = 1
+shots = -1
+turns = 1
 
 [resource]
 script = ExtResource("1")
 id = "bribed_referee"
 title = "Juiz Comprado"
-description = "Nas suas próximas 2 tacadas, falta não conta e você joga de novo."
-cost = 1
-rarity = 1
+description = "Se o inimigo errar, o juiz marca falta e você coloca a branca onde quiser. Vale até ele perder a vez."
+cost = 2
+rarity = 2
 unlock_level = 5
 effect = SubResource("effect")

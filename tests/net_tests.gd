@@ -325,7 +325,7 @@ static func bad_messages() -> String:
 static func cards_online() -> String:
 	var t := Table.new(2)
 	t.server.start()
-	var hand: Array[String] = ["blocked_pocket", "inverted_cue"]
+	var hand: Array[String] = ["blocked_pocket", "inverted_cue", "hiccup"]
 	t.server.state.card_slots[1]["hand"] = hand
 	t.server.state.card_slots[1]["chalk"] = 5
 	t.say(2, {"type": "play_card", "index": 0, "id": "blocked_pocket", "pocket": 4})
@@ -337,10 +337,13 @@ static func cards_online() -> String:
 	NetProtocol.apply_state(s, c["state"], false)
 	if CardSystem.shot_params(s).blocked_pockets != ([4] as Array[int]) or not CardSystem.aim_flags(s, 0).has("inverted"):
 		return "os efeitos não chegaram"
-	t.shoot(1, 0.0, 0.9)
+	t.server.state.card_slots[1]["chalk"] = 5
+	t.say(2, {"type": "play_card", "index": 0, "id": "hiccup"})
+	t.server.state.modifiers[-1]["data"]["scale"] = 55
+	t.shoot(1, 0.0, 0.8)
 	var shot: Dictionary = t.last(1, "shot")
-	if absf(float(shot["real"]["p"]) - 0.18) > 0.001 or absf(float(shot["p"]) - 0.9) > 0.001:
-		return "o taco invertido não valeu: %s" % shot
+	if absf(float(shot["real"]["p"]) - 0.44) > 0.001 or absf(float(shot["p"]) - 0.8) > 0.001:
+		return "o Soluço não valeu: %s" % shot
 	return ""
 
 
@@ -584,6 +587,9 @@ static func chaos_online() -> String:
 		return "as bolas especiais não chegaram: %s" % s.specials
 	st.is_break = false
 	st.modifiers.clear()
+	st.specials.clear()
+	st.ownerless.clear()
+	st.side_groups = [MatchState.Group.SOLIDS, MatchState.Group.STRIPES]
 	st.card_slots[0]["hand"] = ["ball_swap"] as Array[String]
 	st.card_slots[0]["chalk"] = 5
 	st.card_slots[0]["charge"] = 100

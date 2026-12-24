@@ -3,7 +3,7 @@ extends TakeEffect
 ## Tira giz do inimigo e dá para quem jogou.
 
 
-@export var amount: int = 2
+@export var amount: int = 3
 
 
 func can_play(state: MatchState, _player: int, victim: int = -1) -> bool:

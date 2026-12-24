@@ -5,14 +5,14 @@
 
 [sub_resource type="Resource" id="effect"]
 script = ExtResource("2")
-target = 2
-shots = 2
+target = 0
+shots = 1
 
 [resource]
 script = ExtResource("1")
 id = "tilted_table"
 title = "Mesa Torta"
-description = "Tudo escorrega para um lado por 2 tacadas ou até a primeira bola cair. A 8 não faz ninguém perder."
+description = "Escolha um lado: na batida a mesa inclina, e as suas bolas escorregam para lá."
 cost = 1
 rarity = 1
 unlock_level = 5

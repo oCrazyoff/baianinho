@@ -28,6 +28,9 @@ var angle: float = 0.0
 var sensitivity: float = 1.0 # ajuste do jogador (Configurações)
 var power: float = 0.0
 
+## Taco Invertido: a mira anda para o lado contrário do que a pessoa manda.
+var reversed: bool = false
+
 var _dragging: bool = false
 
 
@@ -42,7 +45,7 @@ func _unhandled_input(event: InputEvent) -> void:
 			_cancel()
 	elif event is InputEventMouseMotion and _dragging:
 		var k: float = 0.25 if Input.is_key_pressed(KEY_SHIFT) else 1.0
-		_set_angle(angle + (event as InputEventMouseMotion).relative.x * ROTATE_SENSITIVITY * sensitivity * k)
+		_turn_by((event as InputEventMouseMotion).relative.x * ROTATE_SENSITIVITY * sensitivity * k)
 	elif event is InputEventKey and event.pressed:
 		if (event as InputEventKey).keycode == KEY_ESCAPE:
 			_cancel()
@@ -56,13 +59,13 @@ func _process(delta: float) -> void:
 	var turn: float = Input.get_axis("ui_left", "ui_right")
 	if turn != 0.0:
 		var speed: float = 0.08 if Input.is_key_pressed(KEY_SHIFT) else 0.5
-		_set_angle(angle + turn * speed * delta)
+		_turn_by(turn * speed * delta)
 
 
 ## Giro vindo da barra de mira, em radianos.
 func turn(delta: float) -> void:
 	if enabled:
-		_set_angle(angle + delta * sensitivity)
+		_turn_by(delta * sensitivity)
 
 
 ## Força vinda da barra lateral (0..1).
@@ -81,6 +84,10 @@ func release_power() -> void:
 		shot_requested.emit(angle, final_power)
 	else:
 		_set_power(0.0)
+
+
+func _turn_by(delta: float) -> void:
+	_set_angle(angle + (-delta if reversed else delta))
 
 
 func _set_angle(a: float) -> void:

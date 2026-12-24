@@ -83,6 +83,7 @@ const SLICE_SLOW: int = 4 # com uma bola no ar, a física anda uma vez a cada ta
 var _sliced: Array[int] = [] # bolas do Corte do Samurai que ainda estão no ar
 var _slow: int = 0
 var _rising: bool = false # Volta dos Mortos: as bolas que voltam sobem do pano
+var _whirling: bool = false # as bolas que mudaram de lugar rolam até lá (Redemoinho)
 ## Carta de outra pessoa: o desenho na mesa (relógio, cartas voando, bolas que voltam ou trocam
 ## de lugar, a boca da caçapa...) espera o aviso da carta sair, para não ficar escondido atrás dele.
 var _held_fx: Array[String] = [] # cartas cujo efeito na mesa ainda não apareceu
@@ -90,7 +91,7 @@ var _hold_table: bool = false # a mesa da tela espera o aviso para mudar
 var _table_pending: bool = false # mudou algo na mesa enquanto esperava
 var _fx_left: float = 0.0 # tempo que falta do efeito na tela (o bot espera)
 ## Quanto dura o desenho de cada carta sem física na mesa (o bot só taca depois).
-const CARD_FX_TIME: Dictionary = {"stop_time": 2.1, "crazy_deck": 1.4, "living_dead": 2.5, "swap_fate": 1.0}
+const CARD_FX_TIME: Dictionary = {"stop_time": 2.1, "crazy_deck": 1.4, "living_dead": 2.5, "swap_fate": 1.0, "whirlpool": 1.8}
 const HELD_FX_TIME: float = 0.8 # o resto (boca da caçapa, buraco, meteoro): só o tempo de aparecer
 const FX_WAIT_MAX: float = 9.0 # o bot nunca espera mais que isso pelos avisos
 ## O que as cartas mudam na mira de quem está jogando (veja CardEffect.aim_flags).
@@ -1283,20 +1284,18 @@ func _cue_card_fx(player: int) -> Array[String]:
 	var out: Array[String] = []
 	for m: Dictionary in CardSystem.active_for(state, player):
 		var e: CardEffect = CardLibrary.get_card(String(m["card"])).effect
-		if e is TurboEffect:
-			out.append("turbo")
+		if e is HellfireEffect:
+			out.append("fire")
 		elif e is StickyEffect:
 			out.append("sticky")
 		elif e is GhostEffect:
 			out.append("ghost")
-		elif e is MagnetEffect:
-			out.append("magnet")
 	return out
 
-## Bola em que o Meteoro vai cair (-1 = nenhum meteoro esperando), só para o desenho.
-func _meteor_target() -> int:
+## A bola escolhida com a carta `id` (Meteoro, Ímã), enquanto ela espera a tacada; -1 = nenhuma. Só para o desenho.
+func _chosen_ball(card_id: String) -> int:
 	for m: Dictionary in state.modifiers:
-		if String(m["card"]) == "meteor":
+		if String(m["card"]) == card_id:
 			var id: int = int((m["data"] as Dictionary).get("ball0", -1))
 			var b: SimBall = state.ball(id)
 			if b != null and not b.pocketed:
@@ -1311,6 +1310,7 @@ func _refresh_cards() -> void:
 	_params = CardSystem.shot_params(state)
 	_refresh_table_cards()
 	_table.set_cue_flipped(_flags.has("inverted"))
+	_aim.reversed = _flags.has("inverted")
 	_hud.set_one_eye(_flags.has("one_eye") and _is_local(state.turn_index), 1.0 if state.shot_count % 2 == 0 else -1.0)
 	_guide_dirty = true
 	_preview = null # as cartas mudaram: o traçado antigo não vale mais
@@ -1323,7 +1323,8 @@ func _refresh_table_cards() -> void:
 		_table_pending = true
 		return
 	_table.show_shot_params(_params)
-	_table.show_meteor(_meteor_target())
+	_table.show_meteor(_chosen_ball("meteor"))
+	_table.show_magnet(_chosen_ball("magnet"))
 	_table.set_cue_fx(_cue_card_fx(state.turn_index))
 
 
@@ -1340,7 +1341,7 @@ func _on_card_play(index: int, pocket: int = -1, enemy: int = -1, balls: Array[i
 		return
 	enemy = CardSystem.victim(state, me, index, enemy)
 	var target: int = CardSystem.target_player(state, me, card, enemy)
-	if card.effect.needs_pocket() and pocket < 0:
+	if (card.effect.needs_pocket() or card.effect.needs_side()) and pocket < 0:
 		_pick_enemy = enemy
 		_open_pocket_picker(index, card, target)
 		return
@@ -1518,6 +1519,10 @@ func _animate_play(p: Dictionary) -> void:
 ## Mão Leve: a carta escolhida trocou de mão.
 func _tell_stolen(by: int, from: int, id: String) -> void:
 	_audio.play("card", 0.9)
+	if by == from: # Carta na Manga: do próprio baralho, e só quem jogou fica sabendo qual
+		if by == _viewer():
+			_hud.announce_cards("Você escolheu", [id] as Array[String], 0)
+		return
 	if by == _viewer() and _counts_for_me():
 		profile.stats.add("cards_stolen")
 	_announce_play({"id": id, "by": by, "to": from, "how": "stolen"})
@@ -1528,6 +1533,9 @@ func _card_table_fx(id: String) -> void:
 	match id:
 		"living_dead":
 			_rising = true # _show_table_changes faz as bolas subirem
+		"whirlpool":
+			_whirling = true # e aqui, rolarem
+			_audio.play("card", 0.6)
 		"stop_time":
 			_fx.clock(TableView.to_world(Vector2.ZERO, 0.0))
 		"crazy_deck":
@@ -1560,10 +1568,12 @@ func _release_held_fx() -> void:
 		_show_table_changes()
 		if _table_pending:
 			_table.show_shot_params(_params)
-			_table.show_meteor(_meteor_target())
+			_table.show_meteor(_chosen_ball("meteor"))
+			_table.show_magnet(_chosen_ball("magnet"))
 			_table.set_cue_fx(_cue_card_fx(state.turn_index))
 	_table_pending = false
 	_rising = false
+	_whirling = false
 
 
 func _update_held_fx(delta: float) -> void:
@@ -1582,16 +1592,23 @@ func _show_table_changes() -> void:
 		_table_pending = true
 		return
 	var risen: Array[int] = []
+	var rolling: Dictionary = {} # id -> de onde sai
 	for b: SimBall in state.balls:
 		if not b.pocketed and _table.ball_moved(b):
 			if _rising:
 				_fx.revive(TableView.to_world(b.pos))
 				_fx.zombie_hands(TableView.to_world(b.pos))
 				risen.append(b.id)
+			elif _whirling:
+				rolling[b.id] = _table.shown_pos(b.id)
 			else:
 				_fx.appear(TableView.to_world(b.pos))
 	_rising = false
+	_whirling = false
 	_table.sync_balls(state.balls)
+	for id: int in rolling:
+		_fx.swirl(TableView.to_world(rolling[id]))
+		_table.glide(id, rolling[id], 0.07 * (id % 8))
 	for id: int in risen:
 		_table.rise(id)
 	_table.set_specials(state.specials, state.ownerless)
@@ -1615,6 +1632,9 @@ func _open_pocket_picker(index: int, card: CardData, target: int) -> void:
 	_cam_speed = 7.0
 	_set_camera_top()
 	_update_pocket_points()
+	if card.effect.needs_side():
+		_hud.open_side_picker(card.id)
+		return
 	_hud.open_pocket_picker(card.id, card.is_attack(), _player_name(target))
 
 
@@ -1672,6 +1692,9 @@ func _refresh_steal() -> void:
 
 func _open_steal() -> void:
 	var from: int = CardSystem.stealing_from(state, _viewer())
+	if from == _viewer():
+		_hud.steal_picker.open_pile(CardSystem.steal_options(state, from))
+		return
 	_hud.steal_picker.open(state.players[from]["name"], CardSystem.hand(state, from), _mirror_steal)
 
 
@@ -1721,11 +1744,17 @@ func _on_enemy_picked(enemy: int) -> void:
 
 func _update_pocket_points() -> void:
 	var points := PackedVector2Array()
-	for p: Vector2 in SimTable.pockets():
-		points.append(_camera.unproject_position(TableView.to_world(p, TableView.FRAME_H)))
+	var effect: CardEffect = CardLibrary.get_card(_pick_card).effect if _pick_card != "" else null
+	if effect != null and effect.needs_side():
+		for side: int in 4: # um alvo no meio de cada tabela
+			points.append(_camera.unproject_position(TableView.to_world(SimTable.side_dir(side) * Vector2(C.HALF_L, C.HALF_W) * 0.86)))
+	else:
+		for p: Vector2 in SimTable.pockets():
+			points.append(_camera.unproject_position(TableView.to_world(p, TableView.FRAME_H)))
 	_hud.set_pocket_points(points)
 	_hud.set_ball_points(_ball_points().filter(func(b: Dictionary) -> bool: return not b["id"] in [0, 8] \
-			and (_pick_card == "" or CardLibrary.get_card(_pick_card).effect.ball_ok(state, _viewer(), int(b["id"])))))
+			and (effect == null or effect.ball_ok(state, _viewer(), int(b["id"])) and _hud.picked_balls().all(func(other: int) -> bool:
+				return other == int(b["id"]) or effect.pair_ok(state, _viewer(), other, int(b["id"]))))))
 
 
 ## Onde cada bola da mesa aparece na tela: [{"id", "at", "radius"}].
@@ -1867,7 +1896,7 @@ func _update_aim_effects(delta: float) -> void:
 		return
 	_sway_time += delta
 	if _flags.has("shaky"):
-		_sway = sin(_sway_time * 2.3) * 0.032 + sin(_sway_time * 5.9) * 0.014
+		_sway = sin(_sway_time * 2.6) * 0.044 + sin(_sway_time * 6.3) * 0.019
 		_show_my_cue()
 		_guide_dirty = true
 	else:
@@ -2391,8 +2420,6 @@ func _physics_process(_delta: float) -> void:
 		steps -= 1
 	_start_slices()
 	_table.sync_balls(state.balls, C.TICK_DT)
-	if _table.level_out(_params):
-		_hud.set_message("Caiu bola: a mesa voltou ao plano")
 	_fx.update_trails(state.balls)
 	_play_event_sounds()
 	if not moving and not _table.is_slicing():
@@ -2482,14 +2509,13 @@ func _play_event_fx(e: Dictionary) -> void:
 				_fx.spark(TableView.to_world(state.ball(int(e["ball"])).pos), s2 * 0.5)
 		"pocket":
 			var id: int = int(e["ball"])
-			# A caçapa depois da última é o Buraco Negro, no meio do pano
-			var hole: bool = int(e["pocket"]) >= SimTable.pockets().size()
-			var p: Vector2 = _params.hole if hole else SimTable.pockets()[int(e["pocket"])]
-			_fx.pocket_burst(TableView.to_world(p, 0.01 if hole else TableView.FRAME_H), TableView.ball_color(id))
+			_fx.pocket_burst(TableView.to_world(SimTable.pockets()[int(e["pocket"])], TableView.FRAME_H), TableView.ball_color(id))
 			_table.spend_special(id)
 		"meteor":
 			var hit: Vector3 = TableView.to_world(Vector2(float(e["x"]), float(e["y"])))
 			_table.drop_meteor(hit, _fx.meteor.bind(hit))
+		"twin": # Tacada Dupla: a segunda bola vai junto
+			_fx.swirl(TableView.to_world(Vector2(float(e["x"]), float(e["y"]))))
 		"freeze":
 			_table.spend_special(int(e["ball"]))
 			_fx.freeze(TableView.to_world(Vector2(float(e["x"]), float(e["y"]))))
@@ -2527,6 +2553,10 @@ func _show_result(shooter: int, shooter_side: int, result: Dictionary) -> bool:
 	var reacted: bool = _react_to_shot(shooter, shooter_side, result)
 	if shooter == _viewer() and _counts_for_me():
 		profile.stats.add_shot(result, result.get("golden", "") in ["hit", "miss", "saved"] or (result["game_over"] and _ended_in_golden()))
+	if result.get("cursed", false):
+		_rising = true # a Maldição devolve as bolas: elas saem do pano, como na Volta dos Mortos
+		_audio.play("meteor", 0.5)
+		_show_table_changes()
 	_table.sync_balls(state.balls)
 	_table.set_specials(state.specials, state.ownerless)
 	_hud.set_scores(_score(0), _score(1))

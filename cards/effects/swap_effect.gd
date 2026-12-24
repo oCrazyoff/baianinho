@@ -1,6 +1,6 @@
 class_name SwapEffect
 extends CardEffect
-## Troca duas bolas de lugar.
+## Troca uma bola de quem joga de lugar com uma do inimigo.
 
 
 func needs_balls() -> int:
@@ -11,15 +11,21 @@ func changes_table() -> bool:
 	return true
 
 
-func can_play(state: MatchState, _player: int, _victim: int = -1) -> bool:
-	var count: int = 0
-	for b: SimBall in state.balls:
-		count += 0 if b.pocketed or b.id in [0, 8] else 1
-	return count >= 2
+func ball_ok(state: MatchState, player: int, id: int) -> bool:
+	return state.has_group(player) and not id in state.ownerless
 
 
-func why_not(_state: MatchState, _player: int, _victim: int = -1) -> String:
-	return "Precisa de 2 bolas na mesa, sem contar a 8"
+## Uma de cada lado.
+func pair_ok(_state: MatchState, _player: int, a: int, b: int) -> bool:
+	return MatchState.group_of(a) != MatchState.group_of(b)
+
+
+func can_play(state: MatchState, player: int, _victim: int = -1) -> bool:
+	return state.has_group(player) and state.side_groups.all(func(g: int) -> bool: return state.remaining_in_group(g) > 0)
+
+
+func why_not(state: MatchState, player: int, _victim: int = -1) -> String:
+	return "Precisa de uma bola sua e uma do inimigo na mesa" if state.has_group(player) else "Só depois de alguém ficar com as lisas ou as listradas"
 
 
 func on_balls(state: MatchState, balls: Array[int]) -> void:
@@ -30,32 +36,20 @@ func on_balls(state: MatchState, balls: Array[int]) -> void:
 	b.pos = p
 
 
-## A sua bola mais longe de uma caçapa pela do inimigo mais perto.
+## A sua mais longe de uma caçapa pela do inimigo mais perto.
 func pick_balls(state: MatchState, player: int) -> Array[int]:
-	var mine: Array[int] = state.legal_targets(int(state.players[player]["side"]))
-	var far: int = -1
-	var near: int = -1
-	var far_d: float = -1.0
-	var near_d: float = INF
-	for b: SimBall in state.balls:
-		if b.pocketed or b.id in [0, 8]:
-			continue
-		var d: float = b.pos.distance_to(SimTable.pockets()[MagnetEffect.nearest(b.pos)])
-		if b.id in mine and d > far_d:
-			far = b.id
-			far_d = d
-	for b: SimBall in state.balls:
-		if b.pocketed or b.id in [0, 8, far]:
-			continue
-		var d: float = b.pos.distance_to(SimTable.pockets()[MagnetEffect.nearest(b.pos)])
-		if d < near_d:
-			near = b.id
-			near_d = d
-	var out: Array[int] = []
-	if far > 0 and near > 0:
-		out.assign([far, near])
-	return out
+	var side: int = int(state.players[player]["side"])
+	var gap := func(id: int) -> float:
+		var p: Vector2 = state.ball(id).pos
+		return p.distance_to(SimTable.pockets()[SimTable.nearest_pocket(p)])
+	var mine: Array[int] = state.own_targets(side)
+	var theirs: Array[int] = state.own_targets(1 - side)
+	if mine.is_empty() or theirs.is_empty():
+		return []
+	mine.sort_custom(func(a: int, b: int) -> bool: return gap.call(a) > gap.call(b))
+	theirs.sort_custom(func(a: int, b: int) -> bool: return gap.call(a) < gap.call(b))
+	return [mine[0], theirs[0]]
 
 
 func bot_value(_state: MatchState, _player: int) -> float:
-	return 0.5
+	return 0.6

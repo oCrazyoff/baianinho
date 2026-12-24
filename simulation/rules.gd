@@ -28,13 +28,16 @@ static func resolve_shot(state: MatchState, events: Array[Dictionary]) -> Dictio
 
 	var first_hit: int = -1
 	var pocketed: Array[int] = []
+	var touched: Array[int] = [] # as que a branca tocou
 	for e: Dictionary in events:
 		var t: String = e["type"]
-		if t == "collision" and first_hit < 0:
+		if t == "collision":
 			var a: int = int(e["a"])
 			var b: int = int(e["b"])
-			if PhysicsStep.is_cue(a) != PhysicsStep.is_cue(b): # duas brancas se batendo não conta
+			if first_hit < 0 and PhysicsStep.is_cue(a) != PhysicsStep.is_cue(b): # duas brancas se batendo não conta
 				first_hit = b if PhysicsStep.is_cue(a) else a
+			if a == 0 or b == 0:
+				touched.append(maxi(a, b))
 		elif t == "pocket":
 			if int(e["ball"]) < SimConstants.EXTRA_CUE:
 				pocketed.append(int(e["ball"]))
@@ -79,6 +82,7 @@ static func resolve_shot(state: MatchState, events: Array[Dictionary]) -> Dictio
 		"reason": reason,
 		"pocketed": pocketed,
 		"first_hit": first_hit,
+		"touched": touched,
 		"continue_turn": false,
 		"game_over": false,
 		"winner_side": -1,
@@ -100,6 +104,13 @@ static func resolve_shot(state: MatchState, events: Array[Dictionary]) -> Dictio
 			state.ball(8).pocketed = false
 			state.ball(8).stop()
 			state.ball(8).pos = SimTable.free_spot(state.balls, SimTable.foot_spot(), 8)
+			pocketed.erase(8)
+		elif not foul and group_cleared_before and CardSystem.voids_pockets(state):
+			# Maldição: a 8 da vitória volta, e a partida continua
+			result["eight_void"] = true
+			state.ball(8).pocketed = false
+			state.ball(8).stop()
+			state.ball(8).pos = SimTable.free_spot(state.balls, state.was_at(8), 8)
 			pocketed.erase(8)
 		elif not group_cleared_before and not CardSystem.can_rewind(state):
 			# Vale como falta e ela volta para a mesa: é assim que o jogo continua se a disputa salvar

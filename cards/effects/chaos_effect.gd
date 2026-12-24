@@ -15,7 +15,7 @@ func on_play(state: MatchState, player: int, _victim: int = -1) -> void:
 		var pool: Array[String] = []
 		for id: String in CardLibrary.all_ids():
 			var e: CardEffect = CardLibrary.get_card(id).effect
-			if e.target == (Target.ENEMY if attack else Target.SELF) and e.guards() == "" and not CardLibrary.is_legendary(id) \
+			if e.target == (Target.ENEMY if attack else Target.SELF) and e.guards() == "" and e.can_play(state, player, enemy) and not CardLibrary.is_legendary(id) \
 					and not state.modifiers.any(func(m: Dictionary) -> bool: return m["card"] == id):
 				pool.append(id)
 		for i: int in mini(curses if attack else count, pool.size()):

@@ -5,14 +5,14 @@
 
 [sub_resource type="Resource" id="effect"]
 script = ExtResource("2")
-target = 0
-shots = 1
+target = 3
+shots = 0
 
 [resource]
 script = ExtResource("1")
 id = "turbo"
 title = "Turbo"
-description = "A sua força máxima fica 50% maior nesta tacada."
+description = "A sua barra de poder enche 25% na hora."
 cost = 1
 rarity = 0
 unlock_level = 2

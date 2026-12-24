@@ -5,14 +5,19 @@ extends RefCounted
 
 ## Multiplica o atrito do pano (0.3 = mesa de gelo).
 var friction_scale: float = 1.0
-## Multiplica o alcance das caçapas (1.6 = caçapas gulosas).
+## Multiplica o alcance das caçapas para qualquer bola colorida.
 var capture_scale: float = 1.0
+## As bolas de quem taca. Só para elas valem `own_capture` (caçapa maior) e `own_friction` (pano de gelo).
+var own_ids: Array[int] = []
+var own_capture: float = 1.0
+var own_friction: float = 1.0
 ## Índices das caçapas fechadas: a bola bate como se fosse tabela.
 var blocked_pockets: Array[int] = []
 ## Ganchos chamados a cada batida entre bolas:
 ## func(balls: Array[SimBall], a: SimBall, b: SimBall, events: Array[Dictionary]) -> void
 var on_collision: Array[Callable] = []
-## Ganchos de cada bola que cai (a branca também; as da Chuva de Brancas, não): func(ball: SimBall) -> void
+## Ganchos de cada bola que cai (a branca também; as da Chuva de Brancas, não):
+## func(ball: SimBall, events: Array[Dictionary]) -> void
 var on_pocket: Array[Callable] = []
 ## Ganchos do primeiro instante da tacada, com a branca já batida:
 ## func(balls: Array[SimBall], events: Array[Dictionary]) -> void
@@ -30,7 +35,11 @@ var pocket_owner: Dictionary = {}
 var ghost_ids: Array[int] = []
 ## As outras bolas também atravessam as de `ghost_ids`, e não só a branca (Bola Fantasma).
 var ghost_all: bool = false
-## Caçapa extra no meio do pano (Vector2.INF = não tem). A branca e a 8 passam por cima.
+## A bola em que a branca vai bater, faça o que fizer a mira (Ímã; -1 = nenhuma).
+var must_hit: int = -1
+## Bolas armadas com a Bola Explosiva: quem está na vez não quer tocar nelas.
+var armed: Array[int] = []
+## Onde o Buraco Negro aparece (Vector2.INF = não tem). Ele puxa, mas não engole ninguém.
 var hole: Vector2 = Vector2.INF
 ## Para onde a mesa está inclinada (ZERO = reta), em m/s². Volta a ZERO no meio da tacada, quando a primeira bola cai.
 var tilt: Vector2 = Vector2.ZERO
@@ -38,15 +47,20 @@ var tilt: Vector2 = Vector2.ZERO
 var started: bool = false
 
 
-func capture_of(pocket: int) -> float:
-	return capture_scale * float(pocket_scale.get(pocket, 1.0))
+## Quantas vezes maior a caçapa está para a bola `id` (-1 = para as de quem taca).
+func capture_of(pocket: int, id: int = -1) -> float:
+	return capture_scale * float(pocket_scale.get(pocket, 1.0)) * (own_capture if id < 0 or id in own_ids else 1.0)
+
+
+func friction_of(id: int) -> float:
+	return friction_scale * (own_friction if own_friction != 1.0 and id in own_ids else 1.0)
 
 
 func max_capture() -> float:
 	var best: float = 1.0
 	for v: float in pocket_scale.values():
 		best = maxf(best, v)
-	return capture_scale * best
+	return capture_scale * best * maxf(own_capture, 1.0)
 
 
 static func push(b: SimBall, dv: Vector2) -> void:

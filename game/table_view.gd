@@ -26,7 +26,6 @@ const SPECIAL_COLORS: Dictionary = {"gold": Color(1.0, 0.76, 0.15), "bomb": Colo
 ## Desenho de cada uma no ball.gdshader (uniform kind).
 const SPECIAL_KINDS: Dictionary = {"gold": 1, "bomb": 2, "ice": 3}
 const CUE_LENGTH: float = 1.45
-const TILT_PULL: float = 0.4 # puxão da carta Mesa Torta: a força "normal" das setas
 const GUIDE_PIECES: int = 1200
 const MASTER_GOLD := Color(1.0, 0.76, 0.18) # caminho da branca na Mão de Mestre
 const SHADE := Color(0.05, 0.03, 0.1, 0.55) # contorno das fitas, para aparecer em qualquer pano
@@ -76,7 +75,8 @@ var _ownerless: Array[int] = [] # bolas sem dono (MatchState.ownerless)
 var _spent: Dictionary = {} # especiais que já usaram o poder e seguem sem dono
 var _cue_fx: Array[String] = [] # o que as cartas fazem na branca agora (set_cue_fx)
 var _cue_fire: CPUParticles3D
-var _magnets: Array[Node3D] = []
+var _magnet: Node3D
+var _magnet_ball: int = -1
 var _mouths: Dictionary = {} # caçapa -> Node3D (boca da Caçapa Gigante)
 var _mouth_time: float = 0.0
 var _meteor: Node3D # pedra em chamas da carta Meteoro, parada em cima da bola escolhida
@@ -86,7 +86,9 @@ var _hole_fx: Node3D # disco de luz e poeira girando em volta do Buraco Negro
 var _rising: Dictionary = {} # id -> quanto a bola ainda está abaixo do pano (Volta dos Mortos)
 var _hole: MeshInstance3D
 var _tilt: MeshInstance3D
-var _level_tween: Tween # a mesa voltando ao plano
+var _gliding: Dictionary = {} # id -> quanto falta (Vector2) para a bola chegar ao lugar dela (Redemoinho)
+var _arm_rings: Dictionary = {} # id -> anel no pano
+var _armed: Array[int] = [] # com a bomba da Bola Explosiva
 var _ice_tween: Tween
 var _ice: float = 0.0
 
@@ -117,6 +119,9 @@ func _process(_delta: float) -> void:
 		var fuse: Node3D = _fuses[id]
 		fuse.visible = ball.visible
 		fuse.position = ball.position
+		if _arm_rings.has(id):
+			_arm_rings[id].visible = ball.visible
+			_arm_rings[id].position = Vector3(ball.position.x, 0.002, ball.position.z)
 
 
 ## Cor da bola: as brancas extras (Chuva de Brancas) têm id a partir de EXTRA_CUE.
@@ -166,6 +171,25 @@ func spend_special(id: int) -> void:
 		var left: Dictionary = _specials.duplicate()
 		left.erase(id)
 		set_specials(left)
+
+
+## Bola Explosiva: as bolas armadas ganham o pavio aceso e um anel vermelho no pano, para quem está na vez saber onde
+## não tocar.
+func show_armed(ids: Array[int]) -> void:
+	if ids == _armed:
+		return
+	for id: int in _armed:
+		if not id in ids and _fuses.has(id):
+			_fuses[id].queue_free()
+			_fuses.erase(id)
+			_arm_rings[id].queue_free()
+			_arm_rings.erase(id)
+	for id: int in ids:
+		if _balls.has(id) and not _fuses.has(id):
+			_fuses[id] = _make_fuse()
+			_arm_rings[id] = _felt_quad(Vector2.ONE * C.BALL_RADIUS * 4.6, "special_ring")
+			_quad_material(_arm_rings[id]).set_shader_parameter("color", Color(1.0, 0.2, 0.1))
+	_armed = ids.duplicate()
 
 
 ## Tampa de metal, pavio curvo e faísca da bombinha. Fica em pé em cima da bola (não gira
@@ -440,6 +464,36 @@ func rise(id: int) -> void:
 	tw.tween_callback(func() -> void: _rising.erase(id))
 
 
+## Redemoinho: a bola já está no lugar novo na física; no desenho ela vai de `from` até lá numa curva, rolando.
+const GLIDE_TIME: float = 1.1
+
+
+func glide(id: int, from: Vector2, wait: float = 0.0) -> void:
+	if not _balls.has(id):
+		return
+	var to: Vector2 = _last_pos[id]
+	var way: Vector2 = to - from
+	_gliding[id] = -way
+	_balls[id].position = to_world(from)
+	var tw := create_tween()
+	tw.tween_interval(wait)
+	tw.tween_method(func(t: float) -> void:
+		var offset: Vector2 = -way * (1.0 - t) + way.orthogonal() * 0.35 * sin(t * PI)
+		var step: Vector2 = offset - (_gliding[id] as Vector2)
+		_gliding[id] = offset
+		var mi: MeshInstance3D = _balls[id]
+		mi.position += Vector3(step.x, 0.0, step.y)
+		if step.length() > 0.00001:
+			mi.basis = (Basis(Vector3.UP.cross(Vector3(step.x, 0.0, step.y)).normalized(), step.length() / C.BALL_RADIUS) * mi.basis).orthonormalized(),
+		0.0, 1.0, GLIDE_TIME).set_ease(Tween.EASE_IN_OUT).set_trans(Tween.TRANS_CUBIC)
+	tw.tween_callback(func() -> void: _gliding.erase(id))
+
+
+## Onde a bola está no desenho.
+func shown_pos(id: int) -> Vector2:
+	return _last_pos.get(id, Vector2.ZERO)
+
+
 ## Corte do Samurai: a bola que a branca tocou sobe girando, a espada vem e rebate ela para a caçapa. Na física ela
 ## já caiu; aqui é só o desenho. `hit` roda na hora do golpe e `landed`, quando ela entra.
 const SLICE_UP: float = 0.42
@@ -485,8 +539,8 @@ func slice(id: int, from: Vector2, pocket: int, hit: Callable, landed: Callable)
 		_drop_into_pocket(id, mi, SimTable.pockets()[pocket]))
 
 
-## Cartas na branca e nas caçapas, como nos desenhos: "turbo" (a branca pega fogo), "sticky"
-## (chiclete rosa), "ghost" (fantasminha azul) e "magnet" (ímãs em cima das caçapas).
+## Cartas na branca e nas caçapas, como nos desenhos: "fire" (a branca pega fogo), "sticky"
+## (chiclete rosa), "ghost" (fantasminha azul) e "magnet" (um ímã em cima da bola que chama a branca; veja `show_magnet`).
 func set_cue_fx(fx: Array[String]) -> void:
 	if fx == _cue_fx:
 		return
@@ -494,7 +548,7 @@ func set_cue_fx(fx: Array[String]) -> void:
 	for id: int in _balls:
 		if id == 0 or id >= C.EXTRA_CUE:
 			_ball_material(id).set_shader_parameter("kind", _cue_kind())
-	if fx.has("turbo") and _cue_fire == null:
+	if fx.has("fire") and _cue_fire == null:
 		_cue_fire = CPUParticles3D.new()
 		var bit := SphereMesh.new()
 		bit.radius = C.BALL_RADIUS * 0.38
@@ -517,14 +571,16 @@ func set_cue_fx(fx: Array[String]) -> void:
 		_cue_fire.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		add_child(_cue_fire)
 	if _cue_fire != null:
-		_cue_fire.emitting = fx.has("turbo")
-	if fx.has("magnet") and _magnets.is_empty():
-		for p: Vector2 in SimTable.pockets():
-			var m := _make_magnet()
-			m.position = Vector3(p.x, FRAME_H + 0.09, p.y)
-			_magnets.append(m)
-	for m: Node3D in _magnets:
-		m.visible = fx.has("magnet")
+		_cue_fire.emitting = fx.has("fire")
+
+
+## Ímã: ele flutua em cima da bola escolhida (-1 = nenhuma).
+func show_magnet(ball: int) -> void:
+	_magnet_ball = ball
+	if ball >= 0 and _magnet == null:
+		_magnet = _make_magnet()
+	if _magnet != null:
+		_magnet.visible = ball >= 0
 
 
 func _cue_kind() -> int:
@@ -532,18 +588,18 @@ func _cue_kind() -> int:
 		return 11
 	if _cue_fx.has("ghost"):
 		return 12
-	return 13 if _cue_fx.has("turbo") else 0
+	return 13 if _cue_fx.has("fire") else 0
 
 
 func _follow_cue_fx() -> void:
 	if _cue_fire != null and _balls.has(0):
 		_cue_fire.global_position = _balls[0].global_position
 		_cue_fire.visible = _balls[0].visible
-	if not _magnets.is_empty() and _magnets[0].visible:
+	if _magnet != null and _magnet_ball >= 0 and _balls.has(_magnet_ball):
 		var t: float = Time.get_ticks_msec() * 0.001
-		for i: int in _magnets.size():
-			_magnets[i].position.y = FRAME_H + 0.09 + 0.012 * sin(t * 2.5 + i)
-			_magnets[i].rotation.y = t * 0.8 + i
+		_magnet.visible = _balls[_magnet_ball].visible
+		_magnet.position = _balls[_magnet_ball].position + Vector3.UP * (0.085 + 0.01 * sin(t * 2.5))
+		_magnet.rotation.y = t * 0.8
 
 
 ## Ímã de ferradura vermelho com pontas de metal e faíscas azuis, de cabeça para baixo.
@@ -1050,7 +1106,7 @@ func sync_balls(balls: Array[SimBall], dt: float = 0.0) -> void:
 			if dist > 0.00001 and dist < 0.5:
 				var axis2: Vector3 = Vector3.UP.cross(Vector3(delta.x, 0, delta.y)).normalized()
 				mi.basis = (Basis(axis2, dist / C.BALL_RADIUS) * mi.basis).orthonormalized()
-		mi.position = to_world(b.pos, C.BALL_RADIUS + b.z - float(_rising.get(b.id, 0.0)))
+		mi.position = to_world(b.pos + _gliding.get(b.id, Vector2.ZERO), C.BALL_RADIUS + b.z - float(_rising.get(b.id, 0.0)))
 		_last_pos[b.id] = b.pos
 
 
@@ -1286,17 +1342,14 @@ func show_shot_params(params: ShotParams) -> void:
 	if _hole.visible:
 		_hole.position = Vector3(params.hole.x, 0.0014, params.hole.y)
 	_show_hole_fx(params.hole if _hole.visible else Vector2.INF)
-	if _level_tween:
-		_level_tween.kill()
-		_level_tween = null
-	_quad_material(_tilt).set_shader_parameter("shown", 1.0)
 	_tilt.visible = params.tilt != Vector2.ZERO
 	if _tilt.visible:
 		_quad_material(_tilt).set_shader_parameter("direction", params.tilt.normalized())
-		_quad_material(_tilt).set_shader_parameter("strength", params.tilt.length() / TILT_PULL)
+		_quad_material(_tilt).set_shader_parameter("strength", 1.0)
 	for m: ShaderMaterial in [_felt_mat, _cushion_mat]:
 		m.set_shader_parameter("cracks", 0.0 if _tilt.visible else 1.0)
-	var ice: float = 1.0 if params.friction_scale < 0.9 else 0.0
+	show_armed(params.armed)
+	var ice: float = 1.0 if minf(params.friction_scale, params.own_friction) < 0.9 else 0.0
 	if ice != _ice:
 		if _ice_tween:
 			_ice_tween.kill()
@@ -1305,22 +1358,6 @@ func show_shot_params(params: ShotParams) -> void:
 			_felt_mat.set_shader_parameter("ice", v)
 			_cushion_mat.set_shader_parameter("ice", v * 0.7), _ice, ice, 0.6)
 		_ice = ice
-
-
-## A primeira bola caiu com a Mesa Torta: setas e sombra somem piscando e a mesa fica reta.
-## Devolve true só na hora em que começa.
-func level_out(params: ShotParams) -> bool:
-	if params.tilt != Vector2.ZERO or not _tilt.visible or _level_tween != null:
-		return false
-	var mat: ShaderMaterial = _quad_material(_tilt)
-	_level_tween = create_tween()
-	for step: Vector3 in [Vector3(1.0, 0.25, 0.15), Vector3(0.25, 1.0, 0.15), Vector3(1.0, 0.0, 0.5)]: # de, até, segundos
-		_level_tween.tween_method(func(v: float) -> void: mat.set_shader_parameter("shown", v), step.x, step.y, step.z)
-	_level_tween.tween_callback(func() -> void:
-		_tilt.visible = false
-		for m: ShaderMaterial in [_felt_mat, _cushion_mat]:
-			m.set_shader_parameter("cracks", 1.0))
-	return true
 
 
 ## Taco invertido: o cabo fica na frente.

@@ -617,6 +617,8 @@ func _steal(me: int, id: String) -> void:
 			_send_cards(i)
 	if got != "":
 		for seat: int in seats:
+			if me == from and slots[me] != seat:
+				continue # Carta na Manga: qual foi é segredo
 			out.call(seat, {"type": "stole", "player": me, "from": from, "id": got})
 
 

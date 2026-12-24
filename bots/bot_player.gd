@@ -130,6 +130,8 @@ static func _candidates(state: MatchState) -> Array[Dictionary]:
 	var params: ShotParams = CardSystem.shot_params(state)
 
 	for tid: int in targets:
+		if params.must_hit >= 0 and tid != params.must_hit:
+			continue # o Ímã leva a branca para essa, mire onde mirar
 		var t: SimBall = state.ball(tid)
 		for pocket_i: int in pockets.size():
 			if params.is_blocked(pocket_i, tid):
@@ -155,6 +157,8 @@ static func _candidates(state: MatchState) -> Array[Dictionary]:
 			var score: float = cos(cut) * cos(cut) / (0.4 + d1 + d2 * 1.5)
 			if tid in state.ownerless: # vale a tacada, mas não aproxima da vitória
 				score *= 0.6
+			if tid in params.armed: # explode e acaba com a vez
+				score *= 0.05
 			candidates.append({
 				"angle": to_ghost.angle(),
 				"power": _power_for(d1, d2, cut),

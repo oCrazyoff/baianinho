@@ -28,6 +28,11 @@ func set_balls(balls: Array[Dictionary]) -> void:
 	queue_redraw()
 
 
+## As já escolhidas.
+func picked() -> Array[int]:
+	return _picked
+
+
 func _find(id: int) -> Dictionary:
 	for b: Dictionary in _balls:
 		if b["id"] == id:

@@ -8,4 +8,4 @@ func aim_flags() -> Dictionary:
 
 
 func bot_error_scale() -> float:
-	return 2.2
+	return 2.6

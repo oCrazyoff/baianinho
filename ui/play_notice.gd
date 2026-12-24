@@ -27,9 +27,12 @@ const MIN_SEEN: float = 1.0 # interrompido antes disso, o aviso volta depois
 
 ## O que as cartas de atrapalhar fazem com quem levou.
 const LANDED: Dictionary = {
+	"black_hole": "%s, as bolas são puxadas para o meio.",
 	"blocked_pocket": "%s, uma caçapa fica fechada.",
+	"bribed_referee": "%s, errar vira falta.",
+	"explosive_ball": "%s, tem uma bola armada: não toque nela.",
 	"hiccup": "%s, a força sai diferente da escolhida.",
-	"inverted_cue": "%s, a força sai trocada.",
+	"inverted_cue": "%s, a mira anda ao contrário.",
 	"shaky_hand": "%s, a mira balança.",
 	"one_eye": "%s, metade da tela some.",
 	"sticky_ball": "%s, a branca gruda na primeira bola.",
@@ -122,6 +125,8 @@ static func describe(p: Dictionary, names: Array[String], me: int) -> Dictionary
 				out["note"] = "%s tinha um Escudo de Giz: %s não fez efeito." % [whom, card.title]
 			elif you_to:
 				out["note"] = "%s %s, e não conseguiu." % [who, _tried(card)]
+				if int(p.get("count", 0)) > 0:
+					out["note"] += "\nVocê ficou com %d de giz." % int(p["count"])
 			out["tone"] = Tone.GOOD if you_to else Tone.BAD if you_by else Tone.NEUTRAL
 		"reflected":
 			out["title"] = "O Espelho te protegeu!" if you_to else "%s inverteu a jogada!" % whom

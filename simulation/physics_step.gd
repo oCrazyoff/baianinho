@@ -113,7 +113,7 @@ static func _substep(balls: Array[SimBall], events: Array[Dictionary], params: S
 				continue # no ar não há atrito do pano
 		for force: Callable in params.forces:
 			force.call(b, dt)
-		_apply_friction(b, dt, params.friction_scale)
+		_apply_friction(b, dt, params.friction_of(b.id))
 
 	# 2) Colisões bola-bola. Bola parada só precisa olhar as que se movem
 	# (`active`, em ordem); o resultado é idêntico ao de testar todos os pares.
@@ -320,12 +320,6 @@ static func _collide_jaws(b: SimBall) -> void:
 static func _check_pockets(b: SimBall, events: Array[Dictionary], params: ShotParams) -> void:
 	if b.z > C.BALL_RADIUS * 0.5:
 		return # passando por cima da caçapa
-	if params.hole.is_finite() and b.id != 8 and not is_cue(b.id) and b.pos.distance_to(params.hole) < C.HOLE_CAPTURE:
-		b.pocketed = true
-		b.stop()
-		b.pos = params.hole
-		_drop(b, SimTable.pockets().size(), events, params)
-		return
 	# Caçapa aumentada (carta, poder, amuleto) é só para as coloridas: a branca cai no tamanho
 	# normal. Bola parada nem chega aqui, então ninguém é engolido sem ter sido tocado.
 	var normal_size: bool = is_cue(b.id)
@@ -340,7 +334,7 @@ static func _check_pockets(b: SimBall, events: Array[Dictionary], params: ShotPa
 		if params.is_blocked(i, b.id):
 			continue
 		var d: float = b.pos.distance_to(pockets[i])
-		if d < SimTable.pocket_capture(i) * (1.0 if normal_size else params.capture_of(i)) or out_of_table:
+		if d < SimTable.pocket_capture(i) * (1.0 if normal_size else params.capture_of(i, b.id)) or out_of_table:
 			if d < best_dist:
 				best_dist = d
 				best = i
@@ -355,4 +349,4 @@ static func _drop(b: SimBall, pocket: int, events: Array[Dictionary], params: Sh
 	events.append({"type": "pocket", "ball": b.id, "pocket": pocket})
 	if b.id < C.EXTRA_CUE:
 		for hook: Callable in params.on_pocket:
-			hook.call(b)
+			hook.call(b, events)

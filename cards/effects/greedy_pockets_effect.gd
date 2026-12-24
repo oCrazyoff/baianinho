@@ -1,12 +1,13 @@
 class_name GreedyPocketsEffect
 extends CardEffect
-## Caçapas maiores: engolem bolas que passam perto.
+## Caçapas maiores só para as bolas de quem joga.
 
 @export var scale: float = 2.0
 
 
-func modify_params(params: ShotParams, _state: MatchState, _mod: Dictionary) -> void:
-	params.capture_scale *= scale
+func modify_params(params: ShotParams, state: MatchState, _mod: Dictionary) -> void:
+	params.own_ids = state.my_balls()
+	params.own_capture *= scale
 
 
 func bot_value(state: MatchState, _player: int) -> float:

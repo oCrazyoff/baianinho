@@ -134,7 +134,7 @@ static func pack_state(state: MatchState, viewer: int) -> Dictionary:
 		var slot: Dictionary = state.card_slots[i]
 		var hand: Array[String] = slot["hand"]
 		slots.append({"hand": hand.duplicate() if viewer >= 0 and (i % 2 == viewer % 2 or i == stealing) else [], "count": hand.size() if i == stealing else CardSystem.seen_hand(state, viewer, i), "chalk": CardSystem.seen_chalk(state, viewer, i),
-			"power": slot["power"], "charge": slot["charge"]})
+			"power": slot["power"], "charge": slot["charge"], "pile": CardSystem.pile(state, i) if i == viewer else []})
 	var specials: Array = []
 	for id: int in state.specials:
 		specials.append([id, state.specials[id]])
@@ -163,7 +163,7 @@ static func apply_state(state: MatchState, d: Dictionary, with_balls: bool = tru
 		var hand: Array[String] = strings(list(s, "hand"))
 		while hand.size() < integer(s, "count"):
 			hand.append("") # carta virada: não dá para saber qual é
-		state.card_slots.append({"deck": [] as Array[String], "hand": hand, "discard": [] as Array[String], "resting": [] as Array[String],
+		state.card_slots.append({"deck": strings(list(s, "pile")), "hand": hand, "discard": [] as Array[String], "resting": [] as Array[String],
 			"legends": [] as Array[String], "borrowed": [],
 			"chalk": integer(s, "chalk"), "perks": {}, "power": text(s, "power"), "charge": integer(s, "charge"), "misses": 0})
 	var stealing: Array[int] = ints(list(d, "steal"))
@@ -216,4 +216,5 @@ static func read_result(d: Dictionary) -> Dictionary:
 		"frozen": bool(d.get("frozen", false)),
 		"rewind": bool(d.get("rewind", false)),
 		"golden": text(d, "golden"),
+		"cursed": bool(d.get("cursed", false)),
 	}

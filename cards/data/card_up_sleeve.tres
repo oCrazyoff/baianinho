@@ -7,13 +7,12 @@
 script = ExtResource("2")
 target = 3
 shots = 0
-count = 2
 
 [resource]
 script = ExtResource("1")
 id = "card_up_sleeve"
 title = "Carta na Manga"
-description = "Compre 2 cartas do seu baralho."
+description = "Veja o resto do seu baralho e escolha uma carta, menos a lendária."
 cost = 1
 rarity = 1
 unlock_level = 6

@@ -1,18 +1,22 @@
 class_name TurboEffect
 extends CardEffect
-## A branca sai mais rápida do que a força máxima deixa.
+## A barra de poder de quem joga enche um pouco na hora.
+
+@export var amount: int = 25
 
 
-@export var scale: float = 1.5
+func can_play(state: MatchState, player: int, _victim: int = -1) -> bool:
+	return CardSystem.has_power(state) and CardSystem.charge(state, player) < CardSystem.FULL_CHARGE
 
 
-func modify_params(params: ShotParams, _state: MatchState, _mod: Dictionary) -> void:
-	params.on_start.append(func(balls: Array[SimBall], _events: Array[Dictionary]) -> void:
-		var cue := PhysicsStep.find_ball(balls, 0)
-		cue.vel *= scale
-		cue.spin *= scale
-		cue.side *= scale)
+func why_not(state: MatchState, _player: int, _victim: int = -1) -> String:
+	return "A sua barra de poder já está cheia" if CardSystem.has_power(state) else "Esta partida não tem barra de poder"
+
+
+func on_play(state: MatchState, player: int, _victim: int = -1) -> void:
+	var slot: Dictionary = state.card_slots[player]
+	slot["charge"] = mini(int(slot["charge"]) + amount, CardSystem.FULL_CHARGE)
 
 
 func bot_value(_state: MatchState, _player: int) -> float:
-	return 1.2 if _state.is_break else 0.1
+	return 0.6

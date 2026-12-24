@@ -25,8 +25,19 @@ func _go() -> void:
 	var hud: Node = _main.get("_hud")
 	var profile: PlayerProfile = _main.get("profile")
 	profile.outfit = {"shirt": "ff8a1f", "legs": "2b2b33", "hat": "cap", "skin_tone": "deep", "hair": "blond", "face": "sunglasses", "neck": "chain"}
+	profile.story_step = Story.first_of(1) + 2 # Ato 1 vencido e dois do Ato 2
 	hud.call("_open_customize")
 	await create_timer(0.5).timeout
+	await _save("personagens")
+	hud.call("_pick_hero", "tony") # ainda trancado: não troca
+	hud.call("_pick_hero", "cleide")
+	await create_timer(0.4).timeout
+	await _save("personagem_historia")
+	_tab(hud, "Corpo") # trancado com personagem da história
+	await create_timer(0.3).timeout
+	print("aba Corpo aberta com a Cleide: ", (hud.get("_custom_pages")[1] as Control).visible)
+	hud.call("_pick_hero", "")
+	await create_timer(0.3).timeout
 	_tab(hud, "Corpo")
 	await create_timer(0.4).timeout
 	await _save("corpo")

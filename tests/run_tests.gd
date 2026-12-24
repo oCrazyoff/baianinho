@@ -67,6 +67,7 @@ func _initialize() -> void:
 	_run("loja: só compra o que venceu, sem perder moeda", ShopTests.buying)
 	_run("loja: quem já jogava fica com o que usava", ShopTests.old_save)
 	_run("loja: peça de adversário nunca fica livre", ShopTests.free_parts)
+	_run("loja: cada quadro do Personalizar veste a própria peça", ShopTests.inventory_taps)
 	_run("loja: adversários jogam com o próprio taco", ShopTests.rival_cues)
 	_run("loja: cada confronto na mesa do adversário", ShopTests.rival_tables)
 	_run("loja: taco e mesa aparecem no online", ShopTests.online)

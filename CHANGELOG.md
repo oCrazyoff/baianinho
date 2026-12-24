@@ -8,6 +8,9 @@ O projeto segue [versionamento semântico](https://semver.org/lang/pt-BR/) e fic
 
 ## [Não lançado]
 
+### Mudado
+- **Personalizar:** a aba "Corpo" virou "Roupas" (Roupa 1, Roupa 2...) e a antiga "Roupas" virou "Cores", agora com a pele e o cabelo junto da blusa e da calça. Nas fotos da grade, a roupa aparece sem cabeça e a cabeça sem corpo. O personagem montado de cada um continua igual.
+
 ### Corrigido
 - Em Personalizar, os botões das abas ficam sempre no mesmo lugar: todas as páginas têm a mesma altura.
 

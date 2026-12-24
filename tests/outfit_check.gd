@@ -36,17 +36,17 @@ func _go() -> void:
 	hud.call("_pick_hero", "cleide")
 	await create_timer(0.4).timeout
 	await _save("personagem_historia")
-	_tab(hud, "Corpo") # trancado com personagem da história
+	_tab(hud, "Roupas") # trancado com personagem da história
 	await create_timer(0.3).timeout
-	print("aba Corpo aberta com a Cleide: ", (hud.get("_custom_pages")[1] as Control).visible)
+	print("aba Roupas aberta com a Cleide: ", (hud.get("_custom_pages")[1] as Control).visible)
 	hud.call("_pick_hero", "")
 	await create_timer(0.3).timeout
-	_tab(hud, "Corpo")
-	await create_timer(4.0).timeout
-	await _save("corpo")
 	_tab(hud, "Roupas")
+	await create_timer(4.0).timeout
+	await _save("roupas_aba")
+	_tab(hud, "Cores")
 	await create_timer(0.3).timeout
-	await _save("roupas")
+	await _save("cores")
 	_tab(hud, "Acessórios")
 	hud.call("_set_outfit", "body", "belly")
 	await create_timer(9.0).timeout

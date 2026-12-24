@@ -160,3 +160,29 @@ static func heroes() -> String:
 			return "ganhou %s de graça" % id
 	p.hero = ""
 	return "" if p.look() == mine else "perdeu o personagem montado"
+
+
+## Personalizar: cada quadro dos Acessórios veste a própria peça, com o próprio nome, e nunca
+## troca o corpo (a Barriga e a Lâmina viravam "Corpo 1" e trocavam o corpo).
+static func inventory_taps() -> String:
+	var owns_all := func(_id: String) -> bool: return true
+	var owns_none := func(_id: String) -> bool: return false
+	var start: Dictionary = {"head": "male-b"}
+	for slot: String in CharacterKit.OUTFIT_SLOTS:
+		for id: String in CharacterKit.OUTFIT_SLOTS[slot]:
+			if id == "":
+				continue
+			var r: Dictionary = Hud.tile_change(slot, id, 4, start, owns_all)
+			if r["shop"] or int(r["character"]) != 4 or str(r["outfit"].get(slot, "")) != id or str(r["outfit"].get("head", "")) != "male-b":
+				return "%s/%s vestiu errado: %s" % [slot, id, r]
+			var off: Dictionary = Hud.tile_change(slot, id, 4, r["outfit"], owns_all)
+			if (off["outfit"] as Dictionary).has(slot):
+				return "%s/%s: clicar de novo não tirou" % [slot, id]
+			if Hud.tile_name(slot, id).begins_with("Roupa ") or Hud.tile_name(slot, id).begins_with("Cabeça "):
+				return "%s/%s com nome de corpo: %s" % [slot, id, Hud.tile_name(slot, id)]
+			if not Hud.tile_change(slot, id, 4, start, owns_none)["shop"]:
+				return "%s/%s sem comprar não levou à loja" % [slot, id]
+	var b: Dictionary = Hud.tile_change("@body", "2", 4, start, owns_none)
+	if int(b["character"]) != 2 or str(b["outfit"].get("head", "")) != "male-b":
+		return "roupa não trocou só o corpo: %s" % b
+	return ""

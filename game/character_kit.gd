@@ -1430,7 +1430,7 @@ const OUTFIT_SLOTS: Dictionary = {
 	"skin": ["", "void"],
 }
 const SLOT_TITLES: Dictionary = {
-	"hat": "Cabeça", "face": "Rosto", "neck": "Pescoço", "top": "Roupa", "body": "Corpo", "hand": "Na mão", "aura": "Efeito", "skin": "Skin",
+	"hat": "Cabeça", "face": "Rosto", "neck": "Pescoço", "top": "Por cima", "body": "No corpo", "hand": "Na mão", "aura": "Efeito", "skin": "Skin",
 }
 const SLOT_NAMES: Dictionary = {
 	"": "Nada", "straw_hat": "Chapéu de palha", "cap": "Boné", "cap_back": "Boné virado", "beanie": "Gorro",

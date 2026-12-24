@@ -186,3 +186,31 @@ static func inventory_taps() -> String:
 	if int(b["character"]) != 2 or str(b["outfit"].get("head", "")) != "male-b":
 		return "roupa não trocou só o corpo: %s" % b
 	return ""
+
+
+## Cores novas (olhos, boca, tênis): o perfil guarda só as da lista, a receita leva todas e o
+## que já estava salvo continua igual. Na aba Cores o boneco grande tira chapéu e óculos.
+static func color_keys() -> String:
+	var old: Dictionary = {"head": "female-f", "shirt": "e23b3b", "hair": "blue", "hat": "cap", "face": "sunglasses"}
+	if CharacterKit.sanitize(old) != old:
+		return "roupa salva antes mudou: %s" % CharacterKit.sanitize(old)
+	var o: Dictionary = CharacterKit.sanitize({"eyes": "3fbf6a", "mouth": "e23b3b", "shoes": "3b6fe2"})
+	if o.size() != 3:
+		return "cores novas não ficaram: %s" % o
+	var bad: Dictionary = CharacterKit.sanitize({"eyes": "123456", "mouth": "zz", "shoes": "fff"})
+	if not bad.is_empty():
+		return "cor fora da lista passou: %s" % bad
+	var r: Dictionary = CharacterKit.recipe(o)
+	for k: String in ["eyes", "mouth", "shoes"]:
+		if not r.get(k) is Color:
+			return "receita sem %s" % k
+	var look: Dictionary = {"model": "male-a", "outfit": old.duplicate()}
+	var hair: Dictionary = Hud.preview_without(look, "hair")
+	if hair["outfit"].has("hat") or not hair["outfit"].has("face"):
+		return "cabelo: a prévia devia tirar só o chapéu"
+	var eyes: Dictionary = Hud.preview_without(look, "eyes")
+	if eyes["outfit"].has("face"):
+		return "olhos: a prévia devia tirar os óculos"
+	if not look["outfit"].has("hat"):
+		return "a prévia mexeu na roupa de verdade"
+	return ""

@@ -64,6 +64,9 @@ var _toast_tween: Tween
 var _difficulty: int = 1
 var _difficulty_buttons: Array[Button] = []
 var _custom_portrait: Portrait
+## Cor que a pessoa mexeu por último na aba Cores: diz o que o boneco grande tira para mostrar.
+var _color_focus: String = ""
+const SWATCH := Vector2(46, 46)
 var _char_buttons: Array[Button] = []
 var _char_ids: Array[String] = [] # "" = o montado; os outros, ids de Story.PEOPLE
 var _hero_info: Label
@@ -1023,32 +1026,47 @@ func _build_clothes_page() -> Control:
 	page.add_theme_constant_override("separation", 10)
 	page.custom_minimum_size = Vector2(600, 0)
 	var list := _inventory_scroll(page)
-	for part: String in ["shirt", "legs"]:
-		list.add_child(UiKit.label("Blusa" if part == "shirt" else "Calça", 20, UiKit.YELLOW))
-		var grid := GridContainer.new()
-		grid.columns = 8
-		grid.add_theme_constant_override("h_separation", 8)
-		grid.add_theme_constant_override("v_separation", 8)
-		list.add_child(grid)
-		grid.add_child(_outfit_button(part, "", "Original", Vector2(96, 46)))
-		for n: int in CharacterKit.COLORS.size():
-			var c: String = CharacterKit.COLORS[n]
-			var sw := _outfit_button(part, c, "", Vector2(46, 46), Color.html(c))
-			UiKit.tip(sw, "%s %d" % ["Blusa" if part == "shirt" else "Calça", n + 1])
-			grid.add_child(sw)
-	for kind: Array in [["skin_tone", "Pele", CharacterKit.SKIN_TONES], ["hair", "Cabelo", CharacterKit.HAIR_TONES]]:
+	list.add_child(UiKit.text("Enquanto você escolhe as cores, o boneco tira o chapéu (e os óculos ou a barba, nos olhos e na boca).", 16, 600, UiKit.SOFT))
+	var named := func(table: Dictionary) -> Array:
+		var out: Array = []
+		for id: String in table:
+			out.append([id, CharacterKit.tone_color(table, id), String(table[id][2])])
+		return out
+	var listed := func(colors: Array[String], label: String) -> Array:
+		var out: Array = []
+		for n: int in colors.size():
+			out.append([colors[n], Color.html(colors[n]), "%s %d" % [label, n + 1]])
+		return out
+	var kinds: Array = [
+		["skin_tone", "Pele", named.call(CharacterKit.SKIN_TONES)],
+		["hair", "Cabelo", named.call(CharacterKit.HAIR_TONES)],
+		["eyes", "Olhos", listed.call(CharacterKit.EYE_COLORS, "Olhos")],
+		["mouth", "Boca", listed.call(CharacterKit.MOUTH_COLORS, "Boca")],
+		["shirt", "Blusa", listed.call(CharacterKit.COLORS, "Blusa")],
+		["legs", "Calça", listed.call(CharacterKit.COLORS, "Calça")],
+		["shoes", "Tênis", listed.call(CharacterKit.COLORS, "Tênis")],
+	]
+	for kind: Array in kinds:
 		list.add_child(UiKit.label(kind[1], 20, UiKit.YELLOW))
 		var grid := GridContainer.new()
 		grid.columns = 10
 		grid.add_theme_constant_override("h_separation", 8)
 		grid.add_theme_constant_override("v_separation", 8)
 		list.add_child(grid)
-		grid.add_child(_outfit_button(kind[0], "", "Original", Vector2(96, 46)))
-		var table: Dictionary = kind[2]
-		for id: String in table:
-			var b := _outfit_button(kind[0], id, "", Vector2(46, 46), CharacterKit.tone_color(table, id))
-			UiKit.tip(b, String(table[id][2]))
-			grid.add_child(b)
+		# "Original" do mesmo tamanho das outras amostras (pedido do dono)
+		var orig := _outfit_button(kind[0], "", "", SWATCH, UiKit.GRAY)
+		var mark := UiKit.label("Orig.", 13, Color.WHITE)
+		mark.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		mark.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		mark.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		mark.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		orig.add_child(mark)
+		UiKit.tip(orig, "Original: a cor do próprio modelo")
+		grid.add_child(orig)
+		for c: Array in kind[2]:
+			var sw := _outfit_button(kind[0], c[0], "", SWATCH, c[1])
+			UiKit.tip(sw, c[2])
+			grid.add_child(sw)
 	return page
 
 
@@ -1302,6 +1320,7 @@ func _outfit_button(slot: String, value: String, text: String, min_size: Vector2
 
 
 func _set_outfit(slot: String, value: String) -> void:
+	_color_focus = slot
 	if value == "":
 		profile.outfit.erase(slot)
 	else:
@@ -1375,8 +1394,10 @@ func _show_custom_page(i: int) -> void:
 		UiKit.paint(_custom_tabs[j], UiKit.BLUE if j == i else UiKit.GRAY)
 		_custom_tabs[j].modulate.a = 0.4 if off else 1.0
 		UiKit.tip(_custom_tabs[j], "Personagem da história: só o taco e a mesa mudam" if off else "")
+	_color_focus = ""
 	if profile != null:
 		_fill_inventory()
+		_custom_portrait.set_look(_preview_look())
 
 
 func _pick_hero(id: String) -> void:
@@ -1425,11 +1446,31 @@ func _refresh_customize() -> void:
 	if profile == null:
 		return
 	_refresh_heroes()
-	_custom_portrait.set_look(profile.look())
+	_custom_portrait.set_look(_preview_look())
 	_refresh_outfit_buttons()
 	var edit: LineEdit = _custom.find_child("NameEdit", true, false)
 	if edit and edit.text != profile.name:
 		edit.text = profile.name
+
+
+## O boneco grande. Na aba Cores ele tira o chapéu, que esconde o cabelo, e, nos olhos e na boca,
+## o que vai no rosto (óculos escuros, barba): a cor nova aparece de verdade. Só na tela.
+func _preview_look() -> Dictionary:
+	var look: Dictionary = profile.look()
+	if _custom_pages.size() < 3 or not _custom_pages[2].visible or profile.hero_ready():
+		return look
+	look = preview_without(look, _color_focus)
+	return look
+
+
+static func preview_without(look: Dictionary, focus: String) -> Dictionary:
+	var out: Dictionary = look.duplicate(true)
+	var outfit: Dictionary = out.get("outfit", {})
+	outfit.erase("hat")
+	if focus in ["eyes", "mouth"]:
+		outfit.erase("face")
+	out["outfit"] = outfit
+	return out
 
 
 func _profile_updated() -> void:

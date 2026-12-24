@@ -8,11 +8,19 @@ O projeto segue [versionamento semântico](https://semver.org/lang/pt-BR/) e fic
 
 ## [Não lançado]
 
+### Adicionado
+- **Cores de olhos, boca e tênis** na aba Cores, junto da pele, do cabelo, da blusa e da calça. Valem nas 13 cabeças e nos 13 corpos e aparecem para todos na sala (quem está numa versão antiga vê as cores originais).
+
 ### Mudado
-- **Personalizar:** a aba "Corpo" virou "Roupas" (Roupa 1, Roupa 2...) e a antiga "Roupas" virou "Cores", agora com a pele e o cabelo junto da blusa e da calça. Nas fotos da grade, a roupa aparece sem cabeça e a cabeça sem corpo. O personagem montado de cada um continua igual.
+- **Personalizar:** a aba "Corpo" virou "Roupas" (Roupa 1, Roupa 2...) e a antiga "Roupas" virou "Cores", agora com a pele e o cabelo junto da blusa e da calça. Na aba Cores, o boneco grande tira o chapéu para mostrar o cabelo (e os óculos ou a barba quando você mexe nos olhos ou na boca), e todas as amostras têm o mesmo tamanho, também a "Orig.".
+- **Coroa refeita:** aro de ouro do formato da cabeça, com filetes, oito pontas com bolinhas e pedras na frente, nos lados e atrás.
+- **Faixa, boné e gorro acompanham a cabeça:** a faixa contorna a testa sem quinas, e o boné e o gorro têm a copa do formato da cabeça, justos, cobrindo o cabelo e o coque sem sobrar para fora.
+- **Corrente de ouro de verdade:** elos que dão a volta no pescoço e descem em U, com o medalhão sempre à vista, por cima de jaqueta, avental ou barriga. Nas fotos da grade, a roupa aparece sem cabeça e a cabeça sem corpo. O personagem montado de cada um continua igual.
 
 ### Corrigido
 - Em Personalizar, os botões das abas ficam sempre no mesmo lugar: todas as páginas têm a mesma altura.
+- Em Acessórios, a Barriga e a Lâmina nas costas apareciam como "Corpo 1" e, ao clicar, trocavam o corpo. Agora elas vestem a peça, e a seção se chama "No corpo".
+- A cor do cabelo não pegava em algumas cabeças: no policial (Cabeça 6) mudava o quepe, e na Cabeça 11 o alto do cabelo ficava laranja. Agora o cabelo inteiro muda, e os olhos não pegam mais a cor do cabelo.
 
 ## [0.23.0] - 2026-12-24
 

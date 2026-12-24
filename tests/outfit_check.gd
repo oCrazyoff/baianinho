@@ -47,6 +47,10 @@ func _go() -> void:
 	_tab(hud, "Cores")
 	await create_timer(0.3).timeout
 	await _save("cores")
+	hud.call("_set_outfit", "eyes", "3fbf6a")
+	await create_timer(0.3).timeout
+	await _save("cores_olhos")
+	hud.call("_set_outfit", "eyes", "")
 	_tab(hud, "Acessórios")
 	hud.call("_set_outfit", "body", "belly")
 	await create_timer(9.0).timeout

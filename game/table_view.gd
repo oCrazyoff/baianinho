@@ -74,6 +74,9 @@ var _halos: Dictionary = {} # id -> MeshInstance3D (anel no pano)
 var _fuses: Dictionary = {} # id -> Node3D (tampa, pavio e faísca da bola bomba)
 var _mouths: Dictionary = {} # caçapa -> Node3D (boca da Caçapa Gigante)
 var _mouth_time: float = 0.0
+var _meteor: Node3D # pedra em chamas da carta Meteoro, parada em cima da bola escolhida
+var _meteor_ball: int = -1
+var _meteor_mark: MeshInstance3D
 var _hole: MeshInstance3D
 var _tilt: MeshInstance3D
 var _level_tween: Tween # a mesa voltando ao plano
@@ -100,6 +103,7 @@ func _process(_delta: float) -> void:
 		_halos[id].visible = _specials.has(id) and ball.visible and ball.position.y > 0.0
 		_halos[id].position = Vector3(ball.position.x, 0.002, ball.position.z)
 	_chew(_delta)
+	_hover_meteor(_delta)
 	for id: int in _fuses:
 		var ball: MeshInstance3D = _balls[id]
 		var fuse: Node3D = _fuses[id]
@@ -198,6 +202,100 @@ func _make_fuse() -> Node3D:
 	root.add_child(sparks)
 	return root
 
+
+## Meteoro (lendária): a pedra em chamas espera no alto, em cima da bola escolhida, com um
+## alvo vermelho no pano; na batida ela despenca (drop_meteor). -1 tira a pedra.
+func show_meteor(ball: int) -> void:
+	if ball == _meteor_ball:
+		return
+	_meteor_ball = ball
+	if ball < 0 or not _balls.has(ball):
+		if _meteor != null and _meteor.visible:
+			var out := create_tween()
+			out.tween_property(_meteor, "scale", Vector3.ONE * 0.01, 0.25)
+			out.tween_callback(_meteor.hide)
+		if _meteor_mark != null:
+			_meteor_mark.visible = false
+		return
+	if _meteor == null:
+		_meteor = _make_meteor()
+		_meteor_mark = _felt_quad(Vector2.ONE * C.BALL_RADIUS * 5.0, "special_ring")
+		_quad_material(_meteor_mark).set_shader_parameter("color", Color(1.0, 0.25, 0.08))
+	_meteor.visible = true
+	_meteor_mark.visible = true
+	_meteor.scale = Vector3.ONE * 0.01
+	create_tween().tween_property(_meteor, "scale", Vector3.ONE, 0.5).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_BACK)
+
+
+## A pedra despenca em `at` e chama `landed` quando bate no pano.
+func drop_meteor(at: Vector3, landed: Callable) -> void:
+	_meteor_ball = -1
+	if _meteor_mark != null:
+		_meteor_mark.visible = false
+	if _meteor == null or not _meteor.visible:
+		landed.call()
+		return
+	var fall := create_tween()
+	fall.tween_property(_meteor, "position", at, 0.14).set_ease(Tween.EASE_IN).set_trans(Tween.TRANS_QUAD)
+	fall.tween_callback(func() -> void:
+		_meteor.hide()
+		landed.call())
+
+
+const METEOR_HEIGHT: float = 0.3
+
+
+func _hover_meteor(delta: float) -> void:
+	if _meteor == null or not _meteor.visible or _meteor_ball < 0 or not _balls.has(_meteor_ball):
+		return
+	var ball: MeshInstance3D = _balls[_meteor_ball]
+	var t: float = Time.get_ticks_msec() * 0.001
+	_meteor.position = ball.position + Vector3(0.0, METEOR_HEIGHT + 0.03 * sin(t * 2.0), 0.0)
+	(_meteor.get_child(0) as Node3D).rotate(Vector3(0.3, 1.0, 0.2).normalized(), delta * 1.5)
+	_meteor_mark.position = Vector3(ball.position.x, 0.0022, ball.position.z)
+	_meteor_mark.rotation.y = t * 0.8
+
+
+func _make_meteor() -> Node3D:
+	var root := Node3D.new()
+	add_child(root)
+	var rock := MeshInstance3D.new()
+	var mesh := SphereMesh.new()
+	mesh.radius = C.BALL_RADIUS * 2.0
+	mesh.height = C.BALL_RADIUS * 3.4
+	mesh.radial_segments = 7
+	mesh.rings = 4
+	mesh.material = _fuse_mat(10)
+	rock.mesh = mesh
+	rock.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	root.add_child(rock)
+	var fire := CPUParticles3D.new()
+	var bit := SphereMesh.new()
+	bit.radius = C.BALL_RADIUS * 0.5
+	bit.height = C.BALL_RADIUS
+	bit.radial_segments = 5
+	bit.rings = 3
+	bit.material = _fuse_mat(5)
+	fire.mesh = bit
+	fire.amount = 18
+	fire.lifetime = 0.5
+	fire.local_coords = false
+	fire.emission_shape = CPUParticles3D.EMISSION_SHAPE_SPHERE
+	fire.emission_sphere_radius = C.BALL_RADIUS * 1.6
+	fire.direction = Vector3(-0.3, 1.0, 0.0)
+	fire.spread = 25.0
+	fire.initial_velocity_min = 0.12
+	fire.initial_velocity_max = 0.3
+	fire.gravity = Vector3.ZERO
+	fire.scale_amount_curve = _shrink_curve()
+	fire.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	root.add_child(fire)
+	var glow := OmniLight3D.new()
+	glow.light_color = Color(1.0, 0.45, 0.15)
+	glow.light_energy = 1.2
+	glow.omni_range = 0.9
+	root.add_child(glow)
+	return root
 
 ## Caçapa Gigante (lendária): a caçapa vira uma boca de demônio, com gengiva vermelha e
 ## dentes em volta de onde ela alcança, que mastigam devagar. Só desenho: a regra é a mesma.

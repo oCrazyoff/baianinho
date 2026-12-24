@@ -60,4 +60,24 @@ func _go() -> void:
 	for k: int in 2:
 		await _wait(0.45)
 		await _save("gigante_perto_%d" % k)
+	_main.set_process(true)
+	# Meteoro: a pedra esperando em cima da bola e caindo
+	table.show_shot_params(ShotParams.new())
+	for b: SimBall in s.balls:
+		if b.id > 0:
+			b.pos = Vector2(0.25 + 0.09 * float(b.id % 4), -0.3 + 0.12 * float(b.id / 4))
+	table.sync_balls(s.balls)
+	s.modifiers.append({"card": "meteor", "player": 0, "shots": 1, "data": {"ball0": 6}})
+	_main.call("_refresh_cards")
+	await _wait(1.2)
+	await _save("meteoro_cima")
+	_main.call("_toggle_view")
+	await _wait(1.8)
+	await _save("meteoro_mira")
+	var at: Vector2 = s.ball(6).pos
+	_main.call("_play_event_fx", {"type": "meteor", "x": at.x, "y": at.y})
+	await _wait(0.08)
+	await _save("meteoro_caindo")
+	await _wait(0.15)
+	await _save("meteoro_bateu")
 	quit(0)

@@ -1067,6 +1067,7 @@ func _enter_menu_scene(map_id: String) -> void:
 	_update_cue(Vector2.ZERO, 0.0, 0.0, false)
 	_hud.set_one_eye(false)
 	_table.show_shot_params(ShotParams.new())
+	_table.show_meteor(-1)
 	_table.hide_guide()
 	_table.set_cue_flipped(false)
 	_build_lobby_characters()
@@ -1212,6 +1213,16 @@ func _refresh_power() -> void:
 	_hud.set_power_meter(CardSystem.power(state, me), CardSystem.charge(state, me), why, me)
 
 
+## Bola em que o Meteoro vai cair (-1 = nenhum meteoro esperando), só para o desenho.
+func _meteor_target() -> int:
+	for m: Dictionary in state.modifiers:
+		if String(m["card"]) == "meteor":
+			var id: int = int((m["data"] as Dictionary).get("ball0", -1))
+			var b: SimBall = state.ball(id)
+			if b != null and not b.pocketed:
+				return id
+	return -1
+
 ## Atualiza a mão e o que os efeitos mudam na mesa, na mira e na tela da tacada atual.
 func _refresh_cards() -> void:
 	_refresh_hand()
@@ -1219,6 +1230,7 @@ func _refresh_cards() -> void:
 	_flags = CardSystem.aim_flags(state, me)
 	_params = CardSystem.shot_params(state)
 	_table.show_shot_params(_params)
+	_table.show_meteor(_meteor_target())
 	_table.set_cue_flipped(_flags.has("inverted"))
 	_hud.set_one_eye(_flags.has("one_eye") and _is_local(state.turn_index), 1.0 if state.shot_count % 2 == 0 else -1.0)
 	_guide_dirty = true
@@ -2219,7 +2231,8 @@ func _play_event_fx(e: Dictionary) -> void:
 			_fx.pocket_burst(TableView.to_world(p, 0.01 if hole else TableView.FRAME_H), TableView.ball_color(id))
 			_table.spend_special(id)
 		"meteor":
-			_fx.meteor(TableView.to_world(Vector2(float(e["x"]), float(e["y"]))))
+			var hit: Vector3 = TableView.to_world(Vector2(float(e["x"]), float(e["y"])))
+			_table.drop_meteor(hit, _fx.meteor.bind(hit))
 		"freeze":
 			_table.spend_special(int(e["ball"]))
 			_fx.freeze(TableView.to_world(Vector2(float(e["x"]), float(e["y"]))))

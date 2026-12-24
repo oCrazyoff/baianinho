@@ -174,6 +174,15 @@ void fragment() {
 		ROUGHNESS = 0.2;
 		SPECULAR = 0.8;
 		EMISSION = vec3(0.9, 0.08, 0.04) * (0.25 + 0.35 * pulse) + vec3(1.0, 0.4, 0.3) * fres * 0.4;
+	} else if (kind == 10) {
+		// Pedra do meteoro: rocha escura com rachaduras de lava acesas
+		float lava = 1.0 - smoothstep(0.02, 0.12, cell_edge(n * 2.2));
+		float heat = 0.6 + 0.4 * sin(TIME * 6.0 + n.x * 4.0);
+		vec3 rock = mix(vec3(0.16, 0.1, 0.07), vec3(0.3, 0.2, 0.13), noise3(n * 8.0));
+		ALBEDO = rock * (1.0 - lava);
+		ROUGHNESS = 0.85;
+		SPECULAR = 0.2;
+		EMISSION = mix(vec3(1.0, 0.3, 0.02), vec3(1.0, 0.75, 0.2), lava) * lava * 3.5 * heat + vec3(1.0, 0.4, 0.1) * fres * 0.8;
 	} else if (kind == 9) {
 		// Garganta da boca: quase preta perto do buraco, vermelha na beira
 		float out_r = clamp(length(local_pos.xz), 0.0, 1.0);

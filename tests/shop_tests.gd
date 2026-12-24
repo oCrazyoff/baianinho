@@ -214,3 +214,33 @@ static func color_keys() -> String:
 	if not look["outfit"].has("hat"):
 		return "a prévia mexeu na roupa de verdade"
 	return ""
+
+
+## A cor da blusa e da calça pinta só a roupa, com qualquer pele: com a pele do mesmo verde da
+## camisa original, os braços e as mãos ficavam da cor da blusa.
+static func skin_keeps_color() -> String:
+	for i: int in CharacterPresets.PRESETS.size():
+		var plain: int = _painted(i, "")
+		if plain == 0:
+			return "Roupa %d: a blusa não pintou nada" % (i + 1)
+		for tone: String in CharacterKit.SKIN_TONES:
+			if _painted(i, tone) != plain:
+				return "Roupa %d com pele %s: pintou %d em vez de %d" % [i + 1, tone, _painted(i, tone), plain]
+	return ""
+
+
+## Quantos cantos de triângulo do corpo levam a cor da blusa.
+static func _painted(preset: int, tone: String) -> int:
+	var o: Dictionary = {"shirt": "ffd23f", "legs": "e23b3b"}
+	if tone != "":
+		o["skin_tone"] = tone
+	var ch := ChibiCharacter.new({"model": CharacterPresets.PRESETS[preset]["model"], "outfit": o})
+	ch.rebuild()
+	var n: int = 0
+	for mi: MeshInstance3D in ch.find_children("body*", "MeshInstance3D", true, false):
+		var colors: Variant = mi.mesh.surface_get_arrays(0)[Mesh.ARRAY_COLOR]
+		if colors is PackedColorArray:
+			for c: Color in colors:
+				n += int(c.r > 0.5)
+	ch.free()
+	return n

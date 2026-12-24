@@ -73,6 +73,7 @@ func _initialize() -> void:
 	_run("loja: cada confronto na mesa do adversário", ShopTests.rival_tables)
 	_run("loja: taco e mesa aparecem no online", ShopTests.online)
 	_run("personalizar: personagens da história", ShopTests.heroes)
+	_run("personalizar: a cor da blusa não pinta a pele", ShopTests.skin_keeps_color)
 	_run("perfil: tacadas, bolas e faltas", ProfileTests.shots)
 	_run("perfil: partidas, sequências e tempo", ProfileTests.matches)
 	_run("perfil: cartas, poderes e a favorita", ProfileTests.plays)

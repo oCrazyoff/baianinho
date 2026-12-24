@@ -22,6 +22,7 @@ O projeto segue [versionamento semântico](https://semver.org/lang/pt-BR/) e fic
 - **Tela do deck mais leve:** ela não derruba mais os fps. As cartas têm a mesma cara e o mesmo brilho, mas pesam bem menos para desenhar, e o bar atrás da janela fica parado enquanto ela está aberta. As cartas da mão e do menu também ficaram mais leves.
 - Em Personalizar, os botões das abas ficam sempre no mesmo lugar: todas as páginas têm a mesma altura.
 - Em Acessórios, a Barriga e a Lâmina nas costas apareciam como "Corpo 1" e, ao clicar, trocavam o corpo. Agora elas vestem a peça, e a seção se chama "No corpo".
+- A cor da blusa pintava também os braços e as mãos quando a pele escolhida era do mesmo tom da camisa original (pele verde com a Roupa 1, por exemplo).
 - A cor do cabelo não pegava em algumas cabeças: no policial (Cabeça 6) mudava o quepe, e na Cabeça 11 o alto do cabelo ficava laranja. Agora o cabelo inteiro muda, e os olhos não pegam mais a cor do cabelo.
 
 ## [0.23.0] - 2026-12-24

@@ -407,6 +407,7 @@ static func _paint(sk: Skeleton3D, mi: MeshInstance3D, recipe: Dictionary, info:
 			swaps.append([cell, HAIR_TONES[recipe["hair"]]])
 	var hair_cell: Vector2i = info["hair_cell"]
 	var top_hair: bool = is_head and _hair_on_top(vs, uv, hair_cell)
+	var bare: Dictionary = {} # pele do corpo: não pega a cor da camisa nem a da calça, mesmo se o tom for igual
 	for t: int in range(0, uv.size(), 3):
 		var cell: Vector2i = _cell((uv[t] + uv[t + 1] + uv[t + 2]) / 3.0)
 		var c: Vector3 = (vs[t] + vs[t + 1] + vs[t + 2]) / 3.0
@@ -427,9 +428,10 @@ static func _paint(sk: Skeleton3D, mi: MeshInstance3D, recipe: Dictionary, info:
 			for j: int in 3:
 				uv[t + j] += shift
 				colors[t + j].b = float(to[1])
+				if not is_head:
+					bare[t + j] = true
 			break
 	# Regata: as mangas viram pele (o braço inteiro fica de fora)
-	var bare: Dictionary = {}
 	if not is_head and recipe.get("tank", false) and not (info["skin_cells"] as Array).is_empty():
 		var arms: Array[int] = [sk.find_bone("arm-left"), sk.find_bone("arm-right")]
 		var to_cell: Vector2i = info["skin_cells"][0]
@@ -470,7 +472,7 @@ static func _paint(sk: Skeleton3D, mi: MeshInstance3D, recipe: Dictionary, info:
 				continue
 			if recipe.has("shirt") and b in shirt_bones and not bare.has(v) and _cell((uv[tv] + uv[tv + 1] + uv[tv + 2]) / 3.0) == info["shirt_cell"]:
 				colors[v].r = 1.0
-			elif recipe.has("legs") and b in leg_bones:
+			elif recipe.has("legs") and b in leg_bones and not bare.has(v):
 				colors[v].g = 1.0
 	a[Mesh.ARRAY_TEX_UV] = uv
 	a[Mesh.ARRAY_COLOR] = colors

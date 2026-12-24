@@ -22,6 +22,10 @@ var on_start: Array[Callable] = []
 var forces: Array[Callable] = []
 ## Índice da caçapa -> quantas vezes maior ela está (além de `capture_scale`).
 var pocket_scale: Dictionary = {}
+## Índice da caçapa -> as únicas bolas que entram nela (Caçapa Gigante). Para as outras, ela está fechada.
+var pocket_only: Dictionary = {}
+## Índice da caçapa -> de quem ela é (o jogador), para a mesa pintar a boca com a cor dele.
+var pocket_owner: Dictionary = {}
 ## Bolas que a branca atravessa enquanto está rápida.
 var ghost_ids: Array[int] = []
 ## As outras bolas também atravessam as de `ghost_ids`, e não só a branca (Bola Fantasma).
@@ -64,5 +68,18 @@ func suck(ids: Array[int], at: Vector2, reach: float, pull: float, kick: float) 
 				push(b, (at - b.pos) / d * kick))
 
 
-func is_blocked(pocket: int) -> bool:
-	return pocket in blocked_pockets
+## A caçapa está fechada para a bola `id`? Sem bola (-1), só conta a fechada para todas.
+func is_blocked(pocket: int, id: int = -1) -> bool:
+	return pocket in blocked_pockets or id >= 0 and pocket_only.has(pocket) and not id in pocket_only[pocket]
+
+
+## A caçapa aberta para a bola `id` mais perto de `from` (se todas estiverem fechadas, a mais perto).
+func nearest_pocket(from: Vector2, id: int) -> int:
+	var best: int = -1
+	var best_d: float = INF
+	for i: int in SimTable.pockets().size():
+		var d: float = from.distance_squared_to(SimTable.pockets()[i]) + (100.0 if is_blocked(i, id) else 0.0)
+		if d < best_d:
+			best = i
+			best_d = d
+	return best

@@ -413,19 +413,76 @@ func _beam(at: Vector3) -> void:
 	tw.tween_callback(mi.queue_free)
 
 
-## Volta dos Mortos (lendária): a bola sobe de dentro do pano, como quem sai da cova.
+## Volta dos Mortos (lendária): a bola sai da cova como um zumbi (pedido do dono). Primeiro as mãos furam o pano e se
+## agarram na beira (`TableFX.zombie_hands`); depois ela sobe aos trancos, balançando de um lado para o outro.
+const RISE_WAIT: float = 0.55
+const RISE_TIME: float = 1.5
+
+
 func rise(id: int) -> void:
 	if not _balls.has(id):
 		return
-	_rising[id] = C.BALL_RADIUS * 2.2
-	_balls[id].position.y -= C.BALL_RADIUS * 2.2
+	var deep: float = C.BALL_RADIUS * 2.3
+	_rising[id] = deep
+	_balls[id].position.y -= deep
 	var tw := create_tween()
-	tw.tween_interval(0.15)
-	tw.tween_method(func(v: float) -> void:
-		if _balls.has(id):
-			_balls[id].position.y += float(_rising.get(id, 0.0)) - v
-		_rising[id] = v, C.BALL_RADIUS * 2.2, 0.0, 0.8).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_BACK)
+	tw.tween_interval(RISE_WAIT)
+	tw.tween_method(func(t: float) -> void:
+		if not _balls.has(id):
+			return
+		var mi: MeshInstance3D = _balls[id]
+		# Três puxões, cada um com uma escorregada para trás no fim
+		var pull: float = (floorf(t * 3.0) + ease(minf(fmod(t * 3.0, 1.0) * 1.5, 1.0), 0.4) - 0.18 * sin(fmod(t * 3.0, 1.0) * PI)) / 3.0
+		var v: float = deep * (1.0 - clampf(pull, 0.0, 1.0)) if t < 1.0 else 0.0
+		mi.position.y += float(_rising.get(id, 0.0)) - v
+		_rising[id] = v
+		mi.rotate_z(cos(t * TAU * 3.0) * 0.045), 0.0, 1.0, RISE_TIME)
 	tw.tween_callback(func() -> void: _rising.erase(id))
+
+
+## Corte do Samurai: a bola que a branca tocou sobe girando, a espada vem e rebate ela para a caçapa. Na física ela
+## já caiu; aqui é só o desenho. `hit` roda na hora do golpe e `landed`, quando ela entra.
+const SLICE_UP: float = 0.42
+const SLICE_HANG: float = 0.16
+const SLICE_FLY: float = 0.36
+const SLICE_HEIGHT: float = 0.34
+var _sliced: Dictionary = {} # id -> Tween da bola no ar
+
+
+## Tem bola no ar esperando a espada?
+func is_slicing() -> bool:
+	return _sliced.values().any(func(tw: Tween) -> bool: return tw.is_valid())
+
+
+func slice(id: int, from: Vector2, pocket: int, hit: Callable, landed: Callable) -> void:
+	var mi: MeshInstance3D = _balls.get(id)
+	if mi == null:
+		return
+	if _dropping.has(id):
+		(_dropping[id] as Tween).kill()
+	var start: Vector3 = to_world(from)
+	var top: Vector3 = start + Vector3.UP * SLICE_HEIGHT
+	var goal: Vector3 = to_world(SimTable.pockets()[pocket])
+	var turn: Vector3 = Vector3.UP.cross(goal - start).normalized()
+	mi.visible = true
+	mi.position = start
+	var tw := create_tween()
+	_dropping[id] = tw
+	_sliced[id] = tw
+	tw.tween_method(func(t: float) -> void:
+		mi.position = start.lerp(top, t)
+		mi.rotate_object_local(Vector3.RIGHT, 0.12), 0.0, 1.0, SLICE_UP).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_CUBIC)
+	tw.tween_interval(SLICE_HANG)
+	tw.tween_callback(hit)
+	tw.tween_method(func(t: float) -> void:
+		mi.position = top.lerp(goal, t) + Vector3.UP * 0.12 * sin(t * PI)
+		if turn != Vector3.ZERO:
+			mi.rotate(turn, 0.35), 0.0, 1.0, SLICE_FLY).set_ease(Tween.EASE_IN)
+	tw.tween_callback(func() -> void:
+		_sliced.erase(id)
+		_dropping.erase(id)
+		landed.call()
+		_drop_into_pocket(id, mi, SimTable.pockets()[pocket]))
 
 
 ## Cartas na branca e nas caçapas, como nos desenhos: "turbo" (a branca pega fogo), "sticky"
@@ -531,7 +588,12 @@ func _make_magnet() -> Node3D:
 const MOUTH_TEETH: int = 22
 
 
-func _show_mouth(pocket: int, radius: float) -> void:
+## A cor de cada lugar da mesa, para o que tem dono (a boca). A mesma laranja e azul das plaquinhas de nome; na
+## dupla, o segundo de cada lado tem a própria.
+const OWNER_COLORS: Array[Color] = [Color("ff8a1f"), Color("2f8dff"), Color("ffd23f"), Color("a050ff")]
+
+
+func _show_mouth(pocket: int, radius: float, owner: int = -1) -> void:
 	var mouth: Node3D = _mouths.get(pocket)
 	if radius <= 0.0:
 		if mouth != null and mouth.visible:
@@ -539,20 +601,21 @@ func _show_mouth(pocket: int, radius: float) -> void:
 			out.tween_property(mouth, "scale", Vector3.ONE * 0.01, 0.2).set_ease(Tween.EASE_IN)
 			out.tween_callback(mouth.hide)
 		return
-	if mouth != null and mouth.visible and mouth.get_meta("radius", 0.0) == radius:
+	if mouth != null and mouth.visible and mouth.get_meta("radius", 0.0) == radius and mouth.get_meta("owner", -1) == owner:
 		return
 	if mouth != null:
 		mouth.queue_free()
-	mouth = _make_mouth(pocket, radius)
+	mouth = _make_mouth(pocket, radius, owner)
 	_mouths[pocket] = mouth
 	mouth.set_meta("radius", radius)
+	mouth.set_meta("owner", owner)
 	mouth.visible = true
 	mouth.scale = Vector3.ONE * 0.01
 	create_tween().tween_property(mouth, "scale", Vector3.ONE * radius, 0.45).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_BACK)
 
 
 ## A boca em tamanho 1 (o nó é escalado pelo alcance da caçapa).
-func _make_mouth(pocket: int, radius: float) -> Node3D:
+func _make_mouth(pocket: int, radius: float, owner: int) -> Node3D:
 	var root := Node3D.new()
 	add_child(root)
 	var p: Vector2 = SimTable.pockets()[pocket]
@@ -564,7 +627,7 @@ func _make_mouth(pocket: int, radius: float) -> Node3D:
 	ring.outer_radius = 0.9
 	ring.rings = 40
 	ring.ring_segments = 4
-	ring.material = _fuse_mat(9)
+	ring.material = _mouth_mat(9, owner)
 	throat.mesh = ring
 	throat.scale = Vector3(1.0, 0.02, 1.0)
 	throat.position.y = 0.0016 / radius
@@ -576,7 +639,7 @@ func _make_mouth(pocket: int, radius: float) -> Node3D:
 	torus.outer_radius = 1.04
 	torus.rings = 40
 	torus.ring_segments = 8
-	torus.material = _fuse_mat(7)
+	torus.material = _mouth_mat(7, owner)
 	gum.mesh = torus
 	gum.scale = Vector3(1.0, 0.45, 1.0)
 	gum.position.y = 0.012
@@ -623,6 +686,15 @@ func _chew(delta: float) -> void:
 			if pivot.has_meta("phase"):
 				var bite: float = 0.5 + 0.5 * sin(_mouth_time * 3.2 + float(pivot.get_meta("phase")))
 				(pivot as Node3D).rotation.z = lerpf(0.15, 0.95, bite) # tomba para dentro
+
+
+## Gengiva (7) e garganta (9) na cor de quem é a boca.
+static func _mouth_mat(kind: int, owner: int) -> ShaderMaterial:
+	if owner < 0:
+		return _fuse_mat(kind)
+	var m: ShaderMaterial = _fuse_mat(kind).duplicate()
+	m.set_shader_parameter("owner_color", OWNER_COLORS[owner % OWNER_COLORS.size()])
+	return m
 
 
 static var _fuse_mats: Dictionary = {}
@@ -1208,7 +1280,7 @@ func show_shot_params(params: ShotParams) -> void:
 		_lids[i].visible = closed
 		var giant: bool = float(params.pocket_scale.get(i, 1.0)) > 1.01 and not closed
 		_greedy_rings[i].visible = params.capture_of(i) > 1.01 and not closed and not giant
-		_show_mouth(i, SimTable.pocket_capture(i) * params.capture_of(i) if giant else 0.0)
+		_show_mouth(i, SimTable.pocket_capture(i) * params.capture_of(i) if giant else 0.0, int(params.pocket_owner.get(i, -1)))
 		_greedy_rings[i].scale = Vector3(1.0, 0.1, 1.0) * SimTable.pocket_capture(i) * params.capture_of(i)
 	_hole.visible = params.hole.is_finite()
 	if _hole.visible:

@@ -430,6 +430,11 @@ static func _apply(state: MatchState, card: CardData, player: int, enemy: int, p
 		data["ball%d" % i] = balls[i]
 	state.modifiers[-1]["data"] = data
 	state.modifiers[-1]["by"] = player
+	if card.effect.always_on(): # outra na mesma caçapa: ela passa a ser de quem jogou por último
+		var newest: Dictionary = state.modifiers.pop_back()
+		state.modifiers = state.modifiers.filter(func(m: Dictionary) -> bool:
+			return m["card"] != card.id or m["data"].get("pocket", -1) != data["pocket"])
+		state.modifiers.append(newest)
 
 
 ## Solta o efeito da carta `id` sem gastar nada (Baralho Maluco, Maldição): em quem jogou,
@@ -664,8 +669,9 @@ static func shot_params(state: MatchState) -> ShotParams:
 	if enabled(state):
 		p.capture_scale = 1.0 + float(state.card_slots[state.turn_index]["perks"].get("capture", 0.0))
 		SpecialBalls.add_hooks(state, p)
-	for m: Dictionary in active_for(state, state.turn_index):
-		_effect(m).modify_params(p, state, m)
+	for m: Dictionary in state.modifiers:
+		if int(m["player"]) in [state.turn_index, -1] or _effect(m).always_on():
+			_effect(m).modify_params(p, state, m)
 	return p
 
 

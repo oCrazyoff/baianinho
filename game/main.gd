@@ -79,6 +79,9 @@ var _story_won: bool = false
 var _story_table: String = "" # mesa do adversário, da conversa até voltar para o mapa
 ## Física da tacada atual, com as cartas ativas.
 var _params: ShotParams
+const SLICE_SLOW: int = 4 # com uma bola no ar, a física anda uma vez a cada tantos quadros
+var _sliced: Array[int] = [] # bolas do Corte do Samurai que ainda estão no ar
+var _slow: int = 0
 var _rising: bool = false # Volta dos Mortos: as bolas que voltam sobem do pano
 ## Carta de outra pessoa: o desenho na mesa (relógio, cartas voando, bolas que voltam ou trocam
 ## de lugar, a boca da caçapa...) espera o aviso da carta sair, para não ficar escondido atrás dele.
@@ -87,7 +90,7 @@ var _hold_table: bool = false # a mesa da tela espera o aviso para mudar
 var _table_pending: bool = false # mudou algo na mesa enquanto esperava
 var _fx_left: float = 0.0 # tempo que falta do efeito na tela (o bot espera)
 ## Quanto dura o desenho de cada carta sem física na mesa (o bot só taca depois).
-const CARD_FX_TIME: Dictionary = {"stop_time": 2.1, "crazy_deck": 1.4, "living_dead": 1.3, "swap_fate": 1.0}
+const CARD_FX_TIME: Dictionary = {"stop_time": 2.1, "crazy_deck": 1.4, "living_dead": 2.5, "swap_fate": 1.0}
 const HELD_FX_TIME: float = 0.8 # o resto (boca da caçapa, buraco, meteoro): só o tempo de aparecer
 const FX_WAIT_MAX: float = 9.0 # o bot nunca espera mais que isso pelos avisos
 ## O que as cartas mudam na mira de quem está jogando (veja CardEffect.aim_flags).
@@ -1583,6 +1586,7 @@ func _show_table_changes() -> void:
 		if not b.pocketed and _table.ball_moved(b):
 			if _rising:
 				_fx.revive(TableView.to_world(b.pos))
+				_fx.zombie_hands(TableView.to_world(b.pos))
 				risen.append(b.id)
 			else:
 				_fx.appear(TableView.to_world(b.pos))
@@ -2317,6 +2321,7 @@ func _shoot(angle: float, power: float) -> void:
 			return
 	_events.clear()
 	_sounded_events = 0
+	_sliced.clear()
 	# As cartas podem mudar a tacada (taco invertido) e a física (gelo, caçapas...)
 	var shot: Dictionary = _net_shot
 	if _mode == "online":
@@ -2377,16 +2382,44 @@ func _physics_process(_delta: float) -> void:
 	# Resultado já esperando: rola mais rápido para alcançar os outros, sem pular a jogada
 	var steps: int = CATCH_UP_SPEED if _mode == "online" and _inbox_wait > CATCH_UP_AFTER else 1
 	var moving: bool = true
+	# Bola no ar esperando a espada: a mesa anda em câmera lenta, e a tacada só acaba depois que ela cai
+	if steps == 1 and _table.is_slicing():
+		_slow = (_slow + 1) % SLICE_SLOW
+		steps = 1 if _slow == 0 else 0
 	while moving and steps > 0:
 		moving = PhysicsStep.tick(state.balls, _events, _params)
 		steps -= 1
+	_start_slices()
 	_table.sync_balls(state.balls, C.TICK_DT)
 	if _table.level_out(_params):
 		_hud.set_message("Caiu bola: a mesa voltou ao plano")
 	_fx.update_trails(state.balls)
 	_play_event_sounds()
-	if not moving:
+	if not moving and not _table.is_slicing():
 		_finish_shot()
+
+
+## Corte do Samurai: a bola cortada neste tick já caiu na física, mas na tela sobe e espera a espada. Vem antes de
+## `sync_balls`, que a poria na caçapa.
+func _start_slices() -> void:
+	for i: int in range(_sounded_events, _events.size()):
+		var e: Dictionary = _events[i]
+		if e["type"] != "slash":
+			continue
+		var id: int = int(e["ball"])
+		var from := Vector2(float(e["x"]), float(e["y"]))
+		var pocket: int = int(e["pocket"])
+		var top: Vector3 = TableView.to_world(from) + Vector3.UP * TableView.SLICE_HEIGHT
+		_sliced.append(id)
+		_fx.katana(top, TableView.to_world(SimTable.pockets()[pocket]), TableView.SLICE_UP + TableView.SLICE_HANG)
+		_table.slice(id, from, pocket, func() -> void:
+			_audio.play("slash", 1.0)
+			_shake = maxf(_shake, 0.01)
+			_fx.slash(top), func() -> void:
+			_sliced.erase(id)
+			_audio.play("pocket", 0.9)
+			_shake = maxf(_shake, 0.0025)
+			_play_event_fx({"type": "pocket", "ball": id, "pocket": pocket}))
 
 
 ## Toca os sons das colisões novas deste tick (no máximo alguns por vez).
@@ -2395,6 +2428,8 @@ func _play_event_sounds() -> void:
 	while _sounded_events < _events.size():
 		var e: Dictionary = _events[_sounded_events]
 		_sounded_events += 1
+		if e["type"] == "pocket" and int(e["ball"]) in _sliced:
+			continue # ainda está no ar: o som e o confete esperam ela cair
 		_play_event_fx(e)
 		if played >= 3:
 			continue
@@ -2430,10 +2465,6 @@ func _play_event_sounds() -> void:
 			"freeze":
 				_audio.play("freeze", 0.9)
 				played += 1
-			"slash":
-				_audio.play("slash", 1.0)
-				_shake = maxf(_shake, 0.006)
-				played += 1
 
 
 ## Efeitos visuais de cada evento da física (faísca, confete).
@@ -2462,8 +2493,6 @@ func _play_event_fx(e: Dictionary) -> void:
 		"freeze":
 			_table.spend_special(int(e["ball"]))
 			_fx.freeze(TableView.to_world(Vector2(float(e["x"]), float(e["y"]))))
-		"slash":
-			_fx.slash(TableView.to_world(Vector2(float(e["x"]), float(e["y"]))))
 		"explosion":
 			_table.spend_special(int(e.get("ball", -1)))
 			_fx.explosion(TableView.to_world(Vector2(float(e["x"]), float(e["y"]))))

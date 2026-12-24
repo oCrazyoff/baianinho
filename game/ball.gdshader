@@ -12,6 +12,7 @@ uniform bool striped = false;
 uniform bool show_dot = true;
 uniform int number = 0;
 uniform int kind = 0;
+uniform vec3 owner_color : source_color = vec3(0.85, 0.12, 0.16); // boca da Caçapa Gigante: a cor de quem jogou
 uniform sampler2D numbers_atlas : filter_linear;
 
 varying vec3 local_dir;
@@ -205,11 +206,11 @@ void fragment() {
 	} else if (kind == 7) {
 		// Gengiva da boca de demônio (Caçapa Gigante): carne vermelha molhada que pulsa
 		float pulse = 0.5 + 0.5 * sin(TIME * 3.2);
-		vec3 c = mix(vec3(0.45, 0.03, 0.06), vec3(0.85, 0.12, 0.16), noise3(local_pos * 30.0));
+		vec3 c = mix(owner_color * 0.4, owner_color, noise3(local_pos * 30.0));
 		ALBEDO = c;
 		ROUGHNESS = 0.2;
 		SPECULAR = 0.8;
-		EMISSION = vec3(0.9, 0.08, 0.04) * (0.25 + 0.35 * pulse) + vec3(1.0, 0.4, 0.3) * fres * 0.4;
+		EMISSION = owner_color * (0.3 + 0.45 * pulse) + mix(owner_color, vec3(1.0), 0.3) * fres * 0.4;
 	} else if (kind == 10) {
 		// Pedra do meteoro: rocha escura com rachaduras de lava acesas
 		float lava = 1.0 - smoothstep(0.02, 0.12, cell_edge(n * 2.2));
@@ -222,11 +223,11 @@ void fragment() {
 	} else if (kind == 9) {
 		// Garganta da boca: quase preta perto do buraco, vermelha na beira
 		float out_r = clamp(length(local_pos.xz), 0.0, 1.0);
-		vec3 c = mix(vec3(0.02, 0.0, 0.01), vec3(0.4, 0.02, 0.05), smoothstep(0.3, 0.9, out_r));
+		vec3 c = mix(vec3(0.02, 0.0, 0.01), owner_color * 0.45, smoothstep(0.3, 0.9, out_r));
 		ALBEDO = c;
 		ROUGHNESS = 0.5;
 		SPECULAR = 0.3;
-		EMISSION = vec3(0.7, 0.05, 0.03) * smoothstep(0.5, 0.9, out_r) * (0.3 + 0.2 * sin(TIME * 3.2));
+		EMISSION = owner_color * 0.8 * smoothstep(0.5, 0.9, out_r) * (0.3 + 0.2 * sin(TIME * 3.2));
 	} else if (kind == 8) {
 		// Dente: marfim, mais amarelado na raiz
 		float root = smoothstep(0.0, -0.13, local_pos.y);

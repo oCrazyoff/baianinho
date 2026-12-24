@@ -54,6 +54,8 @@ static func run(camera: Camera3D, floor_y: float) -> void:
 	me.add_child(table_fx)
 	table_fx.clock(me.global_position)
 	table_fx.card_burst(me.global_position)
+	table_fx.katana(me.global_position, me.global_position + Vector3.RIGHT, 0.5)
+	table_fx.zombie_hands(me.global_position)
 	var fx := CuePowerFx.new(0.2)
 	me.add_child(fx)
 	fx.set_level(1.0, "hellfire")

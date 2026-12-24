@@ -6,13 +6,13 @@
 [sub_resource type="Resource" id="effect"]
 script = ExtResource("2")
 target = 0
-shots = 1
+shots = 3
 
 [resource]
 script = ExtResource("1")
 id = "giant_pocket"
 title = "Caçapa Gigante"
-description = "Escolha uma caçapa: ela fica 3 vezes maior e suga as suas bolas nesta tacada."
+description = "Escolha uma caçapa: por 3 tacadas suas, ela é uma boca gigante em que só entram as suas bolas."
 cost = 4
 rarity = 3
 unlock_level = 1

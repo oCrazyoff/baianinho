@@ -6,13 +6,13 @@
 [sub_resource type="Resource" id="effect"]
 script = ExtResource("2")
 target = 0
-shots = 1
+shots = 3
 
 [resource]
 script = ExtResource("1")
 id = "master_hand"
 title = "Mão de Mestre"
-description = "Mostra o caminho inteiro das bolas, e as caçapas ficam maiores."
+description = "Por 3 tacadas, mostra o caminho inteiro das bolas, e as caçapas ficam maiores."
 cost = 0
 rarity = 2
 unlock_level = 1

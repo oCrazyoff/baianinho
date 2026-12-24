@@ -253,6 +253,163 @@ func slash(pos: Vector3) -> void:
 	tw.tween_callback(mi.queue_free)
 
 
+## Corte do Samurai: a espada aparece ao lado da bola que subiu (`at`), arma o golpe e rebate ela para `toward`, com um
+## rastro de luz. O golpe acerta `strike` segundos depois de começar, junto com `TableView.slice`.
+func katana(at: Vector3, toward: Vector3, strike: float) -> void:
+	var dir: Vector3 = Vector3(toward.x - at.x, 0.0, toward.z - at.z).normalized()
+	if dir == Vector3.ZERO:
+		dir = Vector3.RIGHT
+	const GRIP: float = 0.3 # da mão até onde a lâmina encontra a bola
+	var hand := Node3D.new()
+	hand.position = at + dir.cross(Vector3.UP) * GRIP
+	# O eixo X da mão aponta para a bola na hora do golpe; levemente inclinada, para se ver a lâmina também de cima
+	hand.basis = Basis(-dir.cross(Vector3.UP), Vector3.UP, dir).orthonormalized()
+	add_child(hand)
+	var tilt := Node3D.new()
+	tilt.rotation.x = -0.35
+	hand.add_child(tilt)
+	var arm := Node3D.new()
+	tilt.add_child(arm)
+	_sword_part(arm, Vector3(0.44, 0.003, 0.02), Vector3(0.25, 0.0, 0.0), CueModels.paint([Color(0.9, 0.93, 0.98), Color.WHITE, CueModels.PLAIN, 1.0, 1.0, 0.12, 0.9, 0.25]))
+	_sword_part(arm, Vector3(0.44, 0.0034, 0.005), Vector3(0.25, 0.0, 0.0105), CueModels.paint([Color(1.0, 0.45, 0.55), Color.WHITE, CueModels.PLAIN, 1.0, 1.0, 0.2, 0.0, 1.6])) # o fio aceso
+	_sword_part(arm, Vector3(0.008, 0.03, 0.045), Vector3(0.026, 0.0, 0.0), CueModels.paint([Color(0.95, 0.72, 0.25), Color.WHITE, CueModels.PLAIN, 1.0, 1.0, 0.25, 0.8]))
+	_sword_part(arm, Vector3(0.14, 0.014, 0.018), Vector3(-0.05, 0.0, 0.0), CueModels.paint([Color(0.06, 0.06, 0.07), Color(0.75, 0.1, 0.16), CueModels.RINGS, 60.0, 1.0, 0.8]))
+	const BACK: float = 1.9
+	const THROUGH: float = -1.5
+	const SWING: float = 0.16
+	arm.rotation.y = BACK * 0.6
+	arm.scale = Vector3.ONE * 0.01
+	var tw := arm.create_tween()
+	tw.tween_interval(maxf(strike - 0.5, 0.0))
+	tw.tween_property(arm, "scale", Vector3.ONE, 0.16).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_BACK)
+	tw.tween_property(arm, "rotation:y", BACK, 0.24).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_CUBIC)
+	# O golpe: a lâmina passa pela bola (rotação 0) em 0,1 s
+	tw.tween_property(arm, "rotation:y", 0.0, 0.1).set_ease(Tween.EASE_IN).set_trans(Tween.TRANS_QUAD)
+	tw.tween_callback(func() -> void: _sword_trail(tilt, BACK, THROUGH, SWING))
+	tw.tween_property(arm, "rotation:y", THROUGH, SWING).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_CUBIC)
+	tw.tween_interval(0.22)
+	tw.tween_property(arm, "scale", Vector3.ONE * 0.01, 0.16).set_ease(Tween.EASE_IN)
+	tw.tween_callback(hand.queue_free)
+
+
+func _sword_part(parent: Node3D, size: Vector3, at: Vector3, material: Material) -> void:
+	var mi := MeshInstance3D.new()
+	var box := BoxMesh.new()
+	box.size = size
+	box.material = material
+	mi.mesh = box
+	mi.position = at
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	parent.add_child(mi)
+
+
+## O arco de luz por onde a lâmina passou.
+func _sword_trail(parent: Node3D, from: float, to: float, time: float) -> void:
+	const CUTS: int = 20
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for i: int in CUTS:
+		var quad: Array = []
+		for k: int in 2:
+			var t: float = float(i + k) / CUTS
+			var dir: Vector3 = Vector3.RIGHT.rotated(Vector3.UP, lerpf(from, to, t))
+			quad.append([dir * 0.16, Color(1.0, 0.3, 0.45, 0.0)])
+			quad.append([dir * 0.47, Color(1.0, 0.85, 0.92, t * 0.9)])
+		for v: int in [0, 1, 2, 1, 3, 2]:
+			st.set_color(quad[v][1])
+			st.add_vertex(quad[v][0])
+	var mi := MeshInstance3D.new()
+	mi.mesh = st.commit()
+	var m := StandardMaterial3D.new()
+	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	m.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	m.cull_mode = BaseMaterial3D.CULL_DISABLED
+	m.vertex_color_use_as_albedo = true
+	mi.material_override = m
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	parent.add_child(mi)
+	var tw := mi.create_tween()
+	tw.tween_interval(time * 0.6)
+	tw.tween_property(m, "albedo_color:a", 0.0, 0.3)
+	tw.tween_callback(mi.queue_free)
+
+
+## Volta dos Mortos: duas mãos de zumbi furam o pano, uma de cada lado da bola, puxam ela para fora e afundam.
+func zombie_hands(pos: Vector3) -> void:
+	var skin: Material = CueModels.paint([Color(0.36, 0.62, 0.26), Color(0.2, 0.4, 0.16), CueModels.RINGS, 9.0, 1.0, 0.8, 0.0, 0.12])
+	var nail: Material = CueModels.paint([Color(0.16, 0.2, 0.12), Color.WHITE, CueModels.PLAIN, 1.0, 1.0, 0.6])
+	var hole := MeshInstance3D.new()
+	var disc := CylinderMesh.new()
+	disc.top_radius = C.BALL_RADIUS * 1.75
+	disc.bottom_radius = disc.top_radius
+	disc.height = 0.0008
+	disc.radial_segments = 11 # beira rasgada, e não um círculo certinho
+	disc.material = CueModels.paint([Color(0.03, 0.06, 0.03), Color.WHITE, CueModels.PLAIN, 1.0, 1.0, 1.0])
+	hole.mesh = disc
+	hole.position = Vector3(pos.x, 0.0012, pos.z)
+	hole.scale = Vector3(0.01, 1.0, 0.01)
+	hole.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(hole)
+	var whole: float = TableView.RISE_WAIT + TableView.RISE_TIME
+	var ht := hole.create_tween()
+	ht.tween_property(hole, "scale", Vector3.ONE, 0.25).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_BACK)
+	ht.tween_interval(whole)
+	ht.tween_property(hole, "scale", Vector3(0.01, 1.0, 0.01), 0.3)
+	ht.tween_callback(hole.queue_free)
+	for side: float in [-1.0, 1.0]:
+		var hand := Node3D.new()
+		# De frente para a bola, um pouco fora de esquadro uma da outra
+		hand.position = Vector3(pos.x + side * C.BALL_RADIUS * 1.55, -0.075, pos.z + side * 0.008)
+		hand.rotation = Vector3(0.0, 0.0 if side < 0.0 else PI, 0.0)
+		add_child(hand)
+		var wrist := Node3D.new()
+		hand.add_child(wrist)
+		_limb(wrist, 0.0085, 0.05, Vector3(0.0, 0.012, 0.0), Vector3.ZERO, skin)
+		_limb(wrist, 0.0135, 0.03, Vector3(0.0, 0.043, 0.0), Vector3.ZERO, skin)
+		for f: int in 4:
+			var finger := Node3D.new()
+			finger.position = Vector3(0.0, 0.055, (float(f) - 1.5) * 0.0085)
+			wrist.add_child(finger)
+			_limb(finger, 0.0042, 0.024, Vector3(0.0, 0.01, 0.0), Vector3.ZERO, skin)
+			var tip := Node3D.new()
+			tip.position = Vector3(0.0, 0.02, 0.0)
+			finger.add_child(tip)
+			_limb(tip, 0.0038, 0.02, Vector3(0.0, 0.007, 0.0), Vector3.ZERO, skin)
+			_limb(tip, 0.0026, 0.007, Vector3(0.0, 0.017, 0.0), Vector3.ZERO, nail)
+			finger.rotation.z = -0.1
+			# Os dedos abrem no ar e fecham na direção da bola, um depois do outro
+			var ft := finger.create_tween()
+			ft.tween_interval(0.3 + 0.05 * f)
+			ft.tween_property(finger, "rotation:z", -0.75, 0.2)
+			ft.parallel().tween_property(tip, "rotation:z", -0.8, 0.2)
+		var late: float = 0.0 if side < 0.0 else 0.13
+		var tw := hand.create_tween()
+		tw.tween_interval(late)
+		tw.tween_property(hand, "position:y", -0.012, 0.22).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_BACK)
+		tw.tween_interval(TableView.RISE_WAIT - 0.22 - late)
+		for pull: int in 3: # os mesmos três puxões da bola
+			tw.tween_property(wrist, "rotation:z", 0.22, TableView.RISE_TIME / 6.0)
+			tw.tween_property(wrist, "rotation:z", -0.12, TableView.RISE_TIME / 6.0)
+		tw.tween_property(hand, "position:y", -0.1, 0.35).set_ease(Tween.EASE_IN).set_trans(Tween.TRANS_BACK)
+		tw.tween_callback(hand.queue_free)
+
+
+func _limb(parent: Node3D, radius: float, height: float, at: Vector3, turn: Vector3, material: Material) -> void:
+	var mi := MeshInstance3D.new()
+	var cap := CapsuleMesh.new()
+	cap.radius = radius
+	cap.height = maxf(height, radius * 2.0)
+	cap.radial_segments = 8
+	cap.rings = 3
+	cap.material = material
+	mi.mesh = cap
+	mi.position = at
+	mi.rotation = turn
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	parent.add_child(mi)
+
+
 ## Bola que apareceu ou mudou de lugar por causa de uma carta.
 func appear(pos: Vector3) -> void:
 	_burst(pos, 16, Color(1.0, 0.9, 1.0), Color(0.65, 0.35, 1.0), 0.6, 0.45, 0.9)

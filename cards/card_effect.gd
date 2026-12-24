@@ -117,6 +117,11 @@ func modify_params(_params: ShotParams, _state: MatchState, _mod: Dictionary) ->
 	pass
 
 
+## Muda a física também na tacada dos outros, e não só na de quem está com o efeito?
+func always_on() -> bool:
+	return false
+
+
 ## Muda o resultado das regras (falta, continuar jogando), antes de passar a vez.
 func modify_result(_result: Dictionary, _state: MatchState, _mod: Dictionary) -> void:
 	pass

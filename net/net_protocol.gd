@@ -18,7 +18,7 @@ extends RefCounted
 ##   note {text}   beat (sinal de vida, se passou uns segundos sem mandar nada)
 
 ## Suba quando mudar mensagem, regra ou física: versões diferentes não jogam juntas.
-const VERSION: int = 17
+const VERSION: int = 18
 
 const C = preload("res://simulation/constants.gd")
 

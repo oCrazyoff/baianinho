@@ -47,7 +47,7 @@ static func _aim(balls: Array[SimBall], from: Vector2, left: Array[int], params:
 		for pocket: int in SimTable.pockets().size():
 			var goal: Vector2 = SimTable.pocket_aim_point(pocket) - ball.pos
 			var touch: Vector2 = ball.pos - goal.normalized() * SimConstants.BALL_RADIUS * 2.0 - from
-			if params.is_blocked(pocket) or goal.length() < 0.001 or touch.length() < 0.001:
+			if params.is_blocked(pocket, id) or goal.length() < 0.001 or touch.length() < 0.001:
 				continue
 			var score: float = touch.normalized().dot(goal.normalized()) - goal.length() * 0.5
 			if score > best_score:

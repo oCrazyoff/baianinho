@@ -1,6 +1,7 @@
 class_name SamuraiEffect
 extends CardEffect
-## Poder Corte do Samurai: a primeira bola sua que a branca tocar cai direto. Com bola sua na mesa, a 8 não.
+## Poder Corte do Samurai: em cada tacada, a primeira bola sua que a branca tocar cai direto. Na tela ela sobe e a
+## espada rebate para a caçapa (`TableView.slice`); na física, já caiu. Com bola sua na mesa, a 8 não.
 ## Quando só falta a 8, vale nela (pedido do dono), se a branca bater nela antes de uma do inimigo. Aí a branca
 ## para no lugar: cair junto faria perder uma partida que o corte já ganhou.
 
@@ -22,8 +23,8 @@ func modify_params(params: ShotParams, state: MatchState, _mod: Dictionary) -> v
 		if ball.id == 8 and cue.pocketed:
 			return
 		done[0] = true
-		var pocket: int = MagnetEffect.nearest(ball.pos)
-		events.append({"type": "slash", "x": ball.pos.x, "y": ball.pos.y})
+		var pocket: int = params.nearest_pocket(ball.pos, ball.id)
+		events.append({"type": "slash", "ball": ball.id, "pocket": pocket, "x": ball.pos.x, "y": ball.pos.y})
 		ball.stop()
 		ball.pocketed = true
 		ball.pos = SimTable.pockets()[pocket]

@@ -17,14 +17,14 @@ func modify_params(params: ShotParams, state: MatchState, _mod: Dictionary) -> v
 		for i: int in pockets.size():
 			var delta: Vector2 = pockets[i] - b.pos
 			var d: float = delta.length()
-			if d < reach and d > 0.001 and not params.is_blocked(i):
+			if d < reach and d > 0.001 and not params.is_blocked(i, b.id):
 				ShotParams.push(b, delta / d * pull * dt))
 	if kick > 0.0:
 		params.on_start.append(func(balls: Array[SimBall], _events: Array[Dictionary]) -> void:
 			for b: SimBall in balls:
 				if b.pocketed or not b.id in ids:
 					continue
-				var p: Vector2 = pockets[nearest(b.pos)]
+				var p: Vector2 = pockets[params.nearest_pocket(b.pos, b.id)]
 				# Força para chegar: quanto mais longe, mais rápido sai
 				ShotParams.push(b, (p - b.pos).normalized() * minf(kick + b.pos.distance_to(p), 1.8)))
 

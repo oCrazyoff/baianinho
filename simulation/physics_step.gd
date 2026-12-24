@@ -249,7 +249,7 @@ static func _collide_cushions(b: SimBall, events: Array[Dictionary], params: Sho
 	# Tabelas compridas (y = ±HALF_W), com abertura no meio e nos cantos
 	var ax: float = absf(b.pos.x)
 	# (caçapa fechada por carta vira tabela)
-	if (ax > C.SIDE_MOUTH and ax < C.HALF_L - C.CORNER_MOUTH) or _mouth_blocked(b.pos, params):
+	if (ax > C.SIDE_MOUTH and ax < C.HALF_L - C.CORNER_MOUTH) or _mouth_blocked(b, params):
 		if b.pos.y > C.HALF_W - r and b.vel.y > 0.0:
 			b.pos.y = C.HALF_W - r
 			impact = maxf(impact, _bounce(b, Vector2(0, 1)))
@@ -257,7 +257,7 @@ static func _collide_cushions(b: SimBall, events: Array[Dictionary], params: Sho
 			b.pos.y = -C.HALF_W + r
 			impact = maxf(impact, _bounce(b, Vector2(0, -1)))
 	# Tabelas curtas (x = ±HALF_L)
-	if absf(b.pos.y) < C.HALF_W - C.CORNER_MOUTH or (ax > C.HALF_L - C.CORNER_MOUTH and _mouth_blocked(b.pos, params)):
+	if absf(b.pos.y) < C.HALF_W - C.CORNER_MOUTH or (ax > C.HALF_L - C.CORNER_MOUTH and _mouth_blocked(b, params)):
 		if b.pos.x > C.HALF_L - r and b.vel.x > 0.0:
 			b.pos.x = C.HALF_L - r
 			impact = maxf(impact, _bounce(b, Vector2(1, 0)))
@@ -269,15 +269,16 @@ static func _collide_cushions(b: SimBall, events: Array[Dictionary], params: Sho
 
 
 ## A bola está na boca de uma caçapa fechada?
-static func _mouth_blocked(pos: Vector2, params: ShotParams) -> bool:
-	if params.blocked_pockets.is_empty():
+static func _mouth_blocked(b: SimBall, params: ShotParams) -> bool:
+	if params.blocked_pockets.is_empty() and params.pocket_only.is_empty():
 		return false
+	var pos: Vector2 = b.pos
 	var col: int = 1
 	if absf(pos.x) >= C.HALF_L - C.CORNER_MOUTH:
 		col = 2 if pos.x > 0.0 else 0
 	elif absf(pos.x) > C.SIDE_MOUTH:
 		return false
-	return params.is_blocked(col + (3 if pos.y > 0.0 else 0))
+	return params.is_blocked(col + (3 if pos.y > 0.0 else 0), b.id)
 
 
 ## Rebate a bola numa tabela. `n` aponta da bola para a tabela.
@@ -336,7 +337,7 @@ static func _check_pockets(b: SimBall, events: Array[Dictionary], params: ShotPa
 	var best: int = -1
 	var best_dist: float = INF
 	for i: int in pockets.size():
-		if params.is_blocked(i):
+		if params.is_blocked(i, b.id):
 			continue
 		var d: float = b.pos.distance_to(pockets[i])
 		if d < SimTable.pocket_capture(i) * (1.0 if normal_size else params.capture_of(i)) or out_of_table:

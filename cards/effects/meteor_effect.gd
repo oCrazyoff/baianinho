@@ -37,7 +37,7 @@ func modify_params(params: ShotParams, state: MatchState, mod: Dictionary) -> vo
 		ExplosiveEffect.explode(balls, at, events, radius, strength)
 		events[-1]["type"] = "meteor"
 		for o: SimBall in hit.slice(0, count):
-			var pocket: int = MagnetEffect.nearest(o.pos)
+			var pocket: int = params.nearest_pocket(o.pos, o.id)
 			o.stop()
 			o.pocketed = true
 			o.pos = SimTable.pockets()[pocket]

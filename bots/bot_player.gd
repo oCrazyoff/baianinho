@@ -105,7 +105,7 @@ static func choose_place(state: MatchState, difficulty: int, rng: RandomNumberGe
 		for i: int in SimTable.pockets().size():
 			var aim: Vector2 = SimTable.pocket_aim_point(i)
 			var d: float = t.pos.distance_to(aim)
-			if d >= best_d or d < 0.001 or params.is_blocked(i) or not _path_clear(state, t.pos, aim, [0, tid]):
+			if d >= best_d or d < 0.001 or params.is_blocked(i, tid) or not _path_clear(state, t.pos, aim, [0, tid]):
 				continue
 			var back: Vector2 = (t.pos - aim) / d
 			for gap: float in [0.32, 0.22, 0.45, 0.14]:
@@ -132,7 +132,7 @@ static func _candidates(state: MatchState) -> Array[Dictionary]:
 	for tid: int in targets:
 		var t: SimBall = state.ball(tid)
 		for pocket_i: int in pockets.size():
-			if params.is_blocked(pocket_i):
+			if params.is_blocked(pocket_i, tid):
 				continue
 			var aim_point: Vector2 = SimTable.pocket_aim_point(pocket_i)
 			var to_pocket: Vector2 = aim_point - t.pos

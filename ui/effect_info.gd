@@ -25,7 +25,7 @@ const TEXTS: Dictionary = {
 	"double_shot": ["Você joga de novo depois desta tacada, se não fizer falta.", "{x} joga de novo depois da tacada, se não fizer falta."],
 	"explosive_ball": ["A primeira batida da branca explode e espalha as bolas em volta.", "A primeira batida da branca de {x} explode e espalha as bolas em volta."],
 	"ghost_ball": ["A branca e as suas bolas atravessam as do inimigo.", "A branca e as bolas de {x} atravessam as do outro lado."],
-	"giant_pocket": ["Uma caçapa está 3 vezes maior e suga as suas bolas.", "Uma caçapa está 3 vezes maior e suga as bolas de {x}."],
+	"giant_pocket": ["A boca gigante é sua: só as suas bolas entram nela.", "A boca gigante é de {x}: só as bolas dessa pessoa entram nela."],
 	"greedy_pockets": ["As caçapas engolem as bolas que passam perto na sua tacada.", "As caçapas engolem as bolas que passam perto na tacada de {x}."],
 	"long_aim": ["Um tracejado mostra a sua tacada até logo depois da primeira batida.", "{x} vê um tracejado da própria tacada."],
 	"magnet": ["As caçapas puxam as suas bolas que passarem perto.", "As caçapas puxam as bolas de {x} que passarem perto."],
@@ -36,7 +36,7 @@ const TEXTS: Dictionary = {
 	# Poderes
 	"hellfire": ["As 5 primeiras batidas da sua tacada explodem.", "As 5 primeiras batidas da tacada de {x} explodem."],
 	"master_hand": ["Você vê o caminho inteiro das bolas, e as caçapas ficam maiores.", "{x} vê o caminho inteiro das bolas, e as caçapas ficam maiores."],
-	"samurai_cut": ["A primeira bola sua que a branca tocar vai direto para a caçapa. Se só falta a 8, vale nela.", "A primeira bola de {x} que a branca tocar vai direto para a caçapa. Se só falta a 8, vale nela."],
+	"samurai_cut": ["Uma espada rebate para a caçapa a primeira bola sua que a branca tocar. Se só falta a 8, vale nela.", "Uma espada rebate para a caçapa a primeira bola de {x} que a branca tocar. Se só falta a 8, vale nela."],
 	"whirlpool": ["Todas as suas bolas saem rolando para a caçapa mais perto.", "Todas as bolas de {x} saem rolando para a caçapa mais perto."],
 	# Mesa toda
 	"ice_table": ["O pano virou gelo: as bolas deslizam muito mais, na tacada de qualquer um.", ""],

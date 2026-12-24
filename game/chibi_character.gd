@@ -72,6 +72,7 @@ var _upright: Array[Node3D] = []
 
 static var _outline_mat: ShaderMaterial
 static var _outlined: Dictionary = {} # material original -> cópia com contorno
+static var _ghost_shaders: Dictionary = {} # shader -> cópia que some (ghost_shader)
 
 var _model: Node3D
 var _skeleton: Skeleton3D
@@ -89,6 +90,13 @@ var _aim_blend: float = 0.0
 var _action: String = ""
 var _path: PackedVector3Array = PackedVector3Array()
 var _built: bool = false
+## Transparência de cada peça (GeometryInstance3D -> 0 a 1) e quanto a mais apagada está.
+const FADE_MAX: float = 0.8
+const FADE_TIME: float = 0.3
+var fade: float = 0.0
+var _fade: Dictionary = {}
+var _fade_scan: float = 0.0
+var _ghosts: Dictionary = {} # MeshInstance3D -> materiais originais e as cópias que somem
 
 
 func _init(p_look: Dictionary = {}) -> void:
@@ -96,6 +104,7 @@ func _init(p_look: Dictionary = {}) -> void:
 
 
 func _ready() -> void:
+	add_to_group("chibi")
 	rebuild()
 
 
@@ -162,6 +171,159 @@ func _setup_animations() -> void:
 		d.loop_mode = Animation.LOOP_PINGPONG
 		lib.add_animation("dance", d)
 	_anim.animation_finished.connect(_on_animation_finished)
+
+
+## Cada peça que fica entre a câmera e a mesa vai ficando transparente aos poucos, até dar
+## para ver as bolas e as tabelas através dela, e volta aos poucos quando sai da frente.
+## Com `hide_all` (primeira pessoa) o boneco todo some aos poucos. `area` é a mesa na tela
+## e `surface_y` a altura do pano: o que está acima dele e cai dentro da mesa na tela está na
+## frente dela.
+func update_fade(cam: Camera3D, area: PackedVector2Array, surface_y: float, hide_all: bool, delta: float) -> void:
+	_fade_scan -= delta
+	if _fade_scan <= 0.0 or (_fade.is_empty() and is_inside_tree()):
+		_fade_scan = 0.5 # peças entram e saem (roupa nova, taco carregado)
+		var now: Dictionary = {}
+		for n: Node in find_children("*", "GeometryInstance3D", true, false):
+			now[n] = _fade.get(n, 0.0)
+		_fade = now
+	if not hide_all:
+		visible = true
+	var step: float = delta / FADE_TIME
+	var most: float = 0.0
+	var gone: bool = true
+	for n: Variant in _fade.keys():
+		if not is_instance_valid(n):
+			_fade.erase(n)
+			_ghosts.erase(n)
+			continue
+		var part: GeometryInstance3D = n
+		var target: float = 1.0 if hide_all else _cover(part, cam, area, surface_y) * FADE_MAX
+		var f: float = move_toward(float(_fade[n]), target, step)
+		_fade[n] = f
+		_ghost(part, f)
+		if part.visible:
+			most = maxf(most, f)
+			gone = gone and f >= 0.999
+	fade = most
+	if hide_all and gone:
+		visible = false
+
+
+## Troca os materiais da peça por cópias meio transparentes (com depth prepass, para não
+## aparecer o lado de dentro) e devolve os originais quando ela volta ao normal.
+func _ghost(part: GeometryInstance3D, f: float) -> void:
+	var mi := part as MeshInstance3D
+	if mi == null or mi.mesh == null:
+		return # partículas do taco: somem junto com o boneco todo
+	var g: Dictionary = _ghosts.get(mi, {})
+	if f <= 0.001:
+		if not g.is_empty() and g["on"]:
+			if g["override"] != null:
+				mi.material_override = g["override"]
+			else:
+				for s: int in mi.get_surface_override_material_count():
+					mi.set_surface_override_material(s, g["surfaces"][s])
+			g["on"] = false
+			g["f"] = 0.0
+		return
+	if g.is_empty():
+		g = {"on": false, "override": mi.material_override, "surfaces": [], "copies": []}
+		if mi.material_override != null:
+			g["copies"].append(_ghost_copy(mi.material_override))
+		else:
+			for s: int in mi.get_surface_override_material_count():
+				g["surfaces"].append(mi.get_surface_override_material(s))
+				var active: Material = mi.get_active_material(s)
+				g["copies"].append(_ghost_copy(active) if active != null else null)
+		_ghosts[mi] = g
+	if not g["on"]:
+		if g["override"] != null:
+			mi.material_override = g["copies"][0]
+		else:
+			for s: int in g["copies"].size():
+				mi.set_surface_override_material(s, g["copies"][s])
+		g["on"] = true
+	if is_equal_approx(float(g.get("f", -1.0)), f):
+		return
+	g["f"] = f
+	for m: Variant in g["copies"]:
+		var c := m as Material
+		while c != null:
+			if c is BaseMaterial3D:
+				(c as BaseMaterial3D).albedo_color.a = float(c.get_meta("alpha", 1.0)) * (1.0 - f)
+			elif c is ShaderMaterial:
+				(c as ShaderMaterial).set_shader_parameter("ghost", f)
+			c = c.next_pass
+
+
+static func _ghost_copy(m: Material) -> Material:
+	var c: Material = m.duplicate()
+	if c is BaseMaterial3D:
+		var b := c as BaseMaterial3D
+		b.set_meta("alpha", b.albedo_color.a)
+		if b.transparency == BaseMaterial3D.TRANSPARENCY_DISABLED:
+			b.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_DEPTH_PRE_PASS
+	elif c is ShaderMaterial:
+		(c as ShaderMaterial).shader = ghost_shader((c as ShaderMaterial).shader)
+	if m.next_pass != null:
+		c.next_pass = _ghost_copy(m.next_pass)
+	return c
+
+
+## Cópia do shader que mistura com o fundo (ALPHA = 1 - ghost), com depth prepass para só a
+## frente de cada peça aparecer. A Godot no modo Compatibility não faz alpha hash nem
+## pontilhado, então quem some é a cópia misturada.
+static func ghost_shader(s: Shader) -> Shader:
+	if s == null or not s.code.contains("// GHOST"):
+		return s # já é transparente (brilho do taco) ou não sabe sumir
+	var g: Shader = _ghost_shaders.get(s)
+	if g != null:
+		return g
+	var code: String = s.code
+	var mode := RegEx.create_from_string("render_mode([^;]*);")
+	if mode.search(code) != null:
+		code = mode.sub(code, "render_mode$1, depth_prepass_alpha;")
+	else:
+		code = code.replace("shader_type spatial;", "shader_type spatial;\nrender_mode depth_prepass_alpha;")
+	g = Shader.new()
+	g.code = code.replace("// GHOST", "ALPHA = 1.0 - ghost; //")
+	_ghost_shaders[s] = g
+	return g
+
+
+## Só para preparar os shaders (ShaderWarmup e MapTour): liga as cópias que somem num valor
+## que não se vê, em todos os bonecos da árvore, e desliga com `on` = false.
+static func warm_ghosts(tree: SceneTree, on: bool) -> void:
+	for n: Node in tree.get_nodes_in_group("chibi"):
+		var ch := n as ChibiCharacter
+		if ch == null:
+			continue
+		for part: Node in ch.find_children("*", "MeshInstance3D", true, false):
+			ch._ghost(part, 0.002 if on else 0.0)
+
+
+## Quanto da peça cai em cima da mesa na tela (0 a 1, com folga nas bordas).
+func _cover(part: GeometryInstance3D, cam: Camera3D, area: PackedVector2Array, surface_y: float) -> float:
+	if not part.visible:
+		return 0.0
+	if area.size() < 3:
+		return 0.0
+	var box: AABB = part.global_transform * part.get_aabb()
+	if box.end.y < surface_y or box.size.length_squared() < 1e-8:
+		return 0.0
+	var rect := Rect2()
+	for i: int in 8:
+		var p: Vector3 = box.get_endpoint(i)
+		if cam.is_position_behind(p):
+			return 0.0
+		var s: Vector2 = cam.unproject_position(p)
+		rect = Rect2(s, Vector2.ZERO) if i == 0 else rect.expand(s)
+	var inside: int = 0
+	for y: int in 3:
+		for x: int in 3:
+			if Geometry2D.is_point_in_polygon(rect.position + rect.size * Vector2(0.2 + x * 0.3, 0.2 + y * 0.3), area):
+				inside += 1
+	return clampf((inside / 9.0 - 0.05) / 0.25, 0.0, 1.0)
 
 
 ## Contorno escuro (casco invertido) em cima do material original da Kenney.

@@ -3,6 +3,7 @@ shader_type spatial;
 // 0 faixas correndo (Mão de Mestre, Assalto), 1 espiral (Redemoinho), 2 lâmina de luz
 // varrendo (Corte do Samurai), 3 fogo subindo (Fogo do Inferno), 4 fumaça (Maldição).
 render_mode unshaded, cull_back, blend_add, depth_draw_never, shadows_disabled;
+uniform float ghost = 0.0; // boneco na frente da mesa (ChibiCharacter.update_fade)
 
 uniform vec4 glow_color : source_color = vec4(1.0, 0.78, 0.25, 1.0);
 uniform vec4 second_color : source_color = vec4(1.0, 0.3, 0.05, 1.0);
@@ -61,5 +62,5 @@ void fragment() {
 		col = mix(glow_color.rgb, second_color.rgb, m);
 	}
 	float fade = smoothstep(0.0, 0.15, along) * smoothstep(1.0, 0.92, along);
-	ALBEDO = col * strength * a * fade;
+	ALBEDO = col * strength * a * fade * (1.0 - ghost);
 }

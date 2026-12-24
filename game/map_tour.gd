@@ -38,5 +38,7 @@ static func run(main: Node) -> void:
 
 static func _look(main: Node) -> void:
 	await main.get_tree().create_timer(SECONDS).timeout
+	ChibiCharacter.warm_ghosts(main.get_tree(), true) # bonecos meio transparentes na frente da mesa
 	for i: int in FRAMES:
 		await main.get_tree().process_frame
+	ChibiCharacter.warm_ghosts(main.get_tree(), false)

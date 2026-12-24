@@ -1,4 +1,5 @@
 shader_type spatial;
+uniform float ghost = 0.0; // 0 = normal, 1 = sumiu (só na cópia de ChibiCharacter.ghost_shader)
 // Roupa pintada: a textura da Kenney, mas a faixa da camisa (marcada triângulo a triângulo
 // em COLOR.r = 1) e os pixels do tom da calça (pernas, COLOR.g = 1) trocam de cor,
 // mantendo o claro/escuro pintado. Os tons são comparados em sRGB (textura crua).
@@ -50,4 +51,5 @@ void fragment() {
 	ALBEDO = base * to_linear(vec3(region.b));
 	ROUGHNESS = 1.0;
 	SPECULAR = 0.3;
+	// GHOST: ChibiCharacter.ghost_shader troca esta linha por ALPHA = 1.0 - ghost na cópia que some
 }

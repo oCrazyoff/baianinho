@@ -95,6 +95,7 @@ func _draw() -> void:
 
 func _paint(t: Dictionary) -> void:
 	var active: bool = t["active"]
+	var a: float = float(t.get("alpha", 1.0)) # fica transparente junto com o boneco que tapa a mesa
 	var team: Color = UiKit.ORANGE if int(t["side"]) == 0 else UiKit.BLUE.lightened(0.2)
 	var box: Rect2 = _placed[t["id"]]["box"]
 	var head: Vector2 = t["head"]
@@ -102,10 +103,12 @@ func _paint(t: Dictionary) -> void:
 		box.position += (head - box.get_center()).limit_length(1.0) * sin(_time * 5.0) * 4.0
 	var tri: PackedVector2Array = arrow(box, head, ARROW if active else ARROW * 0.65)
 	if not tri.is_empty():
-		draw_colored_polygon(tri, UiKit.YELLOW if active else team)
+		draw_colored_polygon(tri, (UiKit.YELLOW if active else team) * Color(1, 1, 1, a))
 	var style := UiKit.flat(Color("b86a00f5") if active else UiKit.PANEL_DARK, 12)
 	style.border_color = UiKit.YELLOW if active else team
 	style.set_border_width_all(3 if active else 2)
+	style.bg_color.a *= a
+	style.border_color.a *= a
 	draw_style_box(style, box)
 	var px: int = _font_size(t)
-	draw_string(UiKit.font(700), box.position + Vector2(12.0, px + 4.0), t["text"], HORIZONTAL_ALIGNMENT_LEFT, -1, px, UiKit.TEXT)
+	draw_string(UiKit.font(700), box.position + Vector2(12.0, px + 4.0), t["text"], HORIZONTAL_ALIGNMENT_LEFT, -1, px, UiKit.TEXT * Color(1, 1, 1, a))

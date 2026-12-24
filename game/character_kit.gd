@@ -38,6 +38,9 @@ const EYE_Y: float = 0.485
 const EYE_X: float = 0.062
 const MOUTH_Y: float = 0.42
 const HEAD_HALF: float = 0.227
+## Haste dos óculos: encostada na lateral do rosto, que nas 13 cabeças fica em x = 0,17 (as
+## orelhas vão até 0,23 e o cabelo até HEAD_HALF); ela vai da frente até a orelha (pedido do dono).
+const TEMPLE_X: float = 0.177
 const HEAD_BASE: float = 0.343
 ## Alto do crânio das cabeças da Kenney (sem topete, coque nem quepe): onde os chapéus encostam.
 const SKULL_TOP: float = 0.671
@@ -665,9 +668,9 @@ static func _build_part(id: String, ctx: Dictionary) -> Node3D:
 				l.rotation.x = PI * 0.5
 				var arm := BoxMesh.new()
 				arm.size = Vector3(0.012, 0.012, 0.2)
-				_add(root, arm, frame, Vector3(sx * (HEAD_HALF + 0.008), EYE_Y + 0.01, FACE_Z - 0.09), false)
+				_add(root, arm, frame, Vector3(sx * TEMPLE_X, EYE_Y + 0.01, FACE_Z - 0.09), false)
 				var hinge := BoxMesh.new()
-				var hw: float = HEAD_HALF - EYE_X - 0.05
+				var hw: float = TEMPLE_X - EYE_X - 0.05
 				hinge.size = Vector3(hw, 0.012, 0.012)
 				_add(root, hinge, frame, Vector3(sx * (EYE_X + 0.05 + hw * 0.5), EYE_Y + 0.01, FACE_Z + 0.01), false)
 			var bridge := BoxMesh.new()
@@ -683,9 +686,9 @@ static func _build_part(id: String, ctx: Dictionary) -> Node3D:
 				_add(root, lens, black, Vector3(sx * (EYE_X + 0.005), EYE_Y - 0.005, FACE_Z + 0.012))
 				var arm := BoxMesh.new()
 				arm.size = Vector3(0.014, 0.014, 0.2)
-				_add(root, arm, black, Vector3(sx * (HEAD_HALF + 0.008), EYE_Y + 0.015, FACE_Z - 0.09), false)
+				_add(root, arm, black, Vector3(sx * TEMPLE_X, EYE_Y + 0.015, FACE_Z - 0.09), false)
 			var bar := BoxMesh.new()
-			bar.size = Vector3(HEAD_HALF * 2 + 0.02, 0.018, 0.018)
+			bar.size = Vector3(TEMPLE_X * 2 + 0.014, 0.018, 0.018)
 			_add(root, bar, black, Vector3(0, EYE_Y + 0.03, FACE_Z + 0.012))
 		"mustache":
 			# Dois gomos que saem do meio e caem para os lados, da cor do cabelo
@@ -1237,9 +1240,9 @@ static func _build_part(id: String, ctx: Dictionary) -> Node3D:
 				lens.rotation.x = PI * 0.5
 				var arm := BoxMesh.new()
 				arm.size = Vector3(0.01, 0.01, 0.2)
-				_add(root, arm, frame, Vector3(sx * (HEAD_HALF + 0.008), EYE_Y + 0.01, FACE_Z - 0.09), false)
+				_add(root, arm, frame, Vector3(sx * TEMPLE_X, EYE_Y + 0.01, FACE_Z - 0.09), false)
 				var hinge := BoxMesh.new()
-				var hw: float = HEAD_HALF - EYE_X - 0.045
+				var hw: float = TEMPLE_X - EYE_X - 0.045
 				hinge.size = Vector3(hw, 0.01, 0.01)
 				_add(root, hinge, frame, Vector3(sx * (EYE_X + 0.045 + hw * 0.5), EYE_Y + 0.01, FACE_Z + 0.01), false)
 			var bridge := BoxMesh.new()

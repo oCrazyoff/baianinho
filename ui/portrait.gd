@@ -12,6 +12,13 @@ var _still: bool = false
 const FACE_STEP: float = 1.0 / 15.0
 var step: float = FACE_STEP ## de quanto em quanto tempo se refaz
 var _wait: float = randf() * FACE_STEP
+## Corpo inteiro que a pessoa gira arrastando (Personalizar, pedido do dono): começa de frente,
+## fica onde ela deixou e não gira sozinho. Dois cliques voltam para a frente.
+var drag_to_turn: bool = false:
+	set(v):
+		drag_to_turn = v
+		mouse_filter = Control.MOUSE_FILTER_STOP if v else Control.MOUSE_FILTER_IGNORE
+		mouse_default_cursor_shape = Control.CURSOR_DRAG if v else Control.CURSOR_ARROW
 
 
 func _init(p_size: int = 96, p_full_body: bool = false, p_still: bool = false) -> void:
@@ -57,13 +64,26 @@ func face_texture() -> Texture2D:
 ## Corpo inteiro gira devagar, para ver o personagem de todos os lados.
 func _process(delta: float) -> void:
 	if _full_body and not _still:
-		if is_visible_in_tree():
+		if is_visible_in_tree() and not drag_to_turn:
 			_char.rotate_y(delta * 0.6)
 	else:
 		_wait -= delta
 		if _wait <= 0.0 and is_visible_in_tree():
 			_wait = step
 			_viewport.render_target_update_mode = SubViewport.UPDATE_ONCE
+
+
+func _gui_input(event: InputEvent) -> void:
+	if not drag_to_turn or _char == null:
+		return
+	var m := event as InputEventMouseMotion
+	if m != null and m.button_mask & MOUSE_BUTTON_MASK_LEFT:
+		_char.rotation.y += m.relative.x * 0.012
+		accept_event()
+	var b := event as InputEventMouseButton
+	if b != null and b.double_click:
+		create_tween().tween_property(_char, "rotation:y", 0.0, 0.25)
+		accept_event()
 
 
 func set_look(look: Dictionary) -> void:

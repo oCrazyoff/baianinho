@@ -71,9 +71,11 @@ var _custom_tabs: Array[Button] = []
 var _custom_pages: Array[Control] = []
 ## Botões das roupas e acessórios: "lugar|valor" -> botão (para marcar o escolhido).
 var _outfit_buttons: Dictionary = {}
-var _head_label: Label
-var _body_label: Label
-var _slot_labels: Dictionary = {} # lugar -> Label com o nome da peça
+var _body_flow: HFlowContainer
+var _head_flow: HFlowContainer
+var _slot_flows: Dictionary = {} # lugar -> grade do inventário
+var _item_tiles: Dictionary = {} # "lugar|id" -> botão com a foto
+var _thumbs: ShopThumbs
 var _color_buttons: Array[Button] = []
 
 # Partida
@@ -898,6 +900,8 @@ func _build_customize() -> Control:
 	var big := UiKit.panel(UiKit.PANEL_DARK, 14, 6)
 	row.add_child(big)
 	_custom_portrait = Portrait.new(260, true)
+	_custom_portrait.drag_to_turn = true
+	UiKit.tip(_custom_portrait, "Arraste para girar. Dois cliques: de frente")
 	big.add_child(_custom_portrait)
 
 	var right := VBoxContainer.new()
@@ -998,21 +1002,24 @@ func _build_customize() -> Control:
 
 # --- roupas e acessórios (game/character_kit.gd) --------------------------------
 
-## Aba Corpo: o corpo e a cabeça (numerados, sem nome de ninguém, pedido do dono), a cor da
-## pele e a do cabelo.
+## Aba Corpo: o corpo e a cabeça (numerados, sem nome de ninguém, pedido do dono), numa grade
+## com a foto de cada um, e a cor da pele e a do cabelo.
 func _build_body_page() -> Control:
 	var page := VBoxContainer.new()
 	page.add_theme_constant_override("separation", 10)
 	page.custom_minimum_size = Vector2(600, 0)
-	page.add_child(_number_row("Corpo", func(step: int) -> void: _cycle_body(step), "_body_label"))
-	page.add_child(_number_row("Cabeça", func(step: int) -> void: _cycle_head(step), "_head_label"))
+	var list := _inventory_scroll(page)
+	list.add_child(UiKit.label("Corpo", 20, UiKit.YELLOW))
+	_body_flow = _tile_flow(list)
+	list.add_child(UiKit.label("Cabeça", 20, UiKit.YELLOW))
+	_head_flow = _tile_flow(list)
 	for kind: Array in [["skin_tone", "Pele", CharacterKit.SKIN_TONES], ["hair", "Cabelo", CharacterKit.HAIR_TONES]]:
-		page.add_child(UiKit.label(kind[1], 20, UiKit.YELLOW))
+		list.add_child(UiKit.label(kind[1], 20, UiKit.YELLOW))
 		var grid := GridContainer.new()
-		grid.columns = 13
+		grid.columns = 10
 		grid.add_theme_constant_override("h_separation", 8)
 		grid.add_theme_constant_override("v_separation", 8)
-		page.add_child(grid)
+		list.add_child(grid)
 		grid.add_child(_outfit_button(kind[0], "", "Original", Vector2(96, 46)))
 		var table: Dictionary = kind[2]
 		for id: String in table:
@@ -1043,26 +1050,32 @@ func _build_clothes_page() -> Control:
 	return page
 
 
-## Aba Acessórios: um seletor ‹ › por lugar (cabeça, rosto, pescoço, corpo, efeito, skin).
+## Aba Acessórios: o inventário, com a foto de cada peça em grade por lugar (pedido do dono).
+## Um clique veste; clicar na que está no corpo tira. As da loja que faltam comprar aparecem
+## com cadeado e as de um ato fechado nem aparecem.
 func _build_accessories_page() -> Control:
 	var page := VBoxContainer.new()
 	page.add_theme_constant_override("separation", 8)
 	page.custom_minimum_size = Vector2(600, 0)
+	var list := _inventory_scroll(page)
 	for slot: String in CharacterKit.OUTFIT_SLOTS:
 		if not ShopCatalog.has_choices(slot):
 			continue # só tem peça de um ato que ainda não abriu
-		page.add_child(_slot_row(slot, CharacterKit.SLOT_TITLES[slot]))
-	(page.get_child(0) as Control).add_child(_shop_link("Mais peças na loja", 1))
+		list.add_child(UiKit.label(CharacterKit.SLOT_TITLES[slot], 20, UiKit.YELLOW))
+		_slot_flows[slot] = _tile_flow(list)
+	page.add_child(_shop_link("Mais peças na loja", 1))
 	return page
 
 
-## Aba Taco e mesa: o que já foi comprado na loja.
+## Aba Taco e mesa: o mesmo inventário, com os tacos e as mesas.
 func _build_gear_page() -> Control:
 	var page := VBoxContainer.new()
-	page.add_theme_constant_override("separation", 14)
+	page.add_theme_constant_override("separation", 10)
 	page.custom_minimum_size = Vector2(600, 0)
-	page.add_child(_slot_row("cue", "Taco"))
-	page.add_child(_slot_row("table", "Mesa"))
+	var list := _inventory_scroll(page, 370.0)
+	for slot: String in ["cue", "table"]:
+		list.add_child(UiKit.label("Taco" if slot == "cue" else "Mesa", 20, UiKit.YELLOW))
+		_slot_flows[slot] = _tile_flow(list)
 	page.add_child(UiKit.text("A mesa vale nas suas partidas. No online, vale a de quem criou a sala.", 17, 560, UiKit.SOFT))
 	page.add_child(_shop_link("Mais tacos e mesas na loja", 0))
 	return page
@@ -1075,21 +1088,171 @@ func _shop_link(text: String, tab: int) -> Button:
 	return b
 
 
-## Seletor ‹ nome › de um lugar.
-func _slot_row(slot: String, title_text: String) -> Control:
-	var row := HBoxContainer.new()
-	row.add_theme_constant_override("separation", 10)
-	var title := UiKit.label(title_text, 20, UiKit.YELLOW)
-	title.custom_minimum_size = Vector2(110, 0)
-	row.add_child(title)
-	row.add_child(UiKit.paint(UiKit.button("‹", func() -> void: _cycle_slot(slot, -1), Vector2(54, 46)), UiKit.BLUE))
-	var name := UiKit.label("", 19)
-	name.custom_minimum_size = Vector2(230, 0)
-	name.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	row.add_child(name)
-	row.add_child(UiKit.paint(UiKit.button("›", func() -> void: _cycle_slot(slot, 1), Vector2(54, 46)), UiKit.BLUE))
-	_slot_labels[slot] = name
-	return row
+## Lista que rola dentro da aba (a janela não passa da altura da tela).
+func _inventory_scroll(page: Control, height: float = 430.0) -> VBoxContainer:
+	var scroll := ScrollContainer.new()
+	scroll.custom_minimum_size = Vector2(620, height)
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	page.add_child(scroll)
+	var list := VBoxContainer.new()
+	list.add_theme_constant_override("separation", 6)
+	list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	scroll.add_child(list)
+	return list
+
+
+func _tile_flow(list: Control) -> HFlowContainer:
+	var flow := HFlowContainer.new()
+	flow.add_theme_constant_override("h_separation", 8)
+	flow.add_theme_constant_override("v_separation", 8)
+	list.add_child(flow)
+	return flow
+
+
+## O que cada lugar mostra no inventário: o livre, o comprado e, trancado, o que a loja já vende.
+## Peça de um ato que ainda não abriu fica de fora, para não contar quem vem (pedido do dono).
+func _inventory_ids(slot: String) -> Array[String]:
+	var out: Array[String] = []
+	for id: String in {"cue": CueModels.SKINS.keys(), "table": TableSkins.SKINS.keys()}.get(slot, CharacterKit.OUTFIT_SLOTS.get(slot, [])):
+		if id == "":
+			continue
+		var it: Dictionary = ShopCatalog.find(id)
+		if it.is_empty() or ShopCatalog.fight_of(it["owner"]) < Story.playable():
+			out.append(id)
+	return out
+
+
+## Refaz as grades da aba que abriu: assim entra o que foi comprado ou liberado na história.
+## As fotos ficam guardadas (ShopThumbs), então só a primeira vez demora.
+func _fill_inventory() -> void:
+	if _thumbs == null:
+		_thumbs = ShopThumbs.new()
+		add_child(_thumbs)
+	_thumbs.cancel()
+	_item_tiles.clear()
+	for slot: String in _slot_flows:
+		var flow: HFlowContainer = _slot_flows[slot]
+		for c: Node in flow.get_children():
+			c.queue_free()
+		if not flow.is_visible_in_tree():
+			continue
+		flow.add_child(_item_tile(slot, ""))
+		for id: String in _inventory_ids(slot):
+			flow.add_child(_item_tile(slot, id))
+	for pair: Array in [[_body_flow, "body"], [_head_flow, "head"]]:
+		var flow: HFlowContainer = pair[0]
+		for c: Node in flow.get_children():
+			c.queue_free()
+		if not flow.is_visible_in_tree():
+			continue
+		for n: int in CharacterPresets.PRESETS.size():
+			flow.add_child(_item_tile(pair[1], str(n)))
+	_refresh_outfit_buttons()
+
+
+## O item que a foto mostra: peças, tacos e mesas são os da loja; corpo e cabeça são um
+## personagem pronto (só para a foto).
+func _tile_item(slot: String, id: String) -> Dictionary:
+	match slot:
+		"body", "head":
+			var look: Dictionary = CharacterPresets.get_look(int(id))
+			look.erase("outfit")
+			return {"id": "look_%s_%s" % [slot, id], "type": ShopStage.LOOK, "look": look, "frame": "face" if slot == "head" else "whole"}
+		"cue":
+			return {"id": id, "type": ShopCatalog.CUE}
+		"table":
+			return {"id": id, "type": ShopCatalog.TABLE}
+	return {"id": id, "type": ShopCatalog.PART}
+
+
+func _tile_name(slot: String, id: String) -> String:
+	match slot:
+		"body":
+			return "Corpo %d" % (int(id) + 1)
+		"head":
+			return "Cabeça %d" % (int(id) + 1)
+	if id == "":
+		return {"cue": "Taco comum", "table": "A do lugar"}.get(slot, "Nada")
+	return CharacterKit.SLOT_NAMES.get(id, ShopCatalog.find(id).get("name", id))
+
+
+const TILE := Vector2(108, 96)
+
+
+func _item_tile(slot: String, id: String) -> Button:
+	var b := Button.new()
+	b.custom_minimum_size = TILE if slot != "head" and slot != "body" else Vector2(82, 82)
+	var name := _tile_name(slot, id)
+	UiKit.tip(b, name)
+	if id == "":
+		var t := UiKit.label(name, 15)
+		t.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		t.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		t.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		t.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT, Control.PRESET_MODE_MINSIZE, 6)
+		t.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		b.add_child(t)
+	else:
+		var photo := TextureRect.new()
+		photo.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		photo.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED if slot in ["head", "body"] else TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		photo.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT, Control.PRESET_MODE_MINSIZE, 5)
+		photo.clip_contents = true
+		photo.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		b.add_child(photo)
+		_thumbs.fill(_tile_item(slot, id), photo)
+		if slot in ["head", "body"]:
+			var num := UiKit.label(str(int(id) + 1), 16)
+			num.position = Vector2(6, 2)
+			num.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			b.add_child(num)
+		else:
+			var lock := GameIcon.new("lock", UiKit.TEXT)
+			lock.size = Vector2(30, 30)
+			lock.position = (b.custom_minimum_size - lock.size) * 0.5
+			lock.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			lock.name = "Lock"
+			b.add_child(lock)
+	b.pressed.connect(func() -> void: _tap_tile(slot, id))
+	_item_tiles["%s|%s" % [slot, id]] = b
+	return b
+
+
+## O que está no corpo agora, no lugar do inventário.
+func _worn_in(slot: String) -> String:
+	match slot:
+		"body":
+			return str(profile.character)
+		"head":
+			var models: Array[String] = []
+			for p: Dictionary in CharacterPresets.PRESETS:
+				models.append(p["model"])
+			return str(models.find(_worn_head()))
+	return str(profile.outfit.get(slot, ""))
+
+
+func _tap_tile(slot: String, id: String) -> void:
+	match slot:
+		"body":
+			var head: String = _worn_head()
+			profile.character = int(id)
+			_set_outfit("head", "" if head == CharacterPresets.PRESETS[profile.character]["model"] else head)
+			return
+		"head":
+			var model: String = CharacterPresets.PRESETS[int(id)]["model"]
+			_set_outfit("head", "" if model == String(CharacterPresets.PRESETS[profile.character]["model"]) else model)
+			return
+	if id != "" and not profile.owns(id):
+		open_shop(0 if slot in ["cue", "table"] else 1) # trancado: a loja vende
+		return
+	# Clicar no que já está no corpo tira
+	_set_outfit(slot, "" if id == _worn_in(slot) else id)
+
+
+## O modelo da cabeça que está no corpo agora.
+func _worn_head() -> String:
+	var head: String = str(profile.outfit.get("head", ""))
+	return head if head != "" else String(CharacterPresets.PRESETS[profile.character]["model"])
 
 
 ## Um botão de roupa: com texto ("Original") ou só a cor (amostra).
@@ -1110,54 +1273,6 @@ func _set_outfit(slot: String, value: String) -> void:
 	_profile_updated()
 
 
-## Seletor ‹ Nome N › do personagem montado; `label` é o membro que guarda o texto do meio.
-func _number_row(title_text: String, cycle: Callable, label: String) -> Control:
-	var row := HBoxContainer.new()
-	row.add_theme_constant_override("separation", 10)
-	var title := UiKit.label(title_text, 20, UiKit.YELLOW)
-	title.custom_minimum_size = Vector2(110, 0)
-	row.add_child(title)
-	row.add_child(UiKit.paint(UiKit.button("‹", cycle.bind(-1), Vector2(54, 50)), UiKit.BLUE))
-	var name := UiKit.label("", 20)
-	name.custom_minimum_size = Vector2(220, 0)
-	name.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	row.add_child(name)
-	row.add_child(UiKit.paint(UiKit.button("›", cycle.bind(1), Vector2(54, 50)), UiKit.BLUE))
-	set(label, name)
-	return row
-
-
-## Corpo N: o corpo de um dos modelos (o mesmo que os bots usam). A cabeça escolhida continua.
-func _cycle_body(step: int) -> void:
-	var head: String = _worn_head()
-	profile.character = wrapi(profile.character + step, 0, CharacterPresets.PRESETS.size())
-	_set_outfit("head", "" if head == CharacterPresets.PRESETS[profile.character]["model"] else head)
-
-
-## O modelo da cabeça que está no corpo agora.
-func _worn_head() -> String:
-	var head: String = str(profile.outfit.get("head", ""))
-	return head if head != "" else String(CharacterPresets.PRESETS[profile.character]["model"])
-
-
-func _cycle_head(step: int) -> void:
-	var models: Array[String] = []
-	for p: Dictionary in CharacterPresets.PRESETS:
-		models.append(p["model"])
-	var next: String = models[wrapi(models.find(_worn_head()) + step, 0, models.size())]
-	_set_outfit("head", "" if next == String(CharacterPresets.PRESETS[profile.character]["model"]) else next)
-
-
-func _cycle_slot(slot: String, step: int) -> void:
-	# Só passa pelo que é livre ou já foi comprado
-	var values: Array = [""]
-	for id: String in {"cue": CueModels.SKINS.keys(), "table": TableSkins.SKINS.keys()}.get(slot, CharacterKit.OUTFIT_SLOTS.get(slot, [])):
-		if id != "" and profile.owns(id):
-			values.append(id)
-	var i: int = maxi(values.find(str(profile.outfit.get(slot, ""))), 0)
-	_set_outfit(slot, values[wrapi(i + step, 0, values.size())])
-
-
 func _refresh_outfit_buttons() -> void:
 	for key: String in _outfit_buttons:
 		var b: Button = _outfit_buttons[key]
@@ -1174,16 +1289,29 @@ func _refresh_outfit_buttons() -> void:
 				b.add_theme_stylebox_override(s, sb)
 		else:
 			UiKit.paint(b, UiKit.ORANGE if chosen else UiKit.GRAY)
-	for slot: String in _slot_labels:
-		var worn: String = str(profile.outfit.get(slot, ""))
-		var plain: String = {"cue": "Taco comum", "table": "A do lugar"}.get(slot, "Nada")
-		(_slot_labels[slot] as Label).text = plain if worn == "" else CharacterKit.SLOT_NAMES.get(worn, ShopCatalog.find(worn).get("name", ""))
-	if _head_label != null:
-		var models: Array[String] = []
-		for p: Dictionary in CharacterPresets.PRESETS:
-			models.append(p["model"])
-		_head_label.text = "Cabeça %d" % (models.find(_worn_head()) + 1)
-		_body_label.text = "Corpo %d" % (profile.character + 1)
+	for key: String in _item_tiles:
+		var tile: Button = _item_tiles[key]
+		if not is_instance_valid(tile):
+			continue
+		var parts: PackedStringArray = key.split("|")
+		var worn: bool = _worn_in(parts[0]) == parts[1]
+		var locked: bool = parts[1] != "" and not parts[0] in ["body", "head"] and not profile.owns(parts[1])
+		var sb := StyleBoxFlat.new()
+		sb.bg_color = UiKit.PANEL_LIGHT if worn else UiKit.PANEL_DARK
+		sb.set_corner_radius_all(12)
+		sb.set_border_width_all(4 if worn else 2)
+		sb.border_color = UiKit.ORANGE if worn else UiKit.GRAY
+		var hover: StyleBoxFlat = sb.duplicate()
+		hover.border_color = UiKit.ORANGE if worn else UiKit.SOFT
+		for s: String in ["normal", "pressed", "focus"]:
+			tile.add_theme_stylebox_override(s, sb)
+		tile.add_theme_stylebox_override("hover", hover)
+		if tile.has_node("Lock"):
+			(tile.get_node("Lock") as Control).visible = locked
+		for c: Node in tile.get_children():
+			if c is TextureRect:
+				(c as TextureRect).modulate = Color(0.35, 0.33, 0.4) if locked else Color.WHITE
+		UiKit.tip(tile, _tile_name(parts[0], parts[1]) + (" (na loja)" if locked else ""))
 
 
 ## Corpo, Roupas e Acessórios só valem para o personagem montado: os da história são prontos.
@@ -1197,6 +1325,8 @@ func _show_custom_page(i: int) -> void:
 		UiKit.paint(_custom_tabs[j], UiKit.BLUE if j == i else UiKit.GRAY)
 		_custom_tabs[j].modulate.a = 0.4 if off else 1.0
 		UiKit.tip(_custom_tabs[j], "Personagem da história: só o taco e a mesa mudam" if off else "")
+	if profile != null:
+		_fill_inventory()
 
 
 func _pick_hero(id: String) -> void:

@@ -14,9 +14,12 @@ O projeto segue [versionamento semântico](https://semver.org/lang/pt-BR/) e fic
 ### Mudado
 - **Inimigos mais injustos:** na história e no Solo, eles tentam usar todas as cartas do deck em cada partida, começando pela lendária ou pela mais forte. As suas regras não mudam, nem as dos parceiros e dos bots das salas online.
 - A sua defesa (Escudo de Giz ou Espelho) aparece só no selo em cima do giz, com o nome da carta e as rodadas que faltam. Antes ela se repetia no painel de efeitos, à esquerda. Na dupla, a defesa do parceiro continua no painel.
+- **Personalizar com inventário:** acessórios, tacos, mesas, corpos e cabeças aparecem numa grade com a foto de cada um. Um clique veste e outro tira. O que ainda falta comprar aparece com cadeado e leva para a loja, e o que é de um ato fechado não aparece.
+- **Personagem do Personalizar de frente e girando com o mouse ou o dedo:** ele fica onde você deixou e não gira mais sozinho. Dois cliques o deixam de frente de novo.
 
 ### Corrigido
 - O som de poder pronto toca uma vez só, com o aviso no meio da tela.
+- As hastes dos óculos encostam no rosto e vão até a orelha, em todas as cabeças e nos personagens da história.
 
 ## [0.22.0] - 2026-12-24
 

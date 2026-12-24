@@ -126,3 +126,37 @@ static func online() -> String:
 	if main.call("_shared_table", [guest, {"seat": 1, "outfit": {}}]) != "":
 		return "quem criou a sala joga na mesa comum"
 	return "" if main.call("_shared_table", [guest, {"seat": 0}]) == "table_beto" else "sem quem criou, vale a do primeiro"
+
+
+## Personagens da história no Personalizar: trancados até vencer, prontos (só taco e mesa são
+## seus), e escolher um não dá as peças dele de graça nem apaga o personagem montado.
+static func heroes() -> String:
+	var list: Array[String] = PlayerProfile.heroes()
+	if list.is_empty() or list[0] != Story.fight(0)["rivals"][0]:
+		return "a lista começa errado: %s" % [list]
+	for id: String in list:
+		if ShopCatalog.fight_of(id) >= Story.playable():
+			return "%s é de um ato fechado" % id
+	var p := PlayerProfile.new()
+	p.character = 4
+	p.outfit = {"shirt": "e23b3b", "hat": "cap", "cue": "cue_beto"}
+	var mine: Dictionary = p.look()
+	var first: String = list[0]
+	p.hero = first
+	if p.hero_ready() or p.look() != mine:
+		return "personagem trancado foi usado"
+	p.story_step = ShopCatalog.fight_of(first) + 1
+	if not p.hero_ready():
+		return "vencido e não liberou"
+	var worn: Dictionary = p.worn_outfit()
+	if worn.get("cue", "") != "cue_beto" or worn.has("hat") and worn["hat"] == "cap":
+		return "a roupa do personagem ficou %s" % worn
+	if p.worn_character() != int(Story.PEOPLE[first]["look"]):
+		return "corpo errado"
+	var hero_parts: Array = (Story.PEOPLE[first].get("outfit", {}) as Dictionary).values()
+	p.keep_worn_items()
+	for id: Variant in hero_parts:
+		if str(id) in p.owned_items:
+			return "ganhou %s de graça" % id
+	p.hero = ""
+	return "" if p.look() == mine else "perdeu o personagem montado"

@@ -1224,7 +1224,7 @@ func _refresh_heroes() -> void:
 		elif open:
 			UiKit.tip(b, Story.PEOPLE[id]["name"])
 		else:
-			UiKit.tip(b, "Vença %s na história para jogar com ele" % Story.short_name(id))
+			UiKit.tip(b, "Vença %s na história para liberar" % Story.short_name(id))
 	if _hero_info == null:
 		return
 	if profile.hero_ready():

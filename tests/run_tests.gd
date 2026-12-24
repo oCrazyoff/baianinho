@@ -48,6 +48,7 @@ func _initialize() -> void:
 	_run("caos: a linha da Mão de Mestre é a tacada de verdade", ChaosTests.master_hand_line)
 	_run("caos: tirar do inimigo é na própria vez", ChaosTests.taking_turn)
 	_run("tracejado mostra a tacada de verdade", _test_shot_preview)
+	_run("tracejado da mira sem curva", _test_straight_guide)
 	_run("carta Taco Invertido troca a força do inimigo", _test_card_inverted)
 	_run("caçapa fechada vira tabela", _test_card_blocked_pocket)
 	_run("cartas de física: gelo e explosão", _test_card_physics)
@@ -993,11 +994,41 @@ func _test_shot_preview() -> String:
 		var balls: Array[SimBall] = s.balls
 		PhysicsStep.strike(balls, angle, 0.6, Vector2(0.2, -0.3))
 		var events: Array[Dictionary] = []
-		var path: PackedVector2Array = whole["cue"]
+		var path: PackedVector2Array = parts.cue_path # o desenho troca as curvas por retas
 		for t: int in range(1, path.size()):
 			PhysicsStep.tick(balls, events)
 			if not s.ball(0).pocketed and path[t] != s.ball(0).pos:
 				return "caminho da branca diferente no tick %d" % t
+	return ""
+
+
+## Pedido do dono: o tracejado não faz curva. Entre uma batida e outra ele é uma reta, e as batidas e
+## o fim são os da tacada de verdade.
+func _test_straight_guide() -> String:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 9
+	for i: int in 60:
+		var s := MatchState.create(_two_players(), 4)
+		s.is_break = false
+		for b: SimBall in s.balls:
+			b.pos = Vector2(rng.randf_range(-1.0, 1.0), rng.randf_range(-0.45, 0.45)) if b.id != 0 else Vector2(-0.6, 0.0)
+			b.pocketed = b.id > 5
+		var angle: float = (s.ball(1).pos - s.ball(0).pos).angle() + rng.randf_range(-0.05, 0.05)
+		var spin := Vector2(rng.randf_range(-1, 1), rng.randf_range(-1, 1))
+		for level: int in [2, ShotPreview.WHOLE]:
+			var p := ShotPreview.new(s, angle, rng.randf_range(0.2, 1.0), spin, level)
+			p.advance()
+			var line: PackedVector2Array = p.result()["cue"]
+			var corners: Array = p.get("_corners").get(0, [])
+			if line.size() != p.cue_path.size() or line[-1] != p.cue_path[-1]:
+				return "o fim da linha mudou de lugar"
+			for k: int in range(1, line.size() - 1):
+				if k in corners:
+					if line[k] != p.cue_path[k]:
+						return "a batida mudou de lugar"
+				elif line[k].distance_to(line[k - 1]) > 0.0001 and line[k + 1].distance_to(line[k]) > 0.0001 \
+						and line[k - 1].direction_to(line[k]).dot(line[k].direction_to(line[k + 1])) < 0.999:
+					return "fez curva no ponto %d (nível %d)" % [k, level]
 	return ""
 
 

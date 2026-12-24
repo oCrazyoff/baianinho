@@ -14,6 +14,7 @@ O projeto segue [versionamento semântico](https://semver.org/lang/pt-BR/) e fic
 - "Não adianta usar agora" agora diz o motivo de cada carta e poder.
 
 ### Mudado
+- **Só 2 bolas especiais por partida**, uma lisa e uma listrada do mesmo tipo. Antes a partida de 7 tinha 4.
 - **O fundo da mesa fica livre na hora de mirar.** O aviso "Sua vez" aparece quando a vez começa e, com você na mira, sai de cima da mesa: o seu cartão no placar fica aceso e mostra o seu grupo (Lisas, Listradas ou Mesa aberta).
 - **A barra da mira desceu** para perto das cartas e desce até a madeira quando a mão está vazia ou escondida. O selo "Protegido!" abre espaço para ela.
 - **O seu poder não cobre mais a quina da mesa na vista de cima:** nela, ele vira só o escudo, com quanto falta para encher (ou USAR) embaixo.

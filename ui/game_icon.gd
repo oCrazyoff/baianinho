@@ -2,7 +2,7 @@ class_name GameIcon
 extends Control
 ## Ícone pronto (Material Symbols, ver assets/ui/icons/CREDITS.md),
 ## pintado numa cor só e com uma sombra leve para destacar no fundo roxo.
-## A moeda ("coins") é a arte do jogo e já tem as próprias cores: desenhe com Color.WHITE.
+## A moeda ("coins") e a lojinha ("shop") já têm as próprias cores: desenhe com Color.WHITE.
 
 const DIR: String = "res://assets/ui/icons/"
 const FILES: Dictionary = {
@@ -20,7 +20,7 @@ const FILES: Dictionary = {
 	"pause": "pause.svg",
 	"lock": "lock.svg",
 	"check": "check_circle.svg",
-	"shop": "storefront.svg",
+	"shop": "shop.svg",
 	"wardrobe": "checkroom.svg",
 	"settings": "settings.svg",
 	"exit": "logout.svg",

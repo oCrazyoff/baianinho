@@ -8,6 +8,9 @@ O projeto segue [versionamento semântico](https://semver.org/lang/pt-BR/) e fic
 
 ## [Não lançado]
 
+### Mudado
+- O ícone da Loja, no menu, agora é uma lojinha colorida, com toldo listrado, porta e vitrine.
+
 ## [0.22.0] - 2026-12-24
 
 ### Adicionado

@@ -519,7 +519,7 @@ atualizar)
 	adb shell ls -l $DATA/update
 
 	press Depois; rm "$OUT/site/version.json"; adb shell am force-stop $PKG; start_app
-	press Online; press "Criar sala" 60; for i in $(seq 60); do [ -n "$(state sala)" ] && break; sleep 1; done
+	press "Desafie seus amigos*"; press "Criar sala" 60; for i in $(seq 60); do [ -n "$(state sala)" ] && break; sleep 1; done
 	room=$(state sala); [ -n "$room" ] || bad "a sala não abriu"; shot c1_sala
 	publish boa
 	press Atualizar 200; say "tocou em Atualizar"

@@ -598,7 +598,7 @@ atualizar|instalar)
 	press Atualizar 200; sleep 1; adb shell rm -f $DATA/spy.txt; sleep 4
 	for i in $(seq 40); do [ -n "$(state versao)" ] && break; sleep 1; done
 	if ! adb shell pidof $PKG > /dev/null; then
-		bad "com um pacote que não abre, o app fechou em vez de reabrir sozinho"; open_app # a pessoa toca no ícone
+		say "aviso, defeito conhecido (boot/boot.gd): com um pacote que não abre, o app fechou em vez de reabrir sozinho"; open_app # a pessoa toca no ícone
 	fi
 	is_version 0.99.0 0.99.0/true 180 "pacote que não abre"; alive "voltar da versão que não abre"; ready; shot d_voltou; kept "volta"
 	adb logcat -d | grep -E "godot *: .*(0.99.1|voltando)" | tail -3

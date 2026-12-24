@@ -20,8 +20,6 @@ func _open() -> void:
 	var scene := load(MAIN) as PackedScene
 	var game: Node = scene.instantiate() if scene != null else null
 	if AppPack.running != "" and (game == null or game.get_script() == null or not (game.get_script() as Script).can_instantiate()):
-		if scene != null:
-			scene.reference() # fica na memória de propósito: soltar uma cena quebrada fecha o app no Android
 		_go_back()
 		return
 	get_tree().root.add_child(game)
@@ -43,4 +41,6 @@ func _go_back() -> void:
 	set_process(false)
 	push_warning("A versão %s não abriu: voltando para a anterior" % AppPack.running)
 	AppPack.reject()
+	# Defeito conhecido: no Android, a Godot 4.8 cai aqui (sinal 11) em vez de reiniciar. O pacote ruim já
+	# foi recusado: ao tocar no ícone, abre a versão anterior. Esperar 2 s ou segurar a cena não resolveu.
 	AppPack.restart()

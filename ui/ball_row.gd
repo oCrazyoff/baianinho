@@ -5,18 +5,21 @@ extends Control
 
 ## 4x4 casas de 48 px: 0 = lugar vazio, 1 a 15 = bolas (uma imagem só, para desenhar tudo junto).
 const SHEET: Texture2D = preload("res://assets/ui/balls.svg")
-const D: float = 18.0
 const GAP: float = 2.0
+const LAST: String = "Só falta a 8!"
 
 var _ids: Array[int] = []
 var _left: Array[int] = []
 var _total: int = 7
+var _d: float
+var right: bool = false ## encosta na direita, no placar do lado de lá
 
 
-func _init() -> void:
+func _init(d: float = 18.0) -> void:
+	_d = d
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
-	custom_minimum_size = Vector2(7 * (D + GAP), D)
+	custom_minimum_size = Vector2(7 * (d + GAP) - GAP, d)
 	size_flags_vertical = Control.SIZE_SHRINK_CENTER
 
 
@@ -30,12 +33,15 @@ func set_balls(ids: Array[int], left: Array[int], total: int) -> void:
 
 func _draw() -> void:
 	if not _ids.is_empty() and _left.is_empty():
-		paint_ball(self, Vector2(D * 0.5, D * 0.5), D * 0.5, 8)
-		draw_string(UiKit.text_font(700), Vector2(D + 7, D * 0.78), "Só falta a 8!", HORIZONTAL_ALIGNMENT_LEFT, -1, 14, UiKit.WARNING)
+		var f: Font = UiKit.text_font(700)
+		var from: float = size.x - _d - 7.0 - f.get_string_size(LAST, HORIZONTAL_ALIGNMENT_LEFT, -1, 14).x if right else 0.0
+		paint_ball(self, Vector2(from + _d * 0.5, _d * 0.5), _d * 0.5, 8)
+		draw_string(f, Vector2(from + _d + 7, _d * 0.78), LAST, HORIZONTAL_ALIGNMENT_LEFT, -1, 14, UiKit.WARNING)
 		return
+	var start: float = size.x - _total * (_d + GAP) + GAP if right else 0.0
 	for i: int in _total:
-		var c := Vector2(D * 0.5 + i * (D + GAP), D * 0.5)
-		paint_ball(self, c, D * 0.5, _ids[i] if i < _ids.size() and _ids[i] in _left else 0)
+		var c := Vector2(start + _d * 0.5 + i * (_d + GAP), _d * 0.5)
+		paint_ball(self, c, _d * 0.5, _ids[i] if i < _ids.size() and _ids[i] in _left else 0)
 
 
 ## Uma bola de sinuca vista de frente (lisa, listrada ou a 8); 0 = lugar vazio.

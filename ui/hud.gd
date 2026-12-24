@@ -74,15 +74,8 @@ var _slot_labels: Dictionary = {} # lugar -> Label com o nome da peça
 var _color_buttons: Array[Button] = []
 
 # Partida
-var _portraits: Array[Portrait] = []
 var _score_labels: Array[Label] = []
-var _side_frames: Array[PanelContainer] = []
-var _side_names: Array[Array] = [] # de cada lado, um nome ou os dois da dupla
-var _side_looks: Array = [{}, {}]
-var _side_balls: Array[BallRow] = []
-var _side_cards: Array[Label] = []
-var _side_chalks: Array[Label] = []
-var _side_extras: Array[Control] = []
+var _sides: Array[SideCard] = []
 var _timer_label: Label
 var _turn_box: PanelContainer
 var _turn_label: Label
@@ -105,7 +98,6 @@ var _ball_picker: BallPicker
 var _power_picker: PowerPicker
 var _power_meter: PowerMeter
 var power_scene: PowerScene # o poder pronto e o poder usado
-var _side_charges: Array[ProgressBar] = []
 var steal_picker: StealPicker
 var golden_vote: GoldenVote
 var update_notice: UpdateNotice
@@ -1316,7 +1308,8 @@ func _build_game() -> Control:
 	for side: int in 2:
 		if side == 1:
 			board.add_child(_build_score_box())
-		board.add_child(_build_side_box(side))
+		_sides.append(SideCard.new(side))
+		board.add_child(_sides[side])
 	_turn_box = _pill(16)
 	top.add_child(_turn_box)
 	var turn_row := _turn_box.get_child(0) as HBoxContainer
@@ -1339,7 +1332,7 @@ func _build_game() -> Control:
 
 	# Ajuda dos controles: aparece quando muda e some sozinha
 	_help_box = UiKit.panel(UiKit.PANEL_DARK, 14, 10)
-	_help_box.position = Vector2(24, 14)
+	_help_box.position = Vector2(12, 12)
 	_help_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_help_lines = VBoxContainer.new()
 	_help_lines.add_theme_constant_override("separation", 3)
@@ -1489,89 +1482,6 @@ func _pill(margin: int) -> PanelContainer:
 	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	p.add_child(row)
 	return p
-
-
-## Um lado do placar: rosto, nome e, embaixo, as bolas que faltam, as cartas e o giz.
-func _build_side_box(side: int) -> Control:
-	var frame := UiKit.panel(UiKit.PANEL, 14, 6)
-	frame.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var inner := HBoxContainer.new()
-	inner.add_theme_constant_override("separation", 10)
-	inner.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	frame.add_child(inner)
-	var portrait := Portrait.new(56)
-	var texts := VBoxContainer.new()
-	texts.custom_minimum_size.x = 236
-	texts.alignment = BoxContainer.ALIGNMENT_CENTER
-	texts.add_theme_constant_override("separation", 4)
-	texts.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	inner.add_child(portrait)
-	inner.add_child(texts)
-	var name_row := HBoxContainer.new()
-	name_row.add_theme_constant_override("separation", 10)
-	name_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	texts.add_child(name_row)
-	var names: Array[Label] = []
-	for i: int in 2:
-		var n := UiKit.label("", 18)
-		n.add_theme_font_override("font", UiKit.font(700))
-		n.clip_text = true
-		n.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
-		n.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		if side == 1:
-			n.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-		name_row.add_child(n)
-		names.append(n)
-	var line := HBoxContainer.new()
-	line.add_theme_constant_override("separation", 5)
-	line.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	texts.add_child(line)
-	var balls := BallRow.new()
-	line.add_child(balls)
-	var extras := HBoxContainer.new()
-	extras.add_theme_constant_override("separation", 4)
-	extras.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	extras.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	extras.alignment = BoxContainer.ALIGNMENT_END
-	var icon := TextureRect.new()
-	icon.texture = preload("res://assets/ui/cards.svg")
-	icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	icon.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
-	icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	icon.custom_minimum_size = Vector2(24, 24)
-	icon.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	extras.add_child(icon)
-	var cards := UiKit.label("0", 15)
-	extras.add_child(cards)
-	var chalk_icon := ChalkIcon.new(18)
-	chalk_icon.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	extras.add_child(chalk_icon)
-	var chalk := UiKit.label("0", 15)
-	extras.add_child(chalk)
-	line.add_child(extras)
-	var charge := ProgressBar.new()
-	charge.show_percentage = false
-	charge.custom_minimum_size.y = 6
-	charge.add_theme_stylebox_override("background", _bar_box(Color("12121c")))
-	charge.add_theme_stylebox_override("fill", _bar_box(PowerMeter.FILL_TO))
-	charge.fill_mode = ProgressBar.FILL_END_TO_BEGIN if side == 1 else ProgressBar.FILL_BEGIN_TO_END
-	charge.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	charge.visible = false
-	texts.add_child(charge)
-	_side_charges.append(charge)
-	if side == 1:
-		# Espelhado: rosto na ponta de fora
-		inner.move_child(portrait, 1)
-		line.move_child(extras, 0)
-		extras.alignment = BoxContainer.ALIGNMENT_BEGIN
-	_portraits.append(portrait)
-	_side_names.append(names)
-	_side_balls.append(balls)
-	_side_cards.append(cards)
-	_side_chalks.append(chalk)
-	_side_extras.append(extras)
-	_side_frames.append(frame)
-	return frame
 
 
 ## Meio do placar: "0 - 0" e o tempo embaixo.
@@ -1796,31 +1706,17 @@ func set_watching(on: bool, other_tables: bool) -> void:
 	_other_table.visible = other_tables
 
 
-## `names`: para cada lado, a lista de nomes (um, ou os dois da dupla).
+## `looks` e `names`: para cada lado, a lista de quem joga (um, ou os dois da dupla).
 func set_sides(looks: Array, names: Array) -> void:
 	for side: int in 2:
-		_set_side_look(side, looks[side])
-		for i: int in 2:
-			var l: Label = _side_names[side][i]
-			l.visible = i < (names[side] as Array).size()
-			l.text = names[side][i] if l.visible else ""
-			l.remove_theme_color_override("font_color")
+		_sides[side].set_players(looks[side], names[side])
 
 
-func _set_side_look(side: int, look: Dictionary) -> void:
-	if _side_looks[side] != look:
-		_side_looks[side] = look
-		_portraits[side].set_look(look)
-
-
-## Na dupla, o rosto do placar é o de quem está na vez e o nome dele fica aceso.
+## Quem está na vez: acende o lado e, na dupla, o rosto e o nome dele.
 func set_active_player(side: int, place: int, look: Dictionary) -> void:
-	_set_side_look(side, look)
+	_sides[side].set_look(place, look)
 	for s: int in 2:
-		var pair: bool = (_side_names[s][1] as Label).visible
-		for i: int in 2:
-			var on: bool = s == side and i == place
-			(_side_names[s][i] as Label).add_theme_color_override("font_color", UiKit.YELLOW if on else UiKit.MUTED if pair else UiKit.TEXT)
+		_sides[s].set_active(place if s == side else -1)
 
 
 func set_tags(tags: Array[Dictionary]) -> void:
@@ -1839,14 +1735,6 @@ func is_over_table() -> bool:
 
 func set_partner(who: String, ids: Array[String], chalk: int) -> void:
 	_partner.set_partner(who, ids, chalk)
-
-
-func set_active_side(side: int) -> void:
-	for i: int in 2:
-		var sb := (_side_frames[i].get_theme_stylebox("panel") as StyleBoxFlat).duplicate() as StyleBoxFlat
-		sb.border_color = UiKit.ORANGE if i == side else Color(1, 1, 1, 0.08)
-		sb.set_border_width_all(4 if i == side else 2)
-		_side_frames[i].add_theme_stylebox_override("panel", sb)
 
 
 func set_scores(a: int, b: int) -> void:
@@ -1881,7 +1769,7 @@ func show_turn_banner(title: String, note: String, side: int, mine: bool) -> voi
 	var scene: Dictionary = power_scene.interrupt()
 	if not scene.is_empty():
 		_cards_waiting.push_front(power_scene.reopen.bind(scene))
-	_turn_banner.open(title, note, _portraits[side].face_texture(), UiKit.ORANGE if side == 0 else UiKit.BLUE.lightened(0.2), mine)
+	_turn_banner.open(title, note, _sides[side].face_texture(), UiKit.ORANGE if side == 0 else UiKit.BLUE.lightened(0.2), mine)
 
 
 func _show_waiting_cards() -> void:
@@ -2034,9 +1922,9 @@ func power_spot() -> Vector2:
 	return _power_meter.spot()
 
 
-## O rosto do placar deste lado.
-func face_spot(side: int) -> Vector2:
-	return _portraits[side].get_global_rect().get_center()
+## O rosto do placar de quem joga na posição `place` deste lado.
+func face_spot(side: int, place: int) -> Vector2:
+	return _sides[side].face_spot(place)
 
 
 ## Quem usou qual carta em quem, e no que deu (ver `PlayNotice`).
@@ -2046,7 +1934,7 @@ func announce_play(play: Dictionary, players: Array[Dictionary], me: int) -> voi
 
 ## Alguém usou um poder: a cena grande, para todos. A do próprio jogador não espera na fila.
 func announce_power(play: Dictionary, top: String, note: String, side: int, mine: bool) -> void:
-	var show_it: Callable = func() -> void: power_scene.open_used(play, top, note, _portraits[side].face_texture())
+	var show_it: Callable = func() -> void: power_scene.open_used(play, top, note, _sides[side].face_texture())
 	if mine:
 		_hand.clear_banner()
 		_play_notice.interrupt()
@@ -2077,15 +1965,11 @@ func set_power_meter(id: String, charge: int, why: String, who: int) -> void:
 	_partner.offset_bottom = _partner.offset_top
 
 
-## Um lado do placar: bolas do grupo, as que faltam e, com `cards` >= 0, cartas e giz. `charge` é
-## a barra de poder (-1 = não tem).
-func set_side_info(side: int, ids: Array[int], left: Array[int], total: int, cards: int, chalk: int, charge: int = -1) -> void:
-	_side_charges[side].visible = charge >= 0
-	_side_charges[side].value = charge
-	_side_balls[side].set_balls(ids, left, total)
-	_side_extras[side].visible = cards >= 0
-	_side_cards[side].text = str(cards)
-	_side_chalks[side].text = str(chalk)
+## Um lado do placar: bolas do grupo, as que faltam e, com `cards` >= 0, cartas e giz. `powers` é o
+## poder de cada um deste lado: [{"id", "charge"}].
+func set_side_info(side: int, ids: Array[int], left: Array[int], total: int, cards: int, chalk: int, powers: Array[Dictionary]) -> void:
+	_sides[side].set_info(ids, left, total, cards, chalk)
+	_sides[side].set_powers(powers)
 
 
 ## Tempo para jogar uma carta na vez do inimigo, de 1 a 0 (negativo = esconde).

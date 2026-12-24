@@ -10,6 +10,7 @@ var _full_body: bool = false
 var _still: bool = false
 ## Rosto pequeno se atualiza 15 vezes por segundo: cada retrato é uma cena 3D a mais.
 const FACE_STEP: float = 1.0 / 15.0
+var step: float = FACE_STEP ## de quanto em quanto tempo se refaz
 var _wait: float = randf() * FACE_STEP
 
 
@@ -61,7 +62,7 @@ func _process(delta: float) -> void:
 	else:
 		_wait -= delta
 		if _wait <= 0.0 and is_visible_in_tree():
-			_wait = FACE_STEP
+			_wait = step
 			_viewport.render_target_update_mode = SubViewport.UPDATE_ONCE
 
 

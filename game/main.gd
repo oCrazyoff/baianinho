@@ -868,9 +868,11 @@ func _set_up_table(first_phase: int) -> void:
 	_hud.show_game()
 	_hud.set_cards_enabled(CardSystem.enabled(state))
 	var names: Array = [[], []]
-	for p: Dictionary in state.players:
-		names[int(p["side"])].append(p["name"])
-	_hud.set_sides([_player_looks[0], _player_looks[1]], names)
+	var looks: Array = [[], []]
+	for i: int in state.players.size():
+		names[int(state.players[i]["side"])].append(state.players[i]["name"])
+		looks[int(state.players[i]["side"])].append(_player_looks[i])
+	_hud.set_sides(looks, names)
 	_hud.set_scores(_score(0), _score(1))
 
 
@@ -1093,7 +1095,6 @@ func _refresh_hud() -> void:
 	if state.players.size() > 2 and not mine:
 		who += " (sua dupla)" if state.turn_index % 2 == _viewer() % 2 else " (adversário)"
 	_hud.set_turn(who, note, mine)
-	_hud.set_active_side(state.current_side())
 	_hud.set_active_player(state.current_side(), state.turn_index >> 1, _player_looks[state.turn_index])
 	_hud.set_scores(_score(0), _score(1))
 	_refresh_cards()
@@ -1130,6 +1131,9 @@ func _refresh_side_info() -> void:
 	for side: int in 2:
 		var ids: Array[int] = []
 		var left: Array[int] = []
+		var powers: Array[Dictionary] = []
+		for i: int in range(side, state.players.size(), 2):
+			powers.append({"id": CardSystem.power(state, i), "charge": CardSystem.charge(state, i)})
 		var g: int = state.side_groups[side]
 		if g != MatchState.Group.NONE and state.golden.is_empty():
 			for i: int in state.per_group:
@@ -1139,7 +1143,7 @@ func _refresh_side_info() -> void:
 					left.append(id)
 		_hud.set_side_info(side, ids, left, state.per_group,
 			CardSystem.hand(state, side).size() if show_cards else -1, CardSystem.chalk(state, side) if show_cards else 0,
-			CardSystem.charge(state, side) if show_cards and CardSystem.has_power(state) else -1)
+			powers)
 
 
 ## Nome apontando para a cabeça de cada personagem. Some enquanto você mira, para não atrapalhar.
@@ -1332,7 +1336,7 @@ func _player_spot(i: int) -> Vector2:
 		var at: Vector2 = _camera.unproject_position(head)
 		if not _camera.is_position_behind(head) and Rect2(Vector2.ZERO, screen).grow(-40.0).has_point(at):
 			return at
-	return _hud.face_spot(int(state.players[i]["side"]))
+	return _hud.face_spot(int(state.players[i]["side"]), i >> 1)
 
 
 ## A animação de uma jogada, junto com o aviso (que já mostra bloqueio e devolução).

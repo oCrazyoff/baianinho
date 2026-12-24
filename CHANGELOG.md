@@ -10,6 +10,8 @@ O projeto segue [versionamento semântico](https://semver.org/lang/pt-BR/) e fic
 
 ### Mudado
 - O botão "Desafie seus amigos" saiu do menu: o online já está em Jogar, Online.
+- **Placar da partida redesenhado:** rosto com moldura, bolas maiores e a barra de poder grossa, com o desenho e a cor do poder de cada um e a porcentagem. Cheia, fica dourada e escreve "PRONTO!".
+- **Em dupla, o placar mostra os quatro:** cada um com o próprio rosto, nome e poder. Quem está na vez fica aceso.
 
 ## [0.20.0] - 2026-12-24
 

@@ -93,7 +93,7 @@ static func describe(state: MatchState, m: Dictionary, me: int) -> Dictionary:
 	else:
 		when = "Vale por %d tacadas" % later
 	if card.effect.guards() != "":
-		line = "Você está protegido" if to == me else "Protege %s" % to_name
+		line = "Protege você" if to == me else "Protege %s" % to_name
 		who = "O outro time não sabe"
 		var rounds: int = (card.effect as GuardEffect).rounds_left(m)
 		var whose: String = "sua próxima vez" if to == me else "próxima vez de %s" % to_name

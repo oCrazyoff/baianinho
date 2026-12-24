@@ -16,6 +16,7 @@ signal opened(play: Dictionary)
 enum Tone { NEUTRAL, BAD, GOOD }
 
 const FACE: float = 96.0
+const EXTRA_CARD: float = 92.0 # as do Baralho Maluco
 const CARD: float = 104.0
 const GAP: float = 118.0 # entre a carta parada no meio e cada rosto
 const GUARD: float = 108.0 # o Escudo ou o Espelho, na frente do rosto
@@ -218,18 +219,16 @@ func _build_extras(play: Dictionary, names: Array[String], me: int) -> void:
 	for i: int in extra.size():
 		var card: CardData = CardLibrary.get_card(String(extra[i]))
 		var col := VBoxContainer.new()
-		col.add_theme_constant_override("separation", 1)
+		col.add_theme_constant_override("separation", 4)
 		_extras.add_child(col)
-		var art: Control = CardView.art_view(card.id, 58)
-		art.custom_minimum_size = Vector2(58, 58)
-		art.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-		col.add_child(art)
+		var view := CardView.new(card.id, EXTRA_CARD, false) # sempre no formato de carta, com a cor da raridade
+		view.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+		col.add_child(view)
 		var who: int = int(on[i]) if i < on.size() else -1
-		for line: Array in [[card.title, 16, UiKit.TEXT], ["em todos" if who < 0 else "em você" if who == me else "em " + names[who], 16,
-				UiKit.ERROR.lightened(0.35) if who == me and card.is_attack() else UiKit.SOFT]]:
-			var l := UiKit.label(line[0], line[1], line[2])
-			l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-			col.add_child(l)
+		var l := UiKit.label("em todos" if who < 0 else "em você" if who == me else "em " + names[who], 16,
+			UiKit.ERROR.lightened(0.35) if who == me and card.is_attack() else UiKit.SOFT)
+		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		col.add_child(l)
 	_let_through(_extras)
 
 

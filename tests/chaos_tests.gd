@@ -862,7 +862,7 @@ static func effect_panel() -> String:
 	if list[1]["id"] != "ice_table" or list[1]["count"] != 2 or list[1]["who"] != "A usou":
 		return "mesa do outro: %s" % [list]
 	var by_a := EffectInfo.list(s, 0) # só quem usou o Espelho vê que ele está valendo
-	if by_a.size() != 3 or by_a[0]["id"] != "mirror" or by_a[0]["line"] != "Você está protegido" or not String(by_a[2]["about"]).begins_with("A mira de B"):
+	if by_a.size() != 3 or by_a[0]["id"] != "mirror" or by_a[0]["line"] != "Protege você" or not String(by_a[2]["about"]).begins_with("A mira de B"):
 		return "para quem jogou: %s" % [by_a]
 	# Pela rede, com quem usou; de um jogo mais antigo, sem
 	var d: Dictionary = JSON.parse_string(JSON.stringify(NetProtocol.pack_state(s, 1)))

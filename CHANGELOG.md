@@ -9,7 +9,7 @@ O projeto segue [versionamento semântico](https://semver.org/lang/pt-BR/) e fic
 ## [Não lançado]
 
 ### Mudado
-- O ícone da Loja, no menu, agora é uma lojinha colorida, com toldo listrado, porta e vitrine.
+- Ícones coloridos no menu: a Loja é uma lojinha com toldo listrado, porta e vitrine, e o Personalizar é uma camisa no cabide.
 
 ## [0.22.0] - 2026-12-24
 

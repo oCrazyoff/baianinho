@@ -649,7 +649,7 @@ func _build_lobby_characters() -> void:
 		return
 	var others: Array[int] = []
 	for i: int in CharacterPresets.PRESETS.size():
-		if i != profile.character:
+		if i != profile.worn_character():
 			others.append(i)
 	var spots: Array[Vector3] = [Vector3(-0.3, RoomView.FLOOR_Y, 2.15), Vector3(-0.95, RoomView.FLOOR_Y, 1.05), Vector3(0.95, RoomView.FLOOR_Y, 1.25), Vector3(0.42, RoomView.FLOOR_Y, 0.8)]
 	var looks: Array[Dictionary] = [profile.look()]
@@ -819,7 +819,7 @@ func _start_match(mode: String, difficulty: int, balls: int = 7, places: int = 4
 	var me: String = profile.name
 	var others: Array[int] = []
 	for i: int in CharacterPresets.PRESETS.size():
-		if i != profile.character:
+		if i != profile.worn_character():
 			others.append(i)
 	var bot_name := func(i: int) -> String: return "%s (Bot)" % CharacterPresets.PRESETS[others[i]]["name"]
 	var players: Array[Dictionary] = []

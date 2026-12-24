@@ -9,6 +9,7 @@ O projeto segue [versionamento semântico](https://semver.org/lang/pt-BR/) e fic
 ## [Não lançado]
 
 ### Adicionado
+- **Jogue com os personagens da história:** a aba Personagens, em Personalizar, mostra os adversários dos atos abertos. Cada um fica trancado até você vencê-lo na história. Com um deles, só o taco e a mesa são seus; o resto vem pronto, como na história. Em "Montar" fica o seu personagem, com corpo, cabeça, blusa e calça numerados (Corpo 1, Cabeça 1...), sem nome de ninguém. Quem já tinha montado o seu continua igual. No online, os outros veem o personagem escolhido.
 - **Perfil com estatísticas:** toque no seu nome, no menu, para ver vitórias, aproveitamento, tempo de jogo, carta e poder favoritos, bolas, faltas, vitórias por modo e a sua coleção. A contagem começa nesta versão; a coleção e a história já aparecem com o que você tinha.
 - **Voz nas conversas da história:** cada personagem tem a sua, que acompanha o texto das falas.
 
@@ -25,7 +26,10 @@ O projeto segue [versionamento semântico](https://semver.org/lang/pt-BR/) e fic
 - **Cartas do parceiro iguais às suas:** na dupla, a mão do parceiro aparece como um leque de cartinhas. Passar o mouse ou tocar abre o leque, e a carta escolhida cresce e mostra o que faz. É só para olhar. O "Seu deck" do mapa da história ganhou o mesmo visual.
 
 ### Corrigido
+- Chapéus, bonés e gorros agora assentam na cabeça e cobrem o cabelo: topete, coque e quepe ficam por dentro, em vez de o chapéu ficar voando em cima.
 - As etiquetas "No deck" e "Nova" não aparecem mais na frente da janela de escolher o poder.
+- **Peças de chefes só para quem vencer:** os Anéis de luz e a skin do Vazio (Campeão do Vazio) e os Chifres (Lúcifer) estavam livres em Personalizar. Agora só aparecem quando o ato deles abrir, e dá para comprar depois de vencer o dono. Quem usava volta para o visual comum.
+- O Quimono de treino voltou para a loja, com os itens do Kenji. Quem já usava fica com ele.
 
 ## [0.20.0] - 2026-12-24
 

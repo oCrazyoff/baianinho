@@ -51,6 +51,7 @@ const ITEMS: Array[Dictionary] = [
 	# Ato 3: Neo-Tóquio (só aparece quando o ato abrir)
 	{"id": "cue_kenji", "type": CUE, "owner": "kenji", "price": 480, "name": "Bambu Apressado", "about": "Bambu claro e fita vermelha. Corta antes de pensar."},
 	{"id": "hachimaki", "type": PART, "owner": "kenji", "price": 200, "name": "Faixa de treino", "about": "Torta de propósito. Ou não."},
+	{"id": "gi", "type": PART, "owner": "kenji", "price": 260, "name": "Quimono de treino", "about": "Faixa preta mal amarrada."},
 	{"id": "denim_jacket", "type": PART, "owner": "kenji", "price": 260, "name": "Jaqueta jeans", "about": "Aberta, por cima da camiseta branca."},
 	{"id": "thin_blade", "type": PART, "owner": "kenji", "price": 240, "name": "Lâmina nas costas", "about": "Fina, curta e sempre na bainha."},
 	{"id": "table_kenji", "type": TABLE, "owner": "kenji", "price": 680, "name": "Mesa do Dojô", "about": "Tatame no pano e bambu na borda. Pode pisar descalço."},
@@ -66,6 +67,11 @@ const ITEMS: Array[Dictionary] = [
 	{"id": "kamishimo", "type": PART, "owner": "kurosawa", "price": 360, "name": "Traje do mestre", "about": "Ombreiras duras e o brasão do clã."},
 	{"id": "topknot", "type": PART, "owner": "kurosawa", "price": 260, "name": "Coque de samurai", "about": "Amarrado do mesmo jeito há quarenta anos."},
 	{"id": "table_kurosawa", "type": TABLE, "owner": "kurosawa", "price": 950, "name": "Mesa do Clã", "about": "Areia riscada em volta do brasão, laca vermelha e ouro."},
+	# Ato 4: O Submundo (só aparece quando o ato abrir; faltam os tacos, as mesas e o resto)
+	{"id": "horns", "type": PART, "owner": "lucifer", "price": 480, "name": "Chifres", "about": "Quem perde a alma ao menos ganha estilo."},
+	# Ato 5: Além da Mesa
+	{"id": "halo_rings", "type": PART, "owner": "vazio", "price": 800, "name": "Anéis de luz", "about": "Giram em volta de quem dobrou o espaço."},
+	{"id": "void", "type": PART, "owner": "vazio", "price": 1200, "name": "Vazio", "about": "O corpo de quem engoliu a última bola."},
 ]
 
 
@@ -106,6 +112,16 @@ static func fight_of(person: String) -> int:
 		if person in Story.fight(i)["rivals"]:
 			return i
 	return Story.total()
+
+
+## Este lugar da roupa tem algo que já dá para ver ou usar? (o que só tem peça de ato fechado não)
+static func has_choices(slot: String) -> bool:
+	for id: String in CharacterKit.OUTFIT_SLOTS.get(slot, []):
+		if id != "":
+			var it: Dictionary = find(id)
+			if it.is_empty() or fight_of(it["owner"]) < Story.playable():
+				return true
+	return false
 
 
 ## Já venceu o dono?

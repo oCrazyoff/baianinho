@@ -64,9 +64,14 @@ var _difficulty: int = 1
 var _difficulty_buttons: Array[Button] = []
 var _custom_portrait: Portrait
 var _char_buttons: Array[Button] = []
+var _char_ids: Array[String] = [] # "" = o montado; os outros, ids de Story.PEOPLE
+var _hero_info: Label
+var _custom_tabs: Array[Button] = []
+var _custom_pages: Array[Control] = []
 ## Botões das roupas e acessórios: "lugar|valor" -> botão (para marcar o escolhido).
 var _outfit_buttons: Dictionary = {}
 var _head_label: Label
+var _body_label: Label
 var _slot_labels: Dictionary = {} # lugar -> Label com o nome da peça
 var _color_buttons: Array[Button] = []
 
@@ -729,7 +734,7 @@ func _set_pace(i: int) -> void:
 ## Lista de quem vai jogar, na mesma ordem e com os mesmos nomes da partida.
 func _refresh_room_players() -> void:
 	UiKit.clear(_room_players)
-	var others: Array[int] = CharacterPresets.others(profile.character)
+	var others: Array[int] = CharacterPresets.others(profile.worn_character())
 	var bot_note: String = "Bot %s" % BotPlayer.difficulty_name(_difficulty).to_lower()
 	var list: Array[Dictionary] = [{"name": profile.name, "note": "Nível %d" % profile.level, "look": profile.look(), "side": 0}]
 	match _room_mode:
@@ -897,25 +902,43 @@ func _build_customize() -> Control:
 	var right := VBoxContainer.new()
 	right.add_theme_constant_override("separation", 10)
 	row.add_child(right)
+	# Personagens da história: cada um abre quando é vencido (pedido do dono). O primeiro é o
+	# que a pessoa monta nas outras abas.
 	var grid := GridContainer.new()
 	grid.columns = 6
 	grid.add_theme_constant_override("h_separation", 8)
 	grid.add_theme_constant_override("v_separation", 8)
 	right.add_child(grid)
-	for i: int in CharacterPresets.PRESETS.size():
+	_char_buttons.clear()
+	_char_ids.clear()
+	for id: String in [""] + PlayerProfile.heroes():
 		var b := Button.new()
 		b.toggle_mode = true
-		b.custom_minimum_size = Vector2(92, 92)
+		b.custom_minimum_size = Vector2(92, 112)
 		var p := Portrait.new(82)
 		p.position = Vector2(5, 4)
+		p.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		b.add_child(p)
-		p.set_look(CharacterPresets.get_look(i))
-		UiKit.tip(b, CharacterPresets.PRESETS[i]["name"])
-		b.pressed.connect(func() -> void:
-			profile.character = i
-			_profile_updated())
+		var cap := UiKit.label("Montar" if id == "" else Story.short_name(id), 14)
+		cap.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		cap.position = Vector2(0, 88)
+		cap.size = Vector2(92, 20)
+		cap.clip_text = true
+		cap.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		b.add_child(cap)
+		var lock := GameIcon.new("lock", UiKit.TEXT)
+		lock.position = Vector2(30, 26)
+		lock.size = Vector2(32, 32)
+		lock.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		lock.name = "Lock"
+		b.add_child(lock)
+		b.set_meta("portrait", p)
+		b.pressed.connect(func() -> void: _pick_hero(id))
 		grid.add_child(b)
 		_char_buttons.append(b)
+		_char_ids.append(id)
+	_hero_info = UiKit.text("", 17, 600, UiKit.SOFT)
+	right.add_child(_hero_info)
 
 	right.add_child(UiKit.label("Nome", 20, UiKit.YELLOW))
 	var name_edit := LineEdit.new()
@@ -946,23 +969,18 @@ func _build_customize() -> Control:
 	var page_gear := _build_gear_page()
 	row.add_child(page_gear)
 	var pages: Array[Control] = [page_char, page_body, page_clothes, page_acc, page_gear]
+	_custom_pages = pages
 	var tabs := HBoxContainer.new()
 	tabs.add_theme_constant_override("separation", 8)
 	box.add_child(tabs)
-	var tab_buttons: Array[Button] = []
+	_custom_tabs.clear()
 	for i: int in pages.size():
-		var t: String = ["Personagem", "Corpo", "Roupas", "Acessórios", "Taco e mesa"][i]
-		var tb := UiKit.button(t, func() -> void:
-			for j: int in pages.size():
-				pages[j].visible = j == i
-				UiKit.paint(tab_buttons[j], UiKit.BLUE if j == i else UiKit.GRAY), Vector2(132, 44))
+		var t: String = ["Personagens", "Corpo", "Roupas", "Acessórios", "Taco e mesa"][i]
+		var tb := UiKit.button(t, func() -> void: _show_custom_page(i), Vector2(132, 44))
 		tb.add_theme_font_size_override("font_size", 17)
 		tabs.add_child(tb)
-		tab_buttons.append(tb)
-	UiKit.paint(tab_buttons[0], UiKit.BLUE)
-	for j: int in range(1, pages.size()):
-		UiKit.paint(tab_buttons[j], UiKit.GRAY)
-		pages[j].visible = false
+		_custom_tabs.append(tb)
+	_show_custom_page(0)
 	tabs.add_child(UiKit.label("Em breve:", 17, UiKit.SOFT))
 	for t: String in ["Ambientes"]:
 		var soon := UiKit.button(t, _soon, Vector2(132, 44))
@@ -979,21 +997,14 @@ func _build_customize() -> Control:
 
 # --- roupas e acessórios (game/character_kit.gd) --------------------------------
 
-## Aba Corpo: cabeça de outro personagem, cor da pele e do cabelo.
+## Aba Corpo: o corpo e a cabeça (numerados, sem nome de ninguém, pedido do dono), a cor da
+## pele e a do cabelo.
 func _build_body_page() -> Control:
 	var page := VBoxContainer.new()
 	page.add_theme_constant_override("separation", 10)
 	page.custom_minimum_size = Vector2(600, 0)
-	page.add_child(UiKit.label("Cabeça", 20, UiKit.YELLOW))
-	var head_row := HBoxContainer.new()
-	head_row.add_theme_constant_override("separation", 10)
-	page.add_child(head_row)
-	head_row.add_child(UiKit.paint(UiKit.button("‹", func() -> void: _cycle_head(-1), Vector2(54, 50)), UiKit.BLUE))
-	_head_label = UiKit.label("", 20)
-	_head_label.custom_minimum_size = Vector2(220, 0)
-	_head_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	head_row.add_child(_head_label)
-	head_row.add_child(UiKit.paint(UiKit.button("›", func() -> void: _cycle_head(1), Vector2(54, 50)), UiKit.BLUE))
+	page.add_child(_number_row("Corpo", func(step: int) -> void: _cycle_body(step), "_body_label"))
+	page.add_child(_number_row("Cabeça", func(step: int) -> void: _cycle_head(step), "_head_label"))
 	for kind: Array in [["skin_tone", "Pele", CharacterKit.SKIN_TONES], ["hair", "Cabelo", CharacterKit.HAIR_TONES]]:
 		page.add_child(UiKit.label(kind[1], 20, UiKit.YELLOW))
 		var grid := GridContainer.new()
@@ -1010,21 +1021,24 @@ func _build_body_page() -> Control:
 	return page
 
 
-## Aba Roupas: cor da camisa e da calça.
+## Aba Roupas: cor da blusa e da calça.
 func _build_clothes_page() -> Control:
 	var page := VBoxContainer.new()
 	page.add_theme_constant_override("separation", 10)
 	page.custom_minimum_size = Vector2(600, 0)
 	for part: String in ["shirt", "legs"]:
-		page.add_child(UiKit.label("Camisa" if part == "shirt" else "Calça", 20, UiKit.YELLOW))
+		page.add_child(UiKit.label("Blusa" if part == "shirt" else "Calça", 20, UiKit.YELLOW))
 		var grid := GridContainer.new()
 		grid.columns = 8
 		grid.add_theme_constant_override("h_separation", 8)
 		grid.add_theme_constant_override("v_separation", 8)
 		page.add_child(grid)
 		grid.add_child(_outfit_button(part, "", "Original", Vector2(96, 46)))
-		for c: String in CharacterKit.COLORS:
-			grid.add_child(_outfit_button(part, c, "", Vector2(46, 46), Color.html(c)))
+		for n: int in CharacterKit.COLORS.size():
+			var c: String = CharacterKit.COLORS[n]
+			var sw := _outfit_button(part, c, "", Vector2(46, 46), Color.html(c))
+			UiKit.tip(sw, "%s %d" % ["Blusa" if part == "shirt" else "Calça", n + 1])
+			grid.add_child(sw)
 	return page
 
 
@@ -1034,6 +1048,8 @@ func _build_accessories_page() -> Control:
 	page.add_theme_constant_override("separation", 8)
 	page.custom_minimum_size = Vector2(600, 0)
 	for slot: String in CharacterKit.OUTFIT_SLOTS:
+		if not ShopCatalog.has_choices(slot):
+			continue # só tem peça de um ato que ainda não abriu
 		page.add_child(_slot_row(slot, CharacterKit.SLOT_TITLES[slot]))
 	(page.get_child(0) as Control).add_child(_shop_link("Mais peças na loja", 1))
 	return page
@@ -1093,12 +1109,42 @@ func _set_outfit(slot: String, value: String) -> void:
 	_profile_updated()
 
 
+## Seletor ‹ Nome N › do personagem montado; `label` é o membro que guarda o texto do meio.
+func _number_row(title_text: String, cycle: Callable, label: String) -> Control:
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 10)
+	var title := UiKit.label(title_text, 20, UiKit.YELLOW)
+	title.custom_minimum_size = Vector2(110, 0)
+	row.add_child(title)
+	row.add_child(UiKit.paint(UiKit.button("‹", cycle.bind(-1), Vector2(54, 50)), UiKit.BLUE))
+	var name := UiKit.label("", 20)
+	name.custom_minimum_size = Vector2(220, 0)
+	name.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	row.add_child(name)
+	row.add_child(UiKit.paint(UiKit.button("›", cycle.bind(1), Vector2(54, 50)), UiKit.BLUE))
+	set(label, name)
+	return row
+
+
+## Corpo N: o corpo de um dos modelos (o mesmo que os bots usam). A cabeça escolhida continua.
+func _cycle_body(step: int) -> void:
+	var head: String = _worn_head()
+	profile.character = wrapi(profile.character + step, 0, CharacterPresets.PRESETS.size())
+	_set_outfit("head", "" if head == CharacterPresets.PRESETS[profile.character]["model"] else head)
+
+
+## O modelo da cabeça que está no corpo agora.
+func _worn_head() -> String:
+	var head: String = str(profile.outfit.get("head", ""))
+	return head if head != "" else String(CharacterPresets.PRESETS[profile.character]["model"])
+
+
 func _cycle_head(step: int) -> void:
-	var models: Array[String] = [""]
+	var models: Array[String] = []
 	for p: Dictionary in CharacterPresets.PRESETS:
 		models.append(p["model"])
-	var i: int = models.find(str(profile.outfit.get("head", "")))
-	_set_outfit("head", models[wrapi(i + step, 0, models.size())])
+	var next: String = models[wrapi(models.find(_worn_head()) + step, 0, models.size())]
+	_set_outfit("head", "" if next == String(CharacterPresets.PRESETS[profile.character]["model"]) else next)
 
 
 func _cycle_slot(slot: String, step: int) -> void:
@@ -1132,12 +1178,59 @@ func _refresh_outfit_buttons() -> void:
 		var plain: String = {"cue": "Taco comum", "table": "A do lugar"}.get(slot, "Nada")
 		(_slot_labels[slot] as Label).text = plain if worn == "" else CharacterKit.SLOT_NAMES.get(worn, ShopCatalog.find(worn).get("name", ""))
 	if _head_label != null:
-		var head: String = str(profile.outfit.get("head", ""))
-		var name: String = "Original"
+		var models: Array[String] = []
 		for p: Dictionary in CharacterPresets.PRESETS:
-			if p["model"] == head:
-				name = "Cabeça de %s" % p["name"]
-		_head_label.text = name
+			models.append(p["model"])
+		_head_label.text = "Cabeça %d" % (models.find(_worn_head()) + 1)
+		_body_label.text = "Corpo %d" % (profile.character + 1)
+
+
+## Corpo, Roupas e Acessórios só valem para o personagem montado: os da história são prontos.
+func _show_custom_page(i: int) -> void:
+	var locked: bool = profile != null and profile.hero_ready() and i in [1, 2, 3]
+	if locked:
+		i = 0
+	for j: int in _custom_pages.size():
+		_custom_pages[j].visible = j == i
+		var off: bool = profile != null and profile.hero_ready() and j in [1, 2, 3]
+		UiKit.paint(_custom_tabs[j], UiKit.BLUE if j == i else UiKit.GRAY)
+		_custom_tabs[j].modulate.a = 0.4 if off else 1.0
+		UiKit.tip(_custom_tabs[j], "Personagem da história: só o taco e a mesa mudam" if off else "")
+
+
+func _pick_hero(id: String) -> void:
+	if id != "" and not profile.hero_open(id):
+		_refresh_customize() # trancado: o botão não fica marcado
+		return
+	profile.hero = id
+	_profile_updated()
+	for j: int in _custom_pages.size():
+		if _custom_pages[j].visible:
+			_show_custom_page(j)
+
+
+func _refresh_heroes() -> void:
+	for i: int in _char_buttons.size():
+		var id: String = _char_ids[i]
+		var b: Button = _char_buttons[i]
+		var open: bool = id == "" or profile.hero_open(id)
+		b.button_pressed = id == (profile.hero if profile.hero_ready() else "")
+		var p: Portrait = b.get_meta("portrait")
+		p.set_look(profile.custom_look() if id == "" else profile.hero_look(id))
+		p.modulate = Color.WHITE if open else Color(0.12, 0.1, 0.16)
+		(b.get_node("Lock") as Control).visible = not open
+		if id == "":
+			UiKit.tip(b, "O seu personagem: troque cabeça, roupa e peças nas outras abas")
+		elif open:
+			UiKit.tip(b, Story.PEOPLE[id]["name"])
+		else:
+			UiKit.tip(b, "Vença %s na história para liberar" % Story.short_name(id))
+	if _hero_info == null:
+		return
+	if profile.hero_ready():
+		_hero_info.text = "Jogando como %s. Personagem da história vem pronto: dá para trocar só o taco e a mesa." % Story.PEOPLE[profile.hero]["name"]
+	else:
+		_hero_info.text = "Vença os personagens da história para jogar com eles. Em \"Montar\", você troca cabeça, roupa e peças."
 
 
 func _ask_name() -> void:
@@ -1150,8 +1243,7 @@ func _ask_name() -> void:
 func _refresh_customize() -> void:
 	if profile == null:
 		return
-	for i: int in _char_buttons.size():
-		_char_buttons[i].button_pressed = i == profile.character
+	_refresh_heroes()
 	_custom_portrait.set_look(profile.look())
 	_refresh_outfit_buttons()
 	var edit: LineEdit = _custom.find_child("NameEdit", true, false)

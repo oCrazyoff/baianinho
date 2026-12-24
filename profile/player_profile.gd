@@ -15,6 +15,10 @@ var character: int = 0
 var top_color: int = -1
 ## Roupa e peças escolhidas (CharacterKit.sanitize): cabeça, cores e acessórios.
 var outfit: Dictionary = {}
+## Personagem da história com que joga (id de Story.PEOPLE), ou "" para o montado acima. Com
+## ele, só o taco e a mesa são seus (HERO_KEEPS); o resto fica como na história.
+var hero: String = ""
+const HERO_KEEPS: Array[String] = ["cue", "table"]
 var music_volume: float = 0.7
 var sfx_volume: float = 0.9
 var ui_volume: float = 0.9
@@ -63,6 +67,7 @@ static func load_or_create() -> PlayerProfile:
 		p.character = cfg.get_value("player", "character", p.character)
 		p.top_color = cfg.get_value("player", "top_color", p.top_color)
 		p.outfit = CharacterKit.sanitize(cfg.get_value("player", "outfit", {}))
+		p.hero = str(cfg.get_value("player", "hero", ""))
 		p.music_volume = cfg.get_value("settings", "music_volume", p.music_volume)
 		p.sfx_volume = cfg.get_value("settings", "sfx_volume", p.sfx_volume)
 		p.ui_volume = cfg.get_value("settings", "ui_volume", p.ui_volume)
@@ -77,8 +82,7 @@ static func load_or_create() -> PlayerProfile:
 		p.seen_items.assign(cfg.get_value("player", "seen_items", []))
 		if cfg.has_section_key("player", "owned_items"):
 			p.owned_items.assign(cfg.get_value("player", "owned_items"))
-		else:
-			p.keep_worn_items()
+		p.keep_worn_items()
 		p.story_intros = cfg.get_value("player", "story_intros", p.story_intros)
 		p.story_acts_done = cfg.get_value("player", "story_acts_done", p.story_acts_done)
 		p.story_outros = cfg.get_value("player", "story_outros", p.story_outros)
@@ -108,6 +112,7 @@ func save() -> void:
 	cfg.set_value("player", "character", character)
 	cfg.set_value("player", "top_color", top_color)
 	cfg.set_value("player", "outfit", outfit)
+	cfg.set_value("player", "hero", hero)
 	cfg.set_value("settings", "music_volume", music_volume)
 	cfg.set_value("settings", "sfx_volume", sfx_volume)
 	cfg.set_value("settings", "ui_volume", ui_volume)
@@ -135,10 +140,55 @@ func save() -> void:
 
 
 func look() -> Dictionary:
+	return hero_look(hero) if hero_ready() else custom_look()
+
+
+## O personagem que a pessoa montou (corpo, cabeça, roupa e peças).
+func custom_look() -> Dictionary:
 	var l: Dictionary = CharacterPresets.get_look(character, top_color)
 	if not outfit.is_empty():
 		l["outfit"] = outfit.duplicate()
 	return l
+
+
+## Personagens da história que aparecem na aba Personagens: os rivais dos atos abertos, na
+## ordem em que se enfrenta (pedido do dono). Cada um abre quando é vencido.
+static func heroes() -> Array[String]:
+	var list: Array[String] = []
+	for i: int in Story.playable():
+		for id: String in Story.fight(i)["rivals"]:
+			if not id in list:
+				list.append(id)
+	return list
+
+
+func hero_open(id: String) -> bool:
+	return Story.PEOPLE.has(id) and ShopCatalog.fight_of(id) < mini(story_step, Story.playable())
+
+
+## Está jogando com um personagem da história (e ele continua liberado)?
+func hero_ready() -> bool:
+	return hero != "" and hero_open(hero)
+
+
+## A aparência pronta do personagem da história. Dele mesmo só não vêm o taco e a mesa,
+## que continuam os seus (o taco dele é vendido na loja).
+func hero_look(id: String) -> Dictionary:
+	var p: Dictionary = Story.PEOPLE[id]
+	var o: Dictionary = (p.get("outfit", {}) as Dictionary).duplicate()
+	for slot: String in HERO_KEEPS:
+		if outfit.has(slot):
+			o[slot] = outfit[slot]
+	return CharacterKit.look_for(int(p["look"]), o)
+
+
+## O que vai para a partida e para o online: o personagem da história ou o montado.
+func worn_character() -> int:
+	return int(Story.PEOPLE[hero]["look"]) if hero_ready() else character
+
+
+func worn_outfit() -> Dictionary:
+	return (look().get("outfit", {}) as Dictionary).duplicate()
 
 
 func xp_to_next() -> int:
@@ -240,11 +290,17 @@ func owns(id: String) -> bool:
 	return id in owned_items or ShopCatalog.find(id).is_empty()
 
 
-## Quem jogava antes da loja fica com as peças que já estava usando.
+## Quem já usava uma peça de quando ela era livre fica com ela, se for dos Atos 1 a 3. As dos
+## Atos 4 e 5 (chifres, anéis e Vazio) saem do corpo: ninguém venceu os donos ainda.
 func keep_worn_items() -> void:
-	for id: Variant in outfit.values():
-		if not owns(str(id)):
-			owned_items.append(str(id))
+	for slot: String in outfit.keys():
+		var id: String = str(outfit[slot])
+		if owns(id):
+			continue
+		if ShopCatalog.fight_of(ShopCatalog.find(id)["owner"]) < Story.first_of(3):
+			owned_items.append(id)
+		else:
+			outfit.erase(slot)
 
 
 func buy_item(id: String) -> bool:

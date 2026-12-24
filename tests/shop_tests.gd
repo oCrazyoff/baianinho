@@ -63,7 +63,36 @@ static func old_save() -> String:
 	var p := PlayerProfile.new()
 	p.outfit = {"hat": "cap_back", "neck": "chain", "shirt": "e23b3b"}
 	p.keep_worn_items()
-	return "" if p.owned_items == (["cap_back"] as Array[String]) else "ficou com %s" % [p.owned_items]
+	if p.owned_items != (["cap_back"] as Array[String]):
+		return "ficou com %s" % [p.owned_items]
+	# As peças dos Atos 4 e 5 eram livres: quem usava volta para o visual comum
+	p.outfit = {"skin": "void", "aura": "halo_rings", "hat": "horns", "top": "gi", "neck": "chain", "hair": "gray", "cue": "cue_ze"}
+	p.keep_worn_items()
+	if p.outfit != {"top": "gi", "neck": "chain", "hair": "gray", "cue": "cue_ze"}:
+		return "a roupa ficou %s" % p.outfit
+	return "" if p.owned_items == (["cap_back", "gi", "cue_ze"] as Array[String]) else "ficou com %s" % [p.owned_items]
+
+
+## Toda peça de adversário tem de estar no catálogo; livre, só o que está nesta lista.
+static func free_parts() -> String:
+	var free: Array[String] = ["straw_hat", "cap", "beanie", "top_hat", "cowboy", "crown", "headband", "glasses", "sunglasses",
+		"mustache", "beard", "bow_tie", "chain", "scarf", "belly"]
+	for slot: String in CharacterKit.OUTFIT_SLOTS:
+		for id: String in CharacterKit.OUTFIT_SLOTS[slot]:
+			if id != "" and ShopCatalog.find(id).is_empty() != (id in free):
+				return "%s devia estar %s" % [id, "livre" if id in free else "no catálogo"]
+	var p := PlayerProfile.new()
+	p.story_step = Story.playable()
+	p.coins = 99999
+	for id: String in ["void", "halo_rings", "horns"]:
+		var it: Dictionary = ShopCatalog.find(id)
+		if p.owns(id) or p.buy_item(id) or it in ShopCatalog.on_display() or it in ShopCatalog.on_display("", ShopCatalog.fight_of(it["owner"])):
+			return "%s apareceu antes da hora" % id
+		p.story_step = ShopCatalog.fight_of(it["owner"]) + 1
+		if not p.buy_item(id):
+			return "%s não liberou ao vencer o dono" % id
+		p.story_step = Story.playable()
+	return ""
 
 
 static func rival_cues() -> String:
@@ -97,3 +126,37 @@ static func online() -> String:
 	if main.call("_shared_table", [guest, {"seat": 1, "outfit": {}}]) != "":
 		return "quem criou a sala joga na mesa comum"
 	return "" if main.call("_shared_table", [guest, {"seat": 0}]) == "table_beto" else "sem quem criou, vale a do primeiro"
+
+
+## Personagens da história no Personalizar: trancados até vencer, prontos (só taco e mesa são
+## seus), e escolher um não dá as peças dele de graça nem apaga o personagem montado.
+static func heroes() -> String:
+	var list: Array[String] = PlayerProfile.heroes()
+	if list.is_empty() or list[0] != Story.fight(0)["rivals"][0]:
+		return "a lista começa errado: %s" % [list]
+	for id: String in list:
+		if ShopCatalog.fight_of(id) >= Story.playable():
+			return "%s é de um ato fechado" % id
+	var p := PlayerProfile.new()
+	p.character = 4
+	p.outfit = {"shirt": "e23b3b", "hat": "cap", "cue": "cue_beto"}
+	var mine: Dictionary = p.look()
+	var first: String = list[0]
+	p.hero = first
+	if p.hero_ready() or p.look() != mine:
+		return "personagem trancado foi usado"
+	p.story_step = ShopCatalog.fight_of(first) + 1
+	if not p.hero_ready():
+		return "vencido e não liberou"
+	var worn: Dictionary = p.worn_outfit()
+	if worn.get("cue", "") != "cue_beto" or worn.has("hat") and worn["hat"] == "cap":
+		return "a roupa do personagem ficou %s" % worn
+	if p.worn_character() != int(Story.PEOPLE[first]["look"]):
+		return "corpo errado"
+	var hero_parts: Array = (Story.PEOPLE[first].get("outfit", {}) as Dictionary).values()
+	p.keep_worn_items()
+	for id: Variant in hero_parts:
+		if str(id) in p.owned_items:
+			return "ganhou %s de graça" % id
+	p.hero = ""
+	return "" if p.look() == mine else "perdeu o personagem montado"

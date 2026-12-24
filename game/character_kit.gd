@@ -39,6 +39,8 @@ const EYE_X: float = 0.062
 const MOUTH_Y: float = 0.42
 const HEAD_HALF: float = 0.227
 const HEAD_BASE: float = 0.343
+## Alto do crânio das cabeças da Kenney (sem topete, coque nem quepe): onde os chapéus encostam.
+const SKULL_TOP: float = 0.671
 const CHEST_Z: float = 0.105
 ## Ombro esquerdo e comprimento do braço (até o meio da mão), como em ChibiCharacter.
 const SHOULDER_L := Vector3(0.0999, 0.28775, -0.01725)
@@ -151,6 +153,9 @@ static func apply(ch: ChibiCharacter, recipe: Dictionary) -> void:
 	if recipe.has("shirt") or recipe.has("legs") or recipe.has("skin_tone") or recipe.has("hair") or recipe.get("tank", false):
 		_paint(sk, body, recipe, info, false)
 		_paint(sk, head, recipe, info, true)
+	for id: String in recipe.get("parts", []):
+		if id in COVERING_HATS:
+			_squash_hair(head)
 	# Cores que as peças usam (barba da cor do cabelo, barriga e boné da cor da camisa)
 	var box: AABB = head.mesh.get_aabb()
 	var ctx: Dictionary = {
@@ -513,7 +518,11 @@ static func _build_part(id: String, ctx: Dictionary) -> Node3D:
 	var root := Node3D.new()
 	var top: float = float(ctx.get("top", 0.67))
 	var w: float = float(ctx.get("width", 0.4535))
-	var hat_y: float = top - 0.045 # onde o chapéu encosta na cabeça
+	# O chapéu encosta no alto do crânio, nunca em cima do topete ou do coque: esses ficam por
+	# dentro, e a copa cresce o que for preciso para cobrir o cabelo (pedido do dono)
+	var skull: float = minf(top, SKULL_TOP)
+	var hat_y: float = skull - 0.045
+	var lift: float = maxf(0.0, top - skull) # cabelo acima do crânio
 	var hair: Color = ctx.get("hair", Color(0.25, 0.2, 0.18))
 	var shirt: Color = ctx.get("shirt", Color(0.9, 0.9, 0.9))
 	match id:
@@ -521,7 +530,7 @@ static func _build_part(id: String, ctx: Dictionary) -> Node3D:
 			var straw := _mat(Color(0.93, 0.8, 0.45))
 			var dark := _mat(Color(0.78, 0.63, 0.32))
 			_add(root, _cyl(w * 0.78, w * 0.8, 0.025, 24), straw, Vector3(0, hat_y, 0))
-			_add(root, _cyl(w * 0.4, w * 0.47, 0.15, 18), straw, Vector3(0, hat_y + 0.08, 0))
+			_add(root, _cyl(w * 0.4, w * 0.47, 0.15 + lift, 18), straw, Vector3(0, hat_y + 0.08 + lift * 0.5, 0))
 			_add(root, _cyl(w * 0.48, w * 0.48, 0.04, 18), _mat(Color(0.55, 0.12, 0.1)), Vector3(0, hat_y + 0.035, 0))
 			# Trama da palha: dois anéis mais escuros na aba
 			for r: float in [0.62, 0.72]:
@@ -542,7 +551,8 @@ static func _build_part(id: String, ctx: Dictionary) -> Node3D:
 			dome.radial_segments = 18
 			dome.rings = 5
 			var dm := _add(root, dome, _mat(col), Vector3(0, hat_y - 0.06, 0))
-			dm.scale = Vector3(1.0, 0.78, 1.0)
+			var cap_s: float = maxf(0.78, (top + 0.015 - (hat_y - 0.06)) / dome.radius)
+			dm.scale = Vector3(1.0, cap_s, 1.0)
 			if id == "cap_back":
 				# Fecho de trás, que agora fica na testa: abertura com a tira por cima
 				var strap := BoxMesh.new()
@@ -556,7 +566,7 @@ static func _build_part(id: String, ctx: Dictionary) -> Node3D:
 			var button := SphereMesh.new()
 			button.radius = 0.025
 			button.height = 0.05
-			_add(root, button, _mat(col.darkened(0.25)), Vector3(0, hat_y + w * 0.55 - 0.06, 0))
+			_add(root, button, _mat(col.darkened(0.25)), Vector3(0, hat_y - 0.06 + dome.radius * cap_s, 0))
 		"beanie":
 			var col := Color(0.2, 0.55, 0.85)
 			var dome := SphereMesh.new()
@@ -566,12 +576,13 @@ static func _build_part(id: String, ctx: Dictionary) -> Node3D:
 			dome.radial_segments = 18
 			dome.rings = 6
 			var d := _add(root, dome, _mat(col), Vector3(0, hat_y - 0.07, 0))
-			d.scale = Vector3(1.0, 1.05, 1.0)
+			var bean_s: float = maxf(1.05, (top + 0.015 - (hat_y - 0.07)) / dome.radius)
+			d.scale = Vector3(1.0, bean_s, 1.0)
 			_add(root, _cyl(w * 0.58, w * 0.58, 0.075, 18), _mat(col.darkened(0.2)), Vector3(0, hat_y - 0.06, 0))
 			var pom := SphereMesh.new()
 			pom.radius = 0.055
 			pom.height = 0.11
-			_add(root, pom, _mat(Color(0.97, 0.97, 0.95)), Vector3(0, hat_y + w * 0.56 - 0.05, 0))
+			_add(root, pom, _mat(Color(0.97, 0.97, 0.95)), Vector3(0, hat_y - 0.07 + dome.radius * bean_s + 0.02, 0))
 		"top_hat":
 			var black := _mat(Color(0.1, 0.1, 0.12))
 			_add(root, _cyl(w * 0.62, w * 0.62, 0.022, 22), black, Vector3(0, hat_y, 0))
@@ -581,7 +592,7 @@ static func _build_part(id: String, ctx: Dictionary) -> Node3D:
 			var leather := _mat(Color(0.6, 0.38, 0.2))
 			var brim := _add(root, _cyl(w * 0.85, w * 0.85, 0.022, 24), leather, Vector3(0, hat_y, 0))
 			brim.scale = Vector3(1.0, 1.0, 0.82)
-			_add(root, _cyl(w * 0.36, w * 0.44, 0.16, 16), leather, Vector3(0, hat_y + 0.09, 0))
+			_add(root, _cyl(w * 0.36, w * 0.44, 0.16 + lift, 16), leather, Vector3(0, hat_y + 0.09 + lift * 0.5, 0))
 			_add(root, _cyl(w * 0.445, w * 0.445, 0.035, 16), _mat(Color(0.2, 0.12, 0.08)), Vector3(0, hat_y + 0.035, 0))
 		"crown":
 			var gold := _mat(Color(1.0, 0.78, 0.2))
@@ -630,7 +641,7 @@ static func _build_part(id: String, ctx: Dictionary) -> Node3D:
 				c.bottom_radius = 0.055
 				c.height = 0.2
 				c.radial_segments = 8
-				var mi := _add(root, c, horn, Vector3(0.15 * sx, top + 0.02, 0.02))
+				var mi := _add(root, c, horn, Vector3(0.15 * sx, skull + 0.02, 0.02))
 				mi.rotation = Vector3(0.15, 0, -0.4 * sx)
 		"glasses":
 			var frame := _mat(Color(0.12, 0.1, 0.1))
@@ -1350,6 +1361,42 @@ static func _disk_material() -> ShaderMaterial:
 	var m := ShaderMaterial.new()
 	m.shader = preload("res://game/shaders/accretion_disk.gdshader")
 	return m
+
+
+## Chapéus que cobrem a cabeça: com eles, o cabelo acima do crânio (topete, coque, quepe) é
+## achatado para dentro do chapéu, em vez de o chapéu ficar voando em cima (pedido do dono).
+const COVERING_HATS: Array[String] = ["straw_hat", "cap", "cap_back", "beanie", "top_hat", "cowboy"]
+const HAT_SQUASH: float = 0.2 # quanto sobra do cabelo acima do crânio
+static var _squashed: Dictionary = {} # malha da cabeça -> a mesma achatada
+
+
+static func _squash_hair(mi: MeshInstance3D) -> void:
+	var src: Mesh = mi.mesh
+	if src == null or src.get_aabb().end.y <= SKULL_TOP + 0.005:
+		return
+	var done: Mesh = _squashed.get(src)
+	if done == null:
+		var out := ArrayMesh.new()
+		for s: int in src.get_surface_count():
+			var arrays: Array = src.surface_get_arrays(s)
+			var verts: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+			for i: int in verts.size():
+				if verts[i].y > SKULL_TOP:
+					verts[i].y = SKULL_TOP + (verts[i].y - SKULL_TOP) * HAT_SQUASH
+				# A aba do quepe e as pontas da franja que saem da testa entram embaixo da aba
+				if verts[i].y > SKULL_TOP - 0.07 and verts[i].z > FACE_Z + 0.01:
+					verts[i].z = FACE_Z + 0.01
+			arrays[Mesh.ARRAY_VERTEX] = verts
+			out.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays, [], {}, src.surface_get_format(s) & ~Mesh.ARRAY_FORMAT_VERTEX & Mesh.ARRAY_FLAG_USE_8_BONE_WEIGHTS)
+			out.surface_set_material(s, src.surface_get_material(s))
+		done = out
+		_squashed[src] = done
+	var overrides: Array[Material] = []
+	for s: int in mi.get_surface_override_material_count():
+		overrides.append(mi.get_surface_override_material(s))
+	mi.mesh = done
+	for s: int in overrides.size():
+		mi.set_surface_override_material(s, overrides[s])
 
 
 static func _reapply_outline(mi: MeshInstance3D) -> void:

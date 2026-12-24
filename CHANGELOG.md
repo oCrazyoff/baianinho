@@ -8,6 +8,8 @@ O projeto segue [versionamento semântico](https://semver.org/lang/pt-BR/) e fic
 
 ## [Não lançado]
 
+## [0.23.0] - 2026-12-24
+
 ### Adicionado
 - **Usar o mesmo deck nos dois modos:** um botão na tela do deck faz a História, o Solo e o Online usarem o mesmo deck e o mesmo poder. Ele começa igual ao da história e aceita só o que ela já liberou. Ao desligar, os dois decks de antes voltam como estavam.
 
@@ -16,7 +18,6 @@ O projeto segue [versionamento semântico](https://semver.org/lang/pt-BR/) e fic
 - A sua defesa (Escudo de Giz ou Espelho) aparece só no selo em cima do giz, com o nome da carta e as rodadas que faltam. Antes ela se repetia no painel de efeitos, à esquerda. Na dupla, a defesa do parceiro continua no painel.
 - **Personalizar com inventário:** acessórios, tacos, mesas, corpos e cabeças aparecem numa grade com a foto de cada um. Um clique veste e outro tira. O que ainda falta comprar aparece com cadeado e leva para a loja, e o que é de um ato fechado não aparece.
 - **Personagem do Personalizar de frente e girando com o mouse ou o dedo:** ele fica onde você deixou e não gira mais sozinho. Dois cliques o deixam de frente de novo.
-- O ícone da Loja, no menu, agora é uma lojinha colorida, com toldo listrado, porta e vitrine.
 - Ícones coloridos no menu: a Loja é uma lojinha com toldo listrado, porta e vitrine, e o Personalizar é uma camisa no cabide.
 
 ### Corrigido

@@ -8,6 +8,8 @@ O projeto segue [versionamento semântico](https://semver.org/lang/pt-BR/) e fic
 
 ## [Não lançado]
 
+## [0.20.0] - 2026-12-24
+
 ### Adicionado
 - **O app do celular se atualiza sozinho pelo botão Atualizar.** Ele baixa só o jogo novo, bem menor que o app inteiro, mostra o andamento e reabre já atualizado, na mesma sala se você estava em uma. Se a versão nova não abrir, ele volta para a que funcionava. O progresso não muda.
 - Quando a atualização mexe no app inteiro, o botão baixa e abre a instalação do Android: basta confirmar. Na primeira vez, o Android pede para permitir que o Taco Torto instale apps.

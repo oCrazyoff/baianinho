@@ -8,7 +8,39 @@ O projeto segue [versionamento semântico](https://semver.org/lang/pt-BR/) e fic
 
 ## [Não lançado]
 
+### Cartas e poderes refeitos
+Continuam 33 cartas e 6 poderes, com os mesmos nomes e desenhos. Carta de ajuda agora só ajuda quem jogou, e carta de atrapalhar só atrapalha o inimigo.
+
+**Poderes**
+- **Mão de Mestre** vale 3 tacadas, e as caçapas ficam maiores só para as suas bolas.
+- **Corte do Samurai** vale 2 tacadas: a bola que a branca toca sobe, e uma espada rebate ela para a caçapa.
+- **Redemoinho** leva cada bola sua até a boca de uma caçapa, e ela para ali. Antes encaçapava quase todas de uma vez.
+- **Fogo do Inferno:** as 5 primeiras batidas explodem, as suas bolas voam para a caçapa e as do inimigo, para longe.
+- **Maldição:** nas próximas 2 vezes do inimigo, a bola que ele encaçapar volta para a mesa, e a vez dele acaba.
+- **Assalto** leva todas as cartas, todo o giz e a barra de poder do inimigo.
+
+**Lendárias**
+- **Caçapa Gigante** tem dono: por 3 tacadas suas ela fica com a sua cor, e só as suas bolas entram nela, também na vez do inimigo. Outra Caçapa Gigante no mesmo lugar troca de dono.
+- **Buraco Negro** virou ataque: por 2 vezes do inimigo, puxa as bolas dele para o meio da mesa.
+- **Meteoro** encaçapa a bola escolhida e as 2 suas mais perto, estejam onde estiverem.
+- **Volta dos Mortos:** as bolas saem do pano como zumbis.
+- **Parar o Tempo** custa 4 de giz. **Troca de Destino** só pode ser usada por quem está perdendo.
+
+**Épicas e raras**
+- **Juiz Comprado** (agora épica, 2 de giz): por 2 vezes do inimigo, se ele errar, é falta e você coloca a branca onde quiser.
+- **Bola Fantasma** (2 de giz) dura até você perder a vez.
+- **Ímã:** escolha uma bola sua, e a branca faz a curva sozinha até ela.
+- **Tacada Dupla:** encaçapou uma bola sua, outra sua cai junto.
+- **Mesa Torta:** você escolhe o lado, e só as suas bolas escorregam. **Mesa de Gelo:** por 3 tacadas, só as suas deslizam.
+- **Bola Explosiva** (2 de giz) arma uma bola do inimigo: por 2 vezes dele, se ele tocar nela, ela explode e ele perde a vez.
+- **Taco Invertido:** a mira do inimigo anda ao contrário.
+- **Carta na Manga** mostra o resto do seu baralho para você escolher uma. **Troca-Troca** (agora rara, 1 de giz) troca uma bola sua com uma do inimigo. **Caçapas Gulosas** só valem para as suas bolas. **Imposto do Giz** tira até 3.
+
+**Comuns**
+- **Turbo** enche 25% da sua barra de poder. **Escudo de Giz** também fica com o giz da carta que bloqueou. **Caçapa Fechada** dura até o inimigo perder a vez. **Mão Tremendo**, **Soluço** e **Bola Chiclete** ficaram um pouco mais fortes.
+
 ### Adicionado
+- **Moldura de proteção:** com o Escudo de Giz ou o Espelho ligado, uma borda brilha em volta da tela inteira. Só você vê.
 - **O aviso conta o resultado:** quando o Espelho devolve uma carta, a segunda linha diz o que aconteceu ("2 bolas de Caio voltaram para a mesa"). O mesmo vale para a Volta dos Mortos e o Imposto do Giz jogados normalmente.
 - **Bola que volta acende no placar** por alguns segundos.
 - "Não adianta usar agora" agora diz o motivo de cada carta e poder.

@@ -5,8 +5,8 @@ extends CardEffect
 ## tabela. As outras caçapas seguem normais para todos.
 
 @export var scale: float = 3.0
-@export var reach: float = 0.6
-@export var pull: float = 1.0
+@export var reach: float = 0.8
+@export var pull: float = 1.6
 
 
 func needs_pocket() -> bool:

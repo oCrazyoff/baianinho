@@ -7,13 +7,13 @@
 script = ExtResource("2")
 target = 3
 shots = 1
-turns = 1
+turns = 2
 
 [resource]
 script = ExtResource("1")
 id = "curse"
 title = "Maldição"
-description = "Na próxima vez do inimigo, a bola que ele encaçapar volta para a mesa, e a vez dele acaba."
+description = "Nas próximas 2 vezes do inimigo, a bola que ele encaçapar volta para a mesa, e a vez dele acaba."
 cost = 0
 rarity = 2
 unlock_level = 4

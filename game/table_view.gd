@@ -478,7 +478,8 @@ func glide(id: int, from: Vector2, wait: float = 0.0) -> void:
 	var tw := create_tween()
 	tw.tween_interval(wait)
 	tw.tween_method(func(t: float) -> void:
-		var offset: Vector2 = -way * (1.0 - t) + way.orthogonal() * 0.35 * sin(t * PI)
+		var spot: Vector2 = to - way * (1.0 - t) + way.orthogonal() * 0.3 * sin(t * PI)
+		var offset: Vector2 = spot.clamp(-Vector2(C.HALF_L, C.HALF_W), Vector2(C.HALF_L, C.HALF_W)) - to
 		var step: Vector2 = offset - (_gliding[id] as Vector2)
 		_gliding[id] = offset
 		var mi: MeshInstance3D = _balls[id]

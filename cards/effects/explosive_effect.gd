@@ -1,6 +1,6 @@
 class_name ExplosiveEffect
 extends CardEffect
-## Arma uma bola do inimigo: se a branca dele tocar nela nesta vez, ela explode e a vez dele acaba.
+## Arma uma bola do inimigo: se a branca dele tocar nela nas próximas vezes, ela explode e a vez dele acaba.
 
 @export var radius: float = 0.34
 ## Velocidade que uma bola colada na explosão ganha (m/s).
@@ -50,6 +50,7 @@ func modify_result(result: Dictionary, _state: MatchState, mod: Dictionary) -> v
 	if int((mod["data"] as Dictionary).get("ball0", -1)) in result["touched"]:
 		result["continue_turn"] = false
 		result["exploded"] = true
+		mod["data"]["turns"] = 1 # explodiu: não está mais armada
 		result["message"] = "BUM! Tocou na bola armada e perdeu a vez."
 
 

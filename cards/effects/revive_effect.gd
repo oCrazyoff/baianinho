@@ -3,6 +3,8 @@ extends TakeEffect
 ## Bolas que o inimigo já encaçapou voltam para a mesa.
 
 
+const APART: float = 0.42
+
 @export var count: int = 2
 
 
@@ -31,9 +33,12 @@ func why_not(state: MatchState, _player: int, victim: int = -1) -> String:
 func on_play(state: MatchState, _player: int, victim: int = -1) -> void:
 	var back: Array[int] = _gone(state, victim).slice(0, count)
 	state.last_play["count"] = back.size()
-	for id: int in back:
+	for i: int in back.size():
+		var id: int = back[i]
 		var b: SimBall = state.ball(id)
-		b.pos = SimTable.free_spot(state.balls, SimTable.foot_spot(), id)
+		# Uma longe da outra: juntas, as mãos de um zumbi tapavam o outro
+		var side: float = (i - (back.size() - 1) / 2.0) * APART
+		b.pos = SimTable.free_spot(state.balls, SimTable.foot_spot() + Vector2(0.0, side), id)
 		b.pocketed = false
 
 

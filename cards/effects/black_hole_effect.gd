@@ -4,7 +4,7 @@ extends CardEffect
 ## A branca, a 8, as sem dono e as de quem jogou não são puxadas.
 
 ## Quanto puxa uma bola que está rolando (m/s²).
-@export var pull: float = 2.0
+@export var pull: float = 3.0
 ## Perto do centro ele para de puxar, senão elas ficavam girando ali.
 const CALM: float = 0.1
 

@@ -7,7 +7,7 @@
 script = ExtResource("2")
 target = 0
 shots = 1
-scale = 2.0
+scale = 2.4
 
 [resource]
 script = ExtResource("1")

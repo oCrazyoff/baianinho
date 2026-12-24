@@ -1,6 +1,6 @@
 class_name CurseEffect
 extends CardEffect
-## Poder Maldição: na próxima vez do inimigo, a primeira tacada em que ele encaçapar não conta. As bolas dele voltam
+## Poder Maldição: nas próximas vezes do inimigo, a tacada em que ele encaçapar não conta. As bolas dele voltam
 ## para onde estavam, e a vez dele acaba. As de quem amaldiçoou, se caírem, ficam encaçapadas.
 
 

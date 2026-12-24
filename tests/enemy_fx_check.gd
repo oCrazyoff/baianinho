@@ -6,7 +6,7 @@ extends SceneTree
 ##   Godot --path . --fixed-fps 30 --script res://tests/enemy_fx_check.gd [-- --2v2 | --online] [-- --only=stop_time]
 
 const CARDS: Array[String] = ["stop_time", "crazy_deck", "living_dead", "swap_fate", "meteor", "black_hole",
-	"cue_rain", "giant_pocket", "turbo", "sticky_ball", "ghost_ball", "magnet"]
+	"cue_rain", "giant_pocket", "hellfire", "sticky_ball", "ghost_ball", "magnet"]
 const EVERY: float = 0.4
 const SHOTS: int = 16
 
@@ -116,7 +116,7 @@ func _bot_uses(card: String, bot: int) -> void:
 		elif told and notice_end < 0.0:
 			notice_end = t
 		var held: bool = _main.call("_fx_pending")
-		if fx_at < 0.0 and (_fx.get_child_count() > before or (not held and notice_end >= 0.0 and card in ["meteor", "black_hole", "cue_rain", "giant_pocket", "turbo", "sticky_ball", "ghost_ball", "magnet"])):
+		if fx_at < 0.0 and (_fx.get_child_count() > before or (not held and notice_end >= 0.0 and card in ["meteor", "black_hole", "cue_rain", "giant_pocket", "hellfire", "sticky_ball", "ghost_ball", "magnet"])):
 			fx_at = t
 		var phases: Dictionary = _main.get_script().get_script_constant_map()["Phase"]
 		if shot_at < 0.0 and int(_main.get("phase")) in [int(phases["STRIKING"]), int(phases["ROLLING"])]:

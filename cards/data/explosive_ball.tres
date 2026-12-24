@@ -7,13 +7,13 @@
 script = ExtResource("2")
 target = 1
 shots = -1
-turns = 1
+turns = 2
 
 [resource]
 script = ExtResource("1")
 id = "explosive_ball"
 title = "Bola Explosiva"
-description = "Arme uma bola do inimigo: se ele tocar nela nesta vez, ela explode e ele perde a vez."
+description = "Arme uma bola do inimigo: por 2 vezes dele, se ele tocar nela, ela explode e ele perde a vez."
 cost = 2
 rarity = 1
 unlock_level = 3

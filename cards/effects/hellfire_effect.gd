@@ -4,8 +4,8 @@ extends CardEffect
 ## voam para a caçapa mais próxima, e as do inimigo, para longe das caçapas. A 8 só se move quando é a vez dela.
 
 @export var blasts: int = 5
-@export var radius: float = 0.6
-@export var strength: float = 2.4
+@export var radius: float = 1.0
+@export var strength: float = 2.8
 
 
 func modify_params(params: ShotParams, state: MatchState, _mod: Dictionary) -> void:

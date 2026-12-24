@@ -3,6 +3,9 @@ extends RefCounted
 ## Ajustes de uma tacada, preenchidos pelas cartas antes da física rodar.
 ## Sem cartas, os valores padrão dão a física normal da mesa.
 
+## Quanto da batida na tabela as bolas no gelo de quem taca devolvem: quase tudo.
+const ICE_BOUNCE: float = 0.97
+
 ## Multiplica o atrito do pano (0.3 = mesa de gelo).
 var friction_scale: float = 1.0
 ## Multiplica o alcance das caçapas para qualquer bola colorida.
@@ -54,6 +57,10 @@ func capture_of(pocket: int, id: int = -1) -> float:
 
 func friction_of(id: int) -> float:
 	return friction_scale * (own_friction if own_friction != 1.0 and id in own_ids else 1.0)
+
+
+func bounce_of(id: int) -> float:
+	return ICE_BOUNCE if own_friction < 1.0 and id in own_ids else SimConstants.CUSHION_RESTITUTION
 
 
 func max_capture() -> float:

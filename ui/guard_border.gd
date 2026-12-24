@@ -8,7 +8,7 @@ const DEPTH: float = 58.0 ## até onde a luz entra na tela
 const EDGE: float = 7.0
 const LOOKS: Dictionary = { # borda, luz, brilho que corre
 	"chalk_shield": [Color("4aa3ff"), Color("1f6fff"), Color("d6ecff")],
-	"mirror": [Color("e6dcff"), Color("a067ff"), Color("ffffff")],
+	"mirror": [Color("d9c2ff"), Color("9a4dff"), Color("ffffff")],
 }
 
 var _id: String = ""

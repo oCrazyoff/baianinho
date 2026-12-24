@@ -130,9 +130,9 @@ func _go() -> void:
 	# Comuns na branca e nas caçapas
 	_main.call("_toggle_view")
 	await _wait(1.8)
-	for card: String in ["turbo", "sticky_ball", "ghost_ball", "magnet"]:
+	for card: String in ["hellfire", "sticky_ball", "ghost_ball", "magnet"]:
 		s.modifiers.clear()
-		s.modifiers.append({"card": card, "player": s.turn_index, "shots": 1, "data": {}})
+		s.modifiers.append({"card": card, "player": s.turn_index, "shots": 1, "data": {"ball0": 3}})
 		_main.call("_refresh_cards")
 		await _wait(0.8)
 		await _save("comum_%s" % card)

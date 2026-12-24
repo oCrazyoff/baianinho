@@ -517,7 +517,7 @@ static func _curse_works(s: MatchState) -> String:
 				t.ball(i).pocketed = true
 		t.ball(id).pocketed = true
 		var r: Dictionary = Rules.resolve_shot(t, [{"type": "collision", "a": 0, "b": id}, {"type": "pocket", "ball": id, "pocket": 0}] as Array[Dictionary])
-		if t.is_over() or t.ball(id).pocketed or r["continue_turn"] or r["foul"] or t.turn_index != 0 or not t.modifiers.is_empty():
+		if t.is_over() or t.ball(id).pocketed or r["continue_turn"] or r["foul"] or t.turn_index != 0 or int(t.modifiers[0]["data"]["turns"]) != 1:
 			return "Maldição na %d: %s" % [id, r]
 	return ""
 
@@ -535,8 +535,9 @@ static func whole_turn() -> String:
 	s.shot_running = true
 	CardSystem.play(s, 0, 0, 3)
 	var r: Dictionary = Rules.resolve_shot(s, miss)
-	if not r["foul"] or not s.cue_free or s.turn_index != 0:
+	if not r["foul"] or not s.cue_free or s.turn_index != 0 or int(s.modifiers[0]["data"]["turns"]) != 1:
 		return "Juiz Comprado não marcou falta: %s" % r
+	s.modifiers.pop_front()
 	if s.modifiers.size() != 1 or s.modifiers[0]["card"] != "blocked_pocket":
 		return "a carta jogada com as bolas rolando não esperou a próxima vez: %s" % [s.modifiers]
 	Rules.resolve_shot(s, [{"type": "collision", "a": 0, "b": 1}] as Array[Dictionary])

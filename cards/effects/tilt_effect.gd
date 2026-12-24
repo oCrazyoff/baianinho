@@ -5,8 +5,8 @@ extends CardEffect
 ## que a branca acertou segue o caminho dela. A 8 não faz ninguém perder nessa tacada (pedido do dono).
 
 ## Empurrão na hora em que inclina (m/s) e o que continua puxando (m/s²).
-@export var kick: float = 0.55
-@export var strength: float = 0.25
+@export var kick: float = 0.26
+@export var strength: float = 0.15
 
 
 func needs_side() -> bool:

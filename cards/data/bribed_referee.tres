@@ -7,13 +7,13 @@
 script = ExtResource("2")
 target = 1
 shots = -1
-turns = 1
+turns = 2
 
 [resource]
 script = ExtResource("1")
 id = "bribed_referee"
 title = "Juiz Comprado"
-description = "Se o inimigo errar, o juiz marca falta e você coloca a branca onde quiser. Vale até ele perder a vez."
+description = "Por 2 vezes do inimigo, se ele errar, o juiz marca falta e você coloca a branca onde quiser."
 cost = 2
 rarity = 2
 unlock_level = 5

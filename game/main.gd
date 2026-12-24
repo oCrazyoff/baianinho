@@ -84,6 +84,8 @@ var _sliced: Array[int] = [] # bolas do Corte do Samurai que ainda estão no ar
 var _slow: int = 0
 var _rising: bool = false # Volta dos Mortos: as bolas que voltam sobem do pano
 var _whirling: bool = false # as bolas que mudaram de lugar rolam até lá (Redemoinho)
+var _dead_cam: Transform3D # a câmera perto das bolas que estão saindo do pano
+var _dead_cam_left: float = 0.0
 ## Carta de outra pessoa: o desenho na mesa (relógio, cartas voando, bolas que voltam ou trocam
 ## de lugar, a boca da caçapa...) espera o aviso da carta sair, para não ficar escondido atrás dele.
 var _held_fx: Array[String] = [] # cartas cujo efeito na mesa ainda não apareceu
@@ -385,7 +387,9 @@ func _process(delta: float) -> void:
 		_update_orbit_keys(delta)
 		_set_camera_free()
 	var t: float = 1.0 - exp(-delta * _cam_speed)
-	_cam_smoothed = _cam_smoothed.interpolate_with(_cam_target, t)
+	_dead_cam_left = maxf(_dead_cam_left - delta, 0.0)
+	var show_dead: bool = _dead_cam_left > 0.0 and _picking < 0 and phase in [Phase.AIMING, Phase.BOT_THINKING, Phase.REACTING]
+	_cam_smoothed = _cam_smoothed.interpolate_with(_dead_cam if show_dead else _cam_target, t)
 	var tr: Transform3D = _cam_smoothed
 	# Tremidinha da câmera nas batidas fortes (só visual)
 	if _shake > 0.0003:
@@ -1611,7 +1615,26 @@ func _show_table_changes() -> void:
 		_table.glide(id, rolling[id], 0.07 * (id % 8))
 	for id: int in risen:
 		_table.rise(id)
+	_watch_the_dead(risen)
 	_table.set_specials(state.specials, state.ownerless)
+
+
+## A câmera chega perto das bolas que saem do pano como zumbis e depois volta sozinha.
+func _watch_the_dead(ids: Array[int]) -> void:
+	if ids.is_empty():
+		return
+	var low := Vector2.INF
+	var high := -Vector2.INF
+	for id: int in ids:
+		low = low.min(state.ball(id).pos)
+		high = high.max(state.ball(id).pos)
+	var middle: Vector3 = TableView.to_world((low + high) / 2.0)
+	var from: Vector3 = _cam_target.origin - middle
+	from.y = 0.0
+	from = from.normalized() if from.length() > 0.3 else Vector3.BACK
+	var far: float = 0.65 + low.distance_to(high) * 0.75
+	_dead_cam = _look_transform(middle + from * far + Vector3.UP * far * 0.6, middle)
+	_dead_cam_left = TableView.RISE_WAIT + TableView.RISE_TIME + 0.3
 
 
 ## Depois de uma carta: grupos, placar, mão e o que muda na mira.

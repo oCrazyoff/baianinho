@@ -4,7 +4,7 @@ extends CardEffect
 ## a escolhida para a caçapa mais fácil. Depois da batida, volta a ser uma branca comum.
 
 ## Quanto a branca vira, em radianos por metro andado: pouco, e ela ainda pode passar ao lado.
-@export var turn: float = 9.0
+@export var turn: float = 6.0
 
 
 func needs_balls() -> int:

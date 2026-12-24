@@ -72,6 +72,8 @@ var _guide_rings: MultiMesh # anéis da Mão de Mestre
 var _specials: Dictionary = {} # id -> tipo, como em MatchState.specials
 var _halos: Dictionary = {} # id -> MeshInstance3D (anel no pano)
 var _fuses: Dictionary = {} # id -> Node3D (tampa, pavio e faísca da bola bomba)
+var _ownerless: Array[int] = [] # bolas sem dono (MatchState.ownerless)
+var _spent: Dictionary = {} # especiais que já usaram o poder e seguem sem dono
 var _mouths: Dictionary = {} # caçapa -> Node3D (boca da Caçapa Gigante)
 var _mouth_time: float = 0.0
 var _meteor: Node3D # pedra em chamas da carta Meteoro, parada em cima da bola escolhida
@@ -120,13 +122,22 @@ static func ball_color(id: int) -> Color:
 	return BALL_COLORS[id if id <= 8 else id - 8]
 
 
-## Acende as bolas especiais que ainda valem.
-func set_specials(specials: Dictionary) -> void:
-	if specials == _specials:
+## Acende as bolas especiais que ainda valem. As que já usaram o poder continuam sem dono
+## (`ownerless`, como em MatchState): mantêm a cara, sem o anel no pano e sem o pavio aceso.
+func set_specials(specials: Dictionary, ownerless: Array[int] = _ownerless) -> void:
+	if specials == _specials and ownerless == _ownerless:
 		return
+	_ownerless = ownerless.duplicate()
+	for id: int in _spent.keys():
+		if not id in _ownerless and _balls.has(id):
+			_ball_material(id).set_shader_parameter("kind", 0)
+			_spent.erase(id)
 	for id: int in _specials:
 		if not specials.has(id) and _balls.has(id):
-			_ball_material(id).set_shader_parameter("kind", 0)
+			if id in _ownerless:
+				_spent[id] = true
+			else:
+				_ball_material(id).set_shader_parameter("kind", 0)
 			if _fuses.has(id):
 				_fuses[id].queue_free()
 				_fuses.erase(id)
@@ -137,6 +148,7 @@ func set_specials(specials: Dictionary) -> void:
 		var color: Color = SPECIAL_COLORS[_specials[id]]
 		# Sem dono: a bola vira por inteiro o que faz (ball.gdshader, kind)
 		_ball_material(id).set_shader_parameter("kind", SPECIAL_KINDS[_specials[id]])
+		_spent.erase(id)
 		if _specials[id] == "bomb" and not _fuses.has(id):
 			_fuses[id] = _make_fuse()
 		if not _halos.has(id):

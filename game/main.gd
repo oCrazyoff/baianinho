@@ -885,7 +885,7 @@ func _set_up_table(first_phase: int) -> void:
 	_dress_table()
 	_table.reset_balls()
 	_table.sync_balls(state.balls)
-	_table.set_specials(state.specials)
+	_table.set_specials(state.specials, state.ownerless)
 	_hud.show_game()
 	_hud.set_cards_enabled(CardSystem.enabled(state))
 	var names: Array = [[], []]
@@ -1479,7 +1479,7 @@ func _show_table_changes() -> void:
 	_table.sync_balls(state.balls)
 	for id: int in risen:
 		_table.rise(id)
-	_table.set_specials(state.specials)
+	_table.set_specials(state.specials, state.ownerless)
 
 
 ## Depois de uma carta: grupos, placar, mão e o que muda na mira.
@@ -2375,7 +2375,7 @@ func _show_result(shooter: int, shooter_side: int, result: Dictionary) -> bool:
 	if shooter == _viewer() and _counts_for_me():
 		profile.stats.add_shot(result, result.get("golden", "") in ["hit", "miss", "saved"] or (result["game_over"] and _ended_in_golden()))
 	_table.sync_balls(state.balls)
-	_table.set_specials(state.specials)
+	_table.set_specials(state.specials, state.ownerless)
 	_hud.set_scores(_score(0), _score(1))
 	_hud.golden_vote.close()
 	if result["game_over"]:

@@ -24,6 +24,8 @@ var forces: Array[Callable] = []
 var pocket_scale: Dictionary = {}
 ## Bolas que a branca atravessa enquanto está rápida.
 var ghost_ids: Array[int] = []
+## As outras bolas também atravessam as de `ghost_ids`, e não só a branca (Bola Fantasma).
+var ghost_all: bool = false
 ## Caçapa extra no meio do pano (Vector2.INF = não tem). A branca e a 8 passam por cima.
 var hole: Vector2 = Vector2.INF
 ## Para onde a mesa está inclinada (ZERO = reta), em m/s². Volta a ZERO no meio da tacada, quando a primeira bola cai.
@@ -46,6 +48,20 @@ func max_capture() -> float:
 static func push(b: SimBall, dv: Vector2) -> void:
 	b.vel += dv
 	b.spin += dv
+
+
+## Uma boca em `at` puxa as bolas `ids` que estiverem até `reach` dela. Com `kick`, as paradas também
+## saem andando (m/s).
+func suck(ids: Array[int], at: Vector2, reach: float, pull: float, kick: float) -> void:
+	forces.append(func(b: SimBall, dt: float) -> void:
+		var d: float = b.pos.distance_to(at)
+		if b.id in ids and d < reach and d > 0.001:
+			push(b, (at - b.pos) / d * pull * dt))
+	on_start.append(func(balls: Array[SimBall], _events: Array[Dictionary]) -> void:
+		for b: SimBall in balls:
+			var d: float = b.pos.distance_to(at)
+			if not b.pocketed and b.id in ids and d < reach and d > 0.001:
+				push(b, (at - b.pos) / d * kick))
 
 
 func is_blocked(pocket: int) -> bool:

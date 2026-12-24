@@ -7,7 +7,7 @@ extends TakeEffect
 
 
 func can_play(state: MatchState, _player: int, victim: int = -1) -> bool:
-	return victim >= 0 and CardSystem.chalk(state, victim) > 0
+	return victim >= 0 and (CardSystem.chalk(state, victim) > 0 or _has_guard(state, victim))
 
 
 func on_play(state: MatchState, player: int, victim: int = -1) -> void:

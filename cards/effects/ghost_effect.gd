@@ -1,6 +1,6 @@
 class_name GhostEffect
 extends CardEffect
-## A branca atravessa as bolas do inimigo.
+## A branca e as bolas de quem joga atravessam tudo o que daria falta: as bolas do inimigo e a 8, enquanto ela não vale.
 
 
 func can_play(state: MatchState, player: int, _victim: int = -1) -> bool:
@@ -8,10 +8,8 @@ func can_play(state: MatchState, player: int, _victim: int = -1) -> bool:
 
 
 func modify_params(params: ShotParams, state: MatchState, _mod: Dictionary) -> void:
-	var theirs: int = state.side_groups[1 - state.current_side()]
-	for b: SimBall in state.balls:
-		if theirs != MatchState.Group.NONE and MatchState.group_of(b.id) == theirs:
-			params.ghost_ids.append(b.id)
+	params.ghost_ids.append_array(state.foul_balls())
+	params.ghost_all = true
 
 
 func bot_value(_state: MatchState, _player: int) -> float:

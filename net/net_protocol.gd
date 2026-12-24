@@ -11,14 +11,14 @@ extends RefCounted
 ##   watch (quem só assiste no torneio vai para a próxima mesa)
 ## De quem roda a partida para os jogadores:
 ##   refused {reason, v}   room {...}   start {..., rolling} (rolling: a "shot" vem em seguida)   turn {state, played, attacks} (listas de MatchState.last_play)   aim {...}   place {cx, cy}
-##   card {play, state} (play: como MatchState.last_play; vazio = não valeu)   stole {player, from, id}   shot {player, a, p, real, cx, cy}   result {result, shooter, state}
+##   sold {id, chalk} (só para quem vendeu; os outros recebem um "note")   card {play, state} (play: como MatchState.last_play; vazio = não valeu)   stole {player, from, id}   shot {player, a, p, real, cx, cy}   result {result, shooter, state}
 ##   cup {phase: break/play/done, next, you, host, tables, cup} (a chave do torneio, como em Cup.pack)
 ##   golden {state} (votação da tacada de ouro, a cada voto)
 ##   who (quem criou a sala atualizou o jogo e voltou: mandem "hello" de novo)
 ##   note {text}   beat (sinal de vida, se passou uns segundos sem mandar nada)
 
 ## Suba quando mudar mensagem, regra ou física: versões diferentes não jogam juntas.
-const VERSION: int = 15
+const VERSION: int = 16
 
 const C = preload("res://simulation/constants.gd")
 
@@ -121,7 +121,8 @@ static func read_cue(d: Dictionary) -> Vector2:
 
 # --- estado da partida ----------------------------------------------------------------
 
-## O que o jogador `viewer` pode saber: a mão dele e a do parceiro. Dos inimigos, só a quantidade.
+## O que o jogador `viewer` pode saber: a mão dele e a do parceiro. Dos inimigos, só a quantidade,
+## e nem isso conta que eles usaram uma defesa (`CardSystem.is_secret`).
 static func pack_state(state: MatchState, viewer: int) -> Dictionary:
 	var balls: Array = []
 	for b: SimBall in state.balls:
@@ -132,13 +133,13 @@ static func pack_state(state: MatchState, viewer: int) -> Dictionary:
 	for i: int in state.card_slots.size():
 		var slot: Dictionary = state.card_slots[i]
 		var hand: Array[String] = slot["hand"]
-		slots.append({"hand": hand.duplicate() if viewer >= 0 and (i % 2 == viewer % 2 or i == stealing) else [], "count": hand.size(), "chalk": slot["chalk"],
+		slots.append({"hand": hand.duplicate() if viewer >= 0 and (i % 2 == viewer % 2 or i == stealing) else [], "count": hand.size() if i == stealing else CardSystem.seen_hand(state, viewer, i), "chalk": CardSystem.seen_chalk(state, viewer, i),
 			"power": slot["power"], "charge": slot["charge"]})
 	var specials: Array = []
 	for id: int in state.specials:
 		specials.append([id, state.specials[id]])
 	return {
-		"specials": specials,
+		"specials": specials, "ownerless": state.ownerless,
 		"golden": GoldenShot.pack(state),
 		"balls": balls,
 		"turn": state.turn_index,
@@ -148,7 +149,7 @@ static func pack_state(state: MatchState, viewer: int) -> Dictionary:
 		"shots": state.shot_count,
 		"free": state.cue_free,
 		"slots": slots,
-		"mods": state.modifiers.duplicate(true),
+		"mods": state.modifiers.filter(func(m: Dictionary) -> bool: return not CardSystem.is_secret(state, m, viewer)).duplicate(true),
 		"running": state.shot_running,
 		"steal": [viewer, stealing],
 	}
@@ -182,6 +183,9 @@ static func apply_state(state: MatchState, d: Dictionary, with_balls: bool = tru
 	state.specials.clear()
 	for v: Array in list(d, "specials"):
 		state.specials[int(v[0])] = String(v[1])
+	state.ownerless.clear()
+	for id: Variant in list(d, "ownerless"):
+		state.ownerless.append(int(id))
 	state.balls.clear()
 	for v: Array in list(d, "balls"):
 		var b := SimBall.new(int(v[0]), Vector2(float(v[1]), float(v[2])))

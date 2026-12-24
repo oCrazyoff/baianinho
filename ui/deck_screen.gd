@@ -1,7 +1,7 @@
 class_name DeckScreen
 extends Control
-## Montar o deck, em duas partes que não se confundem: à esquerda, o seu deck e o poder; à
-## direita, a coleção, só com as cartas que não estão nele. Dos dois lados a carta tem a mesma cara que na
+## Montar o deck, em duas partes que não se confundem: à esquerda, o poder em destaque e o
+## seu deck; à direita, a coleção, só com as cartas que não estão nele. Dos dois lados a carta tem a mesma cara que na
 ## partida (pedido do dono: é assim que se aprende a reconhecer a raridade). Um toque leva a carta de um
 ## lado para o outro; com o deck cheio, ela espera você tocar na que sai. As regras moram em `Deck`.
 
@@ -11,9 +11,8 @@ signal power_requested
 
 const LEFT_W: float = 446.0
 const RIGHT_W: float = 708.0
-const POWER_H: float = 68.0
-const DECK_CARD_W: float = 122.0 ## maior que as da coleção
-const DECK_ROW: int = 3 ## 3 em cima e 2 embaixo
+const DECK_CARD_W: float = 114.0
+const DECK_ROW: int = 3 ## duas fileiras de 3
 const CARD_W: float = 112.0
 const COLUMNS: int = 5
 const MANY_NEW: int = 6 ## com mais novas que isso, o selo em todas só atrapalha
@@ -28,9 +27,7 @@ var _tabs: HBoxContainer
 var _tab_buttons: Array[Button] = []
 var _note: Label
 var _rows: Array[HBoxContainer] = []
-var _power: Button
-var _power_art: CenterContainer
-var _power_name: Label
+var _power: PowerHero
 var _list: VBoxContainer
 var _scroll: ScrollContainer
 var _title: Label
@@ -65,15 +62,6 @@ func _build_deck() -> Control:
 	var col := VBoxContainer.new()
 	col.add_theme_constant_override("separation", 7)
 	side.add_child(col)
-	var head := HBoxContainer.new()
-	col.add_child(head)
-	_name = UiKit.label("", 25, UiKit.YELLOW)
-	_name.add_theme_font_override("font", UiKit.font(700))
-	_name.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	head.add_child(_name)
-	_count = UiKit.label("", 25)
-	_count.add_theme_font_override("font", UiKit.font(700))
-	head.add_child(_count)
 	# Do menu, dá para arrumar os dois decks
 	_tabs = HBoxContainer.new()
 	_tabs.add_theme_constant_override("separation", 6)
@@ -85,9 +73,19 @@ func _build_deck() -> Control:
 		b.add_theme_font_size_override("font_size", 16)
 		_tabs.add_child(b)
 		_tab_buttons.append(b)
+	_power = PowerHero.new(LEFT_W - 28.0)
+	_power.pressed.connect(func() -> void: power_requested.emit())
+	col.add_child(_power)
+	var head := HBoxContainer.new()
+	col.add_child(head)
+	_name = UiKit.label("", 25, UiKit.YELLOW)
+	_name.add_theme_font_override("font", UiKit.font(700))
+	_name.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	head.add_child(_name)
+	_count = UiKit.label("", 25)
+	_count.add_theme_font_override("font", UiKit.font(700))
+	head.add_child(_count)
 	_note = UiKit.text("", 15, LEFT_W - 28.0)
-	_note.custom_minimum_size.y = 40
-	_note.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	col.add_child(_note)
 	var cards := VBoxContainer.new()
 	cards.alignment = BoxContainer.ALIGNMENT_CENTER
@@ -100,16 +98,6 @@ func _build_deck() -> Control:
 		row.add_theme_constant_override("separation", 20)
 		cards.add_child(row)
 		_rows.append(row)
-	_power = UiKit.paint(UiKit.button("", func() -> void: power_requested.emit(), Vector2(0, POWER_H)), UiKit.PURPLE)
-	col.add_child(_power)
-	var power_row := _inside(_power)
-	_power_art = CenterContainer.new()
-	_power_art.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	power_row.add_child(_power_art)
-	var texts := _texts(power_row)
-	texts.add_child(UiKit.label("Seu poder: toque para trocar", 14, UiKit.YELLOW))
-	_power_name = UiKit.label("", 18)
-	texts.add_child(_power_name)
 	return side
 
 
@@ -200,22 +188,19 @@ func _deck() -> Array[String]:
 
 ## Trocou o poder na janela dele, que abre por cima desta.
 func refresh_power() -> void:
-	UiKit.clear(_power_art)
-	var id: String = profile.power_in(online)
-	_power_art.add_child(CardView.art_view(id, POWER_H - 12.0))
-	_power_name.text = CardLibrary.get_card(id).title
+	_power.set_power(profile.power_in(online))
 
 
 func _refresh() -> void:
 	refresh_power()
 	_name.text = "Deck do online" if PlayerProfile.split_online(online) else "Seu deck"
-	_count.text = "%d/%d" % [_deck().size(), Deck.SIZE]
+	_count.text = "%d/%d" % [_deck().size(), Deck.MAX_SIZE]
 	_count.add_theme_color_override("font_color", UiKit.TEXT if Deck.is_closed(_deck()) else UiKit.WARNING)
 	_say()
 	for row: HBoxContainer in _rows:
 		UiKit.clear(row)
-	for i: int in Deck.SIZE:
-		_rows[i / DECK_ROW].add_child(_deck_card(_deck()[i]) if i < _deck().size() else _hole())
+	for i: int in Deck.MAX_SIZE:
+		_rows[i / DECK_ROW].add_child(_deck_card(_deck()[i]) if i < _deck().size() else _hole(i >= Deck.MIN_SIZE))
 	var kept: int = _scroll.scroll_vertical
 	UiKit.clear(_list)
 	var mine: Array[String] = profile.cards(online)
@@ -266,14 +251,16 @@ func _section(title: String, ids: Array[String], locked: bool) -> void:
 
 ## A frase embaixo do nome do deck: o que fazer agora.
 func _say() -> void:
-	var left: int = Deck.SIZE - _deck().size()
+	var left: int = Deck.MIN_SIZE - _deck().size()
 	var color: Color = UiKit.SOFT
 	if _incoming != "":
 		_note.text = "Toque na carta que sai para %s entrar" % CardLibrary.get_card(_incoming).title
 		color = UiKit.YELLOW
 	elif left > 0:
-		_note.text = "Escolha mais %s. Com o deck aberto você não joga" % ("1 carta" if left == 1 else "%d cartas" % left)
+		_note.text = "Escolha mais %s para poder jogar" % ("1 carta" if left == 1 else "%d cartas" % left)
 		color = UiKit.WARNING
+	elif _deck().size() < Deck.MAX_SIZE:
+		_note.text = "Pronto para jogar. Cabe mais 1 carta, se quiser"
 	elif PlayerProfile.split_online(online):
 		_note.text = "Tudo liberado até a versão 1.0. Só cabe 1 lendária"
 	else:
@@ -292,41 +279,19 @@ func _deck_card(id: String) -> Control:
 	return v
 
 
-func _hole() -> Control:
+## Lugar vazio. A sexta carta é opcional: não parece que falta algo.
+func _hole(optional: bool) -> Control:
 	var p := PanelContainer.new()
 	var sb := UiKit.flat(Color(1, 1, 1, 0.04), 12)
-	sb.border_color = Color(1, 1, 1, 0.22)
+	sb.border_color = Color(1, 1, 1, 0.16) if optional else UiKit.WARNING
 	sb.set_border_width_all(2)
 	p.add_theme_stylebox_override("panel", sb)
 	p.custom_minimum_size = Vector2(DECK_CARD_W, DECK_CARD_W * 1.3)
-	var l := UiKit.label("Lugar\nvazio", 17, UiKit.SOFT)
+	var l := UiKit.label("Mais uma\n(opcional)" if optional else "Falta\numa carta", 16, UiKit.SOFT if optional else UiKit.WARNING)
 	l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	p.add_child(l)
 	return p
-
-
-## Uma fileira que ocupa o botão `b` sem tirar o clique dele.
-func _inside(b: Button) -> HBoxContainer:
-	var row := HBoxContainer.new()
-	row.set_anchors_preset(Control.PRESET_FULL_RECT)
-	row.offset_left = 10
-	row.offset_right = -12
-	row.offset_bottom = -4
-	row.add_theme_constant_override("separation", 10)
-	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	b.add_child(row)
-	return row
-
-
-func _texts(row: HBoxContainer) -> VBoxContainer:
-	var col := VBoxContainer.new()
-	col.alignment = BoxContainer.ALIGNMENT_CENTER
-	col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	col.add_theme_constant_override("separation", -2)
-	col.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	row.add_child(col)
-	return col
 
 
 func _card(id: String, locked: bool) -> Control:

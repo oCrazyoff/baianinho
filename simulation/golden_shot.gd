@@ -30,7 +30,7 @@ static func shooting(state: MatchState) -> bool:
 static func start(state: MatchState, loser: int) -> void:
 	var left: Array[int] = []
 	for b: SimBall in state.balls:
-		if not b.pocketed and MatchState.group_of(b.id) != MatchState.Group.NONE:
+		if not b.pocketed and state.owner_group(b.id) != MatchState.Group.NONE:
 			left.append(b.id)
 	var saved: Dictionary = _save(state)
 	state.ball(8).pocketed = true # até a disputa decidir

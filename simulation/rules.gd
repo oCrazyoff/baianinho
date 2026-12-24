@@ -9,6 +9,8 @@ extends RefCounted
 ##  - Falta = branca encaçapada, não acertar nada ou acertar primeiro uma bola errada.
 ##  - Na falta, a vez passa e quem joga em seguida coloca a branca onde quiser
 ##    (`MatchState.cue_free`). Se ela caiu, começa no head spot.
+##  - Bola especial não tem dono (`MatchState.ownerless`): acertar ou encaçapar vale para qualquer
+##    um, não escolhe o grupo e ninguém precisa dela para ir para a 8.
 ##  - 8 encaçapada na saída volta para o foot spot. Antes da hora, a mesa vota entre acabar a
 ##    partida e a tacada de ouro (GoldenShot). Na hora certa, mas com falta, perde. Com a Mesa
 ##    Torta valendo (`CardEffect.saves_eight`), nos dois casos ela só volta para a mesa.
@@ -49,7 +51,7 @@ static func resolve_shot(state: MatchState, events: Array[Dictionary]) -> Dictio
 	if group_before != G.NONE:
 		var before: int = state.remaining_in_group(group_before)
 		for id: int in pocketed:
-			if MatchState.group_of(id) == group_before:
+			if state.owner_group(id) == group_before:
 				before += 1
 		group_cleared_before = before == 0
 
@@ -65,10 +67,10 @@ static func resolve_shot(state: MatchState, events: Array[Dictionary]) -> Dictio
 		if group_before == G.NONE and first_hit == 8:
 			foul = true
 			reason = "Acertou a 8 primeiro"
-		elif group_before != G.NONE and not group_cleared_before and MatchState.group_of(first_hit) != group_before:
+		elif group_before != G.NONE and not group_cleared_before and not first_hit in state.ownerless and MatchState.group_of(first_hit) != group_before:
 			foul = true
 			reason = "Acertou primeiro uma bola do adversário"
-		elif group_before != G.NONE and group_cleared_before and first_hit != 8:
+		elif group_before != G.NONE and group_cleared_before and first_hit != 8 and not first_hit in state.ownerless:
 			foul = true
 			reason = "Tinha que acertar a 8 primeiro"
 
@@ -123,7 +125,7 @@ static func resolve_shot(state: MatchState, events: Array[Dictionary]) -> Dictio
 	# Escolha de grupo: primeira bola encaçapada legalmente com a mesa aberta
 	if group_before == G.NONE and not was_break and not foul:
 		for id: int in pocketed:
-			var g: int = MatchState.group_of(id)
+			var g: int = state.owner_group(id)
 			if g != G.NONE:
 				state.side_groups[side] = g
 				state.side_groups[1 - side] = G.STRIPES if g == G.SOLIDS else G.SOLIDS
@@ -135,7 +137,7 @@ static func resolve_shot(state: MatchState, events: Array[Dictionary]) -> Dictio
 		for id: int in pocketed:
 			if id == 0:
 				continue
-			if my_group == G.NONE or MatchState.group_of(id) == my_group:
+			if my_group == G.NONE or id in state.ownerless or MatchState.group_of(id) == my_group:
 				result["continue_turn"] = true
 				result["own_pocketed"] = int(result["own_pocketed"]) + 1
 

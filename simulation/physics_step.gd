@@ -202,11 +202,14 @@ static func _collide_balls(balls: Array[SimBall], a: SimBall, b: SimBall, events
 	return true
 
 
-## Bola Fantasma: rápida, a branca atravessa; devagar ela volta a ser sólida, para não parar dentro de outra.
+## Bola Fantasma: rápida, a bola atravessa; devagar ela volta a ser sólida, para não parar dentro de outra.
 static func _passes_through(a: SimBall, b: SimBall, params: ShotParams) -> bool:
-	var cue: SimBall = a if a.id == 0 else b
-	var other: SimBall = b if a.id == 0 else a
-	return cue.id == 0 and other.id in params.ghost_ids and cue.vel.length() > GHOST_SPEED
+	return _is_ghost(a, b, params) or _is_ghost(b, a, params)
+
+
+static func _is_ghost(ball: SimBall, other: SimBall, params: ShotParams) -> bool:
+	return other.id in params.ghost_ids and ball.vel.length() > GHOST_SPEED \
+		and (is_cue(ball.id) or params.ghost_all and not ball.id in params.ghost_ids)
 
 
 ## Atrito do pano: deslizando, freia forte e "pega" giro até rolar;

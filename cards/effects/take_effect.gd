@@ -6,3 +6,8 @@ extends CardEffect
 
 func needs_enemy() -> bool:
 	return true
+
+
+## Protegido, dá para jogar mesmo sem ter o que tirar: recusar contaria que há uma defesa ali.
+func _has_guard(state: MatchState, victim: int) -> bool:
+	return victim >= 0 and CardSystem.guard_on(state, victim) != ""

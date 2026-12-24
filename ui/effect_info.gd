@@ -19,19 +19,19 @@ const TEXTS: Dictionary = {
 	"chalk_shield": ["A próxima carta que jogarem em você não funciona. Não segura poderes.", "A próxima carta que jogarem em {x} não funciona."],
 	"mirror": ["A próxima carta que jogarem em você volta para quem jogou. Não segura poderes.", "A próxima carta que jogarem em {x} volta para quem jogou."],
 	# Ajudam
-	"black_hole": ["Um buraco no meio da mesa puxa e engole as bolas. A branca e a 8 não caem.", "Na tacada de {x}, um buraco no meio da mesa puxa e engole as bolas."],
+	"black_hole": ["Um buraco no meio da mesa puxa e engole as suas bolas. A 8 e a branca não caem.", "Na tacada de {x}, um buraco no meio da mesa puxa e engole as bolas dessa pessoa."],
 	"bribed_referee": ["Se você fizer falta, ela não conta e você joga de novo.", "Se {x} fizer falta, ela não conta e a vez continua."],
-	"cue_rain": ["Sua tacada sai com 3 brancas ao mesmo tempo.", "A tacada de {x} sai com 3 brancas ao mesmo tempo."],
+	"cue_rain": ["Mais 4 brancas saem com a sua tacada, e cada uma vai atrás de uma bola sua.", "Mais 4 brancas saem com a tacada de {x}, atrás das bolas dessa pessoa."],
 	"double_shot": ["Você joga de novo depois desta tacada, se não fizer falta.", "{x} joga de novo depois da tacada, se não fizer falta."],
 	"explosive_ball": ["A primeira batida da branca explode e espalha as bolas em volta.", "A primeira batida da branca de {x} explode e espalha as bolas em volta."],
-	"ghost_ball": ["Sua branca atravessa as bolas do inimigo.", "A branca de {x} atravessa as bolas do outro lado."],
-	"giant_pocket": ["Uma caçapa está 3 vezes maior na sua tacada.", "Uma caçapa está 3 vezes maior na tacada de {x}."],
+	"ghost_ball": ["A branca e as suas bolas atravessam as do inimigo.", "A branca e as bolas de {x} atravessam as do outro lado."],
+	"giant_pocket": ["Uma caçapa está 3 vezes maior e suga as suas bolas.", "Uma caçapa está 3 vezes maior e suga as bolas de {x}."],
 	"greedy_pockets": ["As caçapas engolem as bolas que passam perto na sua tacada.", "As caçapas engolem as bolas que passam perto na tacada de {x}."],
 	"long_aim": ["Um tracejado mostra a sua tacada até logo depois da primeira batida.", "{x} vê um tracejado da própria tacada."],
 	"magnet": ["As caçapas puxam as suas bolas que passarem perto.", "As caçapas puxam as bolas de {x} que passarem perto."],
-	"meteor": ["Um meteoro cai na bola escolhida quando você tacar, e espalha tudo.", "Um meteoro cai na bola escolhida quando {x} tacar, e espalha tudo."],
+	"meteor": ["Quando a branca bater, o meteoro derruba a bola escolhida e até 2 suas que estiverem perto.", "Quando a branca bater, o meteoro derruba até 3 bolas de {x}."],
 	"second_chance": ["Se você errar, a mesa volta como estava e você tenta de novo.", "Se {x} errar, a mesa volta como estava e a vez continua."],
-	"stop_time": ["Errando ou acertando, você joga de novo depois desta tacada.", "Errando ou acertando, {x} joga de novo."],
+	"stop_time": ["Errando ou acertando, você continua jogando.", "Errando ou acertando, {x} continua jogando."],
 	"turbo": ["Sua tacada sai 50% mais forte.", "A tacada de {x} sai 50% mais forte."],
 	# Poderes
 	"hellfire": ["As 5 primeiras batidas da sua tacada explodem.", "As 5 primeiras batidas da tacada de {x} explodem."],
@@ -46,11 +46,13 @@ const TEXTS: Dictionary = {
 
 ## Os efeitos ativos para quem está olhando (`me`, -1 = só assistindo), os que mexem com ele primeiro.
 ## Cada um: {"id", "kind", "line": em quem e de quem, "count": tacadas que faltam (-1 = até usar),
-## "when": até quando vale, "who": quem usou, "about": o que faz}.
+## "when": até quando vale, "plate" (só nas defesas): o que vai na plaquinha no lugar das tacadas, "who": quem usou, "about": o que faz}.
 static func list(state: MatchState, me: int) -> Array[Dictionary]:
 	var out: Array[Dictionary] = []
 	for kind: int in Kind.values():
 		for m: Dictionary in state.modifiers:
+			if CardSystem.is_secret(state, m, me):
+				continue
 			var e: Dictionary = describe(state, m, me)
 			if int(e["kind"]) == kind:
 				out.append(e)
@@ -90,6 +92,14 @@ static func describe(state: MatchState, m: Dictionary, me: int) -> Dictionary:
 		when = "Vale nesta tacada" if turn and not running else "Vale na próxima tacada" + (" sua" if to == me else " de %s" % to_name)
 	else:
 		when = "Vale por %d tacadas" % later
+	if card.effect.guards() != "":
+		line = "Você está protegido" if to == me else "Protege %s" % to_name
+		who = "O outro time não sabe"
+		var rounds: int = (card.effect as GuardEffect).rounds_left(m)
+		var whose: String = "sua próxima vez" if to == me else "próxima vez de %s" % to_name
+		when = "Acaba no fim desta vez" if rounds <= 0 else "Vale até o fim da %s" % whose if rounds == 1 else "Vale por %d rodadas" % rounds
+		return {"id": card.id, "kind": kind, "line": line, "count": rounds, "when": when, "who": who, "about": about(card, to == me, to_name),
+			"plate": ["só", "agora"] if rounds <= 0 else [str(rounds), "rodada" if rounds == 1 else "rodadas"]}
 	return {"id": card.id, "kind": kind, "line": line, "count": count if count < 0 else later, "when": when, "who": who,
 		"about": about(card, to < 0 or to == me, to_name)}
 

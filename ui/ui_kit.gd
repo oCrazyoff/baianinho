@@ -332,4 +332,4 @@ static func clear(node: Node) -> void:
 
 ## O tamanho da partida, por extenso: quantas bolas cada um tem antes da 8.
 static func match_size(balls: int) -> String:
-	return "%s: %d bolas para cada um, depois a bola 8" % ["Partida completa" if balls >= 7 else "Partida curta", balls]
+	return "%s: %d lisas, %d listradas e a bola 8" % ["Partida completa" if balls >= 7 else "Partida curta", balls, balls]

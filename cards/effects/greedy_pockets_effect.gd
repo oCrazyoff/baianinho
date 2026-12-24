@@ -2,7 +2,7 @@ class_name GreedyPocketsEffect
 extends CardEffect
 ## Caçapas maiores: engolem bolas que passam perto.
 
-@export var scale: float = 1.65
+@export var scale: float = 2.0
 
 
 func modify_params(params: ShotParams, _state: MatchState, _mod: Dictionary) -> void:

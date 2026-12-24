@@ -14,7 +14,7 @@ func _gone(state: MatchState, victim: int) -> Array[int]:
 	var out: Array[int] = []
 	var g: int = state.side_groups[int(state.players[victim]["side"])] if victim >= 0 else MatchState.Group.NONE
 	for b: SimBall in state.balls:
-		if g != MatchState.Group.NONE and b.pocketed and MatchState.group_of(b.id) == g:
+		if g != MatchState.Group.NONE and b.pocketed and state.owner_group(b.id) == g:
 			out.append(b.id)
 	return out
 

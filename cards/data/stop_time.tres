@@ -6,13 +6,13 @@
 [sub_resource type="Resource" id="effect"]
 script = ExtResource("2")
 target = 0
-shots = 1
+shots = 4
 
 [resource]
 script = ExtResource("1")
 id = "stop_time"
 title = "Parar o Tempo"
-description = "Errando ou acertando, você joga de novo depois desta tacada."
+description = "Errando ou acertando, você joga as próximas 4 tacadas sem perder a vez."
 cost = 5
 rarity = 3
 unlock_level = 1

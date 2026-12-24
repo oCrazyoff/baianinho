@@ -108,6 +108,13 @@ func _go() -> void:
 		"joguei": func() -> void:
 			await _deal(0, "inverted_cue")
 			_play(0, 1),
+		"roubo_espelho": func() -> void:
+			await _deal(1, "light_fingers", "mirror", 0)
+			_state.card_slots[0]["hand"][0] = "chalk_shield"
+			_bot_turn(),
+		"roubo_escudo": func() -> void:
+			await _deal(1, "light_fingers", "chalk_shield", 0)
+			_bot_turn(),
 		"roubo": func() -> void:
 			await _deal(1, "light_fingers")
 			_bot_turn(),

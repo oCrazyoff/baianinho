@@ -52,8 +52,8 @@ func needs_balls() -> int:
 	return 0
 
 
-## Estas bolas servem?
-func balls_ok(_state: MatchState, _balls: Array[int]) -> bool:
+## Quem joga pode escolher esta bola? (Fora a branca e a 8, que nunca valem.)
+func ball_ok(_state: MatchState, _player: int, _id: int) -> bool:
 	return true
 
 
@@ -90,6 +90,16 @@ func on_balls(_state: MatchState, _balls: Array[int]) -> void:
 ## Começou a vez de um jogador afetado (a mesa já está parada).
 func on_turn_start(_state: MatchState, _mod: Dictionary) -> void:
 	pass
+
+
+## Começou uma vez nova de quem está com o efeito (continuar jogando não conta).
+func on_new_turn(_mod: Dictionary) -> void:
+	pass
+
+
+## A vez de quem está com o efeito acabou: ele vai embora?
+func is_spent(_mod: Dictionary) -> bool:
+	return false
 
 
 ## Muda a intenção da tacada: {"angle", "power", "spin"}.

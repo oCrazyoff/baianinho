@@ -148,11 +148,13 @@ static func _candidates(state: MatchState) -> Array[Dictionary]:
 			var cut: float = absf(to_ghost.angle_to(dir_tp))
 			if cut > MAX_CUT_ANGLE:
 				continue
-			if not _path_clear(state, cue.pos, ghost, [0, tid]):
+			if not _path_clear(state, cue.pos, ghost, [0, tid] + params.ghost_ids):
 				continue
-			if not _path_clear(state, t.pos, aim_point, [0, tid]):
+			if not _path_clear(state, t.pos, aim_point, [0, tid] + (params.ghost_ids if params.ghost_all else [])):
 				continue
 			var score: float = cos(cut) * cos(cut) / (0.4 + d1 + d2 * 1.5)
+			if tid in state.ownerless: # vale a tacada, mas não aproxima da vitória
+				score *= 0.6
 			candidates.append({
 				"angle": to_ghost.angle(),
 				"power": _power_for(d1, d2, cut),

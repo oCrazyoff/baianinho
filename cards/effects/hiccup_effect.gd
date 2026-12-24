@@ -3,7 +3,7 @@ extends CardEffect
 ## A força sai bem maior ou bem menor do que a pessoa escolheu.
 
 
-const SCALES: Array[int] = [55, 65, 140, 160]
+const SCALES: Array[int] = [65, 75, 130, 145]
 
 
 func new_data(state: MatchState, _player: int) -> Dictionary:

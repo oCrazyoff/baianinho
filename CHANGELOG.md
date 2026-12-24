@@ -8,6 +8,21 @@ O projeto segue [versionamento semântico](https://semver.org/lang/pt-BR/) e fic
 
 ## [Não lançado]
 
+### Adicionado: monte o seu deck
+- **Cada um joga com o próprio deck de 5 cartas**, no máximo 1 lendária. Toda partida com cartas sorteia 3 delas para a primeira mão. Vale na história, contra bots e no online.
+- Todos começam com as mesmas 5: Mira Longa, Turbo, Mão Tremendo, Escudo de Giz e Giz Extra. **As outras 28 se liberam vencendo os adversários da história**, e quem já avançou recebe na hora.
+- **Tela do deck** ("Meu deck" no menu, no mapa da história e nas salas): mostra o que cada carta faz e quem vencer para liberar as trancadas. Sem 5 cartas a partida não começa, e um aviso leva para o deck.
+- **Aviso de cartas novas** no mapa, depois de cada vitória.
+- Na sala online, dá para ver quem ainda está montando o deck; quem hospeda confere as cartas de cada um.
+
+### Mudado
+- Cada adversário joga com as cartas que ele libera.
+- A lendária só vem para quem a pôs no deck, e continua muito rara de cair na mão.
+- A carta usada pode voltar depois da tacada. A roubada volta para o dono depois de usada.
+- Sem carta para comprar, vem giz no lugar.
+- Na história, a mão não passa mais de uma partida para a outra.
+- Protocolo do online: 15.
+
 ## [0.19.0] - 2026-12-23
 
 ### Mudado

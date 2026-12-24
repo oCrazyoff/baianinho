@@ -5,6 +5,10 @@ extends CardEffect
 @export var count: int = 2
 
 
+func can_play(state: MatchState, player: int, _victim: int = -1) -> bool:
+	return CardSystem.can_draw(state, player)
+
+
 func on_play(state: MatchState, player: int, _victim: int = -1) -> void:
 	CardSystem.draw(state, player, count)
 

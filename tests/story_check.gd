@@ -102,7 +102,16 @@ func _go() -> void:
 	_expect((_map.get("_play") as Button).disabled, "dá para pular direto para o chefe")
 	await _wait(0.2)
 	await _save("trancado")
+	# Com o deck aberto não dá para jogar: aparece o aviso, que leva para a tela do deck
+	_profile.deck.pop_back()
 	_map.call("_pick", 0)
+	_map.call("_on_play")
+	await _wait(0.3)
+	_expect(_hud.get("_asking") != null and not (_hud.get("dialogue") as Control).visible, "jogou com o deck aberto")
+	await _save("deck_aberto")
+	(_hud.get("_asking") as Control).queue_free()
+	_hud.set("_asking", null)
+	_profile.deck = Deck.BASE.duplicate()
 	await _fight(1, "derrota")
 	_expect(_profile.story_step == 0, "perder andou no mapa")
 	for i: int in Story.playable():
@@ -114,6 +123,11 @@ func _go() -> void:
 		if i == 0:
 			await _save("andando")
 		await _wait(1.6)
+		_expect((_map.get("_news") as Control).visible, "não avisou das cartas novas, confronto %d" % i)
+		_expect(_profile.new_cards().size() >= Story.cards_of(i).size(), "as cartas do confronto %d não chegaram" % i)
+		await _save("cartas_%d" % (i + 1))
+		_map.call("_end_news")
+		await _wait(0.4)
 		await _save("mapa_%d" % (i + 1))
 		var last: bool = Story.locate(i)["boss"]
 		_expect((_map.get("_party") as Control).visible == last, "comemoração na hora errada, confronto %d" % i)

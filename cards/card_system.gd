@@ -6,24 +6,28 @@ extends RefCounted
 ## Como funciona:
 ##  - Cada jogador tem um baralho, uma mão e giz (a "energia" das cartas).
 ##  - Começo da vez: giz (e cartas) conforme `state.pace` (CardPace). Encaçapou bola sua: +1 carta por bola
-##    (com a mão cheia, giz no lugar de cada carta que não coube, também na carta do começo da vez).
+##    (giz no lugar de cada carta que não veio, por mão cheia ou deck vazio, também na carta do começo da vez).
 ##  - Quem começa a vez sem nada que dê para jogar recebe uma carta que dá (pedido do dono: quase
 ##    sempre deve dar para jogar uma).
 ##  - Na sua vez, dá para jogar quantas cartas o giz deixar, antes da tacada.
 ##  - Cartas que atrapalham só valem enquanto alguém do outro time joga, com o giz que você
 ##    guardou: pegam a tacada que ele está preparando ou, com as bolas rolando, a próxima.
 ##    Os bots jogam as deles no comecinho da vez do inimigo, para não mexer na mira no meio.
-##  - Carta usada vai para o descarte; acabou o baralho, o descarte volta embaralhado.
+##  - Carta usada descansa até o fim da tacada e vai para o descarte; acabou o baralho, o descarte volta
+##    embaralhado. Sem o descanso, com 5 cartas dava para repetir a mesma sem parar na mesma vez.
+##  - Lendária não se mistura no baralho: cada carta comprada tem a chance `pace.legendary` de ser a do
+##    deck. Usou, foi embora até o fim da partida.
+##  - Carta roubada volta para o deck do dono depois de usada.
 
 const MAX_HAND: int = 5
 const MAX_CHALK: int = 5
-const CHALK_FOR_CARD: int = 1 ## giz por carta ganha na tacada que não coube na mão
+const CHALK_FOR_CARD: int = 1 ## giz por carta ganha que não veio
 
 
 # --- preparação ------------------------------------------------------------------
 
 ## Liga as cartas nesta partida. `decks[i]` é o baralho do jogador i e `perks[i]`
-## os bônus dele: {"chalk", "chalk_gain", "hand", "cards": as cartas que ele já traz (história), "guide", "capture", "power": id do poder}. O ritmo sai de
+## os bônus dele: {"chalk", "chalk_gain", "hand", "guide", "capture", "power": id do poder}. O ritmo sai de
 ## `state.pace`: para mudar, troque antes de chamar.
 static func setup(state: MatchState, decks: Array, perks: Array, seed_value: int) -> void:
 	state.card_rng.seed = seed_value
@@ -33,16 +37,17 @@ static func setup(state: MatchState, decks: Array, perks: Array, seed_value: int
 	for i: int in state.players.size():
 		var perk: Dictionary = perks[i] if i < perks.size() else {}
 		var deck: Array[String] = []
-		deck.assign(decks[i])
+		var legends: Array[String] = []
+		for id: String in decks[i]:
+			(legends if CardLibrary.is_legendary(id) else deck).append(id)
 		_shuffle(deck, state.card_rng)
-		var hand: Array[String] = []
-		for id: String in perk.get("cards", []):
-			hand.append(id)
-			deck.erase(id)
 		state.card_slots.append({
 			"deck": deck,
-			"hand": hand,
+			"hand": [] as Array[String],
 			"discard": [] as Array[String],
+			"resting": [] as Array[String], # usadas nesta tacada
+			"legends": legends,
+			"borrowed": [], # roubadas que ainda não usou: [carta, dono]
 			"chalk": int(state.pace["start_chalk"]) + int(perk.get("chalk", 0)),
 			"perks": perk.duplicate(),
 			"power": String(perk.get("power", CardLibrary.FIRST_POWER)),
@@ -75,17 +80,6 @@ static func hand(state: MatchState, player: int) -> Array[String]:
 	return state.card_slots[player]["hand"]
 
 
-## A mão no fim da partida, mesmo que ela tenha acabado na tacada de ouro, que guarda as cartas.
-static func final_hand(state: MatchState, player: int) -> Array[String]:
-	var slots: Array = state.card_slots
-	if slots.is_empty() and state.golden.has("saved"):
-		slots = state.golden["saved"]["slots"]
-	var out: Array[String] = []
-	if player < slots.size():
-		out.assign(slots[player]["hand"])
-	return out
-
-
 static func chalk(state: MatchState, player: int) -> int:
 	return int(state.card_slots[player]["chalk"]) if enabled(state) and player >= 0 else 0
 
@@ -102,21 +96,48 @@ static func draw(state: MatchState, player: int, count: int) -> int:
 	var in_hand: Array[String] = slot["hand"]
 	var discard: Array[String] = slot["discard"]
 	var drawn: int = 0
+	var legends: Array[String] = slot["legends"]
 	while drawn < count and in_hand.size() < MAX_HAND:
+		if not legends.is_empty() and state.card_rng.randf() < float(state.pace["legendary"]):
+			in_hand.append(legends.pop_back())
+			drawn += 1
+			continue
 		if deck.is_empty():
 			if discard.is_empty():
 				break
 			deck.append_array(discard)
 			discard.clear()
 			_shuffle(deck, state.card_rng)
-		if state.card_rng.randf() < float(state.pace["legendary"]):
-			# Sorte grande: uma lendária entra no lugar da carta do baralho
-			var rare: Array[String] = CardLibrary.legendary_ids()
-			in_hand.append(rare[state.card_rng.randi_range(0, rare.size() - 1)])
-		else:
-			in_hand.append(deck.pop_back())
+		in_hand.append(deck.pop_back())
 		drawn += 1
 	return drawn
+
+
+## Tem carta para comprar? (a chance de vir a lendária não conta)
+static func can_draw(state: MatchState, player: int) -> bool:
+	var slot: Dictionary = state.card_slots[player]
+	return not (slot["deck"].is_empty() and slot["discard"].is_empty())
+
+
+## Tira da mão de `player` para a pilha certa do dono: a usada (`used`) descansa, a trocada vai direto
+## para o descarte.
+static func put_away(state: MatchState, player: int, id: String, used: bool) -> void:
+	var owner: int = _take_loan(state, player, id)
+	var slot: Dictionary = state.card_slots[owner if owner >= 0 else player]
+	if CardLibrary.is_legendary(id):
+		if not used:
+			(slot["legends"] as Array[String]).append(id)
+		return
+	(slot["resting" if used else "discard"] as Array[String]).append(id)
+
+
+## Se `player` está com esta carta por roubo, encerra o empréstimo e diz de quem ela é (-1 = é dele).
+static func _take_loan(state: MatchState, player: int, id: String) -> int:
+	var loans: Array = state.card_slots[player]["borrowed"]
+	for i: int in loans.size():
+		if loans[i][0] == id:
+			return int(loans.pop_at(i)[1])
+	return -1
 
 
 static func _can_play_any(state: MatchState, player: int) -> bool:
@@ -216,8 +237,7 @@ static func play(state: MatchState, player: int, index: int, pocket: int = -1, e
 			return ""
 	enemy = victim(state, player, index, enemy)
 	cards.remove_at(index)
-	if card.rarity != CardData.Rarity.LEGENDARY: # lendária é sorte: usou, foi embora
-		(slot["discard"] as Array[String]).append(card.id)
+	put_away(state, player, card.id, true)
 	slot["chalk"] = int(slot["chalk"]) - card.cost
 	state.last_play = _new_play(card.id, player, enemy, target_player(state, player, card, enemy))
 	var by: int = player
@@ -432,9 +452,16 @@ static func steal(state: MatchState, player: int, card_id: String = "") -> Strin
 	state.card_slots[player].erase("stealing")
 	if i < 0:
 		return ""
-	var id: String = theirs[i]
-	theirs.remove_at(i)
+	return take_card(state, player, from, i)
+
+
+## Passa a carta `index` da mão de `from` para a de `player`, e lembra de quem ela é. Devolve o id.
+static func take_card(state: MatchState, player: int, from: int, index: int) -> String:
+	var id: String = hand(state, from).pop_at(index)
 	hand(state, player).append(id)
+	var owner: int = _take_loan(state, from, id)
+	if owner != player:
+		(state.card_slots[player]["borrowed"] as Array).append([id, owner if owner >= 0 else from])
 	return id
 
 
@@ -485,7 +512,7 @@ static func begin_turn(state: MatchState) -> void:
 		if not _can_play_any(state, me) and _draw_playable(state, me):
 			due -= 1
 		due -= draw(state, me, due)
-		if due > 0 and hand(state, me).size() >= MAX_HAND:
+		if due > 0:
 			add_chalk(state, me, due * CHALK_FOR_CARD)
 		if hand(state, me).is_empty():
 			draw(state, me, 1)
@@ -568,11 +595,14 @@ static func after_shot(state: MatchState, shooter: int, result: Dictionary) -> v
 	state.modifiers = kept
 	if result.get("frozen", false):
 		add_modifier(state, "ice_table", -1, 2)
+	for slot: Dictionary in state.card_slots:
+		(slot["discard"] as Array[String]).append_array(slot["resting"])
+		slot["resting"].clear()
 	if not result["foul"]:
 		var won: int = int(result.get("own_pocketed", 0)) + int(result.get("gold", 0))
 		var drawn: int = draw(state, shooter, won)
 		result["cards_drawn"] = drawn
-		if drawn < won and hand(state, shooter).size() >= MAX_HAND:
+		if drawn < won:
 			var before: int = chalk(state, shooter)
 			add_chalk(state, shooter, (won - drawn) * CHALK_FOR_CARD)
 			result["chalk_gained"] = chalk(state, shooter) - before

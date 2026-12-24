@@ -35,7 +35,7 @@ signal balls_picked(balls: Array[int])
 ## Usar o poder da barra cheia.
 signal power_use_requested
 ## Escolheu outro poder no perfil.
-signal power_changed
+signal loadout_changed ## trocou o poder ou o deck
 signal game_over_closed
 ## Celular: quanto os controles se afastam dos lados.
 signal side_margin_changed(margin: float)
@@ -136,7 +136,9 @@ var _one_eye_amount: float = 0.0 # 0 = aberto, 1 = fechado
 var online_screen: OnlineScreen
 ## Telas da jornada entre as partidas.
 var run_screen: RunScreen
-var _collection: CardGrid
+var deck_screen: DeckScreen
+var _deck_badge: PanelContainer
+var _deck_button: Button # na sala do Solo
 var shop: ShopScreen
 var _shop_badge: Control
 ## Mapa da história e as conversas dela.
@@ -229,8 +231,16 @@ func _ready() -> void:
 	shop.story_requested.connect(func() -> void:
 		_custom.visible = false
 		story_requested.emit())
-	_collection = CardGrid.new()
-	_root.add_child(_collection)
+	deck_screen = DeckScreen.new()
+	deck_screen.profile = profile
+	deck_screen.audio = audio
+	_root.add_child(deck_screen)
+	deck_screen.changed.connect(func() -> void:
+		refresh_modes()
+		story_map.refresh()
+		loadout_changed.emit())
+	story_map.deck_screen = deck_screen
+	online_screen.deck_requested.connect(deck_screen.open)
 	_power_picker = PowerPicker.new()
 	_power_picker.profile = profile
 	_root.add_child(_power_picker)
@@ -238,8 +248,10 @@ func _ready() -> void:
 		refresh_modes()
 		if run_screen.visible:
 			run_screen.refresh()
-		power_changed.emit())
+		loadout_changed.emit())
 	_power_picker.changed.connect(story_map.refresh)
+	_power_picker.changed.connect(deck_screen.refresh_power)
+	deck_screen.power_requested.connect(_power_picker.open)
 	var cutscene := CutsceneView.new()
 	_root.add_child(cutscene)
 	dialogue = DialogueBox.new()
@@ -364,8 +376,8 @@ func on_menu() -> bool:
 	return _lobby.visible
 
 
-## Pergunta com dois botões. `yes` só roda se a pessoa confirmar.
-func confirm(question: String, yes_text: String, yes: Callable, no_text: String = "Continuar jogando") -> void:
+## Pergunta com dois botões. `yes` só roda se a pessoa confirmar; `push_yes` dá o destaque a esse botão.
+func confirm(question: String, yes_text: String, yes: Callable, no_text: String = "Continuar jogando", push_yes: bool = false) -> void:
 	var dim := UiKit.overlay(0.7)
 	dim.visible = true
 	_root.add_child(dim)
@@ -384,16 +396,18 @@ func confirm(question: String, yes_text: String, yes: Callable, no_text: String 
 	row.alignment = BoxContainer.ALIGNMENT_CENTER
 	row.add_theme_constant_override("separation", 16)
 	box.add_child(row)
-	var stay := UiKit.primary(UiKit.button(no_text, func() -> void:
+	var stay := UiKit.button(no_text, func() -> void:
 		dim.queue_free()
 		_asking = null
-		set_paused(false), Vector2(290, 58)))
-	stay.add_theme_font_size_override("font_size", 24)
-	row.add_child(stay)
-	row.add_child(UiKit.paint(UiKit.button(yes_text, func() -> void:
+		set_paused(false), Vector2(170 if push_yes else 290, 58))
+	var go := UiKit.button(yes_text, func() -> void:
 		dim.queue_free()
 		_asking = null
-		yes.call(), Vector2(170, 58)), UiKit.GRAY))
+		yes.call(), Vector2(290 if push_yes else 170, 58))
+	UiKit.primary(go if push_yes else stay).add_theme_font_size_override("font_size", 24)
+	UiKit.paint(stay if push_yes else go, UiKit.GRAY)
+	row.add_child(go if push_yes else stay)
+	row.add_child(stay if push_yes else go)
 
 
 ## Celular: afasta dos lados o que ficaria embaixo do furo da câmera ou da borda curva. Vale o
@@ -450,10 +464,10 @@ func _notification(what: int) -> void:
 
 
 func _something_open() -> bool:
-	for c: Control in [_settings, _modes, _solo, _room, _custom, shop, online_screen, _collection, run_screen, story_map, dialogue, _pause, update_notice, cup_view]:
+	for c: Control in [_settings, _modes, _solo, _room, _custom, shop, online_screen, run_screen, story_map, dialogue, _pause, update_notice, cup_view]:
 		if c.visible:
 			return true
-	return _asking != null or _power_picker.is_open() or _spin_window.is_open()
+	return _asking != null or _power_picker.is_open() or deck_screen.is_open() or _spin_window.is_open()
 
 
 func _soon() -> void:
@@ -530,18 +544,14 @@ func _build_lobby() -> Control:
 	var pair := HBoxContainer.new()
 	pair.add_theme_constant_override("separation", 12)
 	menu.add_child(pair)
-	for item: Array in [["Cartas", _open_collection], ["Personalizar", _open_customize]]:
+	for item: Array in [["Meu deck", func() -> void: deck_screen.open()], ["Personalizar", _open_customize]]:
 		var b := UiKit.paint(UiKit.button(item[0], item[1], Vector2(174, 56)), UiKit.BLUE)
 		pair.add_child(b)
+	_deck_badge = _corner_badge(pair.get_child(0))
 	menu.add_child(UiKit.paint(UiKit.button("Configurações", _open_settings, Vector2(360, 56)), UiKit.BLUE))
 	var shop_button := UiKit.paint(UiKit.button("Loja", open_shop, Vector2(360, 56)), UiKit.PURPLE)
 	menu.add_child(shop_button)
-	_shop_badge = UiKit.badge("")
-	_shop_badge.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT)
-	_shop_badge.grow_horizontal = Control.GROW_DIRECTION_BEGIN
-	_shop_badge.offset_top = -8
-	_shop_badge.offset_right = 6
-	shop_button.add_child(_shop_badge)
+	_shop_badge = _corner_badge(shop_button)
 	if OS.get_name() != "Web":
 		menu.add_child(UiKit.paint(UiKit.button("Sair", func() -> void: get_tree().quit(), Vector2(360, 56)), UiKit.GRAY))
 
@@ -596,10 +606,23 @@ func open_shop(tab: int = -1) -> void:
 	shop.open(tab)
 
 
-func _open_collection() -> void:
-	var open: bool = Unlocks.all_open
-	_collection.open("Coleção de cartas", "Todas liberadas até a versão 1.0" if open else "Suba de nível para liberar mais",
-		CardLibrary.all_ids(), 999 if open else profile.level)
+## Dá para jogar com cartas? Com o deck aberto, avisa e oferece fechar (pedido do dono).
+func deck_ready() -> bool:
+	if Deck.is_closed(profile.deck):
+		return true
+	confirm("Seu deck tem %d de %d cartas. Feche o deck para poder jogar." % [profile.deck.size(), Deck.SIZE], "Montar deck", deck_screen.open, "Agora não", true)
+	return false
+
+
+## Selo de novidade no canto de um botão do menu.
+func _corner_badge(b: Control) -> PanelContainer:
+	var badge := UiKit.badge("")
+	badge.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT)
+	badge.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+	badge.offset_top = -8
+	badge.offset_right = 6
+	b.add_child(badge)
+	return badge
 
 
 func _open_customize() -> void:
@@ -772,6 +795,9 @@ func _build_room() -> Control:
 	_power_button = UiKit.paint(UiKit.button("", func() -> void: _power_picker.open(), Vector2(0, 50)), UiKit.PURPLE)
 	_power_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_power_button.add_theme_font_size_override("font_size", 16)
+	_deck_button = UiKit.paint(UiKit.button("Deck", func() -> void: deck_screen.open(), Vector2(92, 50)), UiKit.PURPLE)
+	_deck_button.add_theme_font_size_override("font_size", 16)
+	pace.add_child(_deck_button)
 	pace.add_child(_power_button)
 
 	var foot := HBoxContainer.new()
@@ -877,6 +903,10 @@ func refresh_modes() -> void:
 	_map_preview.texture = load("res://assets/ui/maps/%s.png" % profile.map)
 	for i: int in _pace_buttons.size():
 		_pace_buttons[i].set_pressed_no_signal(profile.cards_on == (i == 1))
+	var fresh: int = profile.new_cards().size()
+	UiKit.set_badge(_deck_badge, str(fresh) if fresh > 0 else "")
+	_deck_button.visible = profile.cards_on
+	_deck_button.text = "Deck" if Deck.is_closed(profile.deck) else "Deck %d/%d" % [profile.deck.size(), Deck.SIZE]
 	_power_button.visible = profile.cards_on
 	_power_button.text = "Poder: %s" % CardLibrary.get_card(profile.power).title
 	for i: int in _size_buttons.size():
@@ -942,6 +972,8 @@ func _mode_card(icon: String, title: String, desc: String, cb: Callable) -> Cont
 
 
 func _start(mode: String) -> void:
+	if profile.cards_on and not deck_ready():
+		return
 	_close_menus()
 	_room.visible = false
 	start_requested.emit(mode, _difficulty, int(_match_balls.get(mode, 7)), _places)
@@ -1636,12 +1668,14 @@ func _unhandled_input(event: InputEvent) -> void:
 		_spin_window.close()
 	elif _power_picker.is_open():
 		_power_picker.close()
+	elif deck_screen.is_open():
+		deck_screen.close()
 	elif cup_view.visible:
 		cup_view.go_back()
 	elif _game.visible and not _game_over.visible:
 		set_paused(not _pause.visible)
 	elif story_map.visible:
-		story_map.lobby_requested.emit()
+		story_map.go_back()
 	elif shop.visible:
 		shop.close()
 	elif _custom.visible:
@@ -1655,7 +1689,6 @@ func _unhandled_input(event: InputEvent) -> void:
 		_open_modes()
 	else:
 		_close_menus()
-		_collection.close()
 	get_viewport().set_input_as_handled()
 
 
@@ -1715,6 +1748,8 @@ func set_rematch_mode(mode: String) -> void:
 
 
 func show_game() -> void:
+	deck_screen.close()
+	_power_picker.close()
 	online_screen.close()
 	cup_view.visible = false
 	_picker.close()

@@ -66,10 +66,10 @@ func set_partner(who: String, ids: Array[String], chalk: int) -> void:
 	_show_cards(ids)
 
 
-## No mapa da história: as cartas que você leva para o próximo confronto.
+## No mapa da história: o seu deck.
 func set_own(ids: Array[String]) -> void:
 	visible = true
-	_title.text = "Suas cartas para a próxima partida"
+	_title.text = "Seu deck"
 	_chalk.visible = false
 	_chalk_icon.visible = false
 	_show_cards(ids)

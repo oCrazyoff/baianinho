@@ -198,22 +198,18 @@ static func tilt_is_kind() -> String:
 
 ## Mão só com o que não dá para jogar: a vez começa com uma carta que dá. Mão cheia ganha giz.
 static func always_something() -> String:
-	for pace: Dictionary in [CardPace.CHAOS, CardPace.STORY]:
-		for seed_value: int in 20:
-			var s := _match([])
-			s.pace = pace
-			CardSystem.setup(s, [CardLibrary.unlocked_ids(99), CardLibrary.unlocked_ids(99)], [{"cards": ["swap_fate", "one_eye"]}], seed_value)
-			var had: int = CardSystem.hand(s, 0).size()
-			s.card_slots[0]["hand"] = ["swap_fate", "one_eye"] as Array[String]
-			s.turn_started = false
-			CardSystem.begin_turn(s)
-			if had != 2 + int(pace["start_hand"]) and had != CardSystem.MAX_HAND:
-				return "não trouxe as cartas: %d" % had
-			var free: int = 0
-			for i: int in CardSystem.hand(s, 0).size():
-				free += int(CardSystem.why_not(s, 0, i) == "")
-			if CardSystem.hand(s, 0).size() != 3 or free != 1:
-				return "mão %s com %d de giz" % [CardSystem.hand(s, 0), CardSystem.chalk(s, 0)]
+	for seed_value: int in 20:
+		var s := _match([])
+		s.pace = CardPace.CHAOS
+		CardSystem.setup(s, [CardLibrary.unlocked_ids(99), CardLibrary.unlocked_ids(99)], [], seed_value)
+		s.card_slots[0]["hand"] = ["swap_fate", "one_eye"] as Array[String]
+		s.turn_started = false
+		CardSystem.begin_turn(s)
+		var free: int = 0
+		for i: int in CardSystem.hand(s, 0).size():
+			free += int(CardSystem.why_not(s, 0, i) == "")
+		if CardSystem.hand(s, 0).size() != 3 or free != 1:
+			return "mão %s com %d de giz" % [CardSystem.hand(s, 0), CardSystem.chalk(s, 0)]
 	var full := _match(["one_eye", "one_eye", "one_eye", "one_eye", "one_eye"])
 	full.card_slots[0]["chalk"] = 0
 	full.card_slots[0]["played"] = true
@@ -222,49 +218,109 @@ static func always_something() -> String:
 	return "" if CardSystem.chalk(full, 0) == 3 and CardSystem.hand(full, 0).size() == 5 else "mão cheia: %d de giz" % CardSystem.chalk(full, 0)
 
 
-## A mão guardada da história: começa pequena, entra na partida, e a do fim sai até da tacada de ouro.
-static func story_hand() -> String:
+## O deck: o que cada um tem, o que cabe e o que os adversários usam.
+static func deck_rules() -> String:
 	var p := PlayerProfile.new()
-	if p.story_hand != Story.FIRST_HAND or Story.FIRST_HAND.size() != Story.START_HAND:
-		return "mão do começo errada"
-	p.story_hand = ["meteor", "long_aim"] as Array[String] # no Ato 1 a lendária sai e a mão é completada
-	p.fix_story_hand()
-	if p.story_hand.size() != Story.START_HAND or "meteor" in p.story_hand or not "long_aim" in p.story_hand:
-		return "mão do Ato 1: %s" % [p.story_hand]
-	p.story_step = Story.first_of(1)
-	p.story_hand = ["meteor", "mirror", "long_aim", "turbo"] as Array[String]
-	p.fix_story_hand()
-	if p.story_hand != (["meteor", "mirror", "long_aim", "turbo"] as Array[String]):
-		return "mexeu na mão do Ato 2: %s" % [p.story_hand]
-	for i: int in Story.total():
-		if Story.rival_cards(i) < Story.START_HAND or Story.rival_cards(i) >= CardSystem.MAX_HAND:
-			return "confronto %d com %d cartas" % [i, Story.rival_cards(i)]
-	var s := _match([])
-	s.pace = CardPace.STORY
-	CardSystem.setup(s, [CardLibrary.unlocked_ids(99), CardLibrary.unlocked_ids(99)], [{"cards": ["meteor", "long_aim"]}, {"hand": 3}], 4)
-	if CardSystem.hand(s, 0) != (["meteor", "long_aim"] as Array[String]) or CardSystem.hand(s, 1).size() != 3:
-		return "começou com %s" % [CardSystem.hand(s, 0)]
-	GoldenShot.start(s, 1)
-	return "" if CardSystem.final_hand(s, 0) == (["meteor", "long_aim"] as Array[String]) else "a tacada de ouro perdeu a mão"
-
-
-## As cartas melhoram por ato: no Boteco só comuns e raras, para todos, nem na sorte vem outra.
-static func story_rarities() -> String:
-	for index: int in Story.total():
-		var first: bool = Story.locate(index)["act"] == 0
-		var s := _match([])
-		s.pace = Story.pace(index)
-		CardSystem.setup(s, [Story.deck(index, 99), Story.deck(index, 99)], [], index)
-		var seen: Dictionary = {}
-		for i: int in 1500:
-			CardSystem.hand(s, i % 2).clear()
-			CardSystem.draw(s, i % 2, 1)
-			seen[CardLibrary.get_card(CardSystem.hand(s, i % 2)[0]).rarity] = true
-			s.card_slots[i % 2]["deck"] = Story.deck(index, 99)
-			CardSystem._shuffle(s.card_slots[i % 2]["deck"], s.card_rng)
-		if seen.size() != (2 if first else 4) or (first and seen.has(CardData.Rarity.EPIC)):
-			return "confronto %d: raridades %s" % [index, seen.keys()]
+	if p.cards() != Deck.BASE or p.deck != Deck.BASE or not Deck.is_closed(p.deck):
+		return "o deck do começo não é o das cartas base"
+	if Deck.BASE.any(func(id: String) -> bool: return CardLibrary.get_card(id).rarity != CardData.Rarity.COMMON):
+		return "tem carta base que não é comum"
+	var all: Array[String] = Story.cards_at(Story.total())
+	var known: Array[String] = CardLibrary.all_ids()
+	for id: String in known:
+		if all.count(id) != 1:
+			return "%s aparece %d vezes entre as que se liberam" % [id, all.count(id)]
+	if all.size() != known.size():
+		return "a história libera carta que não existe"
+	for id: String in Story.cards_at(Story.first_of(1)):
+		if CardLibrary.get_card(id).rarity > CardData.Rarity.RARE:
+			return "%s no Ato 1" % id
+	p.win_story(0)
+	if p.new_cards() != Story.cards_of(0) or p.new_cards().is_empty():
+		return "vencer o primeiro liberou %s" % [p.new_cards()]
+	p.win_story(0)
+	if p.story_step != 1:
+		return "vencer de novo andou"
+	if Deck.clean(["long_aim", "long_aim", "meteor", "nada", 7, "turbo"], Deck.BASE) != (["long_aim", "turbo"] as Array[String]):
+		return "aceitou repetida ou trancada"
+	if Deck.clean(["meteor", "stop_time", "turbo"], known) != (["meteor", "turbo"] as Array[String]):
+		return "aceitou duas lendárias"
+	if Deck.clean(known, known).size() != Deck.SIZE:
+		return "o deck passou do tamanho"
+	for index: int in Story.playable():
+		for seat: int in 4 if Story.fight(index).has("partner") else 2:
+			var d: Array[String] = Story.deck_for(index, seat)
+			if not Deck.is_closed(d) or Deck.clean(d, known) != d:
+				return "deck do confronto %d, lugar %d: %s" % [index, seat, d]
+		if not Story.cards_of(index)[0] in Story.rival_deck(index):
+			return "o adversário %d não usa a carta que libera" % index
+	var rng := RandomNumberGenerator.new()
+	for i: int in 200:
+		var d: Array[String] = Deck.random(known, rng)
+		if not Deck.is_closed(d) or Deck.clean(d, known) != d:
+			return "bot com o deck %s" % [d]
 	return ""
+
+
+## Só saem cartas do deck, sem repetir a que está na mão; a usada volta depois da tacada.
+static func deck_cycle() -> String:
+	var mine: Array[String] = ["long_aim", "turbo", "extra_chalk", "recycle", "card_up_sleeve"]
+	for seed_value: int in 40:
+		var s := _match([])
+		s.pace = CardPace.CHAOS.merged({"specials": false}, true)
+		CardSystem.setup(s, [mine, Deck.BASE], [], seed_value)
+		if CardSystem.hand(s, 0).size() != 3:
+			return "começou com %d cartas" % CardSystem.hand(s, 0).size()
+		for turn: int in 8:
+			s.turn_index = 0
+			s.turn_started = false
+			CardSystem.begin_turn(s)
+			var used: Array[String] = []
+			for k: int in 30: # joga tudo que der: nunca a mesma duas vezes na mesma tacada
+				var i: int = 0
+				while i < CardSystem.hand(s, 0).size() and CardSystem.why_not(s, 0, i) != "":
+					i += 1
+				if i == CardSystem.hand(s, 0).size():
+					break
+				var id: String = CardSystem.play(s, 0, i)
+				if id in used:
+					return "%s saiu duas vezes na mesma tacada" % id
+				used.append(id)
+			CardSystem.after_shot(s, 0, {"foul": true, "continue_turn": false, "own_pocketed": 0})
+			var slot: Dictionary = s.card_slots[0]
+			var all: Array = slot["deck"] + slot["discard"] + slot["hand"]
+			all.sort()
+			var want: Array = mine.duplicate()
+			want.sort()
+			if all != want:
+				return "o deck virou %s" % [all]
+	return ""
+
+
+## Carta roubada volta para o dono depois de usada, e o deck de ninguém encolhe.
+static func borrowed_cards() -> String:
+	var s := _match(["light_fingers"])
+	CardSystem.hand(s, 1).assign(["turbo"])
+	s.card_slots[1]["deck"].clear()
+	s.card_slots[1]["discard"].clear()
+	CardSystem.play(s, 0, 0)
+	if CardSystem.steal(s, 0, "turbo") != "turbo":
+		return "não roubou"
+	if CardSystem.play(s, 0, CardSystem.hand(s, 0).find("turbo")) != "turbo":
+		return "não usou a roubada"
+	CardSystem.after_shot(s, 0, {"foul": true, "continue_turn": false, "own_pocketed": 0})
+	if s.card_slots[1]["discard"] != (["turbo"] as Array[String]) or "turbo" in s.card_slots[0]["discard"]:
+		return "a carta não voltou para o dono"
+	# O poder Assalto leva a mão, e as cartas também voltam
+	s = _match([])
+	CardSystem.hand(s, 1).assign(["turbo", "mirror"])
+	s.card_slots[0]["power"] = "heist"
+	s.card_slots[0]["charge"] = CardSystem.FULL_CHARGE
+	CardSystem.use_power(s, 0)
+	if CardSystem.hand(s, 0).size() != 2 or s.card_slots[0]["borrowed"].size() != 2:
+		return "o Assalto não lembrou de quem são as cartas"
+	CardSystem.put_away(s, 0, "turbo", true)
+	return "" if "turbo" in s.card_slots[1]["resting"] else "o Assalto ficou com a carta"
 
 
 ## Ninguém começa de mão cheia: na primeira vez de cada um são 3 cartas, e a primeira bola dá carta.
@@ -414,18 +470,16 @@ static func special_balls() -> String:
 	return ""
 
 
-## Lendária é rara: na sorte de muitas compras, perto da chance combinada, e nunca no baralho.
+## Lendária é rara: mesmo no deck, vem perto da chance combinada, e nunca para quem não a escolheu.
 static func legendary_luck() -> String:
-	if CardLibrary.legendary_ids().size() != 8 or CardLibrary.unlocked_ids(99).any(CardLibrary.is_legendary):
-		return "lendária dentro do baralho"
 	var s := _match([])
-	s.pace = CardPace.CHAOS
 	var got: int = 0
 	for i: int in 4000:
-		CardSystem.hand(s, 0).clear()
-		CardSystem.draw(s, 0, 1)
-		s.card_slots[0]["deck"] = CardLibrary.unlocked_ids(99)
+		s.pace = CardPace.CHAOS.merged({"start_hand": 1}, true)
+		CardSystem.setup(s, [["meteor", "turbo", "long_aim", "shaky_hand", "recycle"], Deck.BASE], [], i)
 		got += 1 if CardLibrary.is_legendary(CardSystem.hand(s, 0)[0]) else 0
+		if CardLibrary.is_legendary(CardSystem.hand(s, 1)[0]):
+			return "veio lendária para quem não tem no deck"
 	return "" if got > 80 and got < 165 else "%d lendárias em 4000 cartas" % got
 
 

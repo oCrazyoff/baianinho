@@ -450,7 +450,7 @@ func announce(headline: String, card_ids: Array[String], chalk: int = 0) -> void
 		var cube := ChalkIcon.new(84.0, "+%d" % chalk)
 		cube.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 		stack.add_child(cube)
-		stack.add_child(UiKit.label("Mão cheia: giz no lugar da carta", 18))
+		stack.add_child(UiKit.label("Sem carta para comprar: giz no lugar", 18))
 		row.add_child(gift)
 	box.reset_size()
 	box.position = -box.size * 0.5 + Vector2(0, -12) # entre as mensagens do topo e a mão

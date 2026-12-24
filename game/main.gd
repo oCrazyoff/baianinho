@@ -640,7 +640,7 @@ func _build_lobby_characters() -> void:
 	for i: int in CharacterPresets.PRESETS.size():
 		if i != profile.character:
 			others.append(i)
-	var spots: Array[Vector3] = [Vector3(-0.35, RoomView.FLOOR_Y, 2.15), Vector3(-1.35, RoomView.FLOOR_Y, 1.45), Vector3(0.35, RoomView.FLOOR_Y, 1.05), Vector3(-0.75, RoomView.FLOOR_Y, 0.95)]
+	var spots: Array[Vector3] = [Vector3(-0.3, RoomView.FLOOR_Y, 2.15), Vector3(-0.95, RoomView.FLOOR_Y, 1.05), Vector3(0.95, RoomView.FLOOR_Y, 1.25), Vector3(0.42, RoomView.FLOOR_Y, 0.8)]
 	var looks: Array[Dictionary] = [profile.look()]
 	for i: int in others:
 		looks.append(CharacterPresets.get_look(i))

@@ -47,6 +47,7 @@ var _view_button: IconButton
 
 var _root: Control
 var _lobby: Control
+var menu: MainMenu # o mesmo _lobby, com o nome dele
 var _game: Control
 var _modes: Control
 var _solo: Control
@@ -59,11 +60,6 @@ var _toast: Label
 var _toast_tween: Tween
 
 # Lobby
-var _profile_button: Button
-var _name_label: Label
-var _level_label: Label
-var _xp_bar: ProgressBar
-var _coins_label: Label
 var _difficulty: int = 1
 var _difficulty_buttons: Array[Button] = []
 var _custom_portrait: Portrait
@@ -131,11 +127,9 @@ var online_screen: OnlineScreen
 ## Telas da jornada entre as partidas.
 var run_screen: RunScreen
 var deck_screen: DeckScreen
-var _deck_badge: PanelContainer
 var _deck_button: Button # na sala do Solo
 var profile_screen: ProfileScreen
 var shop: ShopScreen
-var _shop_badge: Control
 ## Mapa da história e as conversas dela.
 var story_map: StoryMap
 var dialogue: DialogueBox
@@ -476,115 +470,16 @@ func _soon() -> void:
 # --- lobby --------------------------------------------------------------------
 
 func _build_lobby() -> Control:
-	var root := Control.new()
-	root.set_anchors_preset(Control.PRESET_FULL_RECT)
-	root.mouse_filter = Control.MOUSE_FILTER_IGNORE
-
-	# Card do jogador: coroa, nome, nível e barra de XP. Abre o perfil
-	_profile_button = Button.new()
-	for style: String in ["normal", "hover", "pressed"]:
-		var sb := UiKit.button_box(UiKit.PANEL if style == "normal" else UiKit.PANEL_LIGHT, style == "pressed")
-		sb.set_corner_radius_all(16)
-		_profile_button.add_theme_stylebox_override(style, sb)
-	_profile_button.position = Vector2(28, 24)
-	_profile_button.pressed.connect(func() -> void: profile_screen.open())
-	UiKit.tip(_profile_button, "Ver o seu perfil e as suas estatísticas")
-	root.add_child(_profile_button)
-	var row := HBoxContainer.new()
-	row.add_theme_constant_override("separation", 12)
-	row.position = Vector2(14, 10)
-	row.minimum_size_changed.connect(func() -> void: # o botão acompanha o tamanho do nome
-		_profile_button.custom_minimum_size = row.get_combined_minimum_size() + Vector2(28, 24)
-		_profile_button.size = Vector2.ZERO)
-	_profile_button.add_child(row)
-	var crown := GameIcon.new("crown", GameIcon.GOLD)
-	crown.custom_minimum_size = Vector2(52, 52)
-	row.add_child(crown)
-	var info := VBoxContainer.new()
-	info.add_theme_constant_override("separation", 4)
-	row.add_child(info)
-	_name_label = UiKit.label("Jogador", 22)
-	info.add_child(_name_label)
-	var lv_row := HBoxContainer.new()
-	lv_row.add_theme_constant_override("separation", 8)
-	info.add_child(lv_row)
-	_level_label = UiKit.label("Nv. 1", 16, UiKit.SOFT)
-	lv_row.add_child(_level_label)
-	_xp_bar = ProgressBar.new()
-	_xp_bar.custom_minimum_size = Vector2(150, 12)
-	_xp_bar.show_percentage = false
-	_xp_bar.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	_xp_bar.add_theme_stylebox_override("background", _bar_box(Color("12121c")))
-	_xp_bar.add_theme_stylebox_override("fill", _bar_box(UiKit.BLUE.lightened(0.15)))
-	lv_row.add_child(_xp_bar)
-	row.add_child(UiKit.label("›", 34, UiKit.SOFT)) # dá para tocar
-	for part: Control in [row, info, lv_row, _xp_bar]:
-		part.mouse_filter = Control.MOUSE_FILTER_IGNORE
-
-	# Moedas no canto superior direito
-	var coins := UiKit.panel(UiKit.PANEL, 16, 10)
-	coins.set_anchors_preset(Control.PRESET_TOP_RIGHT)
-	coins.grow_horizontal = Control.GROW_DIRECTION_BEGIN
-	coins.offset_left = -170
-	coins.offset_right = -28
-	coins.offset_top = 24
-	root.add_child(coins)
-	var crow := HBoxContainer.new()
-	crow.add_theme_constant_override("separation", 10)
-	coins.add_child(crow)
-	var coin := GameIcon.new("coins", Color.WHITE)
-	coin.custom_minimum_size = Vector2(36, 36)
-	crow.add_child(coin)
-	_coins_label = UiKit.label("0", 22)
-	_coins_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_coins_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	crow.add_child(_coins_label)
-
-	# Menu do guia: marca em cima e um botão de cada cor, à direita do personagem
-	var menu := VBoxContainer.new()
-	menu.set_anchors_preset(Control.PRESET_CENTER_RIGHT)
-	menu.grow_horizontal = Control.GROW_DIRECTION_BEGIN
-	menu.grow_vertical = Control.GROW_DIRECTION_BOTH
-	menu.offset_left = -440
-	menu.offset_right = -80
-	menu.offset_top = 30
-	menu.offset_bottom = 30
-	menu.add_theme_constant_override("separation", 12)
-	root.add_child(menu)
-	menu.add_child(_Logo.new())
-	menu.add_child(UiKit.primary(UiKit.button("Jogar", _open_modes, Vector2(360, 72))))
-	var pair := HBoxContainer.new()
-	pair.add_theme_constant_override("separation", 12)
-	menu.add_child(pair)
-	for item: Array in [["Meu deck", func() -> void: deck_screen.open(false, true)], ["Personalizar", _open_customize]]:
-		var b := UiKit.paint(UiKit.button(item[0], item[1], Vector2(174, 56)), UiKit.BLUE)
-		pair.add_child(b)
-	_deck_badge = _corner_badge(pair.get_child(0))
-	menu.add_child(UiKit.paint(UiKit.button("Configurações", _open_settings, Vector2(360, 56)), UiKit.BLUE))
-	var shop_button := UiKit.paint(UiKit.button("Loja", open_shop, Vector2(360, 56)), UiKit.PURPLE)
-	menu.add_child(shop_button)
-	_shop_badge = _corner_badge(shop_button)
-	if OS.get_name() != "Web":
-		menu.add_child(UiKit.paint(UiKit.button("Sair", func() -> void: get_tree().quit(), Vector2(360, 56)), UiKit.GRAY))
-
-	# Versão, para saber em qual você está jogando
-	var version := UiKit.label("v%s" % ProjectSettings.get_setting("application/config/version", ""), 14, UiKit.SOFT)
-	version.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
-	version.grow_horizontal = Control.GROW_DIRECTION_BEGIN
-	version.grow_vertical = Control.GROW_DIRECTION_BEGIN
-	version.offset_left = -20
-	version.offset_right = -20
-	version.offset_top = -14
-	version.offset_bottom = -14
-	root.add_child(version)
-	return root
-
-
-func _bar_box(color: Color) -> StyleBoxFlat:
-	var sb := StyleBoxFlat.new()
-	sb.bg_color = color
-	sb.set_corner_radius_all(6)
-	return sb
+	menu = MainMenu.new()
+	menu.play_requested.connect(_open_modes)
+	menu.deck_requested.connect(func() -> void: deck_screen.open(false, true))
+	menu.customize_requested.connect(_open_customize)
+	menu.shop_requested.connect(open_shop)
+	menu.settings_requested.connect(_open_settings)
+	menu.profile_requested.connect(func() -> void: profile_screen.open())
+	menu.quit_requested.connect(func() -> void:
+		confirm("Quer sair do jogo?", "Sair", func() -> void: get_tree().quit(), "Ficar"))
+	return menu
 
 
 func _open_settings() -> void:
@@ -616,17 +511,6 @@ func deck_ready(online: bool = false) -> bool:
 		return true
 	confirm("Seu deck tem %d de %d cartas. Feche o deck para poder jogar." % [deck.size(), Deck.SIZE], "Montar deck", deck_screen.open.bind(online), "Agora não", true)
 	return false
-
-
-## Selo de novidade no canto de um botão do menu.
-func _corner_badge(b: Control) -> PanelContainer:
-	var badge := UiKit.badge("")
-	badge.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT)
-	badge.grow_horizontal = Control.GROW_DIRECTION_BEGIN
-	badge.offset_top = -8
-	badge.offset_right = 6
-	b.add_child(badge)
-	return badge
 
 
 func _open_customize() -> void:
@@ -907,8 +791,7 @@ func refresh_modes() -> void:
 	_map_preview.texture = load("res://assets/ui/maps/%s.png" % profile.map)
 	for i: int in _pace_buttons.size():
 		_pace_buttons[i].set_pressed_no_signal(profile.cards_on == (i == 1))
-	var fresh: int = profile.new_cards().size()
-	UiKit.set_badge(_deck_badge, str(fresh) if fresh > 0 else "")
+	menu.refresh(profile)
 	_deck_button.visible = profile.cards_on
 	_deck_button.text = "Deck" if Deck.is_closed(profile.deck) else "Deck %d/%d" % [profile.deck.size(), Deck.SIZE]
 	_power_button.visible = profile.cards_on
@@ -1286,13 +1169,7 @@ func _profile_updated() -> void:
 func refresh_profile() -> void:
 	if profile == null:
 		return
-	_name_label.text = profile.name
-	_level_label.text = "Nv. %d " % profile.level
-	_xp_bar.max_value = profile.xp_to_next()
-	_xp_bar.value = profile.xp
-	_coins_label.text = str(profile.coins)
-	var fresh: int = profile.new_items().size()
-	UiKit.set_badge(_shop_badge, "%d novidade%s" % [fresh, "" if fresh == 1 else "s"] if fresh > 0 else "")
+	menu.refresh(profile)
 
 
 # --- partida -------------------------------------------------------------------
@@ -2054,14 +1931,3 @@ func set_one_eye(v: bool, side: float = 1.0) -> void:
 func _set_one_eye_amount(x: float) -> void:
 	_one_eye_amount = x
 	(_one_eye.material as ShaderMaterial).set_shader_parameter("closed", x)
-
-
-## Marca do jogo.
-class _Logo extends TextureRect:
-	func _init() -> void:
-		texture = preload("res://assets/ui/logo.png")
-		custom_minimum_size = Vector2(360, 256)
-		expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-		stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-		texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
-		mouse_filter = Control.MOUSE_FILTER_IGNORE

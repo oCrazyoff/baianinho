@@ -10,6 +10,7 @@
 #   ato3      instala por cima da anterior com o Ato 2 vencido: os quatro confrontos do Ato 3, o final e a loja
 #   entrada   com o 3D ligado, mede a travada ao entrar no pátio do Ato 3, comparando com a arena e o boteco
 #   atualizar botão Atualizar: pacote adulterado, pacote bom, pacote que não abre, volta à sala e .apk inteiro
+#   instalar  botão Atualizar quando muda o app inteiro: baixa o .apk e instala por cima, com o pacote velho ainda lá
 #   deck      montar o deck com o toque, aviso de deck incompleto, balão dos efeitos ativos, e a música abaixando
 #   fundo     com o 3D sempre ligado: a vitória contra o Kurosawa e o começo da final em dupla, três vezes cada
 # Uso: android_test.sh <parte> <app.apk> [app da versão anterior.apk]. Prints e registros em $OUT.
@@ -554,7 +555,7 @@ fundo)
 		done
 	done
 	;;
-atualizar)
+atualizar|instalar)
 	V=$(dirname "$APK")/versoes
 	mkdir -p "$OUT/site"
 	python3 -m http.server 8088 --directory "$OUT/site" > "$OUT/site.log" 2>&1 &
@@ -571,12 +572,14 @@ atualizar)
 	start_app
 	base=$(state versao); is_version "$base" /false 5 "app instalado"
 
+	if [ $PART = atualizar ]; then
 	publish adulterada
 	press Atualizar 200; for i in $(seq 20); do adb exec-out screencap -p > "$OUT/b_baixando_$i.png"; [ -n "$(where Atualizar)" ] && break; sleep 1; done
 	sleep 2; shot b_recusado; is_version "$base" /false 5 "pacote adulterado"
 	adb shell ls -l $DATA/update
-
 	press Depois; rm "$OUT/site/version.json"; adb shell am force-stop $PKG; start_app
+	fi
+
 	press "Desafie seus amigos*"; press "Criar sala" 60; for i in $(seq 60); do [ -n "$(state sala)" ] && break; sleep 1; done
 	room=$(state sala); [ -n "$room" ] || bad "a sala não abriu"; shot c1_sala
 	publish boa
@@ -587,14 +590,22 @@ atualizar)
 	sleep 5; shot c2_atualizado; kept "pacote"
 	adb shell ls -l $DATA/update
 	adb shell am force-stop $PKG; start_app; is_version 0.99.0 0.99.0/true 60 "fechar e abrir"; shot c3_reaberto; kept "reabrir"
+
+	if [ $PART = atualizar ]; then
 	press Jogar; press Solo; press "Continuar história"; sleep 5; news; talk_on; press Pular; sleep 6; shot c4_mapa; press Voltar
 
 	publish quebrada
 	press Atualizar 200; sleep 1; adb shell rm -f $DATA/spy.txt; sleep 4
-	is_version 0.99.0 0.99.0/true 180 "pacote que não abre"; alive "voltar da versão que não abre"; sleep 5; shot d_voltou; kept "volta"
+	for i in $(seq 40); do [ -n "$(state versao)" ] && break; sleep 1; done
+	if ! adb shell pidof $PKG > /dev/null; then
+		bad "com um pacote que não abre, o app fechou em vez de reabrir sozinho"; open_app # a pessoa toca no ícone
+	fi
+	is_version 0.99.0 0.99.0/true 180 "pacote que não abre"; alive "voltar da versão que não abre"; ready; shot d_voltou; kept "volta"
 	adb logcat -d | grep -E "godot *: .*(0.99.1|voltando)" | tail -3
 	adb shell cat $DATA/update/state.cfg | grep -E "^bad"; adb shell ls -l $DATA/update
 	sleep 130; [ -z "$(where Atualizar)" ] || bad "ofereceu de novo a versão que não abre"
+	finish
+	fi
 
 	publish app
 	press Atualizar 200; sleep 40; adb exec-out screencap -p > "$OUT/e1_permissao.png"

@@ -20,6 +20,8 @@ func _open() -> void:
 	var scene := load(MAIN) as PackedScene
 	var game: Node = scene.instantiate() if scene != null else null
 	if AppPack.running != "" and (game == null or game.get_script() == null or not (game.get_script() as Script).can_instantiate()):
+		if scene != null:
+			scene.reference() # fica na memória de propósito: soltar uma cena quebrada fecha o app no Android
 		_go_back()
 		return
 	get_tree().root.add_child(game)
@@ -41,5 +43,4 @@ func _go_back() -> void:
 	set_process(false)
 	push_warning("A versão %s não abriu: voltando para a anterior" % AppPack.running)
 	AppPack.reject()
-	await get_tree().create_timer(2.0).timeout # reiniciar no primeiro quadro derruba a Godot 4.8 no Android
 	AppPack.restart()

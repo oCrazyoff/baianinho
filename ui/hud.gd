@@ -64,6 +64,9 @@ var _toast_tween: Tween
 var _difficulty: int = 1
 var _difficulty_buttons: Array[Button] = []
 var _custom_portrait: Portrait
+## Cor que a pessoa mexeu por último na aba Cores: diz o que o boneco grande tira para mostrar.
+var _color_focus: String = ""
+const SWATCH := Vector2(46, 46)
 var _char_buttons: Array[Button] = []
 var _char_ids: Array[String] = [] # "" = o montado; os outros, ids de Story.PEOPLE
 var _hero_info: Label
@@ -76,6 +79,7 @@ var _head_flow: HFlowContainer
 var _slot_flows: Dictionary = {} # lugar -> grade do inventário
 var _item_tiles: Dictionary = {} # "lugar|id" -> botão com a foto
 var _thumbs: ShopThumbs
+var _pages_height: float = 0.0 # altura comum das abas do Personalizar
 var _color_buttons: Array[Button] = []
 
 # Partida
@@ -980,7 +984,7 @@ func _build_customize() -> Control:
 	box.add_child(tabs)
 	_custom_tabs.clear()
 	for i: int in pages.size():
-		var t: String = ["Personagens", "Corpo", "Roupas", "Acessórios", "Taco e mesa"][i]
+		var t: String = ["Personagens", "Roupas", "Cores", "Acessórios", "Taco e mesa"][i]
 		var tb := UiKit.button(t, func() -> void: _show_custom_page(i), Vector2(132, 44))
 		tb.add_theme_font_size_override("font_size", 17)
 		tabs.add_child(tb)
@@ -1002,50 +1006,66 @@ func _build_customize() -> Control:
 
 # --- roupas e acessórios (game/character_kit.gd) --------------------------------
 
-## Aba Corpo: o corpo e a cabeça (numerados, sem nome de ninguém, pedido do dono), numa grade
-## com a foto de cada um, e a cor da pele e a do cabelo.
+## Aba Roupas (era "Corpo"; nome do dono): o corpo de cada modelo, que é a roupa, e a cabeça,
+## numerados e sem nome de ninguém, numa grade com a foto só do corpo ou só da cabeça.
 func _build_body_page() -> Control:
 	var page := VBoxContainer.new()
 	page.add_theme_constant_override("separation", 10)
 	page.custom_minimum_size = Vector2(600, 0)
 	var list := _inventory_scroll(page)
-	list.add_child(UiKit.label("Corpo", 20, UiKit.YELLOW))
+	list.add_child(UiKit.label("Roupa", 20, UiKit.YELLOW))
 	_body_flow = _tile_flow(list)
 	list.add_child(UiKit.label("Cabeça", 20, UiKit.YELLOW))
 	_head_flow = _tile_flow(list)
-	for kind: Array in [["skin_tone", "Pele", CharacterKit.SKIN_TONES], ["hair", "Cabelo", CharacterKit.HAIR_TONES]]:
+	return page
+
+
+## Aba Cores (era "Roupas"; nome do dono): cor da blusa, da calça, da pele e do cabelo.
+func _build_clothes_page() -> Control:
+	var page := VBoxContainer.new()
+	page.add_theme_constant_override("separation", 10)
+	page.custom_minimum_size = Vector2(600, 0)
+	var list := _inventory_scroll(page)
+	list.add_child(UiKit.text("Enquanto você escolhe as cores, o boneco tira o chapéu (e os óculos ou a barba, nos olhos e na boca).", 16, 600, UiKit.SOFT))
+	var named := func(table: Dictionary) -> Array:
+		var out: Array = []
+		for id: String in table:
+			out.append([id, CharacterKit.tone_color(table, id), String(table[id][2])])
+		return out
+	var listed := func(colors: Array[String], label: String) -> Array:
+		var out: Array = []
+		for n: int in colors.size():
+			out.append([colors[n], Color.html(colors[n]), "%s %d" % [label, n + 1]])
+		return out
+	var kinds: Array = [
+		["skin_tone", "Pele", named.call(CharacterKit.SKIN_TONES)],
+		["hair", "Cabelo", named.call(CharacterKit.HAIR_TONES)],
+		["eyes", "Olhos", listed.call(CharacterKit.EYE_COLORS, "Olhos")],
+		["mouth", "Boca", listed.call(CharacterKit.MOUTH_COLORS, "Boca")],
+		["shirt", "Blusa", listed.call(CharacterKit.COLORS, "Blusa")],
+		["legs", "Calça", listed.call(CharacterKit.COLORS, "Calça")],
+		["shoes", "Tênis", listed.call(CharacterKit.COLORS, "Tênis")],
+	]
+	for kind: Array in kinds:
 		list.add_child(UiKit.label(kind[1], 20, UiKit.YELLOW))
 		var grid := GridContainer.new()
 		grid.columns = 10
 		grid.add_theme_constant_override("h_separation", 8)
 		grid.add_theme_constant_override("v_separation", 8)
 		list.add_child(grid)
-		grid.add_child(_outfit_button(kind[0], "", "Original", Vector2(96, 46)))
-		var table: Dictionary = kind[2]
-		for id: String in table:
-			var b := _outfit_button(kind[0], id, "", Vector2(46, 46), CharacterKit.tone_color(table, id))
-			UiKit.tip(b, String(table[id][2]))
-			grid.add_child(b)
-	return page
-
-
-## Aba Roupas: cor da blusa e da calça.
-func _build_clothes_page() -> Control:
-	var page := VBoxContainer.new()
-	page.add_theme_constant_override("separation", 10)
-	page.custom_minimum_size = Vector2(600, 0)
-	for part: String in ["shirt", "legs"]:
-		page.add_child(UiKit.label("Blusa" if part == "shirt" else "Calça", 20, UiKit.YELLOW))
-		var grid := GridContainer.new()
-		grid.columns = 8
-		grid.add_theme_constant_override("h_separation", 8)
-		grid.add_theme_constant_override("v_separation", 8)
-		page.add_child(grid)
-		grid.add_child(_outfit_button(part, "", "Original", Vector2(96, 46)))
-		for n: int in CharacterKit.COLORS.size():
-			var c: String = CharacterKit.COLORS[n]
-			var sw := _outfit_button(part, c, "", Vector2(46, 46), Color.html(c))
-			UiKit.tip(sw, "%s %d" % ["Blusa" if part == "shirt" else "Calça", n + 1])
+		# "Original" do mesmo tamanho das outras amostras (pedido do dono)
+		var orig := _outfit_button(kind[0], "", "", SWATCH, UiKit.GRAY)
+		var mark := UiKit.label("Orig.", 13, Color.WHITE)
+		mark.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		mark.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		mark.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		mark.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		orig.add_child(mark)
+		UiKit.tip(orig, "Original: a cor do próprio modelo")
+		grid.add_child(orig)
+		for c: Array in kind[2]:
+			var sw := _outfit_button(kind[0], c[0], "", SWATCH, c[1])
+			UiKit.tip(sw, c[2])
 			grid.add_child(sw)
 	return page
 
@@ -1072,7 +1092,7 @@ func _build_gear_page() -> Control:
 	var page := VBoxContainer.new()
 	page.add_theme_constant_override("separation", 10)
 	page.custom_minimum_size = Vector2(600, 0)
-	var list := _inventory_scroll(page, 370.0)
+	var list := _inventory_scroll(page, 330.0)
 	for slot: String in ["cue", "table"]:
 		list.add_child(UiKit.label("Taco" if slot == "cue" else "Mesa", 20, UiKit.YELLOW))
 		_slot_flows[slot] = _tile_flow(list)
@@ -1089,7 +1109,7 @@ func _shop_link(text: String, tab: int) -> Button:
 
 
 ## Lista que rola dentro da aba (a janela não passa da altura da tela).
-func _inventory_scroll(page: Control, height: float = 430.0) -> VBoxContainer:
+func _inventory_scroll(page: Control, height: float = 390.0) -> VBoxContainer:
 	var scroll := ScrollContainer.new()
 	scroll.custom_minimum_size = Vector2(620, height)
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
@@ -1139,7 +1159,7 @@ func _fill_inventory() -> void:
 		flow.add_child(_item_tile(slot, ""))
 		for id: String in _inventory_ids(slot):
 			flow.add_child(_item_tile(slot, id))
-	for pair: Array in [[_body_flow, "body"], [_head_flow, "head"]]:
+	for pair: Array in [[_body_flow, "@body"], [_head_flow, "@head"]]:
 		var flow: HFlowContainer = pair[0]
 		for c: Node in flow.get_children():
 			c.queue_free()
@@ -1152,12 +1172,14 @@ func _fill_inventory() -> void:
 
 ## O item que a foto mostra: peças, tacos e mesas são os da loja; corpo e cabeça são um
 ## personagem pronto (só para a foto).
+## Corpo e cabeça usam "@body" e "@head": "body" já é o lugar da Barriga e da Lâmina nos
+## Acessórios (com o mesmo nome, elas viravam "Corpo 1" e trocavam o corpo).
 func _tile_item(slot: String, id: String) -> Dictionary:
 	match slot:
-		"body", "head":
+		"@body", "@head":
 			var look: Dictionary = CharacterPresets.get_look(int(id))
 			look.erase("outfit")
-			return {"id": "look_%s_%s" % [slot, id], "type": ShopStage.LOOK, "look": look, "frame": "face" if slot == "head" else "whole"}
+			return {"id": "look_%s_%s" % [slot, id], "type": ShopStage.LOOK, "look": look, "only": slot.substr(1), "frame": "face" if slot == "@head" else "torso"}
 		"cue":
 			return {"id": id, "type": ShopCatalog.CUE}
 		"table":
@@ -1166,10 +1188,14 @@ func _tile_item(slot: String, id: String) -> Dictionary:
 
 
 func _tile_name(slot: String, id: String) -> String:
+	return Hud.tile_name(slot, id)
+
+
+static func tile_name(slot: String, id: String) -> String:
 	match slot:
-		"body":
-			return "Corpo %d" % (int(id) + 1)
-		"head":
+		"@body":
+			return "Roupa %d" % (int(id) + 1)
+		"@head":
 			return "Cabeça %d" % (int(id) + 1)
 	if id == "":
 		return {"cue": "Taco comum", "table": "A do lugar"}.get(slot, "Nada")
@@ -1181,7 +1207,7 @@ const TILE := Vector2(108, 96)
 
 func _item_tile(slot: String, id: String) -> Button:
 	var b := Button.new()
-	b.custom_minimum_size = TILE if slot != "head" and slot != "body" else Vector2(82, 82)
+	b.custom_minimum_size = TILE if slot != "@head" and slot != "@body" else Vector2(82, 82)
 	var name := _tile_name(slot, id)
 	UiKit.tip(b, name)
 	if id == "":
@@ -1195,13 +1221,13 @@ func _item_tile(slot: String, id: String) -> Button:
 	else:
 		var photo := TextureRect.new()
 		photo.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-		photo.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED if slot in ["head", "body"] else TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		photo.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED if slot in ["@head", "@body"] else TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 		photo.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT, Control.PRESET_MODE_MINSIZE, 5)
 		photo.clip_contents = true
 		photo.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		b.add_child(photo)
 		_thumbs.fill(_tile_item(slot, id), photo)
-		if slot in ["head", "body"]:
+		if slot in ["@head", "@body"]:
 			var num := UiKit.label(str(int(id) + 1), 16)
 			num.position = Vector2(6, 2)
 			num.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -1218,41 +1244,70 @@ func _item_tile(slot: String, id: String) -> Button:
 	return b
 
 
-## O que está no corpo agora, no lugar do inventário.
 func _worn_in(slot: String) -> String:
+	return Hud.worn_in(slot, profile.character, profile.outfit)
+
+
+## O que está no corpo agora, no lugar do inventário (puro, para o teste).
+static func worn_in(slot: String, character: int, outfit: Dictionary) -> String:
 	match slot:
-		"body":
-			return str(profile.character)
-		"head":
+		"@body":
+			return str(character)
+		"@head":
 			var models: Array[String] = []
 			for p: Dictionary in CharacterPresets.PRESETS:
 				models.append(p["model"])
-			return str(models.find(_worn_head()))
-	return str(profile.outfit.get(slot, ""))
+			return str(models.find(Hud.worn_head(character, outfit)))
+	return str(outfit.get(slot, ""))
 
 
 func _tap_tile(slot: String, id: String) -> void:
-	match slot:
-		"body":
-			var head: String = _worn_head()
-			profile.character = int(id)
-			_set_outfit("head", "" if head == CharacterPresets.PRESETS[profile.character]["model"] else head)
-			return
-		"head":
-			var model: String = CharacterPresets.PRESETS[int(id)]["model"]
-			_set_outfit("head", "" if model == String(CharacterPresets.PRESETS[profile.character]["model"]) else model)
-			return
-	if id != "" and not profile.owns(id):
+	var r: Dictionary = Hud.tile_change(slot, id, profile.character, profile.outfit, profile.owns)
+	if r["shop"]:
 		open_shop(0 if slot in ["cue", "table"] else 1) # trancado: a loja vende
 		return
-	# Clicar no que já está no corpo tira
-	_set_outfit(slot, "" if id == _worn_in(slot) else id)
+	profile.character = r["character"]
+	profile.outfit = CharacterKit.sanitize(r["outfit"])
+	_profile_updated()
+
+
+## O clique num quadro do inventário: devolve o corpo e as peças novos, ou "shop" quando falta
+## comprar. Clicar no que já está no corpo tira. Puro, para o teste (tests/shop_tests.gd).
+static func tile_change(slot: String, id: String, character: int, outfit: Dictionary, owns: Callable) -> Dictionary:
+	var o: Dictionary = outfit.duplicate()
+	var ch: int = character
+	match slot:
+		"@body":
+			var head: String = Hud.worn_head(character, outfit)
+			ch = int(id)
+			if head == String(CharacterPresets.PRESETS[ch]["model"]):
+				o.erase("head")
+			else:
+				o["head"] = head
+		"@head":
+			var model: String = CharacterPresets.PRESETS[int(id)]["model"]
+			if model == String(CharacterPresets.PRESETS[ch]["model"]):
+				o.erase("head")
+			else:
+				o["head"] = model
+		_:
+			if id != "" and not owns.call(id):
+				return {"shop": true, "character": ch, "outfit": o}
+			if id == "" or id == worn_in(slot, character, outfit):
+				o.erase(slot)
+			else:
+				o[slot] = id
+	return {"shop": false, "character": ch, "outfit": o}
+
+
+func _worn_head() -> String:
+	return Hud.worn_head(profile.character, profile.outfit)
 
 
 ## O modelo da cabeça que está no corpo agora.
-func _worn_head() -> String:
-	var head: String = str(profile.outfit.get("head", ""))
-	return head if head != "" else String(CharacterPresets.PRESETS[profile.character]["model"])
+static func worn_head(character: int, outfit: Dictionary) -> String:
+	var head: String = str(outfit.get("head", ""))
+	return head if head != "" else String(CharacterPresets.PRESETS[character]["model"])
 
 
 ## Um botão de roupa: com texto ("Original") ou só a cor (amostra).
@@ -1265,6 +1320,7 @@ func _outfit_button(slot: String, value: String, text: String, min_size: Vector2
 
 
 func _set_outfit(slot: String, value: String) -> void:
+	_color_focus = slot
 	if value == "":
 		profile.outfit.erase(slot)
 	else:
@@ -1295,7 +1351,7 @@ func _refresh_outfit_buttons() -> void:
 			continue
 		var parts: PackedStringArray = key.split("|")
 		var worn: bool = _worn_in(parts[0]) == parts[1]
-		var locked: bool = parts[1] != "" and not parts[0] in ["body", "head"] and not profile.owns(parts[1])
+		var locked: bool = parts[1] != "" and not parts[0] in ["@body", "@head"] and not profile.owns(parts[1])
 		var sb := StyleBoxFlat.new()
 		sb.bg_color = UiKit.PANEL_LIGHT if worn else UiKit.PANEL_DARK
 		sb.set_corner_radius_all(12)
@@ -1314,8 +1370,21 @@ func _refresh_outfit_buttons() -> void:
 		UiKit.tip(tile, _tile_name(parts[0], parts[1]) + (" (na loja)" if locked else ""))
 
 
+## As abas ficam no mesmo lugar em todas as páginas: todas ganham a altura da maior (antes a
+## janela, centrada, mudava de altura e os botões subiam e desciam).
+func _same_page_height() -> void:
+	if _pages_height > 0.0:
+		return
+	for p: Control in _custom_pages:
+		_pages_height = maxf(_pages_height, p.get_combined_minimum_size().y)
+	_pages_height += 8.0 # folga: o texto do personagem da história pode ganhar uma linha
+	for p: Control in _custom_pages:
+		p.custom_minimum_size.y = _pages_height
+
+
 ## Corpo, Roupas e Acessórios só valem para o personagem montado: os da história são prontos.
 func _show_custom_page(i: int) -> void:
+	_same_page_height()
 	var locked: bool = profile != null and profile.hero_ready() and i in [1, 2, 3]
 	if locked:
 		i = 0
@@ -1325,8 +1394,10 @@ func _show_custom_page(i: int) -> void:
 		UiKit.paint(_custom_tabs[j], UiKit.BLUE if j == i else UiKit.GRAY)
 		_custom_tabs[j].modulate.a = 0.4 if off else 1.0
 		UiKit.tip(_custom_tabs[j], "Personagem da história: só o taco e a mesa mudam" if off else "")
+	_color_focus = ""
 	if profile != null:
 		_fill_inventory()
+		_custom_portrait.set_look(_preview_look())
 
 
 func _pick_hero(id: String) -> void:
@@ -1375,11 +1446,31 @@ func _refresh_customize() -> void:
 	if profile == null:
 		return
 	_refresh_heroes()
-	_custom_portrait.set_look(profile.look())
+	_custom_portrait.set_look(_preview_look())
 	_refresh_outfit_buttons()
 	var edit: LineEdit = _custom.find_child("NameEdit", true, false)
 	if edit and edit.text != profile.name:
 		edit.text = profile.name
+
+
+## O boneco grande. Na aba Cores ele tira o chapéu, que esconde o cabelo, e, nos olhos e na boca,
+## o que vai no rosto (óculos escuros, barba): a cor nova aparece de verdade. Só na tela.
+func _preview_look() -> Dictionary:
+	var look: Dictionary = profile.look()
+	if _custom_pages.size() < 3 or not _custom_pages[2].visible or profile.hero_ready():
+		return look
+	look = preview_without(look, _color_focus)
+	return look
+
+
+static func preview_without(look: Dictionary, focus: String) -> Dictionary:
+	var out: Dictionary = look.duplicate(true)
+	var outfit: Dictionary = out.get("outfit", {})
+	outfit.erase("hat")
+	if focus in ["eyes", "mouth"]:
+		outfit.erase("face")
+	out["outfit"] = outfit
+	return out
 
 
 func _profile_updated() -> void:

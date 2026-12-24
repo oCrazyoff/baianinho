@@ -8,6 +8,9 @@ func _initialize() -> void:
 func _save(n: String) -> void:
 	await process_frame
 	await process_frame
+	var tabs: Array = _main.get("_hud").get("_custom_tabs")
+	if not tabs.is_empty() and (tabs[0] as Control).is_visible_in_tree():
+		print("abas em y = ", (tabs[0] as Control).global_position.y) # tem de ser igual em todas
 	root.get_viewport().get_texture().get_image().save_png("user://outfit_%s.png" % n)
 	print("salvo ", n)
 
@@ -33,17 +36,21 @@ func _go() -> void:
 	hud.call("_pick_hero", "cleide")
 	await create_timer(0.4).timeout
 	await _save("personagem_historia")
-	_tab(hud, "Corpo") # trancado com personagem da história
+	_tab(hud, "Roupas") # trancado com personagem da história
 	await create_timer(0.3).timeout
-	print("aba Corpo aberta com a Cleide: ", (hud.get("_custom_pages")[1] as Control).visible)
+	print("aba Roupas aberta com a Cleide: ", (hud.get("_custom_pages")[1] as Control).visible)
 	hud.call("_pick_hero", "")
 	await create_timer(0.3).timeout
-	_tab(hud, "Corpo")
-	await create_timer(4.0).timeout
-	await _save("corpo")
 	_tab(hud, "Roupas")
+	await create_timer(4.0).timeout
+	await _save("roupas_aba")
+	_tab(hud, "Cores")
 	await create_timer(0.3).timeout
-	await _save("roupas")
+	await _save("cores")
+	hud.call("_set_outfit", "eyes", "3fbf6a")
+	await create_timer(0.3).timeout
+	await _save("cores_olhos")
+	hud.call("_set_outfit", "eyes", "")
 	_tab(hud, "Acessórios")
 	hud.call("_set_outfit", "body", "belly")
 	await create_timer(9.0).timeout

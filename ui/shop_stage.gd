@@ -5,7 +5,7 @@ extends SubViewport
 
 ## Para onde a câmera olha e de que distância, conforme o lugar da peça no corpo.
 const FRAMING: Dictionary = {
-	"hat": [0.88, 1.75], "face": [0.82, 1.45], "neck": [0.6, 1.75],
+	"hat": [0.88, 1.75], "face": [0.82, 1.45], "neck": [0.6, 1.75], "torso": [0.34, 1.75],
 }
 const WHOLE_BODY: Array = [0.55, 2.7]
 ## Foto de um personagem pronto (corpo e cabeça no Personalizar): o item leva "look" e "frame".
@@ -59,7 +59,7 @@ func show_item(it: Dictionary, look: Dictionary) -> void:
 		ShopCatalog.TABLE:
 			_show_table(it["id"])
 		LOOK:
-			_show_look(it["look"])
+			_show_look(it["look"], String(it.get("only", "")))
 		_:
 			_show_part(it, look)
 	turn_to(0.0)
@@ -93,13 +93,28 @@ func _show_part(it: Dictionary, look: Dictionary) -> void:
 		_char.rebuild()
 
 
-func _show_look(l: Dictionary) -> void:
+func _show_look(l: Dictionary, only: String = "") -> void:
 	if _char == null:
 		_char = ChibiCharacter.new(l)
 		add_child(_char)
 	else:
 		_char.look = l
 		_char.rebuild()
+	if only != "":
+		_show_only(only)
+
+
+## Só a cabeça ("head") ou só o corpo ("body") na foto, para a grade não confundir um com o
+## outro (pedido do dono). As peças (óculos, correntes) ficam de fora: são escolhidas em Acessórios.
+func _show_only(part: String) -> void:
+	var sk: Skeleton3D = _char.get("_skeleton")
+	if sk == null:
+		return
+	for n: Node in sk.get_children():
+		if n is MeshInstance3D:
+			(n as Node3D).visible = (String(n.name) == "head-mesh") == (part == "head")
+		elif n is BoneAttachment3D:
+			(n as Node3D).visible = false
 
 
 func _show_table(id: String) -> void:

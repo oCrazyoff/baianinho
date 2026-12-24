@@ -160,3 +160,57 @@ static func heroes() -> String:
 			return "ganhou %s de graça" % id
 	p.hero = ""
 	return "" if p.look() == mine else "perdeu o personagem montado"
+
+
+## Personalizar: cada quadro dos Acessórios veste a própria peça, com o próprio nome, e nunca
+## troca o corpo (a Barriga e a Lâmina viravam "Corpo 1" e trocavam o corpo).
+static func inventory_taps() -> String:
+	var owns_all := func(_id: String) -> bool: return true
+	var owns_none := func(_id: String) -> bool: return false
+	var start: Dictionary = {"head": "male-b"}
+	for slot: String in CharacterKit.OUTFIT_SLOTS:
+		for id: String in CharacterKit.OUTFIT_SLOTS[slot]:
+			if id == "":
+				continue
+			var r: Dictionary = Hud.tile_change(slot, id, 4, start, owns_all)
+			if r["shop"] or int(r["character"]) != 4 or str(r["outfit"].get(slot, "")) != id or str(r["outfit"].get("head", "")) != "male-b":
+				return "%s/%s vestiu errado: %s" % [slot, id, r]
+			var off: Dictionary = Hud.tile_change(slot, id, 4, r["outfit"], owns_all)
+			if (off["outfit"] as Dictionary).has(slot):
+				return "%s/%s: clicar de novo não tirou" % [slot, id]
+			if Hud.tile_name(slot, id).begins_with("Roupa ") or Hud.tile_name(slot, id).begins_with("Cabeça "):
+				return "%s/%s com nome de corpo: %s" % [slot, id, Hud.tile_name(slot, id)]
+			if not Hud.tile_change(slot, id, 4, start, owns_none)["shop"]:
+				return "%s/%s sem comprar não levou à loja" % [slot, id]
+	var b: Dictionary = Hud.tile_change("@body", "2", 4, start, owns_none)
+	if int(b["character"]) != 2 or str(b["outfit"].get("head", "")) != "male-b":
+		return "roupa não trocou só o corpo: %s" % b
+	return ""
+
+
+## Cores novas (olhos, boca, tênis): o perfil guarda só as da lista, a receita leva todas e o
+## que já estava salvo continua igual. Na aba Cores o boneco grande tira chapéu e óculos.
+static func color_keys() -> String:
+	var old: Dictionary = {"head": "female-f", "shirt": "e23b3b", "hair": "blue", "hat": "cap", "face": "sunglasses"}
+	if CharacterKit.sanitize(old) != old:
+		return "roupa salva antes mudou: %s" % CharacterKit.sanitize(old)
+	var o: Dictionary = CharacterKit.sanitize({"eyes": "3fbf6a", "mouth": "e23b3b", "shoes": "3b6fe2"})
+	if o.size() != 3:
+		return "cores novas não ficaram: %s" % o
+	var bad: Dictionary = CharacterKit.sanitize({"eyes": "123456", "mouth": "zz", "shoes": "fff"})
+	if not bad.is_empty():
+		return "cor fora da lista passou: %s" % bad
+	var r: Dictionary = CharacterKit.recipe(o)
+	for k: String in ["eyes", "mouth", "shoes"]:
+		if not r.get(k) is Color:
+			return "receita sem %s" % k
+	var look: Dictionary = {"model": "male-a", "outfit": old.duplicate()}
+	var hair: Dictionary = Hud.preview_without(look, "hair")
+	if hair["outfit"].has("hat") or not hair["outfit"].has("face"):
+		return "cabelo: a prévia devia tirar só o chapéu"
+	var eyes: Dictionary = Hud.preview_without(look, "eyes")
+	if eyes["outfit"].has("face"):
+		return "olhos: a prévia devia tirar os óculos"
+	if not look["outfit"].has("hat"):
+		return "a prévia mexeu na roupa de verdade"
+	return ""

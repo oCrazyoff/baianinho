@@ -133,10 +133,12 @@ func _build_collection() -> Control:
 func _build_same() -> Button:
 	var b := UiKit.paint(UiKit.button("Usar o mesmo deck nos dois modos", func() -> void: pass, Vector2(0, SAME_H)), UiKit.PANEL_LIGHT)
 	b.toggle_mode = true
+	# Ligado e com o mouse em cima, o tema pintaria de laranja, e o texto da direita sumiria
+	b.add_theme_stylebox_override("hover_pressed", UiKit.button_box(UiKit.PANEL_LIGHT.lightened(0.12)))
 	b.alignment = HORIZONTAL_ALIGNMENT_LEFT
 	b.add_theme_font_size_override("font_size", 18)
 	b.toggled.connect(_on_same)
-	var about := UiKit.label("", 15, UiKit.SOFT)
+	var about := UiKit.label("", 15, Color.WHITE)
 	b.set_meta("about", about)
 	about.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	about.set_anchors_and_offsets_preset(Control.PRESET_CENTER_RIGHT)

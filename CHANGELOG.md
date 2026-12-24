@@ -8,6 +8,9 @@ O projeto segue [versionamento semântico](https://semver.org/lang/pt-BR/) e fic
 
 ## [Não lançado]
 
+### Corrigido
+- Na tela do deck, o texto do botão "Usar o mesmo deck nos dois modos" continua legível com ele ligado e o mouse em cima.
+
 ## [0.23.0] - 2026-12-24
 
 ### Adicionado

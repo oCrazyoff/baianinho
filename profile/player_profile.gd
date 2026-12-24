@@ -68,8 +68,7 @@ static func load_or_create() -> PlayerProfile:
 		p.seen_items.assign(cfg.get_value("player", "seen_items", []))
 		if cfg.has_section_key("player", "owned_items"):
 			p.owned_items.assign(cfg.get_value("player", "owned_items"))
-		else:
-			p.keep_worn_items()
+		p.keep_worn_items()
 		p.story_intros = cfg.get_value("player", "story_intros", p.story_intros)
 		p.story_acts_done = cfg.get_value("player", "story_acts_done", p.story_acts_done)
 		p.story_outros = cfg.get_value("player", "story_outros", p.story_outros)
@@ -191,11 +190,17 @@ func owns(id: String) -> bool:
 	return id in owned_items or ShopCatalog.find(id).is_empty()
 
 
-## Quem jogava antes da loja fica com as peças que já estava usando.
+## Quem já usava uma peça de quando ela era livre fica com ela, se for dos Atos 1 a 3. As dos
+## Atos 4 e 5 (chifres, anéis e Vazio) saem do corpo: ninguém venceu os donos ainda.
 func keep_worn_items() -> void:
-	for id: Variant in outfit.values():
-		if not owns(str(id)):
-			owned_items.append(str(id))
+	for slot: String in outfit.keys():
+		var id: String = str(outfit[slot])
+		if owns(id):
+			continue
+		if ShopCatalog.fight_of(ShopCatalog.find(id)["owner"]) < Story.first_of(3):
+			owned_items.append(id)
+		else:
+			outfit.erase(slot)
 
 
 func buy_item(id: String) -> bool:

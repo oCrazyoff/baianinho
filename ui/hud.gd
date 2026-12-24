@@ -1148,6 +1148,8 @@ func _build_accessories_page() -> Control:
 	page.add_theme_constant_override("separation", 8)
 	page.custom_minimum_size = Vector2(600, 0)
 	for slot: String in CharacterKit.OUTFIT_SLOTS:
+		if not ShopCatalog.has_choices(slot):
+			continue # só tem peça de um ato que ainda não abriu
 		page.add_child(_slot_row(slot, CharacterKit.SLOT_TITLES[slot]))
 	(page.get_child(0) as Control).add_child(_shop_link("Mais peças na loja", 1))
 	return page

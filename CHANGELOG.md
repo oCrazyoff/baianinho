@@ -8,6 +8,10 @@ O projeto segue [versionamento semântico](https://semver.org/lang/pt-BR/) e fic
 
 ## [Não lançado]
 
+### Corrigido
+- **Peças de chefes só para quem vencer:** os Anéis de luz e a skin do Vazio (Campeão do Vazio) e os Chifres (Lúcifer) estavam livres em Personalizar. Agora só aparecem quando o ato deles abrir, e dá para comprar depois de vencer o dono. Quem usava volta para o visual comum.
+- O Quimono de treino voltou para a loja, com os itens do Kenji. Quem já usava fica com ele.
+
 ## [0.20.0] - 2026-12-24
 
 ### Adicionado

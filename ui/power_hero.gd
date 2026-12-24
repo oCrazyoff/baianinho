@@ -13,6 +13,7 @@ var _id: String = ""
 var _main := Color.WHITE
 var _second := Color.WHITE
 var _time: float = 0.0
+var _since: float = 0.0
 var _pop: float = 0.0 # trocou agora: o escudo pula
 var _emblem: PowerEmblem
 var _name: Label
@@ -59,7 +60,10 @@ func _process(delta: float) -> void:
 	_time += delta
 	_pop = move_toward(_pop, 0.0, delta * 1.8)
 	_emblem.scale = Vector2.ONE * (1.0 + 0.03 * sin(_time * 3.0) + 0.22 * sin(_pop * PI) + (0.05 if is_hovered() else 0.0))
-	queue_redraw()
+	_since += delta
+	if _since >= PowerEmblem.FRAME:
+		_since = fmod(_since, PowerEmblem.FRAME)
+		queue_redraw()
 
 
 func _draw() -> void:
@@ -70,10 +74,12 @@ func _draw() -> void:
 	draw_style_box(UiKit.flat(_second.darkened(0.45), 18), area)
 	# Luz que sai do escudo e some para a direita
 	var mid: Vector2 = _emblem.position + Vector2.ONE * EMBLEM * 0.5
+	var light := PolyBrush.new()
 	for i: int in RAYS:
 		var angle: float = TAU * i / RAYS + _time * 0.12
-		draw_polygon(PackedVector2Array([mid, mid + Vector2.from_angle(angle - 0.1) * size.x, mid + Vector2.from_angle(angle + 0.1) * size.x]),
+		light.poly(PackedVector2Array([mid, mid + Vector2.from_angle(angle - 0.1) * size.x, mid + Vector2.from_angle(angle + 0.1) * size.x]),
 			PackedColorArray([Color(_main, 0.42), Color(_main, 0.0), Color(_main, 0.0)]))
+	light.paint(self)
 	var frame := UiKit.flat(Color.TRANSPARENT, 18)
 	frame.draw_center = false
 	frame.border_color = _main.lightened(0.15 + 0.35 * glow if not is_hovered() else 0.7)

@@ -8,6 +8,9 @@ const RAYS: int = 12
 const STARS: Array[Vector2] = [Vector2(0.9, 0.1), Vector2(0.03, 0.6), Vector2(0.97, 0.84), Vector2(0.3, 0.16)]
 const PRISM: Array[Color] = [Color("ffd23f"), Color("ff7ab8"), Color("b388ff"), Color("5fd6ff"), Color("8dffb0")]
 
+var _around: PackedInt32Array # os triângulos da aura
+static var _rainbow: Texture2D # as cores do PRISM, em volta
+
 
 func _sweep_every() -> float:
 	return SWEEP
@@ -33,73 +36,93 @@ func _shape(rect: Rect2) -> PackedVector2Array:
 	return _mirror(points, rect)
 
 
-func _prism(at: float) -> Color:
+static func _prism(at: float) -> Color:
 	var x: float = fposmod(at, 1.0) * PRISM.size()
 	var i: int = int(x) % PRISM.size()
 	return PRISM[i].lerp(PRISM[(i + 1) % PRISM.size()], x - floorf(x))
 
 
+func _build(b: PolyBrush) -> void:
+	if not alive:
+		_add_shadow(b)
+	_add_body(b, body.lightened(0.18), body.darkened(0.45))
+
+
 func _draw() -> void:
 	if _outline.is_empty() or size.x < 1.0:
 		return
-	var middle: Vector2 = size * 0.5
+	if _still == null:
+		_still = PolyBrush.new()
+		_build(_still)
 	if alive:
-		_draw_rays(middle)
-		_draw_glow(middle)
-	else:
-		_draw_shadow()
-	_draw_body(body.lightened(0.18), body.darkened(0.45))
-	var line: PackedVector2Array = _outline.duplicate()
-	line.append(_outline[0])
-	var colors := PackedColorArray()
-	for i: int in line.size():
-		colors.append(_prism(float(i) / _outline.size() - _time * 0.22) if alive else DEAD)
-	var thick: float = maxf(2.5, size.x * 0.032)
-	draw_polyline_colors(line, colors, thick, true)
-	for i: int in _outline.size(): # emenda redonda nos cantos
-		draw_circle(_outline[i], thick * 0.5, colors[i], true, -1.0, true)
+		var light := PolyBrush.new()
+		_add_rays(light)
+		_add_glow(light)
+		light.paint(self)
+	_still.paint(self)
+	if _edge == null:
+		_edge = PolyBrush.new()
+		if alive:
+			_edge.color_loop(_outline, maxf(2.5, size.x * 0.032))
+		else:
+			_edge.flat_loop(_outline, DEAD, maxf(2.5, size.x * 0.032))
+	if _rainbow == null:
+		_rainbow = PolyBrush.strip(_prism)
+	_edge.paint(self, _rainbow if alive else null, -_time * 0.22)
 	# Joia da coroa
-	_draw_gem(_outline[0] + Vector2(0, size.x * 0.085), size.x * 0.042, _prism(_time * 0.22) if alive else DEAD)
-	_draw_focus()
+	var top := PolyBrush.new()
+	_add_gem(top, _outline[0] + Vector2(0, size.x * 0.085), size.x * 0.042, _prism(_time * 0.22) if alive else DEAD)
+	_add_focus(top)
+	top.paint(self)
 
 
-func _draw_rays(middle: Vector2) -> void:
-	var far: Vector2 = size * 0.5 + Vector2.ONE * size.x * 0.32 # acompanha a carta, sem cobrir as vizinhas
+func _add_rays(b: PolyBrush) -> void:
+	var middle: Vector2 = size * 0.5
+	var far: Vector2 = middle + Vector2.ONE * size.x * 0.32 # acompanha a carta, sem cobrir as vizinhas
 	for i: int in RAYS:
 		var angle: float = TAU * i / RAYS + _time * 0.25
 		var half: float = 0.1 if i % 2 == 0 else 0.055
 		var tint: Color = _prism(float(i) / RAYS + _time * 0.1)
 		var reach: Vector2 = far * (1.0 if i % 2 == 0 else 0.9)
-		draw_polygon(
+		b.poly(
 			PackedVector2Array([middle, middle + Vector2.from_angle(angle - half) * reach, middle + Vector2.from_angle(angle + half) * reach]),
 			PackedColorArray([Color(tint, 0.95), Color(tint, 0.0), Color(tint, 0.0)]))
 
 
 ## Aura colada no contorno, que respira.
-func _draw_glow(middle: Vector2) -> void:
+func _add_glow(b: PolyBrush) -> void:
+	var middle: Vector2 = size * 0.5
 	var reach: float = size.x * (0.1 + 0.025 * sin(_time * 2.6))
 	var n: int = _outline.size()
-	for i: int in n:
-		var a: Vector2 = _outline[i]
-		var b: Vector2 = _outline[(i + 1) % n]
+	var first: int = b.points.size()
+	for i: int in n: # cada ponta serve aos dois pedaços vizinhos
+		var p: Vector2 = _outline[i]
 		var tint: Color = _prism(float(i) / n - _time * 0.22)
-		draw_polygon(
-			PackedVector2Array([a, b, b + (b - middle).normalized() * reach, a + (a - middle).normalized() * reach]),
-			PackedColorArray([Color(tint, 0.6), Color(tint, 0.6), Color(tint, 0.0), Color(tint, 0.0)]))
+		b.points.append(p)
+		b.points.append(p + (p - middle).normalized() * reach)
+		b.colors.append(Color(tint, 0.6))
+		b.colors.append(Color(tint, 0.0))
+	if _around.is_empty():
+		for i: int in n:
+			var a: int = first + i * 2
+			var c: int = first + (i + 1) % n * 2
+			_around.append_array(PackedInt32Array([a, c, c + 1, a, c + 1, a + 1]))
+	b.indices.append_array(_around)
 
 
 func _draw_front() -> void:
 	if not alive or _outline.is_empty():
 		return
-	_draw_sweep(Color(1.0, 0.97, 0.88), 0.2, 0.5)
+	var b := PolyBrush.new()
+	_add_sweep(b, Color(1.0, 0.97, 0.88), 0.2, 0.5)
 	# Estrelinhas que piscam em lugares fixos
 	for i: int in STARS.size():
 		var pulse: float = sin(_time * 1.9 + i * 1.7)
-		if pulse <= 0.02: # pequena demais para se ver, e a Godot não consegue desenhar um polígono tão miúdo
+		if pulse <= 0.02: # pequena demais para se ver
 			continue
-		var c: Vector2 = STARS[i] * size
 		var r: float = size.x * 0.075 * pulse
-		var star := PackedVector2Array()
-		for k: int in 8:
-			star.append(c + Vector2.from_angle(TAU * k / 8.0) * (r if k % 2 == 0 else r * 0.22))
-		_front.draw_colored_polygon(star, Color(1.0, 0.98, 0.9, pulse))
+		var star := PackedVector2Array([STARS[i] * size]) # do meio para as pontas, em leque
+		for k: int in 9:
+			star.append(star[0] + Vector2.from_angle(TAU * k / 8.0) * (r if k % 2 == 0 else r * 0.22))
+		b.flat(star, Color(1.0, 0.98, 0.9, pulse))
+	b.paint(_front)

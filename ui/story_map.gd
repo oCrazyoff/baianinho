@@ -93,7 +93,8 @@ func _ready() -> void:
 	_land.add_child(_soon)
 	resized.connect(_place)
 	# O mapa tapa a tela toda: a mesa 3D atrás dele não precisa ser desenhada
-	visibility_changed.connect(func() -> void: get_viewport().disable_3d = is_visible_in_tree())
+	visibility_changed.connect(func() -> void: StillBackdrop.hold_3d(self, is_visible_in_tree()))
+	tree_exiting.connect(func() -> void: StillBackdrop.hold_3d(self, false))
 
 	var top := HBoxContainer.new()
 	_top = top

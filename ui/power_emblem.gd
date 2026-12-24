@@ -76,15 +76,17 @@ func _process(delta: float) -> void:
 func _draw() -> void:
 	var mid := Vector2.ONE * _side * 0.5
 	var r: float = _side * 0.5
+	var b := PolyBrush.new()
 	if lit and hush > 0.01:
 		for i: int in RAYS:
 			var angle: float = TAU * i / RAYS + _time * 0.5
 			var reach: float = r * ((1.62 if i % 2 == 0 else 1.38) + 0.08 * sin(_time * 4.0 + i))
 			var tint: Color = _main if i % 2 == 0 else _second
-			draw_polygon(PackedVector2Array([mid, mid + Vector2.from_angle(angle - 0.12) * reach, mid + Vector2.from_angle(angle + 0.12) * reach]),
+			b.poly(PackedVector2Array([mid, mid + Vector2.from_angle(angle - 0.12) * reach, mid + Vector2.from_angle(angle + 0.12) * reach]),
 				PackedColorArray([Color(tint, hush), Color(tint, 0.0), Color(tint, 0.0)]))
-	draw_circle(mid, r, Color("14121f"), true, -1.0, true)
-	draw_circle(mid, r * 0.86, _second.darkened(0.72), true, -1.0, true)
+	b.disc(mid, r, Color("14121f"), 48)
+	b.disc(mid, r * 0.86, _second.darkened(0.72), 48)
+	b.paint(self)
 	var thick: float = r * 0.15
 	draw_arc(mid, r - thick * 0.5, 0.0, TAU, 48, Color("2b2942"), thick, true)
 	if level > 0.005:
@@ -94,7 +96,9 @@ func _draw() -> void:
 		draw_arc(mid, r - thick * 0.5, from, to, maxi(int(48 * level), 4), tint, thick, true)
 	draw_arc(mid, r, 0.0, TAU, 48, Color(0, 0, 0, 0.55), 2.0, true)
 	if lit and hush > 0.01:
+		var sparks := PolyBrush.new()
 		for i: int in SPARKS: # faíscas subindo em volta
 			var life: float = fposmod(_time * 0.7 + i * 0.37, 1.0)
 			var at: Vector2 = mid + Vector2.from_angle(TAU * i / SPARKS + 0.6) * r * 1.02 + Vector2(0, -r * 0.6 * life)
-			draw_circle(at, _side * 0.028 * (1.0 - life), Color(_main.lightened(0.5), hush), true, -1.0, true)
+			sparks.disc(at, _side * 0.028 * (1.0 - life), Color(_main.lightened(0.5), hush))
+		sparks.paint(self)

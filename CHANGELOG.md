@@ -10,6 +10,7 @@ O projeto segue [versionamento semântico](https://semver.org/lang/pt-BR/) e fic
 
 ### Corrigido
 - Na tela do deck, o texto do botão "Usar o mesmo deck nos dois modos" continua legível com ele ligado e o mouse em cima.
+- **Tela do deck mais leve:** ela não derruba mais os fps. As cartas têm a mesma cara e o mesmo brilho, mas pesam bem menos para desenhar, e o bar atrás da janela fica parado enquanto ela está aberta. As cartas da mão e do menu também ficaram mais leves.
 
 ## [0.23.0] - 2026-12-24
 

@@ -23,7 +23,10 @@ var audio: GameAudio
 var _both: bool = false # aberta do menu: dá para arrumar os dois decks
 var _same: Button # "Usar o mesmo deck nos dois modos"
 var online: bool = false ## montando o deck do online, que pode ser outro
+var _still: StillBackdrop # o que estava na tela, parado atrás da janela
 var _dim: Control
+var _views: Dictionary = {} # carta e estado dela -> CardView: mudar o deck só monta as que mudaram
+var _used: Dictionary = {}
 var _name: Label
 var _count: Label
 var _tabs: HBoxContainer
@@ -50,6 +53,8 @@ func _init() -> void:
 func _ready() -> void:
 	var w := UiKit.window(0.78, 0)
 	_dim = w["dim"]
+	_still = StillBackdrop.new()
+	add_child(_still)
 	add_child(_dim)
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 18)
@@ -195,6 +200,7 @@ func open(for_online: bool = false, both: bool = false) -> void:
 	_fresh = profile.new_cards()
 	_both = both
 	_show_deck(for_online)
+	_still.freeze()
 	_dim.visible = true
 
 
@@ -217,6 +223,7 @@ func close() -> void:
 	if not is_open():
 		return
 	_dim.visible = false
+	_still.thaw()
 	profile.cards_seen = profile.story_step
 	profile.save()
 	changed.emit() # apaga o selo de novidade dos botões
@@ -242,10 +249,14 @@ func _refresh() -> void:
 	_count.text = "%d/%d" % [_deck().size(), Deck.MAX_SIZE]
 	_count.add_theme_color_override("font_color", UiKit.TEXT if Deck.is_closed(_deck()) else UiKit.WARNING)
 	_say()
+	_used = {}
+	for v: CardView in _views.values():
+		if v.get_parent() != null:
+			v.get_parent().remove_child(v)
 	for row: HBoxContainer in _rows:
 		UiKit.clear(row)
 	for i: int in Deck.MAX_SIZE:
-		_rows[i / DECK_ROW].add_child(_deck_card(_deck()[i]) if i < _deck().size() else _hole(i >= Deck.MIN_SIZE))
+		_rows[i / DECK_ROW].add_child(_reuse(_deck()[i], "deck" + ("sai" if _incoming != "" else ""), _deck_card.bind(_deck()[i])) if i < _deck().size() else _hole(i >= Deck.MIN_SIZE))
 	var kept: int = _scroll.scroll_vertical
 	UiKit.clear(_list)
 	var mine: Array[String] = profile.cards(online)
@@ -260,6 +271,25 @@ func _refresh() -> void:
 	_section("Coleção: toque para pôr no deck", free, false)
 	_section("Trancadas: vença na história para liberar", locked, true)
 	_scroll.set_deferred("scroll_vertical", kept)
+	for key: String in _views:
+		if not _used.has(key):
+			(_views[key] as CardView).queue_free()
+	_views = _used
+
+
+## A carta de antes, se ela não mudou, ou uma nova de `build`. `state`: o que muda a cara dela.
+func _reuse(id: String, state: String, build: Callable) -> CardView:
+	var key: String = id + "|" + state
+	_used[key] = _views[key] if _views.has(key) else build.call()
+	var v: CardView = _used[key]
+	v.scale = Vector2.ONE # saiu da tela no meio do aperto do botão
+	return v
+
+
+func _exit_tree() -> void:
+	for v: CardView in _views.values():
+		if v.get_parent() == null:
+			v.queue_free()
 
 
 ## Da comum à lendária, sem mudar a ordem dentro de cada raridade; as novas vêm na frente.
@@ -291,7 +321,8 @@ func _section(title: String, ids: Array[String], locked: bool) -> void:
 	grid.add_theme_constant_override("v_separation", 28)
 	pad.add_child(grid)
 	for id: String in ids:
-		grid.add_child(_card(id, locked))
+		var mark: String = "entra" if id == _incoming else "nova" if _is_fresh(id) else ""
+		grid.add_child(_reuse(id, "%s%s%s" % [locked, mark, _incoming != ""], _card.bind(id, locked)))
 
 
 ## A frase embaixo do nome do deck: o que fazer agora.
@@ -354,7 +385,7 @@ func _card(id: String, locked: bool) -> Control:
 		top.position = Vector2(CARD_W * 0.1, CARD_W * 0.06)
 	elif id == _incoming:
 		top = _mark("Entra", UiKit.SUCCESS)
-	elif not online and id in _fresh and _fresh.size() <= MANY_NEW:
+	elif _is_fresh(id):
 		top = _mark("Nova", UiKit.ERROR)
 	if _incoming != "" and id != _incoming:
 		v.modulate = Color(0.55, 0.53, 0.62)
@@ -363,6 +394,11 @@ func _card(id: String, locked: bool) -> Control:
 		# passava na frente das janelas que abrem por cima desta tela
 		v.ready.connect(v.add_child.bind(top))
 	return v
+
+
+## Ganha o selo de nova?
+func _is_fresh(id: String) -> bool:
+	return not online and id in _fresh and _fresh.size() <= MANY_NEW
 
 
 ## Faixinha no alto da carta.

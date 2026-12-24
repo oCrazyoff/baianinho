@@ -149,6 +149,7 @@ Toda mensagem que chega do cliente é **validada no servidor**: se é a vez daqu
 
 ## Salas e convites
 
+- **Tela do menu** (`ui/main_menu.gd`, pedido do dono: nada de empilhar tudo embaixo da logo): perfil e moedas nos cantos de cima, com configurações e sair em ícones; Meu deck, Personalizar e Loja à esquerda; logo e Jogar à direita; o meio é do personagem. Os lugares dos bonecos ficam em `main.gd` `_build_lobby_characters`. Confira com `tests/menu_check.gd`.
 - **Menu** (pedido do dono): só **Solo** e **Online**. No Solo, a história em destaque e embaixo só três opções, 1v1 com IA, 2v2 com IA e Campeonato (`Hud.SOLO_MODES`, montadas em `Hud.open_room`). `local_2p` continua no código só para os testes.
 - **Campeonato do Solo:** é o mesmo torneio, com `OnlineSession.open_solo`: o `MatchServer` roda no aparelho e nada vai para a rede (`solo` = sem relógio na vez, pausa de verdade, cartas do nível da pessoa). Confira com `tests/solo_check.gd`.
 - **Torneio** (`net/cup.gd` é a chave, só dados; `net/cup_server.gd` roda as mesas): mata-mata de 4 ou 8 numa sala só. A sala fica em `Step.CUP` e cada confronto é um `MatchServer` filho (`in_cup`). As mesas da fase correm ao mesmo tempo; quem não joga está em `seats` mas não em `slots`, recebe `you = -1` e só assiste (`_is_spectator()` no `main.gd`). Bot contra bot é sorteado na hora. A tela é `ui/cup_view.gd`.

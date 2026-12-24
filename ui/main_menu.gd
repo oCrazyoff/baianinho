@@ -16,11 +16,11 @@ signal quit_requested
 const EDGE: float = 28.0 ## distância das bordas
 const TILE := Vector2(164, 148)
 const GAP: int = 16
+const SIDE: float = 372.0 ## largura da logo e do Jogar
+const PLAY_TALL: float = 116.0
 const ENTER_TIME: float = 0.45
 
-static var layout: String = "A" # PROTÓTIPO
-
-var _profile_button: Button
+var profile_button: Button
 var _name_label: Label
 var _level_label: Label
 var _xp_bar: ProgressBar
@@ -39,10 +39,9 @@ func _init() -> void:
 func _ready() -> void:
 	_build_profile()
 	_build_corner()
-	match layout:
-		"A": _layout_a()
-		"B": _layout_b()
-		"C": _layout_c()
+	_build_tiles()
+	_place(_Logo.new(), Control.PRESET_TOP_RIGHT, Vector2(-EDGE - SIDE, 104), Vector2(SIDE, 264), Vector2(0, -40))
+	_place(_play_button(), Control.PRESET_BOTTOM_RIGHT, Vector2(-EDGE - SIDE, -EDGE - PLAY_TALL), Vector2(SIDE, PLAY_TALL), Vector2(60, 0))
 	_build_version()
 	visibility_changed.connect(_enter)
 	_enter()
@@ -61,64 +60,9 @@ func refresh(profile: PlayerProfile) -> void:
 	_deck_fan.show_cards(profile.deck)
 
 
-# --- layouts (PROTÓTIPO) --------------------------------------------------------
-
-func _tiles(size_: Vector2) -> Array[Button]:
-	var deck := _tile("Meu deck", UiKit.BLUE, size_, deck_requested)
-	_deck_fan = _Fan.new(size_.y * 0.33)
-	_deck_fan.position = Vector2(size_.x * 0.5, size_.y * 0.37)
-	deck.add_child(_deck_fan)
-	_deck_badge = _corner_badge(deck)
-	var custom := _tile("Personalizar", UiKit.BLUE, size_, customize_requested, "wardrobe")
-	var shop := _tile("Loja", UiKit.PURPLE, size_, shop_requested, "shop")
-	_shop_badge = _corner_badge(shop)
-	return [deck, custom, shop]
-
-
-func _logo(size_: Vector2, preset: Control.LayoutPreset, at: Vector2) -> void:
-	_place(_Logo.new(size_), preset, at, size_, Vector2(0, -40))
-
-
-func _layout_a() -> void:
-	var col := VBoxContainer.new()
-	col.add_theme_constant_override("separation", GAP)
-	for b: Button in _tiles(TILE):
-		col.add_child(b)
-	var tall: float = TILE.y * 3 + GAP * 2
-	_place(col, Control.PRESET_CENTER_LEFT, Vector2(EDGE, 40 - tall * 0.5), Vector2(TILE.x, tall), Vector2(-60, 0))
-	_logo(Vector2(372, 264), Control.PRESET_TOP_RIGHT, Vector2(-EDGE - 372, 104))
-	_place(_play_button(Vector2(372, 116)), Control.PRESET_BOTTOM_RIGHT, Vector2(-EDGE - 372, -EDGE - 116), Vector2(372, 116), Vector2(60, 0))
-
-
-func _layout_b() -> void:
-	var row := HBoxContainer.new()
-	row.add_theme_constant_override("separation", GAP)
-	var t := _tiles(Vector2(176, 132))
-	row.add_child(t[0])
-	row.add_child(t[1])
-	row.add_child(_play_button(Vector2(380, 132)))
-	row.add_child(t[2])
-	row.add_child(_tile("Configurações", UiKit.GRAY, Vector2(176, 132), settings_requested, "settings"))
-	var wide: float = 176 * 4 + 380 + GAP * 4
-	_place(row, Control.PRESET_CENTER_BOTTOM, Vector2(-wide * 0.5, -EDGE - 132), Vector2(wide, 132), Vector2(0, 60))
-	_logo(Vector2(300, 212), Control.PRESET_CENTER_TOP, Vector2(-150, 8))
-
-
-func _layout_c() -> void:
-	var box := VBoxContainer.new()
-	box.add_theme_constant_override("separation", GAP)
-	box.add_child(_play_button(Vector2(480, 150)))
-	var row := HBoxContainer.new()
-	row.add_theme_constant_override("separation", GAP)
-	box.add_child(row)
-	for b: Button in _tiles(Vector2(149, 148)):
-		row.add_child(b)
-	_place(box, Control.PRESET_BOTTOM_RIGHT, Vector2(-EDGE - 480, -EDGE - 314), Vector2(480, 314), Vector2(60, 0))
-	_logo(Vector2(372, 264), Control.PRESET_TOP_RIGHT, Vector2(-EDGE - 426, 92))
-
-
 # --- peças ------------------------------------------------------------------------
 
+## Prende `c` numa borda. `from` é de onde ele vem na entrada.
 func _place(c: Control, preset: Control.LayoutPreset, at: Vector2, area: Vector2, from: Vector2) -> void:
 	add_child(c)
 	c.set_anchors_preset(preset)
@@ -129,23 +73,41 @@ func _place(c: Control, preset: Control.LayoutPreset, at: Vector2, area: Vector2
 	_enters.append([c, from])
 
 
+## A coluna da esquerda: o que se arruma antes de jogar.
+func _build_tiles() -> void:
+	var col := VBoxContainer.new()
+	col.add_theme_constant_override("separation", GAP)
+	var deck := _tile("Meu deck", UiKit.BLUE, deck_requested)
+	_deck_fan = _Fan.new(TILE.y * 0.33)
+	_deck_fan.position = Vector2(TILE.x * 0.5, TILE.y * 0.37)
+	deck.add_child(_deck_fan)
+	_deck_badge = _corner_badge(deck)
+	col.add_child(deck)
+	col.add_child(_tile("Personalizar", UiKit.BLUE, customize_requested, "wardrobe"))
+	var shop := _tile("Loja", UiKit.PURPLE, shop_requested, "shop")
+	_shop_badge = _corner_badge(shop)
+	col.add_child(shop)
+	var tall: float = TILE.y * 3 + GAP * 2
+	_place(col, Control.PRESET_CENTER_LEFT, Vector2(EDGE, 40 - tall * 0.5), Vector2(TILE.x, tall), Vector2(-60, 0))
+
+
 ## Card do jogador: coroa, nome, nível e barra de XP. Abre o perfil.
 func _build_profile() -> void:
-	_profile_button = Button.new()
+	profile_button = Button.new()
 	for style: String in ["normal", "hover", "pressed"]:
 		var sb := UiKit.button_box(UiKit.PANEL if style == "normal" else UiKit.PANEL_LIGHT, style == "pressed")
 		sb.set_corner_radius_all(16)
-		_profile_button.add_theme_stylebox_override(style, sb)
-	_profile_button.pressed.connect(profile_requested.emit)
-	UiKit.tip(_profile_button, "Ver o seu perfil e as suas estatísticas")
-	_place(_profile_button, Control.PRESET_TOP_LEFT, Vector2(EDGE, 24), Vector2.ZERO, Vector2(0, -40))
+		profile_button.add_theme_stylebox_override(style, sb)
+	profile_button.pressed.connect(profile_requested.emit)
+	UiKit.tip(profile_button, "Ver o seu perfil e as suas estatísticas")
+	_place(profile_button, Control.PRESET_TOP_LEFT, Vector2(EDGE, 24), Vector2.ZERO, Vector2(0, -40))
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 12)
 	row.position = Vector2(14, 10)
 	row.minimum_size_changed.connect(func() -> void: # o botão acompanha o tamanho do nome
-		_profile_button.custom_minimum_size = row.get_combined_minimum_size() + Vector2(28, 24)
-		_profile_button.size = Vector2.ZERO)
-	_profile_button.add_child(row)
+		profile_button.custom_minimum_size = row.get_combined_minimum_size() + Vector2(28, 24)
+		profile_button.size = Vector2.ZERO)
+	profile_button.add_child(row)
 	var crown := GameIcon.new("crown", GameIcon.GOLD)
 	crown.custom_minimum_size = Vector2(52, 52)
 	row.add_child(crown)
@@ -191,8 +153,7 @@ func _build_corner() -> void:
 	_coins_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_coins_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	inner.add_child(_coins_label)
-	if layout != "B":
-		row.add_child(_corner_button("settings", "Configurações", settings_requested))
+	row.add_child(_corner_button("settings", "Configurações", settings_requested))
 	if OS.get_name() != "Web":
 		row.add_child(_corner_button("exit", "Sair do jogo", quit_requested))
 
@@ -206,25 +167,25 @@ func _corner_button(icon: String, hint: String, on_press: Signal) -> IconButton:
 
 
 ## Botão grande com o desenho em cima e o nome embaixo.
-func _tile(title: String, color: Color, area: Vector2, on_press: Signal, icon: String = "") -> Button:
-	var b := UiKit.paint(UiKit.button(title, on_press.emit, area), color)
+func _tile(title: String, color: Color, on_press: Signal, icon: String = "") -> Button:
+	var b := UiKit.paint(UiKit.button(title, on_press.emit, TILE), color)
 	b.add_theme_font_size_override("font_size", 20)
 	for style: String in ["normal", "hover", "pressed"]:
 		var sb := b.get_theme_stylebox(style) as StyleBoxFlat
 		sb.set_corner_radius_all(18)
 		sb.content_margin_left = 6
 		sb.content_margin_right = 6
-		sb.content_margin_top = area.y * 0.66 # o nome fica na parte de baixo
+		sb.content_margin_top = TILE.y * 0.66 # o nome fica na parte de baixo
 	if icon != "":
 		var ic := GameIcon.new(icon, GameIcon.WHITE)
-		ic.size = Vector2.ONE * area.y * 0.48
-		ic.position = Vector2((area.x - ic.size.x) * 0.5, area.y * 0.12)
+		ic.size = Vector2.ONE * TILE.y * 0.48
+		ic.position = Vector2((TILE.x - ic.size.x) * 0.5, TILE.y * 0.12)
 		b.add_child(ic)
 	return b
 
 
-func _play_button(area: Vector2) -> Button:
-	var b := UiKit.primary(UiKit.button("Jogar", play_requested.emit, area))
+func _play_button() -> Button:
+	var b := UiKit.primary(UiKit.button("Jogar", play_requested.emit, Vector2(SIDE, PLAY_TALL)))
 	b.add_theme_font_override("font", UiKit.font(900))
 	b.add_theme_font_size_override("font_size", 46)
 	b.add_theme_constant_override("outline_size", 10)
@@ -361,9 +322,8 @@ class _Shine extends Control:
 
 
 class _Logo extends TextureRect:
-	func _init(area: Vector2) -> void:
+	func _init() -> void:
 		texture = preload("res://assets/ui/logo.png")
-		custom_minimum_size = area
 		expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 		stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 		texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS

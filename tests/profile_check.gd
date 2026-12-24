@@ -61,7 +61,7 @@ func _go() -> void:
 
 func _photos() -> void:
 	await _save("menu")
-	await _click(_hud.get("_profile_button"))
+	await _click(_hud.menu.profile_button)
 	_check("o card abre o perfil", int(_hud.profile_screen.is_open()), 1)
 	await _wait(0.5)
 	await _save("vazio")

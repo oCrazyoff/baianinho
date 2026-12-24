@@ -12,6 +12,7 @@ O projeto segue [versionamento semântico](https://semver.org/lang/pt-BR/) e fic
 - **Perfil com estatísticas:** toque no seu nome, no menu, para ver vitórias, aproveitamento, tempo de jogo, carta e poder favoritos, bolas, faltas, vitórias por modo e a sua coleção. A contagem começa nesta versão; a coleção e a história já aparecem com o que você tinha.
 
 ### Mudado
+- **Menu principal redesenhado:** os botões não ficam mais empilhados embaixo da logo. Meu deck, Personalizar e Loja viraram botões grandes com desenho, à esquerda; Jogar, bem maior, fica embaixo à direita; configurações e sair são ícones ao lado das moedas; e o personagem fica livre no meio. O botão do deck mostra três das suas cartas, com o formato e a cor da raridade. Sair agora pergunta antes.
 - O botão "Desafie seus amigos" saiu do menu: o online já está em Jogar, Online.
 - **Placar da partida redesenhado:** rosto com moldura, bolas maiores e a barra de poder grossa, com o desenho e a cor do poder de cada um e a porcentagem. Cheia, fica dourada e escreve "PRONTO!".
 - **Em dupla, o placar mostra os quatro:** cada um com o próprio rosto, nome e poder. Quem está na vez fica aceso.

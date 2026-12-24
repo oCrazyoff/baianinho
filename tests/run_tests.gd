@@ -112,6 +112,7 @@ func _initialize() -> void:
 	_run("online: cartas contra o inimigo", NetTests.cards_online)
 	_run("online: poder, bolas especiais e cartas de mesa", NetTests.chaos_online)
 	_run("online: deck de cada um", NetTests.deck_check)
+	_run("online: tudo liberado até a 1.0", NetTests.open_online)
 	_run("online: a física das cartas novas sai igual", NetTests.chaos_same_physics)
 	_run("online: partidas inteiras e revanche", NetTests.full_matches)
 	_run("online: quedas e desistências", NetTests.disconnects)

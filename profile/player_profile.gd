@@ -41,6 +41,11 @@ var deck: Array[String] = Deck.BASE.duplicate()
 ## Até que vitória as cartas novas já foram anunciadas no mapa e já foram vistas na tela do deck.
 var cards_told: int = 0
 var cards_seen: int = 0
+## Vitórias, bolas, cartas usadas... (a tela é `ui/profile_screen.gd`)
+var stats: PlayerStats = PlayerStats.unpack({})
+## Conquistas entregues (id -> dia) e a que dá o título em uso. Ainda desligado: `Achievements.released`.
+var achievements: Dictionary = {}
+var title: String = ""
 
 
 static func load_or_create() -> PlayerProfile:
@@ -77,6 +82,9 @@ static func load_or_create() -> PlayerProfile:
 		p.deck = Deck.clean(cfg.get_value("player", "deck", Deck.BASE), p.cards())
 		p.cards_told = cfg.get_value("player", "cards_told", p.cards_told)
 		p.cards_seen = cfg.get_value("player", "cards_seen", p.cards_seen)
+		p.stats = PlayerStats.unpack(cfg.get_value("stats", "all", {}))
+		p.achievements = cfg.get_value("stats", "achievements", {})
+		p.title = cfg.get_value("stats", "title", "")
 	return p
 
 
@@ -109,6 +117,9 @@ func save() -> void:
 	cfg.set_value("player", "deck", deck)
 	cfg.set_value("player", "cards_told", cards_told)
 	cfg.set_value("player", "cards_seen", cards_seen)
+	cfg.set_value("stats", "all", stats.pack())
+	cfg.set_value("stats", "achievements", achievements)
+	cfg.set_value("stats", "title", title)
 	cfg.save(PATH)
 
 

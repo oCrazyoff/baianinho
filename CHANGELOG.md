@@ -8,6 +8,9 @@ O projeto segue [versionamento semântico](https://semver.org/lang/pt-BR/) e fic
 
 ## [Não lançado]
 
+### Adicionado
+- **Perfil com estatísticas:** toque no seu nome, no menu, para ver vitórias, aproveitamento, tempo de jogo, carta e poder favoritos, bolas, faltas, vitórias por modo e a sua coleção. A contagem começa nesta versão; a coleção e a história já aparecem com o que você tinha.
+
 ### Mudado
 - O botão "Desafie seus amigos" saiu do menu: o online já está em Jogar, Online.
 - **Placar da partida redesenhado:** rosto com moldura, bolas maiores e a barra de poder grossa, com o desenho e a cor do poder de cada um e a porcentagem. Cheia, fica dourada e escreve "PRONTO!".

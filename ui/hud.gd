@@ -59,6 +59,7 @@ var _toast: Label
 var _toast_tween: Tween
 
 # Lobby
+var _profile_button: Button
 var _name_label: Label
 var _level_label: Label
 var _xp_bar: ProgressBar
@@ -132,6 +133,7 @@ var run_screen: RunScreen
 var deck_screen: DeckScreen
 var _deck_badge: PanelContainer
 var _deck_button: Button # na sala do Solo
+var profile_screen: ProfileScreen
 var shop: ShopScreen
 var _shop_badge: Control
 ## Mapa da história e as conversas dela.
@@ -234,6 +236,10 @@ func _ready() -> void:
 		loadout_changed.emit())
 	story_map.deck_screen = deck_screen
 	online_screen.deck_requested.connect(deck_screen.open)
+	profile_screen = ProfileScreen.new()
+	profile_screen.profile = profile
+	_root.add_child(profile_screen)
+	profile_screen.customize_requested.connect(_open_customize)
 	_power_picker = PowerPicker.new()
 	_power_picker.profile = profile
 	_root.add_child(_power_picker)
@@ -460,7 +466,7 @@ func _something_open() -> bool:
 	for c: Control in [_settings, _modes, _solo, _room, _custom, shop, online_screen, run_screen, story_map, dialogue, _pause, update_notice, cup_view]:
 		if c.visible:
 			return true
-	return _asking != null or _power_picker.is_open() or deck_screen.is_open() or _spin_window.is_open()
+	return _asking != null or _power_picker.is_open() or deck_screen.is_open() or profile_screen.is_open() or _spin_window.is_open()
 
 
 func _soon() -> void:
@@ -474,13 +480,23 @@ func _build_lobby() -> Control:
 	root.set_anchors_preset(Control.PRESET_FULL_RECT)
 	root.mouse_filter = Control.MOUSE_FILTER_IGNORE
 
-	# Card do jogador: coroa, nome, nível e barra de XP
-	var card := UiKit.panel(UiKit.PANEL, 16, 12)
-	card.position = Vector2(28, 24)
-	root.add_child(card)
+	# Card do jogador: coroa, nome, nível e barra de XP. Abre o perfil
+	_profile_button = Button.new()
+	for style: String in ["normal", "hover", "pressed"]:
+		var sb := UiKit.button_box(UiKit.PANEL if style == "normal" else UiKit.PANEL_LIGHT, style == "pressed")
+		sb.set_corner_radius_all(16)
+		_profile_button.add_theme_stylebox_override(style, sb)
+	_profile_button.position = Vector2(28, 24)
+	_profile_button.pressed.connect(func() -> void: profile_screen.open())
+	UiKit.tip(_profile_button, "Ver o seu perfil e as suas estatísticas")
+	root.add_child(_profile_button)
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 12)
-	card.add_child(row)
+	row.position = Vector2(14, 10)
+	row.minimum_size_changed.connect(func() -> void: # o botão acompanha o tamanho do nome
+		_profile_button.custom_minimum_size = row.get_combined_minimum_size() + Vector2(28, 24)
+		_profile_button.size = Vector2.ZERO)
+	_profile_button.add_child(row)
 	var crown := GameIcon.new("crown", GameIcon.GOLD)
 	crown.custom_minimum_size = Vector2(52, 52)
 	row.add_child(crown)
@@ -501,6 +517,9 @@ func _build_lobby() -> Control:
 	_xp_bar.add_theme_stylebox_override("background", _bar_box(Color("12121c")))
 	_xp_bar.add_theme_stylebox_override("fill", _bar_box(UiKit.BLUE.lightened(0.15)))
 	lv_row.add_child(_xp_bar)
+	row.add_child(UiKit.label("›", 34, UiKit.SOFT)) # dá para tocar
+	for part: Control in [row, info, lv_row, _xp_bar]:
+		part.mouse_filter = Control.MOUSE_FILTER_IGNORE
 
 	# Moedas no canto superior direito
 	var coins := UiKit.panel(UiKit.PANEL, 16, 10)
@@ -1574,6 +1593,8 @@ func _unhandled_input(event: InputEvent) -> void:
 		_power_picker.close()
 	elif deck_screen.is_open():
 		deck_screen.close()
+	elif profile_screen.is_open():
+		profile_screen.close()
 	elif cup_view.visible:
 		cup_view.go_back()
 	elif _game.visible and not _game_over.visible:

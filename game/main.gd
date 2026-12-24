@@ -363,6 +363,8 @@ func _process(delta: float) -> void:
 		_update_lobby_life(delta)
 	if phase in [Phase.AIMING, Phase.BOT_THINKING, Phase.STRIKING, Phase.ROLLING, Phase.REACTING, Phase.VOTING]:
 		_match_time += delta
+		if _counts_for_me():
+			profile.stats.add_time(minf(delta, 1.0))
 		_hud.set_timer(_match_time)
 
 
@@ -848,6 +850,7 @@ func _start_match(mode: String, difficulty: int, balls: int = 7, places: int = 4
 
 ## Começa a partida que está em `state`, com os visuais de `_player_looks`.
 func _launch_match() -> void:
+	profile.stats.begin_match()
 	_set_up_table(Phase.AIMING)
 	_begin_turn()
 
@@ -1012,11 +1015,12 @@ func _on_pause() -> void:
 		return
 	var asked: MatchState = state
 	if _mode == "online":
-		_hud.confirm(("Quer sair do %s?" % _hud.cup_view.word() if _is_spectator() else "Sair agora é desistir %s. Quer sair mesmo?" % ("da partida" if _cup == null else "do " + _hud.cup_view.word())), "Sair", _leave_online)
+		_hud.confirm(("Quer sair do %s?" % _hud.cup_view.word() if _is_spectator() else "Sair agora é desistir %s. Quer sair mesmo?" % ("da partida" if _cup == null else "do " + _hud.cup_view.word())), "Sair", _give_up_online)
 		return
 	if _mode != "run":
 		_hud.confirm("Sair agora perde esta partida. Quer sair mesmo?", "Sair", func() -> void:
 			if state == asked:
+				_count_giving_up()
 				if _mode == "story":
 					_open_story()
 				else:
@@ -1025,6 +1029,7 @@ func _on_pause() -> void:
 	_hud.confirm("Sair agora conta como derrota e custa 1 vida. Quer sair mesmo?", "Sair", func() -> void:
 		if state != asked or phase in [Phase.GAME_OVER, Phase.MENU]:
 			return
+		_count_giving_up()
 		_run.report_result(false)
 		_run.save()
 		_on_game_over_closed())
@@ -1262,6 +1267,7 @@ func _after_play() -> void:
 
 ## Conta o que aconteceu com a carta ou o poder (`p` como em MatchState.last_play).
 func _tell_play(p: Dictionary) -> void:
+	_count_play(p)
 	var card: CardData = CardLibrary.get_card(String(p["id"]))
 	var by: int = int(p["by"])
 	if CardLibrary.is_power(card.id):
@@ -1370,6 +1376,8 @@ func _animate_play(p: Dictionary) -> void:
 ## Mão Leve: a carta escolhida trocou de mão.
 func _tell_stolen(by: int, from: int, id: String) -> void:
 	_audio.play("card", 0.9)
+	if by == _viewer() and _counts_for_me():
+		profile.stats.add("cards_stolen")
 	_announce_play({"id": id, "by": by, "to": from, "how": "stolen"})
 
 
@@ -1839,6 +1847,9 @@ func _show_turn(played: Array[Dictionary] = [], attacks: Array[Dictionary] = [])
 	_hud.announce_cards("%s usou" % state.current_player()["name"], helped)
 	for a: Dictionary in attacks:
 		_announce_play(a)
+	for list: Array[Dictionary] in [played, attacks]:
+		for play: Dictionary in list:
+			_count_play(play)
 	if not played.is_empty() or not attacks.is_empty():
 		_audio.play("card", 0.9)
 	_hud.set_hand_visible(not _is_spectator())
@@ -2235,6 +2246,8 @@ func _finish_shot() -> void:
 ## Mostra o resultado da tacada (ou o fim da partida). Devolve true se os personagens reagiram.
 func _show_result(shooter: int, shooter_side: int, result: Dictionary) -> bool:
 	var reacted: bool = _react_to_shot(shooter, shooter_side, result)
+	if shooter == _viewer() and _counts_for_me():
+		profile.stats.add_shot(result, result.get("golden", "") in ["hit", "miss", "saved"] or (result["game_over"] and _ended_in_golden()))
 	_table.sync_balls(state.balls)
 	_table.set_specials(state.specials)
 	_hud.set_scores(_score(0), _score(1))
@@ -2328,6 +2341,7 @@ func _give_rewards(won: bool) -> String:
 		if _rewarded_game == _net_game:
 			return "" # voltou depois do fim: esta já foi paga
 		_rewarded_game = _net_game
+	profile.stats.end_match(_stats_mode(), won, _ended_in_golden()) # quem dá o prêmio salva logo abaixo
 	if _mode == "run":
 		var act: int = _run.act()
 		var gain: Dictionary = _run.report_result(won)
@@ -2356,6 +2370,44 @@ func _reward_text(coins: int, xp: int) -> String:
 	for line: String in news:
 		text += "\n" + line
 	return text
+
+
+# --- estatísticas do perfil (PlayerStats) -------------------------------------------------
+# Só contam as partidas em que a pessoa joga. Tudo sai do que esta tela já recebe: nada a mais vai para a rede.
+
+func _counts_for_me() -> bool:
+	return _mode not in ["", "local_2p"] and not _is_spectator()
+
+
+## Em que gaveta esta partida entra. Sala online só com bots conta como contra bots.
+func _stats_mode() -> String:
+	if _mode == "story":
+		return "story"
+	if _mode != "online":
+		return "bots"
+	if _online.solo:
+		return "cup"
+	for i: int in state.players.size():
+		if i != _me and not bool(state.players[i]["is_bot"]):
+			return "online"
+	return "bots"
+
+
+## A partida acabou na disputa da tacada de ouro (e não na votação)?
+func _ended_in_golden() -> bool:
+	return state.golden.get("stage", "") == "shoot"
+
+
+func _count_play(p: Dictionary) -> void:
+	if _counts_for_me():
+		profile.stats.add_play(p, _viewer())
+
+
+## Sair no meio é perder, como a pergunta avisa.
+func _count_giving_up() -> void:
+	if _counts_for_me() and phase not in [Phase.MENU, Phase.GAME_OVER]:
+		profile.stats.end_match(_stats_mode(), false)
+		profile.save()
 
 
 # --- online ------------------------------------------------------------------------------
@@ -2447,6 +2499,7 @@ func _open_cup() -> void:
 	_cup_paid = true
 	_audio.play("win", 1.0, 0.0)
 	if _cup.champion() == NetProtocol.integer(_cup_info, "you", -1):
+		profile.stats.add("cups")
 		_hud.toast("Prêmio do %s: " % _hud.cup_view.word() + _reward_text(100, 100).replace("\n", "  "))
 
 
@@ -2454,7 +2507,7 @@ func _on_cup_leave() -> void:
 	if _online.solo and NetProtocol.text(_cup_info, "phase") == "done":
 		_leave_online() # já acabou: não há o que perder
 		return
-	_hud.confirm("Quer sair do %s?" % _hud.cup_view.word(), "Sair", _leave_online)
+	_hud.confirm("Quer sair do %s?" % _hud.cup_view.word(), "Sair", _give_up_online)
 
 
 func _close_cup() -> void:
@@ -2504,6 +2557,11 @@ func _open_online(code: String) -> void:
 	_hud.cup_view.solo = false
 	_online.open(profile, code)
 	_hud.online_screen.show_waiting("Criando a sala..." if code == "" else "Entrando na sala %s..." % code)
+
+
+func _give_up_online() -> void:
+	_count_giving_up()
+	_leave_online()
 
 
 func _leave_online() -> void:
@@ -2589,6 +2647,7 @@ func _on_online_start(d: Dictionary) -> void:
 func _start_online(d: Dictionary) -> void:
 	if int(d["game"]) != _net_game or _mode != "online":
 		_shown_shot = -1
+		profile.stats.begin_match()
 	_replaying = d.get("rolling", false)
 	_table_wait = 0.0
 	_mode = "online"

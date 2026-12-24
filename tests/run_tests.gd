@@ -126,6 +126,7 @@ func _initialize() -> void:
 	_run("online: tudo liberado até a 1.0", NetTests.open_online)
 	_run("online: a defesa é segredo, e a venda", NetTests.secret_guard)
 	_run("online: a física das cartas novas sai igual", NetTests.chaos_same_physics)
+	_run("online: o bot espera as cartas aparecerem", NetTests.bot_waits_for_cards)
 	_run("online: partidas inteiras e revanche", NetTests.full_matches)
 	_run("online: quedas e desistências", NetTests.disconnects)
 	_run("online: código e link de convite", NetTests.codes)

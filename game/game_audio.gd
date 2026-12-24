@@ -40,11 +40,23 @@ const SFX_FILES: Dictionary = {
 const DUCKS: Dictionary = {"win": 3.5, "lose": 2.0, "power_ready": 1.2, "power_use": 1.6}
 const DUCK_DB: float = -9.0
 
+## Vozes dos diálogos -> afinação em que foram gravadas (Hz). Cada uma tem as cinco vogais em
+## voice/<voz>_<vogal>.ogg, feitas por tools/make_voices.mjs. "marimba" é o talk.ogg, sem gente.
+const VOICES: Dictionary = {
+	"man": 122.0, "deep": 110.0, "clerk": 98.0, "youth": 150.0, "elder": 155.0, "woman": 215.0,
+	"lady_calm": 215.0, "lady_old": 167.0, "boy": 305.0, "girl": 280.0, "robot": 120.0, "marimba": 374.0,
+}
+const VOWELS := "aeiou"
+## A marimba não tem vogal: cada uma vira uma nota (em semitons).
+const MARIMBA_NOTES: Array[float] = [0.0, 2.0, 4.0, -3.0, -5.0]
+const VOICE_DB: float = -8.0
+
 var _sfx: Dictionary = {} # nome -> Array[AudioStream]
 var _last_variant: Dictionary = {} # nome -> índice usado por último (evita repetir)
 var _pool: Array[AudioStreamPlayer] = []
 var _next: int = 0
-var _voice: AudioStreamPlayer
+var _voices: Dictionary = {} # "voz_vogal" -> AudioStream
+var _mouths: Array[AudioStreamPlayer] = [] # duas, para uma sílaba não cortar a anterior com um estalo
 var _music: AudioStreamPlayer
 var _ambience: AudioStreamPlayer
 var _songs: Dictionary = {} # nome -> AudioStream já carregado
@@ -65,11 +77,11 @@ func _ready() -> void:
 		add_child(p)
 		_pool.append(p)
 	_load_sfx()
-	_voice = AudioStreamPlayer.new()
-	_voice.bus = "SFX"
-	_voice.volume_db = -9.0
-	_voice.stream = load(SFX_DIR + "talk.ogg")
-	add_child(_voice)
+	for i: int in 2:
+		var mouth := AudioStreamPlayer.new()
+		mouth.bus = "SFX"
+		add_child(mouth)
+		_mouths.append(mouth)
 	_music = AudioStreamPlayer.new()
 	_music.bus = "Music"
 	_music.volume_db = -40.0
@@ -223,7 +235,23 @@ func _set_duck(db: float) -> void:
 	AudioServer.set_bus_volume_db(AudioServer.get_bus_index("Music"), _music_db + db)
 
 
-## Sílaba da fala nos diálogos (uma nota curta de marimba). `voice` é a afinação de quem fala (1 = normal).
-func talk(voice: float) -> void:
-	_voice.pitch_scale = maxf(voice * _rng.randf_range(0.95, 1.05), 0.1)
-	_voice.play()
+## Uma sílaba da fala nos diálogos. `voice` vem de Story.voice_of, `vowel` é o lugar em VOWELS e
+## `tune` é a melodia da frase (1 = o tom normal da pessoa).
+func talk(voice: Array, vowel: int, tune: float = 1.0) -> void:
+	var who: String = voice[0]
+	var pitch: float = float(voice[1]) / float(VOICES[who]) * tune * _rng.randf_range(0.97, 1.03)
+	if who == "marimba":
+		pitch *= pow(2.0, MARIMBA_NOTES[vowel] / 12.0)
+	var mouth := _mouths[0]
+	_mouths.reverse()
+	mouth.stream = voice_stream(who, vowel)
+	mouth.pitch_scale = maxf(pitch, 0.1)
+	mouth.volume_db = VOICE_DB - (5.0 if who == "marimba" else 0.0)
+	mouth.play()
+
+
+func voice_stream(who: String, vowel: int) -> AudioStream:
+	var id: String = "talk" if who == "marimba" else "voice/%s_%s" % [who, VOWELS[vowel]]
+	if not _voices.has(id):
+		_voices[id] = load(SFX_DIR + id + ".ogg")
+	return _voices[id]

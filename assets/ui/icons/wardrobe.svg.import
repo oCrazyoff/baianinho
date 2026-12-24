@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://sd6fvgnq6ehl"
-path="res://.godot/imported/checkroom.svg-8064a70edf435ff8ccb82b03cef6b130.ctex"
+uid="uid://ce7ee0k7x7j0k"
+path="res://.godot/imported/wardrobe.svg-97e109a5d36d3db27e5e48f71131daa9.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/ui/icons/checkroom.svg"
-dest_files=["res://.godot/imported/checkroom.svg-8064a70edf435ff8ccb82b03cef6b130.ctex"]
+source_file="res://assets/ui/icons/wardrobe.svg"
+dest_files=["res://.godot/imported/wardrobe.svg-97e109a5d36d3db27e5e48f71131daa9.ctex"]
 
 [params]
 

@@ -17,6 +17,7 @@ O projeto segue [versionamento semântico](https://semver.org/lang/pt-BR/) e fic
 - **Personalizar com inventário:** acessórios, tacos, mesas, corpos e cabeças aparecem numa grade com a foto de cada um. Um clique veste e outro tira. O que ainda falta comprar aparece com cadeado e leva para a loja, e o que é de um ato fechado não aparece.
 - **Personagem do Personalizar de frente e girando com o mouse ou o dedo:** ele fica onde você deixou e não gira mais sozinho. Dois cliques o deixam de frente de novo.
 - O ícone da Loja, no menu, agora é uma lojinha colorida, com toldo listrado, porta e vitrine.
+- Ícones coloridos no menu: a Loja é uma lojinha com toldo listrado, porta e vitrine, e o Personalizar é uma camisa no cabide.
 
 ### Corrigido
 - O som de poder pronto toca uma vez só, com o aviso no meio da tela.

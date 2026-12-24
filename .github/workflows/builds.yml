@@ -155,6 +155,7 @@ jobs:
           tools=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
           "$tools/apksigner" verify --print-certs "dist-android/$name.apk"
           "$tools/aapt2" dump badging "dist-android/$name.apk" | grep -E "^package|dkVersion|application:|native-code|uses-permission"
+          "$tools/aapt2" dump permissions "dist-android/$name.apk" | grep -q REQUEST_INSTALL_PACKAGES || { echo "::error::o app saiu sem a permissão de instalar a atualização"; exit 1; }
           ls -l dist-android
           if [ "$EMULADOR" = true ]; then
             # O app de teste e o mesmo da versão no ar, com a mesma chave descartável (nunca a de

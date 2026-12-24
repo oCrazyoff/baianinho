@@ -529,7 +529,7 @@ atualizar)
 	sleep 5; shot c2_atualizado; kept "pacote"
 	adb shell ls -l $DATA/update
 	adb shell am force-stop $PKG; start_app; is_version 0.99.0 0.99.0/true 60 "fechar e abrir"; shot c3_reaberto; kept "reabrir"
-	press Jogar; press Solo; press "Continuar história"; sleep 8; shot c4_mapa; press Voltar
+	press Jogar; press Solo; press "Continuar história"; talk_on; press Pular; sleep 6; shot c4_mapa; press Voltar
 
 	publish quebrada
 	press Atualizar 200; sleep 5

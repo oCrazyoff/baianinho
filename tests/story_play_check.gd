@@ -98,6 +98,7 @@ func _go() -> void:
 			await _wait(0.4)
 			await _talk()
 			await _wait(2.0)
+			_hud.story_map.call("_end_news")
 			ok = ok and profile.story_step == (i + 1 if won else i) and _hud.story_map.visible
 			if won:
 				break

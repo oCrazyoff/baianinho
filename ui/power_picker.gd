@@ -73,7 +73,7 @@ func _tile(id: String) -> Button:
 	art.modulate = Color.WHITE if mine else Color(0.35, 0.32, 0.45)
 	row.add_child(art)
 	if not mine:
-		art.add_child(_padlock(96))
+		art.add_child(padlock(96))
 	var texts := VBoxContainer.new()
 	texts.alignment = BoxContainer.ALIGNMENT_CENTER
 	texts.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -98,7 +98,7 @@ static func _how_to_win(id: String) -> String:
 
 
 ## Cadeado por cima do desenho.
-static func _padlock(side: float) -> Control:
+static func padlock(side: float) -> Control:
 	var c := Control.new()
 	c.size = Vector2.ONE * side
 	c.modulate = Color(2.8, 3.0, 2.2) # o desenho debaixo está escurecido, e a cor dele passa para cá

@@ -61,10 +61,10 @@ func _go() -> void:
 	await _wait(0.2)
 	await _save("settings")
 	_hud.get("_settings").visible = false
-	_hud.call("_open_collection")
+	_hud.get("deck_screen").open()
 	await _wait(0.3)
 	await _save("collection")
-	_hud.get("_collection").close()
+	_hud.get("deck_screen").close()
 
 	# Jornada: caminho, prêmio, amuleto
 	_main.call("_on_run_requested", true)

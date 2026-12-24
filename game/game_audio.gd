@@ -50,7 +50,8 @@ var _ambience: AudioStreamPlayer
 var _songs: Dictionary = {} # nome -> AudioStream já carregado
 var _song: int = -1
 var _music_mode: String = ""
-var _duck: AudioEffectAmplify # só abaixa a música; o volume escolhido pela pessoa não muda
+var _music_db: float = 0.0 # o volume que a pessoa escolheu para a música
+var _duck_db: float = 0.0 # quanto ela está abaixada agora
 var _duck_tween: Tween
 var _rng := RandomNumberGenerator.new()
 
@@ -144,11 +145,6 @@ func _setup_buses() -> void:
 			var idx: int = AudioServer.bus_count - 1
 			AudioServer.set_bus_name(idx, bus_name)
 			AudioServer.set_bus_send(idx, "Master")
-	var music_bus: int = AudioServer.get_bus_index("Music")
-	if AudioServer.get_bus_effect_count(music_bus) == 0:
-		AudioServer.add_bus_effect(music_bus, AudioEffectAmplify.new())
-	_duck = AudioServer.get_bus_effect(music_bus, 0) as AudioEffectAmplify
-	_duck.volume_db = 0.0
 
 
 ## volume de 0 a 1 (0 = mudo).
@@ -157,7 +153,11 @@ func set_volume(bus_name: String, volume: float) -> void:
 	if idx < 0:
 		return
 	AudioServer.set_bus_mute(idx, volume <= 0.001)
-	AudioServer.set_bus_volume_db(idx, linear_to_db(maxf(volume, 0.001)))
+	var db: float = linear_to_db(maxf(volume, 0.001))
+	if bus_name == "Music":
+		_music_db = db
+		db += _duck_db
+	AudioServer.set_bus_volume_db(idx, db)
 
 
 # --- música -----------------------------------------------------------------------
@@ -212,9 +212,15 @@ func _duck_music(hold: float) -> void:
 	if _duck_tween != null:
 		_duck_tween.kill()
 	_duck_tween = create_tween()
-	_duck_tween.tween_property(_duck, "volume_db", DUCK_DB, 0.12)
+	_duck_tween.tween_method(_set_duck, _duck_db, DUCK_DB, 0.12)
 	_duck_tween.tween_interval(hold)
-	_duck_tween.tween_property(_duck, "volume_db", 0.0, 1.2)
+	_duck_tween.tween_method(_set_duck, DUCK_DB, 0.0, 1.2)
+
+
+## Pelo volume do barramento: no site os efeitos de barramento (Amplify) não valem.
+func _set_duck(db: float) -> void:
+	_duck_db = db
+	AudioServer.set_bus_volume_db(AudioServer.get_bus_index("Music"), _music_db + db)
 
 
 ## Sílaba da fala nos diálogos (uma nota curta de marimba). `voice` é a afinação de quem fala (1 = normal).

@@ -161,7 +161,7 @@ func open_solo(profile: PlayerProfile, places: int, difficulty: int, balls: int)
 
 
 func _set_hello(profile: PlayerProfile) -> void:
-	_hello = {"type": "hello", "v": NetProtocol.VERSION, "name": profile.name, "level": profile.level, "character": profile.character, "power": profile.power, "story": profile.story_step, "outfit": profile.outfit}
+	_hello = {"type": "hello", "v": NetProtocol.VERSION, "name": profile.name, "level": profile.level, "character": profile.character, "power": profile.power, "deck": profile.deck, "story": profile.story_step, "outfit": profile.outfit}
 
 
 func _create_server(map: String, cards: bool, difficulty: int, balls: int = 7) -> void:
@@ -198,8 +198,9 @@ func update_profile(profile: PlayerProfile) -> void:
 	_hello["name"] = profile.name
 	_hello["character"] = profile.character
 	_hello["power"] = profile.power
+	_hello["deck"] = profile.deck
 	_hello["outfit"] = profile.outfit
-	send({"type": "profile", "name": profile.name, "character": profile.character, "power": profile.power, "outfit": profile.outfit})
+	send({"type": "profile", "name": profile.name, "character": profile.character, "power": profile.power, "deck": profile.deck, "outfit": profile.outfit})
 
 
 func send(data: Dictionary) -> void:

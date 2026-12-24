@@ -104,6 +104,7 @@ func _go() -> void:
 	var hud: Hud = _main.get("_hud")
 	var online: OnlineSession = _main.get("_online")
 	online.message.connect(func(d: Dictionary) -> void:
+		_watch_guards(d)
 		if d["type"] == "result":
 			_results += 1
 			var balls: String = ""
@@ -303,6 +304,21 @@ func _stage_tilt(server: MatchServer) -> void:
 	elif s.shot_count % 3 == 1:
 		s.ball(8).pos = SimTable.pocket_aim_point(2)
 	server.sync_all()
+
+
+## A defesa (Escudo, Espelho) só pode chegar pela rede para quem é do time. Olha a mensagem crua.
+func _watch_guards(d: Dictionary) -> void:
+	var me: int = _main.get("_me")
+	if me < 0 or not d.get("state") is Dictionary:
+		return
+	var seen: Array = (d["state"].get("mods", []) as Array).duplicate()
+	var play: Dictionary = d["play"] if d.get("play") is Dictionary else {}
+	if play.has("id") and String(play.get("how", "")) == "":
+		seen.append({"card": play["id"], "player": play["by"]})
+	for m: Dictionary in seen:
+		if String(m["card"]) in ["chalk_shield", "mirror"]:
+			var mate: bool = int(m["player"]) % 2 == me % 2
+			print("DEFESA %s de %d, vista por %d: %s" % [m["card"], int(m["player"]), me, "do time" if mate else "VAZOU"])
 
 
 func _play(online: OnlineSession, shots: int) -> void:

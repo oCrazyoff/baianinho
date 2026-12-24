@@ -58,6 +58,7 @@ res://
   ui/              # menus, lobby, HUD, mão de cartas
   assets/          # modelos .glb, texturas e sons (via Git LFS)
   shop/            # catálogo da loja (só dados)
+  boot/            # abertura do app Android: carrega a atualização baixada (só código próprio)
   profile/         # perfil local do jogador (nome, nível, moedas, personagem)
   docs/concept/    # arte de referência (direção visual do jogo)
   tests/           # testes da simulação e das regras
@@ -133,6 +134,9 @@ Toda mensagem que chega do cliente é **validada no servidor**: se é a vez daqu
 
 - O PC joga no navegador e o celular pelo app (pedido do dono). O `.apk` sai no job `android` do `builds.yml`, sem Gradle, junto com cada tag. Link fixo: `NetConfig.APP_DOWNLOAD`; o `version.json` do site diz a versão no ar (`tools/app_version.sh`).
 - **Nunca mude** o `package/unique_name` (`com.ocrazyoff.tacotorto`) nem a chave de assinatura: o app deixaria de atualizar por cima e o progresso se perderia. A chave é criada por `tools/android_key.ps1` e mora no PC do dono e nos segredos do GitHub, nunca no repositório.
+- **Botão Atualizar:** o app baixa só o jogo (`TacoTorto-X.Y.Z.pck`, uns 22 MB), confere e reabre. `boot/boot.tscn` é a primeira cena no Android (`run/main_scene.android`): `boot/app_pack.gd` confere a assinatura e carrega o pacote por cima do jogo do `.apk`. Se ele não chegar ao menu, volta sozinho para o último que funcionou.
+- O pacote é assinado no `builds.yml` com a mesma chave do `.apk` (`tools/app_pack.sh`) e vai no `version.json` ("pack"). Ele só serve para o `.apk` com o mesmo `BASE`, um código tirado da versão da Godot, do `project.godot` (menos a versão), das opções do Android, do ícone e da pasta `boot/`. Mudou algum deles: o botão baixa o `.apk` inteiro e abre a instalação do Android. Por isso, só mexa nesses arquivos quando precisar.
+- Nada em `boot/` pode usar classes do jogo: elas ficariam presas na versão do `.apk`. Uma configuração nova no `project.godot` também só chega com `.apk` novo.
 - Testar sem publicar: `gh workflow run builds.yml --ref <branch> -f emulador=true` abre o app num Android simulado e entra numa sala de verdade (`tools/android_test.sh`); os prints ficam no artefato `android-teste`.
 - Ícone: `assets/app_icon/`, refeito por `tools/app_icon.gd` a partir do desenho do dono.
 - `NetConfig.is_app()` separa o que é só do app. `Hud._fit_phone` afasta os controles do furo da câmera.

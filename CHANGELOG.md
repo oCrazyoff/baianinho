@@ -27,7 +27,7 @@ O projeto segue [versionamento semântico](https://semver.org/lang/pt-BR/) e fic
 - **Passe o mouse num efeito (ou toque nele, no celular)** e um balão explica o que ele faz, com um texto escrito para quem está com ele.
 - **Sons novos, com gravações de verdade:** vitória, derrota, sua vez, falta, poderes, Bola Explosiva, Meteoro, gelo, Corte do Samurai e fala. Todos no mesmo volume, e a música abaixa nos momentos grandes.
 - Cada adversário joga com as cartas que ele libera.
-- A lendária só vem para quem a pôs no deck, e continua muito rara de cair na mão.
+- A lendária só vem para quem a pôs no deck, e aparece em cerca de 1 a cada 3 partidas.
 - A carta usada pode voltar depois da tacada. A roubada volta para o dono depois de usada.
 - Sem carta para comprar, vem giz no lugar.
 - Na história, a mão não passa mais de uma partida para a outra.

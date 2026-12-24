@@ -291,7 +291,7 @@ torneio)
 cartas)
 	seed_profile
 	start_app
-	stage torta; stage torta8; stage lendarias
+	stage torta; stage torta8; stage lendarias 500
 	shot a1_mao
 	press "Parar o Tempo"; shot a2_balao # no toque, o primeiro mostra o balão
 	press "Mão Leve"; sleep 1; press "Mão Leve"; sleep 3; shot a3_escolha

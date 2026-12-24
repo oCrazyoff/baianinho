@@ -1075,6 +1075,7 @@ func _enter_menu_scene(map_id: String) -> void:
 	_hud.set_one_eye(false)
 	_table.show_shot_params(ShotParams.new())
 	_table.show_meteor(-1)
+	_table.set_cue_fx([] as Array[String])
 	_table.hide_guide()
 	_table.set_cue_flipped(false)
 	_build_lobby_characters()
@@ -1234,6 +1235,21 @@ func _refresh_power() -> void:
 	_hud.set_power_meter(CardSystem.power(state, me), CardSystem.charge(state, me), why, me)
 
 
+## O que as cartas de quem joga fazem na branca e nas caçapas, só para o desenho.
+func _cue_card_fx(player: int) -> Array[String]:
+	var out: Array[String] = []
+	for m: Dictionary in CardSystem.active_for(state, player):
+		var e: CardEffect = CardLibrary.get_card(String(m["card"])).effect
+		if e is TurboEffect:
+			out.append("turbo")
+		elif e is StickyEffect:
+			out.append("sticky")
+		elif e is GhostEffect:
+			out.append("ghost")
+		elif e is MagnetEffect:
+			out.append("magnet")
+	return out
+
 ## Bola em que o Meteoro vai cair (-1 = nenhum meteoro esperando), só para o desenho.
 func _meteor_target() -> int:
 	for m: Dictionary in state.modifiers:
@@ -1252,6 +1268,7 @@ func _refresh_cards() -> void:
 	_params = CardSystem.shot_params(state)
 	_table.show_shot_params(_params)
 	_table.show_meteor(_meteor_target())
+	_table.set_cue_fx(_cue_card_fx(me))
 	_table.set_cue_flipped(_flags.has("inverted"))
 	_hud.set_one_eye(_flags.has("one_eye") and _is_local(state.turn_index), 1.0 if state.shot_count % 2 == 0 else -1.0)
 	_guide_dirty = true

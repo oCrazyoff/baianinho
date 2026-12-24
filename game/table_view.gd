@@ -74,6 +74,9 @@ var _halos: Dictionary = {} # id -> MeshInstance3D (anel no pano)
 var _fuses: Dictionary = {} # id -> Node3D (tampa, pavio e faísca da bola bomba)
 var _ownerless: Array[int] = [] # bolas sem dono (MatchState.ownerless)
 var _spent: Dictionary = {} # especiais que já usaram o poder e seguem sem dono
+var _cue_fx: Array[String] = [] # o que as cartas fazem na branca agora (set_cue_fx)
+var _cue_fire: CPUParticles3D
+var _magnets: Array[Node3D] = []
 var _mouths: Dictionary = {} # caçapa -> Node3D (boca da Caçapa Gigante)
 var _mouth_time: float = 0.0
 var _meteor: Node3D # pedra em chamas da carta Meteoro, parada em cima da bola escolhida
@@ -108,6 +111,7 @@ func _process(_delta: float) -> void:
 		_halos[id].position = Vector3(ball.position.x, 0.002, ball.position.z)
 	_chew(_delta)
 	_hover_meteor(_delta)
+	_follow_cue_fx()
 	for id: int in _fuses:
 		var ball: MeshInstance3D = _balls[id]
 		var fuse: Node3D = _fuses[id]
@@ -423,6 +427,104 @@ func rise(id: int) -> void:
 		_rising[id] = v, C.BALL_RADIUS * 2.2, 0.0, 0.8).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_BACK)
 	tw.tween_callback(func() -> void: _rising.erase(id))
 
+
+## Cartas na branca e nas caçapas, como nos desenhos: "turbo" (a branca pega fogo), "sticky"
+## (chiclete rosa), "ghost" (fantasminha azul) e "magnet" (ímãs em cima das caçapas).
+func set_cue_fx(fx: Array[String]) -> void:
+	if fx == _cue_fx:
+		return
+	_cue_fx = fx.duplicate()
+	for id: int in _balls:
+		if id == 0 or id >= C.EXTRA_CUE:
+			_ball_material(id).set_shader_parameter("kind", _cue_kind())
+	if fx.has("turbo") and _cue_fire == null:
+		_cue_fire = CPUParticles3D.new()
+		var bit := SphereMesh.new()
+		bit.radius = C.BALL_RADIUS * 0.38
+		bit.height = C.BALL_RADIUS * 0.76
+		bit.radial_segments = 5
+		bit.rings = 3
+		bit.material = _fuse_mat(14)
+		_cue_fire.mesh = bit
+		_cue_fire.amount = 40
+		_cue_fire.lifetime = 0.45
+		_cue_fire.local_coords = false
+		_cue_fire.emission_shape = CPUParticles3D.EMISSION_SHAPE_SPHERE
+		_cue_fire.emission_sphere_radius = C.BALL_RADIUS * 0.9
+		_cue_fire.direction = Vector3.UP
+		_cue_fire.spread = 20.0
+		_cue_fire.initial_velocity_min = 0.06
+		_cue_fire.initial_velocity_max = 0.25
+		_cue_fire.gravity = Vector3(0, 0.25, 0)
+		_cue_fire.scale_amount_curve = _shrink_curve()
+		_cue_fire.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		add_child(_cue_fire)
+	if _cue_fire != null:
+		_cue_fire.emitting = fx.has("turbo")
+	if fx.has("magnet") and _magnets.is_empty():
+		for p: Vector2 in SimTable.pockets():
+			var m := _make_magnet()
+			m.position = Vector3(p.x, FRAME_H + 0.09, p.y)
+			_magnets.append(m)
+	for m: Node3D in _magnets:
+		m.visible = fx.has("magnet")
+
+
+func _cue_kind() -> int:
+	if _cue_fx.has("sticky"):
+		return 11
+	if _cue_fx.has("ghost"):
+		return 12
+	return 13 if _cue_fx.has("turbo") else 0
+
+
+func _follow_cue_fx() -> void:
+	if _cue_fire != null and _balls.has(0):
+		_cue_fire.global_position = _balls[0].global_position
+		_cue_fire.visible = _balls[0].visible
+	if not _magnets.is_empty() and _magnets[0].visible:
+		var t: float = Time.get_ticks_msec() * 0.001
+		for i: int in _magnets.size():
+			_magnets[i].position.y = FRAME_H + 0.09 + 0.012 * sin(t * 2.5 + i)
+			_magnets[i].rotation.y = t * 0.8 + i
+
+
+## Ímã de ferradura vermelho com pontas de metal e faíscas azuis, de cabeça para baixo.
+func _make_magnet() -> Node3D:
+	var root := Node3D.new()
+	add_child(root)
+	var red := _std(Color(0.85, 0.12, 0.12), 0.35)
+	var steel := _std(Color(0.8, 0.82, 0.86), 0.25, 0.6)
+	var w: float = 0.012
+	for s: float in [-1.0, 1.0]:
+		_box(Vector3(w, 0.04, w), Vector3(s * 0.016, 0.0, 0), red, root)
+		_box(Vector3(w * 1.05, 0.012, w * 1.05), Vector3(s * 0.016, -0.026, 0), steel, root)
+	_box(Vector3(0.044, w, w), Vector3(0, 0.026, 0), red, root)
+	for n: Node in root.get_children():
+		(n as GeometryInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var sparks := CPUParticles3D.new()
+	var bit := SphereMesh.new()
+	bit.radius = 0.0025
+	bit.height = 0.005
+	bit.radial_segments = 4
+	bit.rings = 2
+	var bm := StandardMaterial3D.new()
+	bm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	bm.albedo_color = Color(0.5, 0.85, 1.0)
+	bit.material = bm
+	sparks.mesh = bit
+	sparks.amount = 8
+	sparks.lifetime = 0.5
+	sparks.direction = Vector3.DOWN
+	sparks.spread = 50.0
+	sparks.initial_velocity_min = 0.05
+	sparks.initial_velocity_max = 0.15
+	sparks.gravity = Vector3.ZERO
+	sparks.position.y = -0.03
+	sparks.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	root.add_child(sparks)
+	root.visible = false
+	return root
 
 ## Caçapa Gigante (lendária): a caçapa vira uma boca de demônio, com gengiva vermelha e
 ## dentes em volta de onde ela alcança, que mastigam devagar. Só desenho: a regra é a mesma.
@@ -918,6 +1020,8 @@ func _create_ball(id: int) -> MeshInstance3D:
 	mat.set_shader_parameter("show_dot", not cue)
 	mat.set_shader_parameter("number", id)
 	mat.set_shader_parameter("numbers_atlas", _numbers)
+	if cue:
+		mat.set_shader_parameter("kind", _cue_kind())
 	sphere.material = mat
 	mi.mesh = sphere
 	# Rotação inicial para o número aparecer de lado

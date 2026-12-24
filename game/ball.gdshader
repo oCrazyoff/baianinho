@@ -166,6 +166,42 @@ void fragment() {
 		METALLIC = 0.6;
 		ROUGHNESS = 0.35;
 		EMISSION = vec3(0.6, 0.62, 0.7) * smoothstep(0.5, 0.95, world_n.y) * 0.25 + vec3(0.35, 0.42, 0.6) * fres * 0.3;
+	} else if (kind == 11) {
+		// Branca de chiclete (Bola Chiclete): rosa brilhante e grudenta, com bolhas
+		float bub = smoothstep(0.08, 0.0, abs(cell_edge(n * 3.0) - 0.25));
+		vec3 c = mix(vec3(0.95, 0.25, 0.6), vec3(1.0, 0.5, 0.75), noise3(n * 6.0));
+		ALBEDO = mix(c, vec3(1.0, 0.8, 0.9), bub * 0.4);
+		ROUGHNESS = 0.08;
+		SPECULAR = 1.0;
+		CLEARCOAT = 1.0;
+		EMISSION = vec3(1.0, 0.4, 0.7) * fres * 0.6;
+	} else if (kind == 12) {
+		// Branca fantasma (Bola Fantasma): branco azulado que brilha, com carinha brava sempre
+		// virada para quem olha (desenhada pela normal da tela, não gira com a bola)
+		vec3 vn = normalize(NORMAL);
+		vec2 q = vec2(abs(vn.x), vn.y);
+		float eye = step(length((q - vec2(0.28, 0.12)) * vec2(1.0, 0.7)), 0.13);
+		float brow = step(abs(q.y - 0.28 - (q.x - 0.28) * 0.6), 0.03) * step(abs(q.x - 0.28), 0.14);
+		float mouth = step(length((vn.xy - vec2(0.0, -0.22)) * vec2(1.0, 1.6)), 0.12);
+		float face = max(max(eye, brow), mouth) * step(0.3, vn.z);
+		vec3 c = mix(vec3(0.86, 0.93, 1.0), vec3(0.1, 0.12, 0.25), face);
+		ALBEDO = c;
+		ROUGHNESS = 0.3;
+		EMISSION = mix(vec3(0.35, 0.55, 1.0) * (0.35 + fres * 1.4), vec3(0.0), face);
+	} else if (kind == 14) {
+		// Labareda do Turbo: laranja, mais escura na borda
+		float flick = 0.8 + 0.2 * sin(TIME * 31.0 + local_pos.x * 400.0);
+		ALBEDO = vec3(0.0);
+		ROUGHNESS = 1.0;
+		SPECULAR = 0.0;
+		EMISSION = mix(vec3(0.9, 0.18, 0.02), vec3(1.0, 0.55, 0.1), facing) * 1.8 * flick;
+	} else if (kind == 13) {
+		// Branca em brasa (Turbo): branco quente com a borda pegando fogo
+		float flame = 0.5 + 0.5 * sin(TIME * 14.0 + n.y * 9.0 + n.x * 5.0);
+		ALBEDO = vec3(1.0, 0.93, 0.8);
+		ROUGHNESS = 0.15;
+		CLEARCOAT = 1.0;
+		EMISSION = mix(vec3(1.0, 0.35, 0.05), vec3(1.0, 0.75, 0.2), flame) * pow(1.0 - facing, 1.6) * 2.5;
 	} else if (kind == 7) {
 		// Gengiva da boca de demônio (Caçapa Gigante): carne vermelha molhada que pulsa
 		float pulse = 0.5 + 0.5 * sin(TIME * 3.2);

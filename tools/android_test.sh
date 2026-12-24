@@ -138,7 +138,7 @@ find_scrolled() { # rola a lista da loja até o item aparecer inteiro
 news() { # no mapa da história: espera sossegar e fecha o aviso de cartas novas, se vier
 	local free=0
 	for i in $(seq 40); do
-		[ -n "$(where "Montar deck")" ] && { shot "${1:-novas_cartas}"; press Continuar; sleep 3; return; }
+		[ -n "$(where "Montar deck")" ] && [ -n "$(where Continuar)" ] && { shot "${1:-novas_cartas}"; press Continuar; sleep 3; return; }
 		[ -n "$(where "Usar este poder")" ] && return
 		[ "$(state ocupado)" = false ] && free=$((free + 1)) || free=0
 		[ $free -ge 4 ] && return
@@ -437,7 +437,7 @@ ato3)
 	seed_profile 8 2 heist # ainda na versão anterior, com o Ato 2 vencido
 	sed -i "s/^story_acts_done=.*/story_acts_done=2/; s/^coins=.*/coins=3000/" "$OUT/antes.cfg"
 	adb shell "cat > $DATA/profile.cfg" < "$OUT/antes.cfg"
-	start_app; press Jogar; press Solo; press "Modo história"; sleep 6; shot a1_antes # o "Em breve"
+	start_app; press Jogar; press Solo; press "Continuar história"; sleep 6; shot a1_antes
 	adb shell am force-stop $PKG
 	adb install -r "$APK" || bad "não instalou por cima"
 	start_app; shot a2_depois; check historia 8 "o progresso mudou"; check moedas 3000 "as moedas mudaram"

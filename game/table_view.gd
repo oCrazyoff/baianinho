@@ -72,6 +72,8 @@ var _guide_rings: MultiMesh # anéis da Mão de Mestre
 var _specials: Dictionary = {} # id -> tipo, como em MatchState.specials
 var _halos: Dictionary = {} # id -> MeshInstance3D (anel no pano)
 var _fuses: Dictionary = {} # id -> Node3D (tampa, pavio e faísca da bola bomba)
+var _mouths: Dictionary = {} # caçapa -> Node3D (boca da Caçapa Gigante)
+var _mouth_time: float = 0.0
 var _hole: MeshInstance3D
 var _tilt: MeshInstance3D
 var _level_tween: Tween # a mesa voltando ao plano
@@ -97,6 +99,7 @@ func _process(_delta: float) -> void:
 		var ball: MeshInstance3D = _balls[id]
 		_halos[id].visible = _specials.has(id) and ball.visible and ball.position.y > 0.0
 		_halos[id].position = Vector3(ball.position.x, 0.002, ball.position.z)
+	_chew(_delta)
 	for id: int in _fuses:
 		var ball: MeshInstance3D = _balls[id]
 		var fuse: Node3D = _fuses[id]
@@ -194,6 +197,105 @@ func _make_fuse() -> Node3D:
 	sparks.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	root.add_child(sparks)
 	return root
+
+
+## Caçapa Gigante (lendária): a caçapa vira uma boca de demônio, com gengiva vermelha e
+## dentes em volta de onde ela alcança, que mastigam devagar. Só desenho: a regra é a mesma.
+const MOUTH_TEETH: int = 22
+
+
+func _show_mouth(pocket: int, radius: float) -> void:
+	var mouth: Node3D = _mouths.get(pocket)
+	if radius <= 0.0:
+		if mouth != null and mouth.visible:
+			var out := create_tween()
+			out.tween_property(mouth, "scale", Vector3.ONE * 0.01, 0.2).set_ease(Tween.EASE_IN)
+			out.tween_callback(mouth.hide)
+		return
+	if mouth != null and mouth.visible and mouth.get_meta("radius", 0.0) == radius:
+		return
+	if mouth != null:
+		mouth.queue_free()
+	mouth = _make_mouth(pocket, radius)
+	_mouths[pocket] = mouth
+	mouth.set_meta("radius", radius)
+	mouth.visible = true
+	mouth.scale = Vector3.ONE * 0.01
+	create_tween().tween_property(mouth, "scale", Vector3.ONE * radius, 0.45).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_BACK)
+
+
+## A boca em tamanho 1 (o nó é escalado pelo alcance da caçapa).
+func _make_mouth(pocket: int, radius: float) -> Node3D:
+	var root := Node3D.new()
+	add_child(root)
+	var p: Vector2 = SimTable.pockets()[pocket]
+	root.position = Vector3(p.x, 0.0, p.y)
+	# A garganta: escura no meio, em volta do buraco (que continua aberto)
+	var throat := MeshInstance3D.new()
+	var ring := TorusMesh.new()
+	ring.inner_radius = minf(0.6, pocket_hole_radius(pocket) / radius)
+	ring.outer_radius = 0.9
+	ring.rings = 40
+	ring.ring_segments = 4
+	ring.material = _fuse_mat(9)
+	throat.mesh = ring
+	throat.scale = Vector3(1.0, 0.02, 1.0)
+	throat.position.y = 0.0016 / radius
+	throat.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	root.add_child(throat)
+	var gum := MeshInstance3D.new()
+	var torus := TorusMesh.new()
+	torus.inner_radius = 0.86
+	torus.outer_radius = 1.04
+	torus.rings = 40
+	torus.ring_segments = 8
+	torus.material = _fuse_mat(7)
+	gum.mesh = torus
+	gum.scale = Vector3(1.0, 0.45, 1.0)
+	gum.position.y = 0.012
+	gum.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	root.add_child(gum)
+	var cone := CylinderMesh.new()
+	cone.top_radius = 0.0
+	cone.bottom_radius = 0.075
+	cone.height = 0.26
+	cone.radial_segments = 6
+	cone.rings = 1
+	cone.material = _fuse_mat(8)
+	for t: int in MOUTH_TEETH:
+		var a: float = TAU * t / MOUTH_TEETH
+		var pivot := Node3D.new()
+		pivot.position = Vector3(cos(a), 0.05, sin(a)) * Vector3(0.95, 1.0, 0.95)
+		# Dente que cai em cima da madeira sobe para ela
+		var at: Vector2 = p + Vector2(cos(a), sin(a)) * 0.95 * radius
+		if absf(at.x) > C.HALF_L or absf(at.y) > C.HALF_W:
+			pivot.position.y = FRAME_H / radius
+		pivot.rotation.y = -a
+		root.add_child(pivot)
+		var tooth := MeshInstance3D.new()
+		tooth.mesh = cone
+		# Dentes de tamanhos diferentes, as presas maiores
+		var big: float = 1.45 if t % 5 == 0 else 0.8 + 0.25 * float((t * 7) % 3)
+		tooth.scale = Vector3.ONE * big
+		tooth.position.y = cone.height * 0.5 * big
+		tooth.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		pivot.add_child(tooth)
+		pivot.set_meta("phase", float(t % 2) * PI)
+	return root
+
+
+## Os dentes abrem e fecham devagar, metade de cada vez, como se a boca mastigasse.
+func _chew(delta: float) -> void:
+	if _mouths.is_empty():
+		return
+	_mouth_time += delta
+	for mouth: Node3D in _mouths.values():
+		if not mouth.visible:
+			continue
+		for pivot: Node in mouth.get_children():
+			if pivot.has_meta("phase"):
+				var bite: float = 0.5 + 0.5 * sin(_mouth_time * 3.2 + float(pivot.get_meta("phase")))
+				(pivot as Node3D).rotation.z = lerpf(0.15, 0.95, bite) # tomba para dentro
 
 
 static var _fuse_mats: Dictionary = {}
@@ -772,7 +874,9 @@ func show_shot_params(params: ShotParams) -> void:
 			_lids[i].position.y = 0.35
 			create_tween().tween_property(_lids[i], "position:y", 0.0, 0.35).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_BOUNCE)
 		_lids[i].visible = closed
-		_greedy_rings[i].visible = params.capture_of(i) > 1.01 and not closed
+		var giant: bool = float(params.pocket_scale.get(i, 1.0)) > 1.01 and not closed
+		_greedy_rings[i].visible = params.capture_of(i) > 1.01 and not closed and not giant
+		_show_mouth(i, SimTable.pocket_capture(i) * params.capture_of(i) if giant else 0.0)
 		_greedy_rings[i].scale = Vector3(1.0, 0.1, 1.0) * SimTable.pocket_capture(i) * params.capture_of(i)
 	_hole.visible = params.hole.is_finite()
 	if _hole.visible:

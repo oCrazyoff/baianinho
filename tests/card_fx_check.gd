@@ -1,0 +1,63 @@
+extends SceneTree
+## Ferramenta de desenvolvimento: o efeito de cada carta na mesa, de cima, na mira e de perto.
+## Prints em user://cartafx_<efeito>_*.png
+##   Godot --path . --script res://tests/card_fx_check.gd
+
+var _main: Node
+
+
+func _initialize() -> void:
+	_go()
+
+
+func _wait(seconds: float) -> void:
+	await create_timer(seconds).timeout
+
+
+func _save(shot: String) -> void:
+	await process_frame
+	await process_frame
+	root.get_viewport().get_texture().get_image().save_png("user://cartafx_%s.png" % shot)
+	print("salvo ", shot)
+
+
+func _go() -> void:
+	PlayerProfile.persist = false
+	RunState.persist = false
+	_main = (load("res://game/main.tscn") as PackedScene).instantiate()
+	root.add_child(_main)
+	await _wait(1.0)
+	(_main.get("profile") as PlayerProfile).cards_on = false
+	_main.call("_start_match", "vs_bot", 1)
+	await _wait(0.5)
+	var s: MatchState = _main.get("state")
+	s.is_break = false
+	_main.set("_bot_plan", 9999)
+	var table: TableView = _main.get("_table")
+	var pockets: Array[Vector2] = SimTable.pockets()
+	# Caçapa Gigante na caçapa do fundo à direita, com bolas perto
+	var target: int = 0
+	for i: int in pockets.size():
+		if pockets[i].x > pockets[target].x or pockets[i].x == pockets[target].x and pockets[i].y < pockets[target].y:
+			target = i
+	s.ball(0).pos = Vector2(0.0, 0.0)
+	s.ball(3).pos = pockets[target] * 0.8
+	table.sync_balls(s.balls)
+	var params := ShotParams.new()
+	params.pocket_scale[target] = 3.0
+	table.show_shot_params(params)
+	await _wait(2.5)
+	await _save("gigante_mira")
+	_main.call("_toggle_view")
+	await _wait(1.8)
+	await _save("gigante_cima")
+	_main.set_process(false)
+	var cam: Camera3D = _main.get("_camera")
+	var center: Vector3 = TableView.to_world(pockets[target] * 0.97, 0.0)
+	cam.global_position = center + Vector3(-0.45, 0.35, 0.3)
+	cam.look_at(center, Vector3.UP)
+	cam.fov = 40.0
+	for k: int in 2:
+		await _wait(0.45)
+		await _save("gigante_perto_%d" % k)
+	quit(0)

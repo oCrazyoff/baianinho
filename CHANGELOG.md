@@ -11,6 +11,14 @@ O projeto segue [versionamento semântico](https://semver.org/lang/pt-BR/) e fic
 ### Mudado
 - **Efeitos ativos no canto da tela:** cada um mostra o desenho, em quem está, quem usou e quantas tacadas faltam. Vermelho atrapalha você, verde ajuda, roxo vale para a mesa toda e cinza está em outra pessoa. Os que mexem com você vêm primeiro.
 - **Passe o mouse num efeito (ou toque nele, no celular)** e um balão explica o que ele faz, com um texto escrito para quem está com ele.
+- **Sons novos, com gravações de verdade:** vitória, derrota, sua vez, falta, poderes, Bola Explosiva, Meteoro, gelo, Corte do Samurai e fala. Todos no mesmo volume, e a música abaixa nos momentos grandes.
+
+### Corrigido
+- **História sem spoiler:** o cartão do Tony e o da final não contam mais que ele vira a sua dupla antes da cena em que ele se oferece.
+- **Furos de roteiro nas falas dos três atos:** entre outros, o cartão preto que leva a Neo-Tóquio agora aparece dentro da caixa, e fica claro como você reconhece o Seu Zé na foto do Mestre Kurosawa.
+- **O próximo ato é surpresa:** o mapa mostra "???" no lugar do nome e do cenário até você ver o fecho do último ato aberto.
+- **O taco comum agora é torto,** como nas cenas da história. É só no visual: a metade da frente continua reta e a mira não muda. O do Seu Zé segue mais torto.
+- Na loja, a lâmina do Kenji diz que fica nas costas, e o taco do Seu Zé não se confunde mais com o seu taco torto.
 
 ## [0.19.0] - 2026-12-23
 

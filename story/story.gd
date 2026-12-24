@@ -55,9 +55,9 @@ const PEOPLE: Dictionary = {
 	"cleide": {"name": "Dona Cleide", "about": "Freguesa antiga, óculos pendurado no cordão, copo de guaraná.", "look": 6, "outfit": {"shirt": "ff6fb0", "legs": "8a4fe0", "hair": "gray", "neck": "glasses_cord", "hand": "guarana"}, "voice": 1.25},
 	"juninho": {"name": "Juninho \"Fio Terra\"", "about": "Moleque do bairro, boné virado, fala rápido.", "look": 0, "outfit": {"head": "male-d", "skin_tone": "light", "shirt": "ffd23f", "legs": "3b6fe2", "hat": "cap_back"}, "voice": 1.5},
 	"ze": {"name": "Seu Zé", "about": "Dono do bar, camiseta regata, pano no ombro, respeito silencioso.", "look": 3, "outfit": {"shirt": "f2f2ee", "legs": "1f3a8a", "hair": "gray", "top": "tank", "neck": "towel", "body": "belly"}, "voice": 0.75},
-	"kyle": {"name": "Kyle Vance", "about": "Ex-amador de streaming, headset no pescoço, pose de influencer.", "look": 7, "outfit": {"hair": "blond", "shirt": "2fb7c9", "legs": "2b2b33", "face": "sunglasses", "neck": "headset", "hand": "phone"}, "voice": 1.15},
+	"kyle": {"name": "Kyle Vance", "about": "Streamer de sinuca, headset no pescoço, pose de influencer.", "look": 7, "outfit": {"hair": "blond", "shirt": "2fb7c9", "legs": "2b2b33", "face": "sunglasses", "neck": "headset", "hand": "phone"}, "voice": 1.15},
 	"brenda": {"name": "Brenda Cole", "about": "Jogadora de circuito regional, postura séria, caderno de anotações.", "look": 8, "outfit": {"shirt": "1f3a8a", "legs": "2b2b33", "face": "glasses", "hand": "notebook"}, "voice": 1.2},
-	"tony": {"name": "Tony \"Chalk\" Russo", "about": "Veterano de salão, jaqueta de couro. Vira seu parceiro no fim.", "look": 12, "outfit": {"hair": "black", "shirt": "8b5a2b", "legs": "2b2b33", "top": "jacket", "hand": "chalk"}, "voice": 0.8},
+	"tony": {"name": "Tony \"Chalk\" Russo", "about": "Veterano de salão, jaqueta de couro, tapa-olho e giz azul sempre na mão.", "look": 12, "outfit": {"hair": "black", "shirt": "8b5a2b", "legs": "2b2b33", "top": "jacket", "hand": "chalk"}, "voice": 0.8},
 	"rex": {"name": "Rex Sterling", "about": "Metade da dupla campeã nacional: uniforme idêntico, sorriso de comercial.", "look": 5, "outfit": {"shirt": "f2f2ee", "legs": "1f3a8a", "top": "jersey_r"}, "voice": 0.95},
 	"mitch": {"name": "Mitch Sterling", "about": "A outra metade da dupla campeã nacional.", "look": 5, "outfit": {"shirt": "f2f2ee", "legs": "1f3a8a", "top": "jersey_m"}, "voice": 0.9},
 	"kenji": {"name": "Kenji \"Fio Curto\"", "about": "Aprendiz apressado, faixa desalinhada, carrega uma lâmina fina.", "look": 3, "outfit": {"head": "male-d", "hair": "black", "shirt": "3b6fe2", "legs": "1f3a8a", "hat": "hachimaki", "top": "denim_jacket", "body": "thin_blade"}, "voice": 1.3},
@@ -94,7 +94,7 @@ const ACTS: Array[Dictionary] = [
 		"fights": [
 			{"rivals": ["beto"], "difficulty": 0, "balls": 3,
 				"before": [["beto", "Fecha o caixa em dez minutos, hein. Quer tirar uma antes de eu trancar?"], [YOU, "Bora."]],
-				"after": [["beto", "Tá bom, você tem mão. Quer chegar no Seu Zé? Primeiro passa pela Dona Cleide."]],
+				"after": [["beto", "Tá bom, você tem mão. Quem manda aqui é o Seu Zé, mas antes dele tem a Dona Cleide."]],
 				"lose": [["beto", "Acontece. O caixa ainda não fechou, tenta de novo."]]},
 			{"rivals": ["cleide"], "difficulty": 0, "balls": 3,
 				"before": [["cleide", "Então foi você que ganhou do Beto? Não liga pra cara feia, eu só acerto de tabela."], [YOU, "Pode vir."]],
@@ -112,7 +112,7 @@ const ACTS: Array[Dictionary] = [
 				],
 				"after": [
 					["ze", "Trinta anos atrás me chamaram pra jogar nos Estados Unidos. Eu fiquei.", "ze_gift"],
-					["ze", "Toma. Passaporte e passagem. Dessa vez alguém vai."],
+					["ze", "Toma. Passaporte e passagem, no seu nome. Dessa vez alguém vai."],
 					[YOU, "E se eu perder lá?"],
 					["ze", "Aí você volta e me conta. Aqui já deu."],
 				],
@@ -129,7 +129,7 @@ const ACTS: Array[Dictionary] = [
 		"intro": [
 			["", "Doze horas de voo. Um taco torto na bagagem de mão.", "flight"],
 			["", "Arena lotada, placar piscando, câmera em cima da mesa.", ""],
-			["", "Do outro lado do mundo, você é a novidade da transmissão."],
+			["", "Longe de casa, você é a novidade da transmissão."],
 		],
 		"fights": [
 			{"rivals": ["kyle"], "difficulty": 1, "balls": 4,
@@ -142,7 +142,7 @@ const ACTS: Array[Dictionary] = [
 					[YOU, "A gente vê."],
 				],
 				"after": [
-					["brenda", "Nada mal pra estreia. Agora me diz: quem é a sua dupla?", "empty_slot"],
+					["brenda", "Nada mal pra quem chegou ontem. Agora me diz: quem é a sua dupla?", "empty_slot"],
 					[YOU, "Que dupla?"],
 					["brenda", "A final é dois contra dois. Sem parceiro, você perde sem jogar."],
 					[YOU, "Joga comigo?"],
@@ -163,7 +163,7 @@ const ACTS: Array[Dictionary] = [
 					["tony", "É... não foi tão difícil assim.", "partners"],
 					["tony", "Promessa é promessa. Você carrega o ângulo, eu seguro a pressão. Bora pro título."],
 				],
-				"lose": [["tony", "Ainda não, garoto. Passa giz e tenta de novo."]]},
+				"lose": [["tony", "Ainda não. Passa giz e tenta de novo."]]},
 			{"rivals": ["rex", "mitch"], "partner": "tony", "difficulty": 1, "balls": 7, "power": "heist",
 				"before": [
 					["", "As luzes se apagam. Sobra só uma mesa.", "final_faceoff"],
@@ -175,10 +175,10 @@ const ACTS: Array[Dictionary] = [
 				"after": [
 					["rex", "Vocês levaram o troféu... e o radar do mundo inteiro.", "trophy"],
 					["tony", "Esperei anos por isso. Valeu pela parceria."],
-					["", "No vestiário, alguém deixou uma caixa comprida com o seu nome.", "invite"],
+					["", "No vestiário, alguém deixou uma caixa para você. Dentro, uma espada e um cartão preto.", "invite"],
 					["tony", "Uma espada com ponta de taco? Isso aí já não é comigo. Essa é sua."],
 				],
-				"lose": [["mitch", "Sorria pra câmera. O título continua em família."], ["tony", "Cabeça erguida, parceiro. A gente volta."]]},
+				"lose": [["mitch", "Sorria pra câmera. O título continua em família."], ["tony", "Cabeça erguida. A gente volta."]]},
 		],
 	},
 	{
@@ -200,8 +200,8 @@ const ACTS: Array[Dictionary] = [
 			[YOU, "Ganhei. E tem um mestre que te esperou trinta anos."],
 			["ze", "O Kurosawa? Ele... guardou o meu lugar?"],
 			[YOU, "Mandou a espada. Disse que a almofada ainda é sua."],
-			["ze", "Beto, larga esse caixa. Juninho, pega os tacos. Hoje este bar não fecha."],
-			["", "Quando a última luz se apagou, uma bola continuou rolando.", "rift"],
+			["ze", "Beto, larga esse caixa. Juninho, pega os tacos. Hoje ninguém vai embora cedo."],
+			["", "De madrugada, a última luz se apagou. Uma bola continuou rolando.", "rift"],
 			["", "Sozinha. Na direção de uma fenda que não estava ali."],
 		],
 		"fights": [
@@ -209,7 +209,7 @@ const ACTS: Array[Dictionary] = [
 				"before": [
 					["kenji", "Vimos seu campeonato na TV. O mestre mandou a caixa. Eu era contra."],
 					[YOU, "Por quê?"],
-					["kenji", "Porque o primeiro corte é sempre meu."],
+					["kenji", "Porque ninguém de fora passa do primeiro corte. E o primeiro corte é meu."],
 				],
 				"after": [
 					["kenji", "A lâmina não mentiu... Sobe. A Aoi já está te olhando faz tempo."],
@@ -239,10 +239,10 @@ const ACTS: Array[Dictionary] = [
 				"lose": [["ryuji", "Nem precisei tirar os óculos."]]},
 			{"rivals": ["kurosawa"], "difficulty": 1, "balls": 7, "power": "samurai_cut",
 				"before": [
-					["", "Uma mesa e duas almofadas. Uma delas está vazia há trinta anos.", "two_cushions"],
-					["kurosawa", "Esperei um brasileiro numa final. Ele nunca apareceu."],
-					[YOU, "Seu Zé."],
-					["kurosawa", "Então foi ele quem mandou você. Sente. Vamos terminar aquela partida."],
+					["", "Uma mesa e duas almofadas. Uma tem só poeira e uma foto antiga.", "two_cushions"],
+					["kurosawa", "Trinta anos atrás, esperei um brasileiro numa final. Ele nunca apareceu."],
+					[YOU, "Esse da foto... é o Seu Zé."],
+					["kurosawa", "Então, enfim, ele mandou alguém. Sente. Vamos jogar aquela partida."],
 				],
 				"after": [
 					["kurosawa", "Trinta anos de espera, e perco para um taco torto. Valeu cada dia.", "reverence"],
@@ -259,7 +259,7 @@ const ACTS: Array[Dictionary] = [
 		"cue": "Taco de osso negro com detalhes em brasa; giz cinza que solta faísca leve.",
 		"fights": [
 			{"rivals": ["malakor"], "difficulty": 1, "balls": 5,
-				"before": [["malakor", "Subiu pelo portal errado, turista. Paga na mesa."], [YOU, "Não tenho troco."]],
+				"before": [["malakor", "Desceu pela fenda errada, turista. Paga na mesa."], [YOU, "Não tenho troco."]],
 				"after": [["malakor", "Cadê o contrato disso?!"]]},
 			{"rivals": ["vespera"], "difficulty": 2, "balls": 5,
 				"before": [["vespera", "Até os mortais trazem giz? Que graça."], [YOU, "Serve."]],

@@ -25,6 +25,8 @@ var _seconds: Dictionary = {} # confronto em dupla -> o segundo adversário
 var _me: Portrait
 var _ally: Portrait # o parceiro, ao seu lado antes de um confronto em dupla
 var _soon: Control
+var _soon_name: Label
+var _soon_place: Label
 var _picked: int = 0 # confronto escolhido; Story.playable() = "Em breve"
 var _faces: HBoxContainer
 var _title: Label
@@ -151,7 +153,7 @@ func _ready() -> void:
 	_build_party()
 
 
-## O próximo ato, ainda fechado: silhueta do lugar e a placa.
+## O próximo ato, ainda fechado: silhueta do lugar e a placa. O nome é surpresa (veja `_secret`).
 func _build_soon() -> Control:
 	var c := CenterContainer.new()
 	c.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -167,6 +169,9 @@ func _build_soon() -> Control:
 		l.add_theme_font_override("font", UiKit.font(900))
 		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		box.add_child(l)
+		_soon_place = l # a última linha
+		if line[0] == String(act["name"]).to_upper():
+			_soon_name = l
 	var tag := UiKit.paint(UiKit.button("Em breve", func() -> void: _pick(Story.playable()), Vector2(300, 84)), UiKit.PURPLE)
 	tag.add_theme_font_size_override("font_size", 38)
 	tag.focus_mode = Control.FOCUS_NONE
@@ -260,11 +265,23 @@ func set_quiet(v: bool) -> void:
 	_top.visible = not v
 	_info.visible = not v
 	_cards.visible = not v
+	if not v:
+		refresh() # o fecho do ato pode ter revelado o próximo
+
+
+## O próximo ato é surpresa até você ver o fecho do último que já dá para jogar.
+func _secret() -> bool:
+	return profile == null or profile.story_outros < Story.OPEN_ACTS
 
 
 func refresh() -> void:
 	if profile == null:
 		return
+	if _soon_name != null:
+		_soon_name.text = "???" if _secret() else String(Story.ACTS[Story.OPEN_ACTS]["name"]).to_upper()
+		_soon_place.visible = not _secret()
+	_land.secret = _secret()
+	_land.queue_redraw()
 	var total: int = Story.playable()
 	_progress.text = "%d de %d vitórias" % [mini(profile.story_step, total), total]
 	_power.text = "Poder: %s" % CardLibrary.get_card(profile.power).title
@@ -390,7 +407,7 @@ func _pick(i: int) -> void:
 	if i >= Story.playable():
 		var next: Dictionary = Story.ACTS[mini(Story.OPEN_ACTS, Story.ACTS.size() - 1)]
 		_title.text = "Em breve"
-		_about.text = "Próxima parada: %s. O Ato %d ainda está sendo preparado." % [next["place"], Story.OPEN_ACTS + 1]
+		_about.text = ("" if _secret() else "Próxima parada: %s. " % next["place"]) + "O Ato %d ainda está sendo preparado." % (Story.OPEN_ACTS + 1)
 		_prize.text = "Enquanto isso, toque em qualquer lugar do mapa para jogar de novo."
 		_play.text = "Ver o Ato %d" % (Story.OPEN_ACTS + 1)
 		_play.disabled = false
@@ -405,7 +422,8 @@ func _pick(i: int) -> void:
 	_title.text = Story.title_of(i)
 	_about.text = String(Story.PEOPLE[f["rivals"][0]]["about"])
 	if f.has("partner"):
-		_about.text = "Final em dupla: você e %s contra a dupla campeã nacional." % Story.PEOPLE[f["partner"]]["name"]
+		# O parceiro é surpresa: só aparece quando a final abre
+		_about.text = "Final em dupla: você e %s contra a dupla campeã nacional." % Story.PEOPLE[f["partner"]]["name"] if open_now else "A dupla campeã nacional: uniforme idêntico, sorriso de comercial."
 	_prize.text = "Chefe  •  Vença e ganhe o poder %s" % CardLibrary.get_card(f["power"]).title if f.has("power") else UiKit.match_size(int(f["balls"]))
 	_play.disabled = not open_now
 	_play.text = "Jogar" if i == profile.story_step else "Jogar de novo" if open_now else "Vença %s primeiro" % Story.short_name(Story.fight(profile.story_step)["rivals"][0])
@@ -481,6 +499,7 @@ func _input(event: InputEvent) -> void:
 ## O chão do mapa: o desenho de cada ato aberto e, no fim, o próximo ainda no escuro.
 class _Land extends Control:
 	var act_w: float = 1280.0
+	var secret: bool = true # não mostra que lugar é o próximo ato
 	var _art: Array[Texture2D] = []
 
 	func _init() -> void:
@@ -506,11 +525,12 @@ class _Land extends Control:
 			return
 		var x: float = act_w * Story.OPEN_ACTS
 		var area := Rect2(x, 0, size.x - x, size.y)
-		var c: Color = Story.ACTS[Story.OPEN_ACTS]["color"]
+		var c: Color = Color("4b3a78") if secret else Story.ACTS[Story.OPEN_ACTS]["color"]
 		var top: Color = c.darkened(0.8)
 		var low: Color = c.darkened(0.45)
 		draw_polygon(PackedVector2Array([area.position, area.position + Vector2(area.size.x, 0), area.end, area.end - Vector2(area.size.x, 0)]), PackedColorArray([top, top, low, low]))
-		_scenery(Story.OPEN_ACTS, area, c)
+		if not secret:
+			_scenery(Story.OPEN_ACTS, area, c)
 		_seam(x)
 
 	func _seam(x: float) -> void:

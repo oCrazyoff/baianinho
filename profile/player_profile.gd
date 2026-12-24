@@ -38,6 +38,10 @@ var story_acts_done: int = 0
 var story_outros: int = 0
 ## O deck que você montou (`Deck`), usado em toda partida com cartas.
 var deck: Array[String] = Deck.BASE.duplicate()
+## O deck e o poder do online, enquanto lá tudo está liberado (`Unlocks.online_open`). Quem usa passa por
+## `deck_in` e `power_in`, que sabem quando os dois são os mesmos da história.
+var online_deck: Array[String] = Deck.BASE.duplicate()
+var online_power: String = CardLibrary.FIRST_POWER
 ## Até que vitória as cartas novas já foram anunciadas no mapa e já foram vistas na tela do deck.
 var cards_told: int = 0
 var cards_seen: int = 0
@@ -75,6 +79,11 @@ static func load_or_create() -> PlayerProfile:
 		p.story_outros = cfg.get_value("player", "story_outros", p.story_outros)
 		p.runs_won = cfg.get_value("player", "runs_won", p.runs_won)
 		p.deck = Deck.clean(cfg.get_value("player", "deck", Deck.BASE), p.cards())
+		# Quem ainda não montou o do online começa com o que já usava
+		p.online_deck = Deck.clean(cfg.get_value("player", "online_deck", p.deck), Story.cards_at(Story.total()))
+		p.online_power = cfg.get_value("player", "online_power", p.power)
+		if not CardLibrary.is_power(p.online_power):
+			p.online_power = CardLibrary.FIRST_POWER
 		p.cards_told = cfg.get_value("player", "cards_told", p.cards_told)
 		p.cards_seen = cfg.get_value("player", "cards_seen", p.cards_seen)
 	return p
@@ -107,6 +116,8 @@ func save() -> void:
 	cfg.set_value("player", "story_acts_done", story_acts_done)
 	cfg.set_value("player", "story_outros", story_outros)
 	cfg.set_value("player", "deck", deck)
+	cfg.set_value("player", "online_deck", online_deck)
+	cfg.set_value("player", "online_power", online_power)
 	cfg.set_value("player", "cards_told", cards_told)
 	cfg.set_value("player", "cards_seen", cards_seen)
 	cfg.save(PATH)
@@ -142,14 +153,41 @@ func add_rewards(p_coins: int, p_xp: int) -> PackedStringArray:
 	return news
 
 
-## Os poderes que dá para usar: o primeiro e os dos chefes da história já vencidos. Pedido do
-## dono: ao contrário dos mapas, isto vale já antes da 1.0 e também no online.
-func powers() -> Array[String]:
-	return Story.powers_at(story_step)
+## O online tem deck e poder próprios?
+static func split_online(online: bool) -> bool:
+	return online and Unlocks.online_open
 
 
-func has_power(id: String) -> bool:
-	return id in powers()
+## Até que vitória da história conta para liberar cartas e poderes. É o que o jogo diz a quem hospeda
+## a sala, então vale também com quem está numa versão que ainda confere pela história.
+func unlock_step(online: bool = false) -> int:
+	return Story.total() if split_online(online) else story_step
+
+
+## Os poderes que dá para usar: o primeiro e os dos chefes da história já vencidos (pedido do dono:
+## ao contrário dos mapas, isto vale já antes da 1.0). No online, veja `Unlocks.online_open`.
+func powers(online: bool = false) -> Array[String]:
+	return Story.powers_at(unlock_step(online))
+
+
+func has_power(id: String, online: bool = false) -> bool:
+	return id in powers(online)
+
+
+func power_in(online: bool) -> String:
+	return online_power if split_online(online) else power
+
+
+func set_power(id: String, online: bool) -> void:
+	if split_online(online):
+		online_power = id
+	else:
+		power = id
+
+
+## O próprio deck, não uma cópia: a tela mexe nele direto.
+func deck_in(online: bool) -> Array[String]:
+	return online_deck if split_online(online) else deck
 
 
 ## Venceu o confronto `index` da história: anda no mapa (se era o próximo) e ganha o poder do
@@ -161,9 +199,9 @@ func win_story(index: int) -> String:
 	return Story.fight(index).get("power", "")
 
 
-## As cartas que dá para pôr no deck: as base e as dos adversários vencidos, também no online.
-func cards() -> Array[String]:
-	return Story.cards_at(story_step)
+## As cartas que dá para pôr no deck: as base e as dos adversários vencidos.
+func cards(online: bool = false) -> Array[String]:
+	return Story.cards_at(unlock_step(online))
 
 
 ## As que ainda não viu na tela do deck.

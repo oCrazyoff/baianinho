@@ -241,7 +241,7 @@ func _ready() -> void:
 		story_map.refresh()
 		loadout_changed.emit())
 	story_map.deck_screen = deck_screen
-	online_screen.deck_requested.connect(deck_screen.open)
+	online_screen.deck_requested.connect(func() -> void: deck_screen.open(true))
 	_power_picker = PowerPicker.new()
 	_power_picker.profile = profile
 	_root.add_child(_power_picker)
@@ -252,7 +252,7 @@ func _ready() -> void:
 		loadout_changed.emit())
 	_power_picker.changed.connect(story_map.refresh)
 	_power_picker.changed.connect(deck_screen.refresh_power)
-	deck_screen.power_requested.connect(_power_picker.open)
+	deck_screen.power_requested.connect(func() -> void: _power_picker.open(deck_screen.online))
 	var cutscene := CutsceneView.new()
 	_root.add_child(cutscene)
 	dialogue = DialogueBox.new()
@@ -260,7 +260,7 @@ func _ready() -> void:
 	dialogue.cutscene = cutscene
 	_root.add_child(dialogue)
 	run_screen.power_requested.connect(_power_picker.open)
-	online_screen.power_requested.connect(_power_picker.open)
+	online_screen.power_requested.connect(func() -> void: _power_picker.open(true))
 	_spin_window = SpinWindow.new()
 	_root.add_child(_spin_window)
 	_spin_window.spin_changed.connect(func(s: Vector2) -> void:
@@ -545,7 +545,7 @@ func _build_lobby() -> Control:
 	var pair := HBoxContainer.new()
 	pair.add_theme_constant_override("separation", 12)
 	menu.add_child(pair)
-	for item: Array in [["Meu deck", func() -> void: deck_screen.open()], ["Personalizar", _open_customize]]:
+	for item: Array in [["Meu deck", func() -> void: deck_screen.open(false, true)], ["Personalizar", _open_customize]]:
 		var b := UiKit.paint(UiKit.button(item[0], item[1], Vector2(174, 56)), UiKit.BLUE)
 		pair.add_child(b)
 	_deck_badge = _corner_badge(pair.get_child(0))
@@ -608,10 +608,11 @@ func open_shop(tab: int = -1) -> void:
 
 
 ## Dá para jogar com cartas? Com o deck aberto, avisa e oferece fechar (pedido do dono).
-func deck_ready() -> bool:
-	if Deck.is_closed(profile.deck):
+func deck_ready(online: bool = false) -> bool:
+	var deck: Array[String] = profile.deck_in(online)
+	if Deck.is_closed(deck):
 		return true
-	confirm("Seu deck tem %d de %d cartas. Feche o deck para poder jogar." % [profile.deck.size(), Deck.SIZE], "Montar deck", deck_screen.open, "Agora não", true)
+	confirm("Seu deck tem %d de %d cartas. Feche o deck para poder jogar." % [deck.size(), Deck.SIZE], "Montar deck", deck_screen.open.bind(online), "Agora não", true)
 	return false
 
 

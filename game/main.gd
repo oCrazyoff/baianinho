@@ -2374,7 +2374,7 @@ func _setup_online() -> void:
 		_online.leave()
 		screen.open())
 	screen.start_requested.connect(func() -> void:
-		if not _online.server.cards_on or _hud.deck_ready():
+		if not _online.server.cards_on or _hud.deck_ready(true):
 			_online.server.start())
 	_hud.customize_closed.connect(func() -> void: _online.update_profile(profile))
 	screen.size_requested.connect(_on_room_size)

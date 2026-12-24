@@ -8,6 +8,13 @@ O projeto segue [versionamento semântico](https://semver.org/lang/pt-BR/) e fic
 
 ## [Não lançado]
 
+### Mudado: deck no online e tela do deck
+- **No online, todas as cartas e todos os poderes estão liberados até a 1.0**, para testar tudo com os amigos. O online tem um deck e um poder só dele, que não mexem nos da história. O deck continua com 5 cartas e no máximo 1 lendária. A história e o Solo continuam com as cartas liberadas na história.
+- **Tela do deck mais clara:** o seu deck fica à esquerda, uma carta por linha, e a coleção à direita, só com as cartas que não estão nele. As trancadas vêm separadas, no fim. Pelo menu, dá para arrumar os dois decks.
+
+### Corrigido
+- As etiquetas "No deck" e "Nova" não aparecem mais na frente da janela de escolher o poder.
+
 ## [0.20.0] - 2026-12-24
 
 ### Adicionado

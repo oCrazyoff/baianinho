@@ -3,6 +3,7 @@ extends Button
 ## Uma carta na tela. `width` define o tamanho de tudo. Com `with_text`, mostra a
 ## descrição (prêmios, coleção); sem, só ícone e nome (na mão, durante a partida).
 
+const TITLE_ROOM: float = 0.8 # quanto da largura da carta o nome pode ocupar
 const HELP := UiKit.BLUE
 const ATTACK := Color("c9303f") # vermelho do guia, mais fechado para o texto branco
 const TABLE := UiKit.PURPLE
@@ -120,6 +121,10 @@ func _ready() -> void:
 	# Nome sempre no espaço de 2 linhas, para o desenho ter o mesmo tamanho em todas as cartas
 	var title_size: int = int(_width * (0.105 if _with_text else 0.14))
 	var title_font: Font = UiKit.font(700)
+	# Palavra comprida ("Reciclagem") encolhe o nome em vez de quebrar no meio
+	for word: String in card.title.split(" ", false):
+		var long: float = title_font.get_string_size(word, HORIZONTAL_ALIGNMENT_LEFT, -1, title_size).x
+		title_size = mini(title_size, int(title_size * _width * TITLE_ROOM / long))
 	var title := _text(two_lines(card.title), title_size, Color.WHITE)
 	title.add_theme_font_override("font", title_font)
 	title.custom_minimum_size.y = ceilf(title_font.get_height(title_size)) * 2.0 - 1.0

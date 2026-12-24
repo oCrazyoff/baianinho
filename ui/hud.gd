@@ -905,8 +905,8 @@ func _build_customize() -> Control:
 	# Personagens da história: cada um abre quando é vencido (pedido do dono). O primeiro é o
 	# que a pessoa monta nas outras abas.
 	var grid := GridContainer.new()
-	grid.columns = 6
-	grid.add_theme_constant_override("h_separation", 8)
+	grid.columns = 7 # em duas fileiras: com três, a janela passa da altura da tela
+	grid.add_theme_constant_override("h_separation", 6)
 	grid.add_theme_constant_override("v_separation", 8)
 	right.add_child(grid)
 	_char_buttons.clear()
@@ -914,20 +914,20 @@ func _build_customize() -> Control:
 	for id: String in [""] + PlayerProfile.heroes():
 		var b := Button.new()
 		b.toggle_mode = true
-		b.custom_minimum_size = Vector2(92, 112)
+		b.custom_minimum_size = Vector2(88, 112)
 		var p := Portrait.new(82)
-		p.position = Vector2(5, 4)
+		p.position = Vector2(3, 4)
 		p.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		b.add_child(p)
-		var cap := UiKit.label("Montar" if id == "" else Story.short_name(id), 14)
+		var cap := UiKit.label("Montar" if id == "" else Story.short_name(id), 12)
 		cap.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		cap.position = Vector2(0, 88)
-		cap.size = Vector2(92, 20)
+		cap.size = Vector2(88, 20)
 		cap.clip_text = true
 		cap.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		b.add_child(cap)
 		var lock := GameIcon.new("lock", UiKit.TEXT)
-		lock.position = Vector2(30, 26)
+		lock.position = Vector2(28, 26)
 		lock.size = Vector2(32, 32)
 		lock.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		lock.name = "Lock"

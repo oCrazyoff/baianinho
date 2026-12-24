@@ -8,6 +8,8 @@ const FRAMING: Dictionary = {
 	"hat": [0.88, 1.75], "face": [0.82, 1.45], "neck": [0.6, 1.75],
 }
 const WHOLE_BODY: Array = [0.55, 2.7]
+## Foto de um personagem pronto (corpo e cabeça no Personalizar): o item leva "look" e "frame".
+const LOOK := "look"
 const TABLE_SPOT := Vector3(0.0, 2.1, 3.1)
 
 var _camera: Camera3D
@@ -46,7 +48,7 @@ func _init(area: Vector2i) -> void:
 func show_item(it: Dictionary, look: Dictionary) -> void:
 	_type = it["type"]
 	if _char != null:
-		_char.visible = _type == ShopCatalog.PART
+		_char.visible = _type in [ShopCatalog.PART, LOOK]
 	if _table != null:
 		_table.visible = _type == ShopCatalog.TABLE
 	if _cue_holder != null:
@@ -56,6 +58,8 @@ func show_item(it: Dictionary, look: Dictionary) -> void:
 			_show_cue(it["id"])
 		ShopCatalog.TABLE:
 			_show_table(it["id"])
+		LOOK:
+			_show_look(it["look"])
 		_:
 			_show_part(it, look)
 	turn_to(0.0)
@@ -89,6 +93,15 @@ func _show_part(it: Dictionary, look: Dictionary) -> void:
 		_char.rebuild()
 
 
+func _show_look(l: Dictionary) -> void:
+	if _char == null:
+		_char = ChibiCharacter.new(l)
+		add_child(_char)
+	else:
+		_char.look = l
+		_char.rebuild()
+
+
 func _show_table(id: String) -> void:
 	if _table == null:
 		_table = TableView.new()
@@ -111,8 +124,8 @@ func turn_to(angle: float) -> void:
 
 
 func frame_part(it: Dictionary, close: bool) -> void:
-	if it["type"] == ShopCatalog.PART:
-		var f: Array = FRAMING.get(ShopCatalog.slot_of(it), WHOLE_BODY) if close else WHOLE_BODY
+	if it["type"] in [ShopCatalog.PART, LOOK]:
+		var f: Array = FRAMING.get(it.get("frame", ShopCatalog.slot_of(it)), WHOLE_BODY) if close else WHOLE_BODY
 		_look(Vector3(0, float(f[0]) + 0.05, float(f[1])), Vector3(0, float(f[0]), 0))
 
 

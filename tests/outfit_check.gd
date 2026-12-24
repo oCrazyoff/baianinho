@@ -39,15 +39,25 @@ func _go() -> void:
 	hud.call("_pick_hero", "")
 	await create_timer(0.3).timeout
 	_tab(hud, "Corpo")
-	await create_timer(0.4).timeout
+	await create_timer(4.0).timeout
 	await _save("corpo")
 	_tab(hud, "Roupas")
 	await create_timer(0.3).timeout
 	await _save("roupas")
 	_tab(hud, "Acessórios")
 	hud.call("_set_outfit", "body", "belly")
-	await create_timer(0.5).timeout
+	await create_timer(9.0).timeout
 	await _save("acessorios")
+	# Arrastar gira o personagem e ele fica onde parou
+	var drag := InputEventMouseMotion.new()
+	drag.button_mask = MOUSE_BUTTON_MASK_LEFT
+	drag.relative = Vector2(110, 0)
+	(hud.get("_custom_portrait") as Control).call("_gui_input", drag)
+	await create_timer(1.0).timeout
+	await _save("acessorios_girado")
+	_tab(hud, "Taco e mesa")
+	await create_timer(5.0).timeout
+	await _save("taco_mesa")
 	hud.get("_custom").visible = false
 	await create_timer(0.3).timeout
 	await _save("lobby")

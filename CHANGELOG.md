@@ -8,6 +8,13 @@ O projeto segue [versionamento semântico](https://semver.org/lang/pt-BR/) e fic
 
 ## [Não lançado]
 
+### Mudado
+- **Personalizar com inventário:** acessórios, tacos, mesas, corpos e cabeças aparecem numa grade com a foto de cada um. Um clique veste e outro tira. O que ainda falta comprar aparece com cadeado e leva para a loja, e o que é de um ato fechado não aparece.
+- **Personagem do Personalizar de frente e girando com o mouse ou o dedo:** ele fica onde você deixou e não gira mais sozinho. Dois cliques o deixam de frente de novo.
+
+### Corrigido
+- As hastes dos óculos encostam no rosto e vão até a orelha, em todas as cabeças e nos personagens da história.
+
 ## [0.22.0] - 2026-12-24
 
 ### Adicionado

@@ -37,7 +37,7 @@ func _shoot_all() -> void:
 		if not _photos.has(it["id"]):
 			stage.show_item(it, CharacterPresets.get_look(0))
 			stage.frame_part(it, true)
-			stage.turn_to((0.35 if it["type"] == ShopCatalog.PART else 0.0) + ShopCatalog.view_of(it))
+			stage.turn_to((0.35 if it["type"] == ShopCatalog.PART else (0.2 if it["type"] == ShopStage.LOOK else 0.0)) + ShopCatalog.view_of(it))
 			for i: int in 2: # o personagem assume a pose
 				await get_tree().process_frame
 			stage.render_target_update_mode = SubViewport.UPDATE_ONCE

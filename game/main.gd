@@ -1411,6 +1411,10 @@ func _card_table_fx(id: String) -> void:
 	match id:
 		"living_dead":
 			_rising = true # _show_table_changes faz as bolas subirem
+		"stop_time":
+			_fx.clock(TableView.to_world(Vector2.ZERO, 0.0))
+		"crazy_deck":
+			_fx.card_burst(TableView.to_world(Vector2.ZERO, 0.0))
 		"swap_fate":
 			_audio.play("card", 0.6)
 			for b: SimBall in state.balls:

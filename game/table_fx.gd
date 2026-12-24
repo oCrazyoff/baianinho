@@ -283,3 +283,111 @@ func revive(pos: Vector3) -> void:
 func swirl(pos: Vector3) -> void:
 	_burst(pos, 10, Color(0.85, 0.5, 1.0), Color(1.0, 0.6, 0.2), 0.45, 0.6, 0.8)
 	_ring(pos, Color(0.7, 0.4, 1.0, 1.0), 0.2, 0.55)
+
+
+## Parar o Tempo: um relógio de ouro aparece em cima da mesa, os ponteiros correm para trás
+## e ele some congelando, com estilhaços de gelo (como no desenho da carta).
+func clock(pos: Vector3) -> void:
+	var root := Node3D.new()
+	root.position = pos + Vector3(0, 0.3, 0)
+	add_child(root)
+	# Em pé, de frente para quem olha
+	var cam: Camera3D = get_viewport().get_camera_3d()
+	if cam != null:
+		var to: Vector3 = cam.global_position - root.global_position
+		root.rotation = Vector3(PI * 0.5 - atan2(to.y, Vector2(to.x, to.z).length()), atan2(to.x, to.z), 0.0)
+	var gold := StandardMaterial3D.new()
+	gold.albedo_color = Color(1.0, 0.78, 0.3)
+	gold.metallic = 0.7
+	gold.roughness = 0.3
+	gold.emission_enabled = true
+	gold.emission = Color(0.6, 0.4, 0.1)
+	var face := StandardMaterial3D.new()
+	face.albedo_color = Color(0.96, 0.94, 0.88)
+	face.emission_enabled = true
+	face.emission = Color(0.35, 0.35, 0.4)
+	var ink := StandardMaterial3D.new()
+	ink.albedo_color = Color(0.1, 0.08, 0.1)
+	var rim := TorusMesh.new()
+	rim.inner_radius = 0.2
+	rim.outer_radius = 0.235
+	rim.rings = 36
+	rim.ring_segments = 6
+	rim.material = gold
+	_add_mesh(root, rim, Vector3.ZERO)
+	var disc := CylinderMesh.new()
+	disc.top_radius = 0.205
+	disc.bottom_radius = 0.205
+	disc.height = 0.006
+	disc.radial_segments = 36
+	disc.material = face
+	_add_mesh(root, disc, Vector3.ZERO)
+	for h: int in 12:
+		var tick := BoxMesh.new()
+		tick.size = Vector3(0.008, 0.004, 0.03 if h % 3 == 0 else 0.016)
+		tick.material = ink
+		var a: float = TAU * h / 12.0
+		var t := _add_mesh(root, tick, Vector3(sin(a), 0.004, cos(a)) * Vector3(0.175, 1.0, 0.175))
+		t.rotation.y = a
+	var hands: Array[Node3D] = []
+	for k: int in 2:
+		var pivot := Node3D.new()
+		root.add_child(pivot)
+		var hand := BoxMesh.new()
+		hand.size = Vector3(0.012 - k * 0.004, 0.005, 0.11 + k * 0.05)
+		hand.material = ink
+		_add_mesh(pivot, hand, Vector3(0, 0.006, (0.11 + k * 0.05) * 0.5))
+		hands.append(pivot)
+	root.scale = Vector3.ONE * 0.05
+	var tw := root.create_tween()
+	tw.tween_property(root, "scale", Vector3.ONE * 0.75, 0.3).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_BACK)
+	tw.parallel().tween_method(func(t: float) -> void:
+		hands[0].rotation.y = t * 3.0
+		hands[1].rotation.y = t * 36.0, 0.0, 1.0, 1.4).set_ease(Tween.EASE_OUT)
+	tw.tween_callback(freeze.bind(pos))
+	tw.tween_property(root, "scale", Vector3.ONE * 0.01, 0.25).set_ease(Tween.EASE_IN)
+	tw.tween_callback(root.queue_free)
+
+
+## Baralho Maluco: cartas explodindo para todo lado do meio da mesa.
+func card_burst(pos: Vector3) -> void:
+	var card := BoxMesh.new()
+	card.size = Vector3(0.07, 0.003, 0.1)
+	var m := StandardMaterial3D.new()
+	m.albedo_color = Color(0.97, 0.95, 0.9)
+	m.emission_enabled = true
+	m.emission = Color(0.3, 0.28, 0.25)
+	card.material = m
+	var suit := BoxMesh.new()
+	suit.size = Vector3(0.022, 0.004, 0.022)
+	var red := StandardMaterial3D.new()
+	red.albedo_color = Color(0.85, 0.1, 0.15)
+	var black := StandardMaterial3D.new()
+	black.albedo_color = Color(0.08, 0.08, 0.1)
+	for i: int in 16:
+		var c := _add_mesh(self, card, pos + Vector3(0, 0.04, 0))
+		var s := _add_mesh(c, suit, Vector3(0, 0.002, 0))
+		s.material_override = red if i % 2 == 0 else black
+		s.rotation.y = PI * 0.25
+		var a: float = TAU * i / 16.0 + 0.2 * sin(i * 2.3)
+		var dist: float = 0.35 + 0.25 * float((i * 5) % 4) / 3.0
+		var top: float = 0.25 + 0.1 * float(i % 3)
+		var end: Vector3 = pos + Vector3(cos(a) * dist, 0.02, sin(a) * dist)
+		var spin := Vector3(randf_range(-9, 9), randf_range(-6, 6), randf_range(-9, 9))
+		var start: Vector3 = c.position
+		var tw := c.create_tween()
+		tw.tween_method(func(t: float) -> void:
+			c.position = start.lerp(end, t) + Vector3(0, sin(t * PI) * top, 0)
+			c.rotation = spin * t, 0.0, 1.0, 0.9)
+		tw.tween_property(c, "scale", Vector3.ONE * 0.01, 0.25)
+		tw.tween_callback(c.queue_free)
+	_ring(pos, Color(1.0, 0.7, 0.3, 1.0), 0.9, 0.5)
+
+
+func _add_mesh(parent: Node3D, mesh: Mesh, at: Vector3) -> MeshInstance3D:
+	var mi := MeshInstance3D.new()
+	mi.mesh = mesh
+	mi.position = at
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	parent.add_child(mi)
+	return mi

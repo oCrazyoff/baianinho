@@ -49,6 +49,11 @@ static func run(camera: Camera3D, floor_y: float) -> void:
 			gb.material_override = gm
 			gb.position = Vector3(0.1 * i, 0.0, 0.1)
 			me.add_child(gb)
+	# Relógio do Parar o Tempo e cartas do Baralho Maluco (materiais que só a partida usa)
+	var table_fx := TableFX.new()
+	me.add_child(table_fx)
+	table_fx.clock(me.global_position)
+	table_fx.card_burst(me.global_position)
 	var fx := CuePowerFx.new(0.2)
 	me.add_child(fx)
 	fx.set_level(1.0, "hellfire")

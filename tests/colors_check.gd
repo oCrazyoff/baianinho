@@ -9,6 +9,7 @@ const RECIPES: Array = [
 	["olhos", {"eyes": "3fbf6a"}],
 	["boca", {"mouth": "e23b3b"}],
 	["roupa", {"shirt": "e23b3b", "legs": "f2f2ee", "shoes": "3b6fe2"}],
+	["misturado", {"hair": "blue", "eyes": "3fbf6a", "mouth": "e23b3b", "skin_tone": "peach"}],
 ]
 const CELL := Vector2i(150, 230)
 
@@ -38,9 +39,12 @@ func _go() -> void:
 	DisplayServer.window_set_size(CELL)
 	root.size = CELL
 	var only: String = ""
+	var close: String = "" # head = de perto no rosto, feet = nos pés
 	for a: String in OS.get_cmdline_user_args():
 		if a.begins_with("--only="):
 			only = a.substr(7)
+		if a.begins_with("--close="):
+			close = a.substr(8)
 	var n: int = CharacterPresets.PRESETS.size()
 	for rec: Array in RECIPES:
 		if only != "" and rec[0] != only:
@@ -54,6 +58,10 @@ func _go() -> void:
 			for _f in 3:
 				await process_frame
 			cam.look_at_from_position(Vector3(0, 0.75, 2.6), Vector3(0, 0.62, 0))
+			if close == "head":
+				cam.look_at_from_position(Vector3(0, 0.86, 1.15), Vector3(0, 0.84, 0))
+			elif close == "feet":
+				cam.look_at_from_position(Vector3(0.5, 0.35, 0.9), Vector3(0, 0.08, 0))
 			for _f in 2:
 				await process_frame
 			var img: Image = root.get_texture().get_image()
@@ -61,6 +69,6 @@ func _go() -> void:
 			sheet.blit_rect(img, Rect2i(Vector2i.ZERO, CELL), Vector2i(CELL.x * i, 0))
 			ch.queue_free()
 			await process_frame
-		sheet.save_png("user://cores_%s.png" % rec[0])
+		sheet.save_png("user://cores_%s%s.png" % [rec[0], "" if close == "" else "_" + close])
 		print("salvo ", rec[0])
 	quit()

@@ -344,6 +344,30 @@ static func cards_online() -> String:
 	return ""
 
 
+## O bot espera as cartas aparecerem na tela dos outros, mas a vez dele tem fim e a espera não gera mensagens.
+static func bot_waits_for_cards() -> String:
+	var took: Array[float] = []
+	var sent: Array[int] = []
+	for cards: int in [0, 1, 5]:
+		var count: Array[int] = [0]
+		var server := MatchServer.new(func(_seat: int, _m: Dictionary) -> void: count[0] += 1, 5)
+		for seat: int in [1, 2, 3]:
+			server.handle(seat, {"type": "hello", "v": NetProtocol.VERSION, "name": "Ana", "level": 1, "character": seat, "deck": Deck.BASE})
+		server.start()
+		server.state.turn_index = server.slots.find(0)
+		server.call("_start_bot", true, cards)
+		count[0] = 0
+		var time: float = 0.0
+		while server.step == MatchServer.Step.BOT and time < 60.0:
+			server.tick()
+			time += C.TICK_DT
+		took.append(time)
+		sent.append(count[0])
+	if took[1] < took[0] + 4.9 or took[2] > MatchServer.TURN_TIME * 0.5:
+		return "tempos do bot com 0, 1 e 5 cartas: %s" % [took]
+	return "" if sent[0] == sent[1] and sent[0] == sent[2] else "mensagens com 0, 1 e 5 cartas: %s" % [sent]
+
+
 ## Partidas inteiras até o fim, com revanche e a saída trocando de lado.
 static func full_matches() -> String:
 	for people: int in [2, 3]:

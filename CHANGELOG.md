@@ -14,12 +14,19 @@ O projeto segue [versionamento semântico](https://semver.org/lang/pt-BR/) e fic
 - "Não adianta usar agora" agora diz o motivo de cada carta e poder.
 
 ### Mudado
+- **O fundo da mesa fica livre na hora de mirar.** O aviso "Sua vez" aparece quando a vez começa e, com você na mira, sai de cima da mesa: o seu cartão no placar fica aceso e mostra o seu grupo (Lisas, Listradas, Mesa aberta, Falta a bola 8).
+- **A barra da mira desceu** para perto das cartas e desce até a madeira quando a mão está vazia ou escondida. O selo "Protegido!" abre espaço para ela.
+- **O seu poder não cobre mais a quina da mesa na vista de cima:** nela, ele vira só o escudo, com quanto falta para encher (ou USAR) embaixo.
 - **Corte do Samurai vale na 8** quando só falta ela, para você e para os inimigos. A branca para no lugar ao cortar a 8.
 - **Lendárias só depois de 2 rodadas completas**, para todos, inimigos também.
 - **Mais sorte para quem está perdendo:** a cada bola de desvantagem, cresce a chance de vir a carta mais rara do baralho e a lendária.
 - O Buraco Negro só pode ser usado depois que alguém fica com as lisas ou as listradas. Com a mesa aberta ele engolia umas 10 bolas de uma vez.
 
 ### Corrigido
+- **Efeito das cartas do inimigo:** a carta que o bot usa no começo da vez dele (o Parar o Tempo do adversário, por exemplo) não mostrava nada na mesa, nem o relógio. Agora o efeito de toda carta jogada por outra pessoa aparece logo depois que o aviso dela sai da tela, e o bot espera o efeito acabar para tacar, na história, no 1v1, na dupla, no Campeonato e no online.
+- **Relógio do Parar o Tempo legível:** debaixo da luz da mesa ele virava uma bola branca. Agora dá para ver o mostrador, os riscos e os ponteiros.
+- **Cor dos olhos só nos olhos:** ela pintava também a ponta da franja, a ponta do bigode e o tapa-olho em algumas cabeças. Agora isso fica com a cor do cabelo ou com a cor de antes.
+- **Tênis com solado branco:** ao escolher a cor do tênis, só a parte de cima muda e o solado fica branco, também nos sapatos que eram de uma cor só e nos pés descalços.
 - **Redemoinho, Ímã, Caçapa Gigante, Buraco Negro, Meteoro e Corte do Samurai** só mexem nas bolas de quem jogou. Antes levavam também as especiais, que não são de ninguém. Com a mesa aberta, Redemoinho e Ímã ainda puxam todas, e o texto avisa.
 
 ## [0.24.0] - 2026-12-24

@@ -56,6 +56,7 @@ var _free_drag: bool = false # arraste que começou fora das cartas (a mira): n�
 var _open: bool = true
 var _shown: bool = true
 var _low: float = 0.0
+var roof: float = INF ## de baixo da tela até onde a carta levantada segura o mouse; acima é da barra de mira
 
 
 func _init() -> void:
@@ -333,7 +334,12 @@ func _layout() -> void:
 	_chalk.visible = _shown and _open
 	_chalk.position = Vector2(size.x * 0.5 - half - _chalk.size.x - SIDE_GAP, size.y - _chalk.size.y - 12.0)
 	_guard.visible = _shown and _guard.id != ""
+	# Em cima do giz; sem cartas ou com a mão escondida, embaixo, para a barra de mira poder descer
 	_guard.position = Vector2(_chalk.position.x, _chalk.position.y - _guard.size.y - 8.0)
+	if not _open:
+		_guard.position.y = _chalk.position.y
+	elif _views.is_empty():
+		_guard.position = _chalk.position - Vector2(_guard.size.x + 8.0, 0)
 	_react.position = Vector2((size.x - _react.size.x) * 0.5, size.y - CARD_H * REST - 78.0)
 	_handle.visible = _shown and not _views.is_empty()
 	_handle.text = "Esconder" if _open else "Mostrar cartas (%d)" % _views.size()
@@ -348,6 +354,26 @@ func _layout() -> void:
 	_hint_label.text = "Escolha a carta que vira giz" if _selling else "Mão cheia: encaçape uma bola sua, sem falta, e ganhe giz" if _views.size() >= CardSystem.MAX_HAND else "Encaçape uma bola sua, sem falta, e ganhe 1 carta e 1 giz"
 
 
+## Até que altura, de baixo da tela, a mão ocupa a faixa do meio com `wide` de largura. Não muda com a
+## carta levantada pelo mouse, para o que se apoia nela não pular.
+func height_in(wide: float) -> float:
+	if not _shown:
+		return 0.0
+	var top: float = 0.0
+	if _open and not _views.is_empty():
+		top = CARD_H * REST + 14.0
+	if _hint_due():
+		top = maxf(top, size.y - _hint.position.y)
+	for c: Control in [_chalk, _guard, _handle, _sell]:
+		if c.visible and c.position.x < (size.x + wide) * 0.5 and c.position.x + c.size.x > (size.x - wide) * 0.5:
+			top = maxf(top, size.y - c.position.y)
+	return top
+
+
+func _hint_due() -> bool:
+	return _shown and _open and not _react.visible and (_reasons.has("") or _selling) and (_selling or _views.size() < 3 or _views.size() >= CardSystem.MAX_HAND)
+
+
 ## Carta embaixo do ponto (coordenadas desta tela), ou -1. Usa o lugar de repouso das
 ## cartas, que não muda: assim a carta não foge do mouse enquanto as outras se mexem.
 func hit(p: Vector2) -> int:
@@ -356,7 +382,7 @@ func hit(p: Vector2) -> int:
 	var i: int = floori((p.x - size.x * 0.5) / STEP + _views.size() * 0.5)
 	if i < 0 or i >= _views.size():
 		return -1
-	var top: float = CARD_H * RAISED + 14.0 if i == _hover else CARD_H * REST - _low
+	var top: float = maxf(minf(CARD_H * RAISED + 14.0, roof), CARD_H * REST) if i == _hover else CARD_H * REST - _low
 	return i if p.y >= size.y - top and p.y <= size.y else -1
 
 
@@ -397,7 +423,7 @@ func _process(delta: float) -> void:
 		v.z_index = 10 if i == _hover else i
 	_zone.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND if _hover >= 0 and _why(_hover) == "" else Control.CURSOR_ARROW
 	_chalk.preview = _views[_hover].card.cost if _hover >= 0 and not _selling else 0
-	_hint.visible = _shown and _open and _hover < 0 and not _react.visible and playable and (_selling or _views.size() < 3 or _views.size() >= CardSystem.MAX_HAND)
+	_hint.visible = _hover < 0 and _hint_due()
 	if _hover >= 0:
 		_balloon.show_card(_views[_hover].card, _why(_hover), over < 0, "+%d de giz" % _values[_hover] if _selling and _hover < _values.size() else "")
 		_balloon.follow(Vector2(size.x * 0.5 + (_hover - middle) * STEP, size.y - 20.0 - CARD_H * RAISED), size.x, k)

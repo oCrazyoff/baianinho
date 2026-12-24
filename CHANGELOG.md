@@ -14,7 +14,7 @@ O projeto segue [versionamento semântico](https://semver.org/lang/pt-BR/) e fic
 - "Não adianta usar agora" agora diz o motivo de cada carta e poder.
 
 ### Mudado
-- **O fundo da mesa fica livre na hora de mirar.** O aviso "Sua vez" aparece quando a vez começa e, com você na mira, sai de cima da mesa: o seu cartão no placar fica aceso e mostra o seu grupo (Lisas, Listradas, Mesa aberta, Falta a bola 8).
+- **O fundo da mesa fica livre na hora de mirar.** O aviso "Sua vez" aparece quando a vez começa e, com você na mira, sai de cima da mesa: o seu cartão no placar fica aceso e mostra o seu grupo (Lisas, Listradas ou Mesa aberta).
 - **A barra da mira desceu** para perto das cartas e desce até a madeira quando a mão está vazia ou escondida. O selo "Protegido!" abre espaço para ela.
 - **O seu poder não cobre mais a quina da mesa na vista de cima:** nela, ele vira só o escudo, com quanto falta para encher (ou USAR) embaixo.
 - **Corte do Samurai vale na 8** quando só falta ela, para você e para os inimigos. A branca para no lugar ao cortar a 8.

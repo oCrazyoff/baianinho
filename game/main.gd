@@ -1155,7 +1155,7 @@ func _refresh_hud() -> void:
 		short = "Mesa aberta"
 	elif state.remaining_in_group(group) == 0:
 		note = "Falta a bola 8"
-		short = note
+		short = "" # o cartão já diz "Só falta a 8!"
 	var who: String = "Sua vez" if mine else "Vez de %s" % p["name"]
 	if state.players.size() > 2 and not mine:
 		who += " (sua dupla)" if state.turn_index % 2 == _viewer() % 2 else " (adversário)"

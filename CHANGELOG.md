@@ -8,6 +8,12 @@ O projeto segue [versionamento semântico](https://semver.org/lang/pt-BR/) e fic
 
 ## [Não lançado]
 
+### Corrigido
+- **Efeito das cartas do inimigo:** a carta que o bot usa no começo da vez dele (o Parar o Tempo do adversário, por exemplo) não mostrava nada na mesa, nem o relógio. Agora o efeito de toda carta jogada por outra pessoa aparece logo depois que o aviso dela sai da tela, e o bot espera o efeito acabar para tacar, na história, no 1v1, na dupla, no Campeonato e no online.
+- **Relógio do Parar o Tempo legível:** debaixo da luz da mesa ele virava uma bola branca. Agora dá para ver o mostrador, os riscos e os ponteiros.
+- **Cor dos olhos só nos olhos:** ela pintava também a ponta da franja, a ponta do bigode e o tapa-olho em algumas cabeças. Agora isso fica com a cor do cabelo ou com a cor de antes.
+- **Tênis com solado branco:** ao escolher a cor do tênis, só a parte de cima muda e o solado fica branco, também nos sapatos que eram de uma cor só e nos pés descalços.
+
 ## [0.24.0] - 2026-12-24
 
 ### Adicionado

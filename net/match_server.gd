@@ -20,6 +20,7 @@ const OFFLINE_LIMIT: float = 85.0 # no 1v1, sumir por tanto tempo é desistir
 const BOT_WALK: float = 2.0 # para o personagem chegar até a bola na tela
 const BOT_REACT: float = 6.0 # a mais, se alguém tiver carta contra o bot
 const BOT_PULL: float = 0.7
+const BOT_SHOW: float = 5.0 # por carta do começo da vez: o aviso e o efeito dela na mesa aparecem antes da tacada
 const BOT_THINK: int = 12 # passos da simulação por vez: o bot pensa sem travar a tela de quem criou a sala
 const STEAL_TIME: float = 15.0 # para escolher a carta da Mão Leve; depois disso o jogo sorteia
 const VOTE_TIME: float = 25.0 # quem não vota até aqui fica com a tacada de ouro
@@ -471,7 +472,7 @@ func _play_card(me: int, d: Dictionary) -> void:
 		return
 	_tell_play()
 	if step == Step.BOT:
-		_start_bot(false) # mudou a mesa dele: ele repensa a tacada
+		_start_bot(false, 1) # mudou a mesa dele: ele repensa a tacada, depois do aviso da carta
 
 
 func _sell_card(me: int, d: Dictionary) -> void:
@@ -686,7 +687,7 @@ func _begin_turn() -> void:
 	for seat: int in seats:
 		_send_turn(seat, played, attacks)
 	if bot:
-		_start_bot(true)
+		_start_bot(true, played.size() + attacks.size())
 
 
 func _send_turn(seat: int, played: Array[Dictionary], attacks: Array[Dictionary] = []) -> void:
@@ -694,13 +695,14 @@ func _send_turn(seat: int, played: Array[Dictionary], attacks: Array[Dictionary]
 
 
 ## Um bot vai tacar (o da vaga ou no lugar de quem caiu ou demorou).
-func _start_bot(walk: bool) -> void:
+func _start_bot(walk: bool, shown: int = 0) -> void:
 	step = Step.BOT
 	_time = 0.0
 	_bot_pulled = false
 	_bot_plan = BotPlayer.Plan.new(state.clone(), difficulty, _rng)
 	_bot_shot = _bot_plan.shot
 	_wait = BOT_WALK if walk else BOT_WALK * 0.5 + BOT_PULL
+	_wait += BOT_SHOW * mini(shown, 2)
 	for i: int in slots.size():
 		if not _is_away(i) and CardSystem.can_react(state, i):
 			_wait += BOT_REACT

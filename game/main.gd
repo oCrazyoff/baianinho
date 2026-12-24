@@ -78,6 +78,16 @@ var _story_table: String = "" # mesa do adversário, da conversa até voltar par
 ## Física da tacada atual, com as cartas ativas.
 var _params: ShotParams
 var _rising: bool = false # Volta dos Mortos: as bolas que voltam sobem do pano
+## Carta de outra pessoa: o desenho na mesa (relógio, cartas voando, bolas que voltam ou trocam
+## de lugar, a boca da caçapa...) espera o aviso da carta sair, para não ficar escondido atrás dele.
+var _held_fx: Array[String] = [] # cartas cujo efeito na mesa ainda não apareceu
+var _hold_table: bool = false # a mesa da tela espera o aviso para mudar
+var _table_pending: bool = false # mudou algo na mesa enquanto esperava
+var _fx_left: float = 0.0 # tempo que falta do efeito na tela (o bot espera)
+## Quanto dura o desenho de cada carta sem física na mesa (o bot só taca depois).
+const CARD_FX_TIME: Dictionary = {"stop_time": 2.1, "crazy_deck": 1.4, "living_dead": 1.3, "swap_fate": 1.0}
+const HELD_FX_TIME: float = 0.8 # o resto (boca da caçapa, buraco, meteoro): só o tempo de aparecer
+const FX_WAIT_MAX: float = 9.0 # o bot nunca espera mais que isso pelos avisos
 ## O que as cartas mudam na mira de quem está jogando (veja CardEffect.aim_flags).
 var _flags: Dictionary = {}
 var _sway: float = 0.0
@@ -339,6 +349,7 @@ func _slider_hides_cue_ball() -> bool:
 
 func _process(delta: float) -> void:
 	_wait_to_steal(delta)
+	_update_held_fx(delta)
 	_elev_slider.visible = phase == Phase.AIMING and not _aim_top and _first_person and _picking < 0
 	_aim_slider.visible = _elev_slider.visible and _aim.enabled and (_aim_slider.is_busy() or not _slider_hides_cue_ball())
 	if _mode == "online":
@@ -1074,6 +1085,10 @@ func _enter_menu_scene(map_id: String) -> void:
 	_clear_characters(_characters)
 	_update_cue(Vector2.ZERO, 0.0, 0.0, false)
 	_hud.set_one_eye(false)
+	_held_fx.clear()
+	_hold_table = false
+	_table_pending = false
+	_fx_left = 0.0
 	_table.show_shot_params(ShotParams.new())
 	_table.show_meteor(-1)
 	_table.set_cue_fx([] as Array[String])
@@ -1267,13 +1282,22 @@ func _refresh_cards() -> void:
 	var me: int = state.turn_index
 	_flags = CardSystem.aim_flags(state, me)
 	_params = CardSystem.shot_params(state)
-	_table.show_shot_params(_params)
-	_table.show_meteor(_meteor_target())
-	_table.set_cue_fx(_cue_card_fx(me))
+	_refresh_table_cards()
 	_table.set_cue_flipped(_flags.has("inverted"))
 	_hud.set_one_eye(_flags.has("one_eye") and _is_local(state.turn_index), 1.0 if state.shot_count % 2 == 0 else -1.0)
 	_guide_dirty = true
 	_preview = null # as cartas mudaram: o traçado antigo não vale mais
+
+
+## O que as cartas desenham na mesa (boca da caçapa, buraco, meteoro, efeitos na branca).
+## Esperando o aviso de uma carta de outra pessoa, fica para depois (`_release_held_fx`).
+func _refresh_table_cards() -> void:
+	if _hold_table:
+		_table_pending = true
+		return
+	_table.show_shot_params(_params)
+	_table.show_meteor(_meteor_target())
+	_table.set_cue_fx(_cue_card_fx(state.turn_index))
 
 
 ## Jogou uma carta da mão: de ajuda na sua vez, ou para atrapalhar a do inimigo.
@@ -1351,9 +1375,13 @@ func _after_play() -> void:
 func _tell_play(p: Dictionary) -> void:
 	_note_guard(p)
 	_count_play(p)
-	_card_table_fx(String(p["id"]))
 	var card: CardData = CardLibrary.get_card(String(p["id"]))
 	var by: int = int(p["by"])
+	var quiet: bool = by == _viewer() and p["how"] == "" and (p["extra"] as Array).is_empty() and (p["taken"] as Array).is_empty() and not CardLibrary.is_power(card.id)
+	if quiet:
+		_card_table_fx(card.id) # a sua: sem aviso grande, aparece já
+	else:
+		_hold_fx(card.id)
 	if CardLibrary.is_power(card.id):
 		_announce_play(p)
 		return
@@ -1483,8 +1511,49 @@ func _card_table_fx(id: String) -> void:
 				if not b.pocketed and b.id != 0 and b.id != 8 and b.id < C.EXTRA_CUE:
 					_fx.swirl(TableView.to_world(b.pos))
 
+
+## Uma carta de outra pessoa: o desenho dela na mesa espera o aviso sair. Com a tacada rolando,
+## as bolas seguem a física e só o desenho espera.
+func _hold_fx(id: String) -> void:
+	_held_fx.append(id)
+	if phase not in [Phase.STRIKING, Phase.ROLLING, Phase.REACTING]:
+		_hold_table = true
+
+
+## Saiu o aviso (ou vai sair a tacada): o efeito aparece, e a mesa vai para o lugar novo.
+func _release_held_fx() -> void:
+	var ids: Array[String] = _held_fx.duplicate()
+	_held_fx.clear()
+	var was_held: bool = _hold_table
+	_hold_table = false
+	for id: String in ids:
+		_card_table_fx(id)
+		_fx_left = maxf(_fx_left, float(CARD_FX_TIME.get(id, HELD_FX_TIME)))
+	if was_held:
+		_show_table_changes()
+		if _table_pending:
+			_table.show_shot_params(_params)
+			_table.show_meteor(_meteor_target())
+			_table.set_cue_fx(_cue_card_fx(state.turn_index))
+	_table_pending = false
+	_rising = false
+
+
+func _update_held_fx(delta: float) -> void:
+	_fx_left = maxf(_fx_left - delta, 0.0)
+	if (_hold_table or not _held_fx.is_empty()) and not _hud.is_telling():
+		_release_held_fx()
+
+
+## Ainda tem efeito de carta para aparecer ou acabando na mesa?
+func _fx_pending() -> bool:
+	return _hold_table or not _held_fx.is_empty() or _fx_left > 0.0
+
 ## Uma carta mexeu nas bolas: leva a tela para o lugar novo, com um brilho em cada uma.
 func _show_table_changes() -> void:
+	if _hold_table:
+		_table_pending = true
+		return
 	var risen: Array[int] = []
 	for b: SimBall in state.balls:
 		if not b.pocketed and _table.ball_moved(b):
@@ -1827,6 +1896,7 @@ func _begin_turn() -> void:
 			state.place_cue(BotPlayer.choose_place(state, int(p["difficulty"]), _rng))
 			state.cue_free = false
 	var attacks: Array[Dictionary] = CardSystem.bots_react(state, _bot_level(), _rng)
+	_hold_plays(played, attacks)
 	_show_table_changes()
 	_show_turn(played, attacks)
 
@@ -1961,6 +2031,14 @@ func _bot_level() -> int:
 
 ## Prepara a tela para a vez que está em `state`. `played`: cartas que o bot jogou ao começar;
 ## `attacks`: as que os bots do outro time jogaram contra ele, como em `MatchState.last_play`.
+## Cartas do começo da vez (do bot e as de atrapalhar dos bots): todas ganham aviso, então o
+## efeito delas na mesa espera o aviso sair. Antes, nem aparecia (o relógio do Parar o Tempo).
+func _hold_plays(played: Array[Dictionary], attacks: Array[Dictionary]) -> void:
+	for list: Array[Dictionary] in [CardSystem.seen_plays(state, played, _viewer()), attacks]:
+		for p: Dictionary in list:
+			_hold_fx(String(p["id"]))
+
+
 func _show_turn(played: Array[Dictionary] = [], attacks: Array[Dictionary] = []) -> void:
 	played = CardSystem.seen_plays(state, played, _viewer()) # a defesa do outro time é segredo
 	_hud.golden_vote.close()
@@ -2096,7 +2174,9 @@ func _bot_is_on(plan: int) -> bool:
 func _wait_for_reaction(plan: int) -> void:
 	var total: float = REACT_TIME if CardSystem.can_react(state, _viewer()) else 1.2 # dá para ler de quem é a vez
 	var left: float = total
-	while left > 0.0 or _is_choosing() or (_shooter() != null and _shooter().is_walking()):
+	var shown: float = 0.0 # o bot espera o aviso e o efeito das cartas na mesa
+	while left > 0.0 or _is_choosing() or (_shooter() != null and _shooter().is_walking()) or (_fx_pending() and shown < FX_WAIT_MAX):
+		shown += get_process_delta_time()
 		await _next_frame()
 		if not _bot_is_on(plan):
 			return
@@ -2185,6 +2265,8 @@ func _on_shot_requested(angle: float, power: float) -> void:
 ## Tacada: o taco vai para frente acelerando, bate na branca (aí a física
 ## começa) e acompanha um pouquinho antes de sumir.
 func _shoot(angle: float, power: float) -> void:
+	if _hold_table or not _held_fx.is_empty():
+		_release_held_fx() # a tacada não espera: a mesa tem de estar certa antes
 	_human_striking = phase == Phase.AIMING
 	state.cue_free = false
 	_aim_top = false
@@ -2928,8 +3010,9 @@ func _apply_turn(d: Dictionary) -> void:
 	_shot_wait = -1.0
 	_aim_sent = {}
 	NetProtocol.apply_state(state, d["state"])
-	_show_table_changes()
 	var n: int = state.players.size()
+	_hold_plays(CardSystem.seen_plays(state, NetProtocol.read_plays(d, "played", n), _viewer()), NetProtocol.read_plays(d, "attacks", n))
+	_show_table_changes()
 	_show_turn(NetProtocol.read_plays(d, "played", n), NetProtocol.read_plays(d, "attacks", n))
 
 

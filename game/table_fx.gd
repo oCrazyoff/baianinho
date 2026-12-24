@@ -296,18 +296,17 @@ func clock(pos: Vector3) -> void:
 	if cam != null:
 		var to: Vector3 = cam.global_position - root.global_position
 		root.rotation = Vector3(PI * 0.5 - atan2(to.y, Vector2(to.x, to.z).length()), atan2(to.x, to.z), 0.0)
+	# Sem luz: debaixo do spot da mesa, com brilho, o mostrador virava uma bola branca e
+	# ninguém via o relógio (pedido do dono). Cores próprias, abaixo do ponto do brilho.
 	var gold := StandardMaterial3D.new()
-	gold.albedo_color = Color(1.0, 0.78, 0.3)
-	gold.metallic = 0.7
-	gold.roughness = 0.3
-	gold.emission_enabled = true
-	gold.emission = Color(0.6, 0.4, 0.1)
+	gold.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	gold.albedo_color = Color(0.92, 0.66, 0.2)
 	var face := StandardMaterial3D.new()
-	face.albedo_color = Color(0.96, 0.94, 0.88)
-	face.emission_enabled = true
-	face.emission = Color(0.35, 0.35, 0.4)
+	face.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	face.albedo_color = Color(0.78, 0.84, 0.9) # azul gelo claro, como na carta
 	var ink := StandardMaterial3D.new()
-	ink.albedo_color = Color(0.1, 0.08, 0.1)
+	ink.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	ink.albedo_color = Color(0.1, 0.08, 0.14)
 	var rim := TorusMesh.new()
 	rim.inner_radius = 0.2
 	rim.outer_radius = 0.235
@@ -324,7 +323,7 @@ func clock(pos: Vector3) -> void:
 	_add_mesh(root, disc, Vector3.ZERO)
 	for h: int in 12:
 		var tick := BoxMesh.new()
-		tick.size = Vector3(0.008, 0.004, 0.03 if h % 3 == 0 else 0.016)
+		tick.size = Vector3(0.016 if h % 3 == 0 else 0.01, 0.004, 0.04 if h % 3 == 0 else 0.022)
 		tick.material = ink
 		var a: float = TAU * h / 12.0
 		var t := _add_mesh(root, tick, Vector3(sin(a), 0.004, cos(a)) * Vector3(0.175, 1.0, 0.175))
@@ -334,7 +333,7 @@ func clock(pos: Vector3) -> void:
 		var pivot := Node3D.new()
 		root.add_child(pivot)
 		var hand := BoxMesh.new()
-		hand.size = Vector3(0.012 - k * 0.004, 0.005, 0.11 + k * 0.05)
+		hand.size = Vector3(0.024 - k * 0.008, 0.005, 0.11 + k * 0.05)
 		hand.material = ink
 		_add_mesh(pivot, hand, Vector3(0, 0.006, (0.11 + k * 0.05) * 0.5))
 		hands.append(pivot)

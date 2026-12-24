@@ -407,11 +407,12 @@ static func _paint(sk: Skeleton3D, mi: MeshInstance3D, recipe: Dictionary, info:
 			swaps.append([cell, HAIR_TONES[recipe["hair"]]])
 	var hair_cell: Vector2i = info["hair_cell"]
 	var top_hair: bool = is_head and _hair_on_top(vs, uv, hair_cell)
+	var spans: Dictionary = _feature_spans(vs, uv, info) if is_head else {}
 	var bare: Dictionary = {} # pele do corpo: não pega a cor da camisa nem a da calça, mesmo se o tom for igual
 	for t: int in range(0, uv.size(), 3):
 		var cell: Vector2i = _cell((uv[t] + uv[t + 1] + uv[t + 2]) / 3.0)
 		var c: Vector3 = (vs[t] + vs[t + 1] + vs[t + 2]) / 3.0
-		var feature: float = _face_feature(c, cell, info, (vs[t + 1] - vs[t]).cross(vs[t + 2] - vs[t]).length()) if is_head else 0.0
+		var feature: float = _face_feature(c, cell, info, (vs[t + 1] - vs[t]).cross(vs[t + 2] - vs[t]).length(), spans.get(t, Vector2(c.y, c.y))) if is_head else 0.0
 		if feature > 0.0:
 			# Olhos e boca têm cor própria (e não pegam a do cabelo, mesmo com o mesmo preto)
 			if (feature == REGION_EYES and recipe.has("eyes")) or (feature == REGION_MOUTH and recipe.has("mouth")):
@@ -461,14 +462,15 @@ static func _paint(sk: Skeleton3D, mi: MeshInstance3D, recipe: Dictionary, info:
 			from_to["shirt"] = [info["shirt_color"], recipe["shirt"]]
 		if recipe.has("legs"):
 			from_to["legs"] = [_main_tone(sk, mi, ["leg-left", "leg-right"], info["skin_cells"]), recipe["legs"]]
-		var shoe: Vector2i = _shoe_cell(vs, uv, bones, k, leg_bones, info["skin_cells"]) if recipe.has("shoes") else Vector2i(-1, -1)
-		if shoe.x >= 0:
-			from_to["shoes"] = [_cell_color(_atlas_image(), shoe), recipe["shoes"]]
+		var shoe_cells: Array[Vector2i] = _shoe_cells(vs, uv, bones, k, leg_bones) if recipe.has("shoes") else ([] as Array[Vector2i])
+		if not shoe_cells.is_empty():
+			from_to["shoes"] = [_cell_color(_atlas_image(), shoe_cells[0]), recipe["shoes"]]
 		for v: int in uv.size():
 			var b: int = bones[v * k]
 			var tv: int = v - v % 3
-			if shoe.x >= 0 and b in leg_bones and _is_shoe(vs, uv, tv, shoe):
-				colors[v].a = REGION_SHOES
+			var foot: float = _foot_part(vs, uv, tv, shoe_cells) if not shoe_cells.is_empty() and b in leg_bones else 0.0
+			if foot > 0.0:
+				colors[v].a = foot
 				continue
 			if recipe.has("shirt") and b in shirt_bones and not bare.has(v) and _cell((uv[tv] + uv[tv + 1] + uv[tv + 2]) / 3.0) == info["shirt_cell"]:
 				colors[v].r = 1.0
@@ -500,15 +502,23 @@ static func _paint(sk: Skeleton3D, mi: MeshInstance3D, recipe: Dictionary, info:
 const REGION_EYES: float = 0.25
 const REGION_MOUTH: float = 0.5
 const REGION_SHOES: float = 0.75
+const REGION_SOLE: float = 0.9 # solado: fica branco quando a pessoa escolhe a cor do tênis
 ## Faixa da altura dos olhos no rosto (abaixo é a boca, acima as sobrancelhas, que ficam).
 const EYES_LOW: float = 0.45
 const EYES_HIGH: float = 0.535
+const EYES_TOP: float = 0.52 # um canto acima disto não é olho
+const EYES_BOTTOM: float = 0.448 # nem abaixo disto (o olho mais baixo, da Cabeça 12, começa em 0,452)
 
 
 ## Olho ou boca: o desenho na frente do rosto que não é pele. O cabelo (barba, bigode) fica
 ## fora, a não ser na faixa dos olhos, onde o preto do olho às vezes é o mesmo do cabelo.
-static func _face_feature(c: Vector3, cell: Vector2i, info: Dictionary, area: float) -> float:
+static func _face_feature(c: Vector3, cell: Vector2i, info: Dictionary, area: float, span: Vector2 = Vector2.ZERO) -> float:
 	if c.z < 0.14 or absf(c.x) > 0.15 or c.y < HEAD_BASE or c.y > EYES_HIGH or cell in info["skin_cells"]:
+		return 0.0
+	# O olho é um desenho solto entre 0,462 e 0,511 em todas as cabeças. Ponta da franja,
+	# sobrancelha, tapa-olho, armação e ponta do bigode passam disso e ficam com a cor de antes
+	# (pedido do dono: o verde do olho pegava um pedaço do cabelo).
+	if c.y >= EYES_LOW and (span.y > EYES_TOP or span.x < EYES_BOTTOM):
 		return 0.0
 	if c.y >= EYES_LOW:
 		return REGION_EYES if absf(c.x) > 0.035 and absf(c.x) < 0.115 else 0.0 # sem o nariz e as hastes desenhadas
@@ -516,6 +526,53 @@ static func _face_feature(c: Vector3, cell: Vector2i, info: Dictionary, area: fl
 	if cell == info["hair_cell"] and (info.get("hair_fixed", false) or (area >= SMALL and (c.z > 0.176 or absf(c.x) > 0.09))):
 		return 0.0 # barba e bigode saem do rosto; a boca é desenhada nele
 	return REGION_MOUTH
+
+
+## Altura (mais baixo, mais alto) de cada pedaço desenhado na frente do rosto: triângulos da
+## mesma cor que se tocam são um pedaço só. A chave é o primeiro vértice do triângulo.
+static func _feature_spans(vs: PackedVector3Array, uv: PackedVector2Array, info: Dictionary) -> Dictionary:
+	var tris: Array[int] = []
+	var cells: Array[Vector2i] = []
+	for t: int in range(0, uv.size(), 3):
+		var c: Vector3 = (vs[t] + vs[t + 1] + vs[t + 2]) / 3.0
+		var cell: Vector2i = _cell((uv[t] + uv[t + 1] + uv[t + 2]) / 3.0)
+		if c.z < 0.12 or absf(c.x) > 0.2 or c.y < HEAD_BASE or cell in info["skin_cells"]:
+			continue
+		tris.append(t)
+		cells.append(cell)
+	var up: Array[int] = []
+	up.resize(tris.size())
+	for i: int in tris.size():
+		up[i] = i
+	var seen: Dictionary = {} # [ponto, faixa] -> primeiro triângulo com ele
+	for i: int in tris.size():
+		for j: int in 3:
+			var key: Array = [Vector3i((vs[tris[i] + j] * 2000.0).round()), cells[i]]
+			if not seen.has(key):
+				seen[key] = i
+				continue
+			var a: int = _root(up, i)
+			var b: int = _root(up, int(seen[key]))
+			if a != b:
+				up[a] = b
+	var span: Dictionary = {}
+	for i: int in tris.size():
+		var r: int = _root(up, i)
+		var s: Vector2 = span.get(r, Vector2(INF, -INF))
+		for j: int in 3:
+			s = Vector2(minf(s.x, vs[tris[i] + j].y), maxf(s.y, vs[tris[i] + j].y))
+		span[r] = s
+	var out: Dictionary = {}
+	for i: int in tris.size():
+		out[tris[i]] = span[_root(up, i)]
+	return out
+
+
+static func _root(up: Array[int], i: int) -> int:
+	while up[i] != i:
+		up[i] = up[up[i]]
+		i = up[i]
+	return i
 
 
 ## Outros tons do cabelo: faixas que não são pele e ficam onde há cabelo (acima das
@@ -553,38 +610,48 @@ static func _hair_on_top(vs: PackedVector3Array, uv: PackedVector2Array, hair: V
 	return false
 
 
-## A faixa do tênis: a de mais área nos pés (sem a sola e a pele), de preferência uma que não
-## sobe pela perna (a calça). O policial tem bota e calça do mesmo preto: vale a altura.
-static func _shoe_cell(vs: PackedVector3Array, uv: PackedVector2Array, bones: PackedInt32Array, k: int, legs: Array[int], skin: Array) -> Vector2i:
-	var low: Dictionary = {}
-	var high: Dictionary = {}
+## Faixas do tênis (a primeira, a de mais área, dá o tom de origem): as que só existem no pé.
+## Se nenhuma for só do pé (bota e calça do mesmo preto, no policial), vale a de mais área ali.
+## Pé descalço (da cor da pele) também vira tênis: a pessoa escolheu uma cor para ele.
+static func _shoe_cells(vs: PackedVector3Array, uv: PackedVector2Array, bones: PackedInt32Array, k: int, legs: Array[int]) -> Array[Vector2i]:
+	var area: Dictionary = {}
+	var above: Dictionary = {}
 	for t: int in range(0, uv.size(), 3):
 		if not bones[t * k] in legs:
 			continue
-		var c: Vector3 = (vs[t] + vs[t + 1] + vs[t + 2]) / 3.0
 		var cell: Vector2i = _cell((uv[t] + uv[t + 1] + uv[t + 2]) / 3.0)
-		if c.y > 0.12:
-			high[cell] = true
-		elif c.y > SOLE_TOP and c.y < SHOE_TOP and cell != SOLE_CELL and not cell in skin:
-			low[cell] = float(low.get(cell, 0.0)) + (vs[t + 1] - vs[t]).cross(vs[t + 2] - vs[t]).length()
+		var top: float = maxf(vs[t].y, maxf(vs[t + 1].y, vs[t + 2].y))
+		if top > SHOE_TOP + 0.006:
+			above[cell] = true
+		elif top > SOLE_TOP:
+			area[cell] = float(area.get(cell, 0.0)) + (vs[t + 1] - vs[t]).cross(vs[t + 2] - vs[t]).length()
+	var out: Array[Vector2i] = []
 	var best := Vector2i(-1, -1)
-	var amount: float = -1.0
-	for cell: Vector2i in low:
-		var score: float = float(low[cell]) * (1.0 if high.has(cell) else 10.0)
-		if score > amount:
-			amount = score
+	for cell: Vector2i in area:
+		if best.x < 0 or float(area[cell]) > float(area[best]):
 			best = cell
-	return best
+		if not above.has(cell):
+			out.append(cell)
+	out.sort_custom(func(a: Vector2i, b: Vector2i) -> bool: return float(area[a]) > float(area[b]))
+	if out.is_empty() and best.x >= 0:
+		out.append(best)
+	return out
 
 
-const SOLE_CELL := Vector2i(7, 3) # sola branca: fica
-const SOLE_TOP: float = 0.012
-const SHOE_TOP: float = 0.078
+## Parte do pé de um triângulo da perna: o solado (a fatia de baixo, em todos os 13), a parte
+## de cima do tênis ou nada (0).
+static func _foot_part(vs: PackedVector3Array, uv: PackedVector2Array, t: int, shoe: Array[Vector2i]) -> float:
+	var top: float = maxf(vs[t].y, maxf(vs[t + 1].y, vs[t + 2].y))
+	if top <= SOLE_TOP:
+		return REGION_SOLE
+	if top <= SHOE_TOP and _cell((uv[t] + uv[t + 1] + uv[t + 2]) / 3.0) in shoe:
+		return REGION_SHOES
+	return 0.0
 
 
-static func _is_shoe(vs: PackedVector3Array, uv: PackedVector2Array, t: int, shoe: Vector2i) -> bool:
-	var c: Vector3 = (vs[t] + vs[t + 1] + vs[t + 2]) / 3.0
-	return c.y < SHOE_TOP and _cell((uv[t] + uv[t + 1] + uv[t + 2]) / 3.0) == shoe
+const SOLE_TOP: float = 0.031 # o solado vai de 0 a 0,019 ou 0,029
+const SHOE_TOP: float = 0.093 # o tênis vai até 0,080 ou 0,090
+
 
 ## Copia a malha com um vértice por canto de triângulo (sem índice).
 static func _unindex(src: Array) -> Array:

@@ -10,7 +10,7 @@ uniform vec3 shirt_from = vec3(-1.0);
 uniform vec3 shirt_to = vec3(1.0);
 uniform vec3 legs_from = vec3(-1.0);
 uniform vec3 legs_to = vec3(1.0);
-// Regiões com cor própria (COLOR.a, CharacterKit.REGION_*): 0,25 olhos, 0,5 boca, 0,75 tênis.
+// Regiões com cor própria (COLOR.a, CharacterKit.REGION_*): 0,25 olhos, 0,5 boca, 0,75 tênis, 0,9 solado.
 // O brilho de cada pixel fica; o branco do olho e o dente ficam brancos.
 uniform vec3 eyes_to = vec3(-1.0);
 uniform vec3 mouth_to = vec3(-1.0);
@@ -63,6 +63,8 @@ void fragment() {
 		}
 	} else if (own < 0.87 && shoes_from.x >= 0.0) {
 		base = to_linear(clamp(shoes_to * hsv.z / max(rgb2hsv(shoes_from).z, 0.05), 0.0, 1.0));
+	} else if (own < 0.95 && shoes_from.x >= 0.0) {
+		base = to_linear(vec3(0.94, 0.93, 0.9)); // solado branco (pedido do dono)
 	} else
 	if (region.r > 0.5 && shirt_from.x >= 0.0) {
 		base = to_linear(clamp(shirt_to * rgb2hsv(raw).z / max(rgb2hsv(shirt_from).z, 0.05), 0.0, 1.0));

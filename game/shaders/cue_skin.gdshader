@@ -1,4 +1,5 @@
 shader_type spatial;
+uniform float ghost = 0.0; // 0 = normal, 1 = sumiu (só na cópia de ChibiCharacter.ghost_shader)
 // Tacos: um shader só para todos os desenhos, para o site não ter de preparar outro.
 // UV.x dá a volta no taco (0 a 1) e UV.y é a distância até a ponta, em metros.
 // 0 liso, 1 madeira, 2 espiral, 3 losangos, 4 anéis, 5 fibra trançada, 6 luz que muda de cor,
@@ -82,4 +83,5 @@ void fragment() {
 	METALLIC = metal;
 	SPECULAR = 0.5;
 	EMISSION = light;
+	// GHOST: ChibiCharacter.ghost_shader troca esta linha por ALPHA = 1.0 - ghost na cópia que some
 }

@@ -1,4 +1,5 @@
 shader_type spatial;
+uniform float ghost = 0.0; // 0 = normal, 1 = sumiu (só na cópia de ChibiCharacter.ghost_shader)
 // Skin do Vazio: corpo quase preto com estrelinhas e uma borda que brilha (fresnel).
 render_mode cull_back;
 
@@ -22,4 +23,5 @@ void fragment() {
 	ALBEDO = vec3(0.01, 0.0, 0.02);
 	ROUGHNESS = 0.4;
 	EMISSION = rim_color.rgb * fres * 2.0 + vec3(0.8, 0.8, 1.0) * star * 0.8;
+	// GHOST: ChibiCharacter.ghost_shader troca esta linha por ALPHA = 1.0 - ghost na cópia que some
 }

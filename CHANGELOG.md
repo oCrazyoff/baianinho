@@ -8,6 +8,8 @@ O projeto segue [versionamento semântico](https://semver.org/lang/pt-BR/) e fic
 
 ## [Não lançado]
 
+- Quem fica entre a câmera e a mesa (o seu boneco na vista de cima, adversários, parceiros, chapéus, taco carregado e a etiqueta do nome) vai ficando meio transparente aos poucos, só na parte que tapa a mesa, e volta aos poucos quando sai da frente. Na primeira pessoa o seu boneco some aos poucos em vez de sumir de uma vez.
+
 ## [0.20.0] - 2026-12-24
 
 ### Adicionado

@@ -2,7 +2,8 @@ class_name ShaderWarmup
 extends Node3D
 ## Na Web, um shader novo no meio da partida trava o jogo por um instante. Este nó desenha
 ## por um segundo, escondido debaixo do chão do lobby, o que só apareceria depois: roupas do
-## personagem e o efeito do taco (um shader só para os 6 poderes). Assim eles entram na lista que o tools/web_warmup prepara
+## personagem, o efeito do taco (um shader só para os 6 poderes) e as cópias que somem quando
+## alguém fica na frente da mesa (ChibiCharacter.ghost_shader). Assim eles entram na lista que o tools/web_warmup prepara
 ## na tela de carregamento. Efeito com shader novo que não aparece no lobby entra aqui.
 
 const SHADERS: Array[Shader] = [
@@ -14,6 +15,7 @@ const SHADERS: Array[Shader] = [
 	preload("res://game/shaders/cue_skin.gdshader"),
 	preload("res://game/shaders/neon_city.gdshader"),
 	preload("res://game/shaders/rain.gdshader"),
+	preload("res://game/shaders/outline.gdshader"),
 ]
 
 
@@ -36,7 +38,20 @@ static func run(camera: Camera3D, floor_y: float) -> void:
 		box.material_override = m
 		box.position.x = 0.1 * i
 		me.add_child(box)
+		# A cópia que some (bonecos meio transparentes na frente da mesa)
+		var ghost: Shader = ChibiCharacter.ghost_shader(SHADERS[i])
+		if ghost != SHADERS[i]:
+			var gb := MeshInstance3D.new()
+			gb.mesh = mesh
+			var gm := ShaderMaterial.new()
+			gm.shader = ghost
+			gm.set_shader_parameter("ghost", 0.002)
+			gb.material_override = gm
+			gb.position = Vector3(0.1 * i, 0.0, 0.1)
+			me.add_child(gb)
 	var fx := CuePowerFx.new(0.2)
 	me.add_child(fx)
 	fx.set_level(1.0, "hellfire")
+	ChibiCharacter.warm_ghosts(me.get_tree(), true)
+	me.get_tree().create_timer(1.0).timeout.connect(ChibiCharacter.warm_ghosts.bind(me.get_tree(), false))
 	me.get_tree().create_timer(1.0).timeout.connect(me.queue_free)

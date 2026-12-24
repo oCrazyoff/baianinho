@@ -350,7 +350,7 @@ func _process(delta: float) -> void:
 		tr.origin += Vector3(randf_range(-1, 1), randf_range(-1, 1), randf_range(-1, 1)) * _shake
 		_shake *= exp(-delta * 14.0)
 	_camera.transform = tr
-	_hide_blocking_characters(tr)
+	_hide_blocking_characters(tr, delta)
 	_update_tags()
 	_update_ball_balloon()
 	_hud.set_ball_spot(_camera.unproject_position(TableView.to_world(state.ball(0).pos)))
@@ -475,13 +475,24 @@ func _set_camera_shot(cue_pos: Vector2, angle: float) -> void:
 	_room.set_lamps_visible(true)
 
 
-## Em primeira pessoa o seu corpo some (senão a cabeça tapa a mira) e também quem
-## estiver perto da câmera ou na frente da linha da tacada. O taco continua.
-func _hide_blocking_characters(cam: Transform3D) -> void:
+## Em primeira pessoa o seu corpo some aos poucos (senão a cabeça tapa a mira) e também quem
+## estiver perto da câmera ou na frente da linha da tacada. O taco continua. Em qualquer
+## câmera, a parte de alguém que fica entre a câmera e a mesa fica meio transparente.
+func _hide_blocking_characters(cam: Transform3D, delta: float) -> void:
 	var fp: bool = _first_person and cam.origin.distance_to(_cam_target.origin) < 0.6
 	var eye := Vector2(cam.origin.x, cam.origin.z)
 	var look: Vector3 = -cam.basis.z
 	var ahead := Vector2(look.x, look.z).normalized()
+	# A mesa na tela, com as tabelas e a madeira
+	var area := PackedVector2Array()
+	var edge := Vector2(C.HALF_L + TableView.RAIL_W + TableView.FRAME_W, C.HALF_W + TableView.RAIL_W + TableView.FRAME_W)
+	var surface_y: float = TableView.to_world(Vector2.ZERO, 0.0).y
+	for c: Vector2 in [Vector2(-1, -1), Vector2(1, -1), Vector2(1, 1), Vector2(-1, 1)]:
+		var p: Vector3 = TableView.to_world(c * edge, 0.0)
+		if _camera.is_position_behind(p):
+			area = PackedVector2Array()
+			break
+		area.append(_camera.unproject_position(p))
 	for i: int in _characters.size():
 		var ch := _characters[i]
 		var hide: bool = false
@@ -492,7 +503,7 @@ func _hide_blocking_characters(cam: Transform3D) -> void:
 			var side: float = absf(rel.cross(ahead))
 			# A própria pessoa, quem está colado na câmera e quem está no cone da visão perto dela
 			hide = i == state.turn_index or rel.length() < 1.1 or (along > -0.2 and along < 2.0 and side < 0.7 + maxf(along, 0.0) * 0.6)
-		ch.visible = not hide
+		ch.update_fade(_camera, area, surface_y, hide, delta)
 
 
 func _apply_watch_camera() -> void:
@@ -1157,7 +1168,7 @@ func _update_tags() -> void:
 			if i != state.turn_index and not screen.grow(radius * 0.5).has_point(at):
 				continue # fora da tela: só quem está na vez continua marcado, na borda
 			tags.append({"id": i, "head": at, "radius": radius, "text": "Você" if mine else String(state.players[i]["name"]),
-				"side": i % 2, "active": i == state.turn_index})
+				"side": i % 2, "active": i == state.turn_index, "alpha": 1.0 - _characters[i].fade * 0.8})
 	_hud.set_tags(tags)
 
 

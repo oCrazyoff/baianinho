@@ -24,7 +24,7 @@ window.offerAndroidApp = async function () {
 	logo.src = 'logo.png';
 	logo.alt = 'Taco Torto';
 	add('p', 'No celular, o Taco Torto é pelo app: mais rápido e em tela cheia.');
-	if (code) add('p', `Depois de instalar, abra o app, toque em Desafie seus amigos e digite o código ${code}.`, 'code');
+	if (code) add('p', `Depois de instalar, abra o app, toque em Jogar, depois em Online, e digite o código ${code}.`, 'code');
 	const link = add('a', `Baixar o app (${app.version})`, 'main');
 	link.href = app.apk;
 	const stay = add('button', 'Continuar no navegador');

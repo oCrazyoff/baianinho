@@ -24,7 +24,7 @@ Antes de começar, abra a imagem com a ferramenta de leitura e compare o que vai
 - Card do jogador: coroa, nome, nível (Nv.) e barra de XP.
 - Moedas no canto superior direito, com botão "+".
 - Menu lateral: **Jogar** (laranja, destaque), Personalizar, Loja, Configurações, Sair.
-- Banner "Desafie seus amigos!" com a bola 8 (convite para sala online).
+- Sem o banner "Desafie seus amigos!" da arte: o dono tirou, porque Jogar já leva ao Online.
 
 ### Gameplay
 - Câmera por cima do ombro do personagem, que segura o taco atrás da branca.

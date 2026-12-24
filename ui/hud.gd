@@ -556,15 +556,6 @@ func _build_lobby() -> Control:
 	if OS.get_name() != "Web":
 		menu.add_child(UiKit.paint(UiKit.button("Sair", func() -> void: get_tree().quit(), Vector2(360, 56)), UiKit.GRAY))
 
-	# Convite para o online
-	var banner := UiKit.button("Desafie seus amigos!  ›", _open_online, Vector2(300, 60))
-	banner.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
-	banner.offset_left = 28
-	banner.offset_top = -88
-	banner.offset_bottom = -28
-	banner.offset_right = 328
-	root.add_child(banner)
-
 	# Versão, para saber em qual você está jogando
 	var version := UiKit.label("v%s" % ProjectSettings.get_setting("application/config/version", ""), 14, UiKit.SOFT)
 	version.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)

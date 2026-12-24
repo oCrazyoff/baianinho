@@ -8,6 +8,9 @@ O projeto segue [versionamento semântico](https://semver.org/lang/pt-BR/) e fic
 
 ## [Não lançado]
 
+### Mudado
+- O botão "Desafie seus amigos" saiu do menu: o online já está em Jogar, Online.
+
 ## [0.20.0] - 2026-12-24
 
 ### Adicionado

@@ -77,6 +77,7 @@ var _mouth_time: float = 0.0
 var _meteor: Node3D # pedra em chamas da carta Meteoro, parada em cima da bola escolhida
 var _meteor_ball: int = -1
 var _meteor_mark: MeshInstance3D
+var _hole_fx: Node3D # disco de luz e poeira girando em volta do Buraco Negro
 var _hole: MeshInstance3D
 var _tilt: MeshInstance3D
 var _level_tween: Tween # a mesa voltando ao plano
@@ -242,10 +243,79 @@ func drop_meteor(at: Vector3, landed: Callable) -> void:
 		landed.call())
 
 
+## Buraco Negro (lendária): além do redemoinho no pano, um disco de luz quente girando em
+## volta, poeira roxa sendo puxada para dentro e uma luz roxa, como no desenho da carta.
+func _show_hole_fx(at: Vector2) -> void:
+	if not at.is_finite():
+		if _hole_fx != null:
+			_hole_fx.visible = false
+		return
+	if _hole_fx == null:
+		_hole_fx = Node3D.new()
+		add_child(_hole_fx)
+		var disk := MeshInstance3D.new()
+		var torus := TorusMesh.new()
+		torus.inner_radius = 0.33
+		torus.outer_radius = 0.42
+		torus.rings = 40
+		torus.ring_segments = 4
+		var m := ShaderMaterial.new()
+		m.shader = preload("res://game/shaders/accretion_disk.gdshader")
+		torus.material = m
+		disk.mesh = torus
+		var size: float = C.HOLE_CAPTURE * 1.35 / 0.42
+		disk.scale = Vector3(size, size * 0.05, size)
+		disk.position.y = 0.012
+		disk.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		disk.set_meta("spin", true)
+		_hole_fx.add_child(disk)
+		var dust := CPUParticles3D.new()
+		var bit := SphereMesh.new()
+		bit.radius = C.BALL_RADIUS * 0.12
+		bit.height = C.BALL_RADIUS * 0.24
+		bit.radial_segments = 4
+		bit.rings = 2
+		var dm := StandardMaterial3D.new()
+		dm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		dm.albedo_color = Color(0.8, 0.55, 1.0)
+		bit.material = dm
+		dust.mesh = bit
+		dust.amount = 40
+		dust.lifetime = 1.2
+		dust.local_coords = true
+		dust.emission_shape = CPUParticles3D.EMISSION_SHAPE_RING
+		dust.emission_ring_axis = Vector3.UP
+		dust.emission_ring_radius = C.HOLE_CAPTURE * 1.6
+		dust.emission_ring_inner_radius = C.HOLE_CAPTURE * 1.2
+		dust.emission_ring_height = 0.0
+		dust.direction = Vector3.ZERO
+		dust.spread = 0.0
+		dust.initial_velocity_min = 0.0
+		dust.initial_velocity_max = 0.0
+		dust.gravity = Vector3.ZERO
+		dust.radial_accel_min = -0.5
+		dust.radial_accel_max = -0.3
+		dust.tangential_accel_min = 0.6
+		dust.tangential_accel_max = 0.9
+		dust.scale_amount_curve = _shrink_curve()
+		dust.position.y = 0.01
+		dust.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		_hole_fx.add_child(dust)
+		var light := OmniLight3D.new()
+		light.light_color = Color(0.65, 0.3, 1.0)
+		light.light_energy = 1.4
+		light.omni_range = C.HOLE_CAPTURE * 5.0
+		light.position.y = 0.08
+		_hole_fx.add_child(light)
+	_hole_fx.visible = true
+	_hole_fx.position = Vector3(at.x, 0.0, at.y)
+
 const METEOR_HEIGHT: float = 0.3
 
 
 func _hover_meteor(delta: float) -> void:
+	if _hole_fx != null and _hole_fx.visible:
+		(_hole_fx.get_child(0) as Node3D).rotate_y(-delta * 2.5)
 	if _meteor == null or not _meteor.visible or _meteor_ball < 0 or not _balls.has(_meteor_ball):
 		return
 	var ball: MeshInstance3D = _balls[_meteor_ball]
@@ -979,6 +1049,7 @@ func show_shot_params(params: ShotParams) -> void:
 	_hole.visible = params.hole.is_finite()
 	if _hole.visible:
 		_hole.position = Vector3(params.hole.x, 0.0014, params.hole.y)
+	_show_hole_fx(params.hole if _hole.visible else Vector2.INF)
 	if _level_tween:
 		_level_tween.kill()
 		_level_tween = null

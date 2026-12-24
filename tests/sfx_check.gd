@@ -22,8 +22,13 @@ func _run() -> void:
 		print("%5.1f s  %s" % [Engine.get_process_frames() / 30.0, sfx])
 		audio.play(sfx, 1.0, 0.0)
 		await create_timer(6.0 if GameAudio.DUCKS.has(sfx) else 1.5).timeout
-	for i: int in 12:
-		audio.talk(1.0)
-		await create_timer(0.07).timeout
+	for who: String in GameAudio.VOICES:
+		print("%5.1f s  voz %s" % [Engine.get_process_frames() / 30.0, who])
+		for i: int in 5:
+			if audio.voice_stream(who, i) == null:
+				bad += 1
+				print("SEM VOZ: ", who, " ", GameAudio.VOWELS[i])
+			audio.talk([who, GameAudio.VOICES[who], 1.0], i)
+			await create_timer(0.1).timeout
 	print("sons com problema: ", bad)
 	quit(1 if bad > 0 else 0)

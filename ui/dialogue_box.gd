@@ -10,6 +10,8 @@ signal finished
 const SPEED: float = 34.0 # letras por segundo
 const FAST: float = 5.0 # quantas vezes mais rápido depois do clique
 const PAUSES: Dictionary = {".": 0.22, "!": 0.22, "?": 0.22, ",": 0.1, ":": 0.12}
+const SYLLABLE: float = 0.095 # segundos entre duas sílabas da voz, no ritmo 1
+const ACCENTS: Dictionary = {"á": "a", "à": "a", "â": "a", "ã": "a", "é": "e", "ê": "e", "í": "i", "ó": "o", "ô": "o", "õ": "o", "ú": "u", "ü": "u", "y": "i"}
 const FACE: int = 250
 const BOX_H: float = 184.0
 const BOX_W: float = 1080.0
@@ -32,6 +34,8 @@ var _next: Label
 var _wait: float = 0.0
 var _fast: bool = false
 var _time: float = 0.0
+var _voice: Array = []
+var _spoke: float = 0.0 # quando saiu a última sílaba
 
 
 func _init() -> void:
@@ -163,6 +167,8 @@ func _show_line(i: int) -> void:
 	if (_lines[i] as Array).size() > 2:
 		_wear_scene(_lines[i][2], i == 0)
 	var who: String = _lines[i][0]
+	_voice = Story.voice_of(who)
+	_spoke = 0.0
 	_text.text = _lines[i][1]
 	_text.visible_characters = 0
 	if who != "" and who != Story.YOU:
@@ -194,10 +200,38 @@ func _process(delta: float) -> void:
 	while _wait <= 0.0 and not _is_done():
 		var c: String = _text.text[_text.visible_characters]
 		_text.visible_characters += 1
-		_wait += 1.0 / SPEED + float(PAUSES.get(c, 0.0))
-		if audio != null and c != " " and _text.visible_characters % 2 == 1:
-			var who: String = _lines[_at][0]
-			audio.talk(1.0 if who in ["", Story.YOU] else float(Story.PEOPLE[who]["voice"]))
+		_wait += (1.0 / SPEED + float(PAUSES.get(c, 0.0))) / float(_voice[2])
+		_speak(_text.visible_characters - 1)
+
+
+## A voz segue o texto: cada vogal escrita toca a mesma vogal na voz de quem fala. Encontros de
+## vogais e o texto acelerado viram uma sílaba só.
+func _speak(at: int) -> void:
+	var vowel: int = vowel_at(_text.text, at)
+	if audio == null or vowel < 0 or _time - _spoke < SYLLABLE / float(_voice[2]):
+		return
+	_spoke = _time
+	audio.talk(_voice, vowel, tune_at(_text.text, at))
+
+
+## Lugar em GameAudio.VOWELS da letra `at`, ou -1 se não for vogal.
+static func vowel_at(text: String, at: int) -> int:
+	var c: String = text[at].to_lower()
+	return GameAudio.VOWELS.find(ACCENTS.get(c, c))
+
+
+## Melodia da frase: desce aos poucos e termina mais grave; na pergunta, o fim sobe.
+static func tune_at(text: String, at: int) -> float:
+	var from: int = at
+	while from > 0 and not text[from - 1] in ".!?":
+		from -= 1
+	var to: int = at
+	while to < text.length() - 1 and not text[to] in ".!?":
+		to += 1
+	var k: float = float(at - from) / maxf(float(to - from), 1.0)
+	if text[to] == "?" and to - at <= 7:
+		return 1.18
+	return lerpf(1.07, 0.93, k) + (0.05 if text[to] == "!" else 0.0)
 
 
 func _advance() -> void:

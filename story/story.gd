@@ -16,10 +16,13 @@ extends RefCounted
 ## Ato aberto também tem "intro" (narração da chegada) e "spots": onde fica cada confronto no
 ##       desenho do mapa, de 0 a 1; o primeiro ponto é onde você chega. "zoom": tamanho das
 ##       pessoas e dos círculos naquele desenho (1 = o do Ato 1). "known": quem já conhece você no fim.
-## Pessoa: {"name", "about", "look": personagem de CharacterPresets, "outfit" (opcional, roupa do CharacterKit), "voice": afinação
-##       da fala, 1 = normal}. Com `assets/story/<id>.png`, o diálogo mostra esse desenho no lugar do 3D.
+## Pessoa: {"name", "about", "look": personagem de CharacterPresets, "outfit" (opcional, roupa do CharacterKit), "voice": [voz de
+##       GameAudio.VOICES, afinação em Hz, ritmo da fala (1 = normal)]}. Com `assets/story/<id>.png`, o diálogo mostra esse desenho no lugar do 3D.
 
 const YOU := "you"
+## Sem gente gravada: você não tem gênero definido e a narração não é ninguém.
+const YOUR_VOICE: Array = ["marimba", 310.0, 1.0]
+const NARRATOR_VOICE: Array = ["marimba", 240.0, 0.95]
 
 ## Quantos atos já dá para jogar. O seguinte aparece no mapa como "Em breve".
 const OPEN_ACTS: int = 3
@@ -49,27 +52,27 @@ const SCENES: Dictionary = {
 }
 
 const PEOPLE: Dictionary = {
-	"beto": {"name": "Beto \"Do Caixa\"", "about": "Garçom e caixa, avental manchado, sempre com a caneta atrás da orelha.", "look": 11, "outfit": {"shirt": "e23b3b", "legs": "2b2b33", "hair": "black", "top": "apron", "face": "pen_ear"}, "voice": 1.0},
-	"cleide": {"name": "Dona Cleide", "about": "Freguesa antiga, óculos pendurado no cordão, copo de guaraná.", "look": 6, "outfit": {"shirt": "ff6fb0", "legs": "8a4fe0", "hair": "gray", "neck": "glasses_cord", "hand": "guarana"}, "voice": 1.25},
-	"juninho": {"name": "Juninho \"Fio Terra\"", "about": "Moleque do bairro, boné virado, fala rápido.", "look": 0, "outfit": {"head": "male-d", "skin_tone": "light", "shirt": "ffd23f", "legs": "3b6fe2", "hat": "cap_back"}, "voice": 1.5},
-	"ze": {"name": "Seu Zé", "about": "Dono do bar, camiseta regata, pano no ombro, respeito silencioso.", "look": 3, "outfit": {"shirt": "f2f2ee", "legs": "1f3a8a", "hair": "gray", "top": "tank", "neck": "towel", "body": "belly"}, "voice": 0.75},
-	"kyle": {"name": "Kyle Vance", "about": "Streamer de sinuca, headset no pescoço, pose de influencer.", "look": 7, "outfit": {"hair": "blond", "shirt": "2fb7c9", "legs": "2b2b33", "face": "sunglasses", "neck": "headset", "hand": "phone"}, "voice": 1.15},
-	"brenda": {"name": "Brenda Cole", "about": "Jogadora de circuito regional, postura séria, caderno de anotações.", "look": 8, "outfit": {"shirt": "1f3a8a", "legs": "2b2b33", "face": "glasses", "hand": "notebook"}, "voice": 1.2},
-	"tony": {"name": "Tony \"Chalk\" Russo", "about": "Veterano de salão, jaqueta de couro, tapa-olho e giz azul sempre na mão.", "look": 12, "outfit": {"hair": "black", "shirt": "8b5a2b", "legs": "2b2b33", "top": "jacket", "hand": "chalk"}, "voice": 0.8},
-	"rex": {"name": "Rex Sterling", "about": "Metade da dupla campeã nacional: uniforme idêntico, sorriso de comercial.", "look": 5, "outfit": {"shirt": "f2f2ee", "legs": "1f3a8a", "top": "jersey_r"}, "voice": 0.95},
-	"mitch": {"name": "Mitch Sterling", "about": "A outra metade da dupla campeã nacional.", "look": 5, "outfit": {"shirt": "f2f2ee", "legs": "1f3a8a", "top": "jersey_m"}, "voice": 0.9},
-	"kenji": {"name": "Kenji \"Fio Curto\"", "about": "Aprendiz apressado, faixa desalinhada, carrega uma lâmina fina.", "look": 3, "outfit": {"head": "male-d", "hair": "black", "shirt": "3b6fe2", "legs": "1f3a8a", "hat": "hachimaki", "top": "denim_jacket", "body": "thin_blade"}, "voice": 1.3},
-	"aoi": {"name": "Aoi do Corvo", "about": "Duelista silenciosa, capa escura, gira o cabo antes da tacada.", "look": 8, "outfit": {"hair": "black", "shirt": "2b2b33", "legs": "2b2b33", "top": "crow_cape"}, "voice": 1.1},
-	"ryuji": {"name": "Ryuji \"Sem Bainha\"", "about": "Veterano excêntrico, usa óculos escuros na chuva.", "look": 3, "outfit": {"head": "male-e", "hair": "gray", "shirt": "8a4fe0", "legs": "2b2b33", "face": "round_shades", "top": "haori", "hand": "umbrella"}, "voice": 0.85},
-	"kurosawa": {"name": "Mestre Kurosawa da Mesa", "short": "Kurosawa", "about": "Mestre do clã, postura imóvel, espada longa no lugar do taco.", "look": 3, "outfit": {"hair": "white", "shirt": "2b2b33", "legs": "2b2b33", "hat": "topknot", "top": "kamishimo"}, "voice": 0.65},
-	"malakor": {"name": "Malakor, o Cobrador", "about": "Demônio de chifres curtos e terno rasgado, conta fichas de alma.", "look": 3, "voice": 0.7},
-	"vespera": {"name": "Vespera das Cinzas", "about": "Figura encapuzada com chamas nos ombros, fala calma.", "look": 10, "voice": 0.9},
-	"goroth": {"name": "Goroth, o Bigorna", "about": "Colosso couraçado, ombros largos, ri grave.", "look": 11, "voice": 0.5},
-	"lucifer": {"name": "Lúcifer, o Banca-Mor", "about": "Elegante, chifres dourados, gira uma bola vermelha como moeda.", "look": 7, "voice": 0.6},
-	"seraph": {"name": "Seraph-04, o Compasso", "about": "Entidade de anéis metálicos e asas geométricas, voz metálica.", "look": 8, "voice": 1.7},
-	"nyra": {"name": "Nyra do Prisma", "about": "Figura translúcida com fragmentos de vidro flutuando.", "look": 6, "voice": 1.6},
-	"arconte": {"name": "Arconte do Meridiano", "about": "Silhueta alta envolta em auroras, sem rosto definido.", "look": 12, "voice": 0.55},
-	"vazio": {"name": "O Campeão do Vazio", "about": "Silhueta de buraco negro, com um disco de luz girando em volta do torso e caçapas como pontos de gravidade.", "look": 0, "voice": 0.35},
+	"beto": {"name": "Beto \"Do Caixa\"", "about": "Garçom e caixa, avental manchado, sempre com a caneta atrás da orelha.", "look": 11, "outfit": {"shirt": "e23b3b", "legs": "2b2b33", "hair": "black", "top": "apron", "face": "pen_ear"}, "voice": ["clerk", 122.0, 1.0]},
+	"cleide": {"name": "Dona Cleide", "about": "Freguesa antiga, óculos pendurado no cordão, copo de guaraná.", "look": 6, "outfit": {"shirt": "ff6fb0", "legs": "8a4fe0", "hair": "gray", "neck": "glasses_cord", "hand": "guarana"}, "voice": ["lady_old", 205.0, 1.0]},
+	"juninho": {"name": "Juninho \"Fio Terra\"", "about": "Moleque do bairro, boné virado, fala rápido.", "look": 0, "outfit": {"head": "male-d", "skin_tone": "light", "shirt": "ffd23f", "legs": "3b6fe2", "hat": "cap_back"}, "voice": ["boy", 270.0, 1.25]},
+	"ze": {"name": "Seu Zé", "about": "Dono do bar, camiseta regata, pano no ombro, respeito silencioso.", "look": 3, "outfit": {"shirt": "f2f2ee", "legs": "1f3a8a", "hair": "gray", "top": "tank", "neck": "towel", "body": "belly"}, "voice": ["elder", 108.0, 0.85]},
+	"kyle": {"name": "Kyle Vance", "about": "Streamer de sinuca, headset no pescoço, pose de influencer.", "look": 7, "outfit": {"hair": "blond", "shirt": "2fb7c9", "legs": "2b2b33", "face": "sunglasses", "neck": "headset", "hand": "phone"}, "voice": ["youth", 168.0, 1.15]},
+	"brenda": {"name": "Brenda Cole", "about": "Jogadora de circuito regional, postura séria, caderno de anotações.", "look": 8, "outfit": {"shirt": "1f3a8a", "legs": "2b2b33", "face": "glasses", "hand": "notebook"}, "voice": ["woman", 218.0, 1.0]},
+	"tony": {"name": "Tony \"Chalk\" Russo", "about": "Veterano de salão, jaqueta de couro, tapa-olho e giz azul sempre na mão.", "look": 12, "outfit": {"hair": "black", "shirt": "8b5a2b", "legs": "2b2b33", "top": "jacket", "hand": "chalk"}, "voice": ["deep", 92.0, 0.95]},
+	"rex": {"name": "Rex Sterling", "about": "Metade da dupla campeã nacional: uniforme idêntico, sorriso de comercial.", "look": 5, "outfit": {"shirt": "f2f2ee", "legs": "1f3a8a", "top": "jersey_r"}, "voice": ["man", 138.0, 1.05]},
+	"mitch": {"name": "Mitch Sterling", "about": "A outra metade da dupla campeã nacional.", "look": 5, "outfit": {"shirt": "f2f2ee", "legs": "1f3a8a", "top": "jersey_m"}, "voice": ["man", 124.0, 1.0]},
+	"kenji": {"name": "Kenji \"Fio Curto\"", "about": "Aprendiz apressado, faixa desalinhada, carrega uma lâmina fina.", "look": 3, "outfit": {"head": "male-d", "hair": "black", "shirt": "3b6fe2", "legs": "1f3a8a", "hat": "hachimaki", "top": "denim_jacket", "body": "thin_blade"}, "voice": ["youth", 195.0, 1.2]},
+	"aoi": {"name": "Aoi do Corvo", "about": "Duelista silenciosa, capa escura, gira o cabo antes da tacada.", "look": 8, "outfit": {"hair": "black", "shirt": "2b2b33", "legs": "2b2b33", "top": "crow_cape"}, "voice": ["lady_calm", 228.0, 0.85]},
+	"ryuji": {"name": "Ryuji \"Sem Bainha\"", "about": "Veterano excêntrico, usa óculos escuros na chuva.", "look": 3, "outfit": {"head": "male-e", "hair": "gray", "shirt": "8a4fe0", "legs": "2b2b33", "face": "round_shades", "top": "haori", "hand": "umbrella"}, "voice": ["elder", 142.0, 0.95]},
+	"kurosawa": {"name": "Mestre Kurosawa da Mesa", "short": "Kurosawa", "about": "Mestre do clã, postura imóvel, espada longa no lugar do taco.", "look": 3, "outfit": {"hair": "white", "shirt": "2b2b33", "legs": "2b2b33", "hat": "topknot", "top": "kamishimo"}, "voice": ["deep", 78.0, 0.8]},
+	"malakor": {"name": "Malakor, o Cobrador", "about": "Demônio de chifres curtos e terno rasgado, conta fichas de alma.", "look": 3, "voice": ["elder", 88.0, 1.0]},
+	"vespera": {"name": "Vespera das Cinzas", "about": "Figura encapuzada com chamas nos ombros, fala calma.", "look": 10, "voice": ["lady_calm", 172.0, 0.85]},
+	"goroth": {"name": "Goroth, o Bigorna", "about": "Colosso couraçado, ombros largos, ri grave.", "look": 11, "voice": ["deep", 60.0, 0.8]},
+	"lucifer": {"name": "Lúcifer, o Banca-Mor", "about": "Elegante, chifres dourados, gira uma bola vermelha como moeda.", "look": 7, "voice": ["clerk", 84.0, 0.85]},
+	"seraph": {"name": "Seraph-04, o Compasso", "about": "Entidade de anéis metálicos e asas geométricas, voz metálica.", "look": 8, "voice": ["robot", 175.0, 0.95]},
+	"nyra": {"name": "Nyra do Prisma", "about": "Figura translúcida com fragmentos de vidro flutuando.", "look": 6, "voice": ["girl", 370.0, 0.95]},
+	"arconte": {"name": "Arconte do Meridiano", "about": "Silhueta alta envolta em auroras, sem rosto definido.", "look": 12, "voice": ["clerk", 66.0, 0.8]},
+	"vazio": {"name": "O Campeão do Vazio", "about": "Silhueta de buraco negro, com um disco de luz girando em volta do torso e caçapas como pontos de gravidade.", "look": 0, "voice": ["deep", 46.0, 0.7]},
 }
 
 const ACTS: Array[Dictionary] = [
@@ -459,3 +462,10 @@ static func players(index: int, profile: PlayerProfile, looks: Array[Dictionary]
 		out.append({"name": profile.name if me else short_name(ids[i]) if rivals.size() == 1 else short_name(ids[i]).get_slice(" ", 0), "side": i % 2, "is_bot": not me, "difficulty": 0 if me else int(f["difficulty"])})
 		looks.append(profile.look() if me else look_of(ids[i], profile.character))
 	return out
+
+
+## A voz de quem fala nos diálogos, no formato de PEOPLE ("" = narração).
+static func voice_of(id: String) -> Array:
+	if id == "":
+		return NARRATOR_VOICE
+	return YOUR_VOICE if id == YOU else PEOPLE[id]["voice"]

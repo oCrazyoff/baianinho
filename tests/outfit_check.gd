@@ -8,6 +8,9 @@ func _initialize() -> void:
 func _save(n: String) -> void:
 	await process_frame
 	await process_frame
+	var tabs: Array = _main.get("_hud").get("_custom_tabs")
+	if not tabs.is_empty() and (tabs[0] as Control).is_visible_in_tree():
+		print("abas em y = ", (tabs[0] as Control).global_position.y) # tem de ser igual em todas
 	root.get_viewport().get_texture().get_image().save_png("user://outfit_%s.png" % n)
 	print("salvo ", n)
 

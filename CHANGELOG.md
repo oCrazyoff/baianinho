@@ -8,6 +8,9 @@ O projeto segue [versionamento semântico](https://semver.org/lang/pt-BR/) e fic
 
 ## [Não lançado]
 
+### Corrigido
+- Em Personalizar, os botões das abas ficam sempre no mesmo lugar: todas as páginas têm a mesma altura.
+
 ## [0.23.0] - 2026-12-24
 
 ### Adicionado

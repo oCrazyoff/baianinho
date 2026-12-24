@@ -76,6 +76,7 @@ var _head_flow: HFlowContainer
 var _slot_flows: Dictionary = {} # lugar -> grade do inventário
 var _item_tiles: Dictionary = {} # "lugar|id" -> botão com a foto
 var _thumbs: ShopThumbs
+var _pages_height: float = 0.0 # altura comum das abas do Personalizar
 var _color_buttons: Array[Button] = []
 
 # Partida
@@ -1072,7 +1073,7 @@ func _build_gear_page() -> Control:
 	var page := VBoxContainer.new()
 	page.add_theme_constant_override("separation", 10)
 	page.custom_minimum_size = Vector2(600, 0)
-	var list := _inventory_scroll(page, 370.0)
+	var list := _inventory_scroll(page, 330.0)
 	for slot: String in ["cue", "table"]:
 		list.add_child(UiKit.label("Taco" if slot == "cue" else "Mesa", 20, UiKit.YELLOW))
 		_slot_flows[slot] = _tile_flow(list)
@@ -1089,7 +1090,7 @@ func _shop_link(text: String, tab: int) -> Button:
 
 
 ## Lista que rola dentro da aba (a janela não passa da altura da tela).
-func _inventory_scroll(page: Control, height: float = 430.0) -> VBoxContainer:
+func _inventory_scroll(page: Control, height: float = 390.0) -> VBoxContainer:
 	var scroll := ScrollContainer.new()
 	scroll.custom_minimum_size = Vector2(620, height)
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
@@ -1314,8 +1315,21 @@ func _refresh_outfit_buttons() -> void:
 		UiKit.tip(tile, _tile_name(parts[0], parts[1]) + (" (na loja)" if locked else ""))
 
 
+## As abas ficam no mesmo lugar em todas as páginas: todas ganham a altura da maior (antes a
+## janela, centrada, mudava de altura e os botões subiam e desciam).
+func _same_page_height() -> void:
+	if _pages_height > 0.0:
+		return
+	for p: Control in _custom_pages:
+		_pages_height = maxf(_pages_height, p.get_combined_minimum_size().y)
+	_pages_height += 8.0 # folga: o texto do personagem da história pode ganhar uma linha
+	for p: Control in _custom_pages:
+		p.custom_minimum_size.y = _pages_height
+
+
 ## Corpo, Roupas e Acessórios só valem para o personagem montado: os da história são prontos.
 func _show_custom_page(i: int) -> void:
+	_same_page_height()
 	var locked: bool = profile != null and profile.hero_ready() and i in [1, 2, 3]
 	if locked:
 		i = 0

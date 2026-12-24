@@ -173,7 +173,8 @@ static func apply_state(state: MatchState, d: Dictionary, with_balls: bool = tru
 		for k: String in data:
 			if data[k] is float:
 				data[k] = int(data[k])
-		state.modifiers.append({"card": text(m, "card"), "player": integer(m, "player"), "shots": integer(m, "shots"), "data": data})
+		state.modifiers.append({"card": text(m, "card"), "player": integer(m, "player"), "shots": integer(m, "shots"), "data": data,
+			"by": clampi(integer(m, "by", -1), -1, state.card_slots.size() - 1)})
 	if not with_balls:
 		return
 	state.golden = GoldenShot.unpack(dict(d, "golden"))

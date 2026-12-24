@@ -8,6 +8,10 @@ O projeto segue [versionamento semântico](https://semver.org/lang/pt-BR/) e fic
 
 ## [Não lançado]
 
+### Mudado
+- **Efeitos ativos no canto da tela:** cada um mostra o desenho, em quem está, quem usou e quantas tacadas faltam. Vermelho atrapalha você, verde ajuda, roxo vale para a mesa toda e cinza está em outra pessoa. Os que mexem com você vêm primeiro.
+- **Passe o mouse num efeito (ou toque nele, no celular)** e um balão explica o que ele faz, com um texto escrito para quem está com ele.
+
 ## [0.19.0] - 2026-12-23
 
 ### Mudado

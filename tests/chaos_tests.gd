@@ -670,3 +670,37 @@ static func taking_turn() -> String:
 		if not played.is_empty():
 			return "" if played[0]["id"] == "light_fingers" and int(played[0]["to"]) == 0 and played[0]["taken"] == ["turbo"] else "bot: %s" % [played]
 	return "bot nunca roubou"
+
+
+## O painel dos efeitos: quem usou, em quem, quanto falta e o que faz, do lado de quem lê.
+static func effect_panel() -> String:
+	var s := _match(["shaky_hand", "mirror", "ice_table"])
+	CardSystem.play(s, 0, 1)
+	CardSystem.play(s, 0, 1)
+	s.turn_index = 1
+	CardSystem.play(s, 0, 0)
+	var list := EffectInfo.list(s, 1)
+	if list.size() != 3 or list[0]["id"] != "shaky_hand" or list[0]["kind"] != EffectInfo.Kind.BAD or list[0]["line"] != "A em você" or list[0]["when"] != "Vale nesta tacada":
+		return "Mão Tremendo em você: %s" % [list]
+	if list[1]["id"] != "ice_table" or list[1]["count"] != 2 or list[1]["who"] != "A usou" or list[2]["kind"] != EffectInfo.Kind.OTHER or list[2]["count"] != -1:
+		return "mesa e Espelho do outro: %s" % [list]
+	if not String(EffectInfo.list(s, 0)[2]["about"]).begins_with("A mira de B"):
+		return "para quem jogou: %s" % [EffectInfo.list(s, 0)]
+	# Pela rede, com quem usou; de um jogo mais antigo, sem
+	var d: Dictionary = JSON.parse_string(JSON.stringify(NetProtocol.pack_state(s, 1)))
+	var far := s.clone()
+	NetProtocol.apply_state(far, d)
+	if EffectInfo.list(far, 1) != list:
+		return "pela rede mudou: %s" % [EffectInfo.list(far, 1)]
+	for m: Dictionary in d["mods"]:
+		m.erase("by")
+	NetProtocol.apply_state(far, d)
+	if EffectInfo.list(far, 1)[0]["line"] != "Em você" or EffectInfo.list(far, 1)[0]["who"] != "":
+		return "sem saber quem usou: %s" % [EffectInfo.list(far, 1)]
+	s.shot_running = true
+	if EffectInfo.list(s, 1)[0]["when"] != "Acaba com esta tacada" or EffectInfo.list(s, 1)[1]["count"] != 1:
+		return "com as bolas rolando: %s" % [EffectInfo.list(s, 1)]
+	for id: String in EffectInfo.TEXTS:
+		if CardLibrary.get_card(id) == null or CardLibrary.get_card(id).effect.target == CardEffect.Target.INSTANT:
+			return "texto de efeito que não existe: %s" % id
+	return ""

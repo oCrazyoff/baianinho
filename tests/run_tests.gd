@@ -91,6 +91,7 @@ func _initialize() -> void:
 	_run("caos: lendária só na sorte", ChaosTests.legendary_luck)
 	_run("caos: mão cheia ganha giz no lugar da carta", ChaosTests.full_hand_chalk)
 	_run("caos: toda tacada para e sai igual", ChaosTests.always_stops)
+	_run("caos: o painel conta cada efeito", ChaosTests.effect_panel)
 	_run("bots jogam a jornada toda com cartas", _test_card_bot_matches)
 	_run("online: sala, lugares e versão", NetTests.room)
 	_run("online: app desatualizado", NetTests.app_update)

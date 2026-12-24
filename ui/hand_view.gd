@@ -9,7 +9,7 @@ extends Control
 ##    pelas cartas); outro toque nela joga. Tocar fora fecha.
 ##  - Teclado: 1 a 5 funcionam como o toque; C esconde ou mostra a mão.
 ##
-## Também cuida do giz, dos efeitos ativos, do tempo para reagir e do anúncio "Fulano usou...".
+## Também cuida do giz, do tempo para reagir e do anúncio "Fulano usou...".
 
 signal play_requested(index: int)
 ## O anúncio de cartas saiu da tela.
@@ -33,13 +33,11 @@ var _handle: Button
 var _hint: PanelContainer
 var _hint_label: Label
 var _react: _ReactBar
-var _effects: VBoxContainer
 var _banner: Control
 var _banner_tween: Tween
 var _views: Array[CardView] = []
 var _ids: Array[String] = []
 var _taken: Array[String] = [] # roubadas: saem na mão do ladrão, e não voando para a mesa
-var _had: Array[String] = [] # etiquetas de efeito que já estavam na tela
 var _reasons: Array[String] = []
 var _hover: int = -1 # carta levantada agora
 var _selected: int = -1 # escolhida por toque ou teclado
@@ -106,11 +104,6 @@ func _ready() -> void:
 	_balloon.z_index = 30
 	add_child(_balloon)
 
-	_effects = VBoxContainer.new()
-	_effects.position = Vector2(24, 128)
-	_effects.add_theme_constant_override("separation", 6)
-	_effects.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	add_child(_effects)
 	resized.connect(_layout)
 	_layout()
 
@@ -361,54 +354,7 @@ func set_react(left: float) -> void:
 	_react.queue_redraw()
 
 
-# --- efeitos ativos e anúncios --------------------------------------------------------
-
-## Onde as etiquetas dos efeitos estão na tela.
-func effect_rects() -> Array[Rect2]:
-	var out: Array[Rect2] = []
-	for c: Control in _effects.get_children():
-		out.append(c.get_global_rect())
-	return out
-
-
-## `list`: [{"id", "who", "bad"}], uma etiqueta para cada efeito ativo. `bad`: está atrapalhando
-## você, e a etiqueta fica vermelha.
-func set_effects(list: Array[Dictionary]) -> void:
-	UiKit.clear(_effects)
-	var had: Array[String] = _had.duplicate()
-	_had.clear()
-	for e: Dictionary in list:
-		var c: CardData = CardLibrary.get_card(e["id"])
-		var bad: bool = e.get("bad", false)
-		var p := UiKit.panel(Color("5a1a24f0") if bad else UiKit.PANEL_DARK, 12, 6)
-		var sb := p.get_theme_stylebox("panel") as StyleBoxFlat
-		sb.border_color = CardView.type_color(c)
-		sb.set_border_width_all(0)
-		sb.border_width_left = 6
-		sb.content_margin_left = 12
-		sb.content_margin_right = 14
-		p.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		p.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
-		var row := HBoxContainer.new()
-		row.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		row.add_theme_constant_override("separation", 10)
-		p.add_child(row)
-		row.add_child(CardView.art_view(c.id, 38))
-		var texts := VBoxContainer.new()
-		texts.alignment = BoxContainer.ALIGNMENT_CENTER
-		texts.add_theme_constant_override("separation", -3)
-		texts.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		row.add_child(texts)
-		texts.add_child(UiKit.label(c.title, 16))
-		texts.add_child(UiKit.label("em %s" % e["who"], 15 if bad else 13, UiKit.TEXT if bad else UiKit.MUTED))
-		_effects.add_child(p)
-		var key: String = "%s|%s" % [e["id"], e["who"]]
-		_had.append(key)
-		if not key in had: # efeito novo: a etiqueta dá um pulo
-			p.scale = Vector2.ONE * 0.3
-			p.pivot_offset = Vector2(0, 26)
-			p.create_tween().tween_property(p, "scale", Vector2.ONE, 0.45).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_ELASTIC)
-
+# --- anúncios --------------------------------------------------------
 
 ## Anúncio grande de cartas, com um título ("Fulano usou", "Você ganhou").
 ## `chalk` é o giz ganho no lugar das cartas que não couberam. Pode chamar de novo antes de acabar.

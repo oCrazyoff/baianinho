@@ -127,6 +127,7 @@ var _hand: HandView
 var _tags: NameTags
 var ball_balloon: BallBalloon
 var _partner: PartnerHand
+var _effects: EffectsPanel
 var _one_eye: ColorRect
 var _one_eye_tween: Tween
 var _one_eye_closed: bool = false
@@ -1402,6 +1403,8 @@ func _build_game() -> Control:
 	root.move_child(placer, 2)
 	ball_balloon = BallBalloon.new()
 	root.add_child(ball_balloon)
+	_effects = EffectsPanel.new()
+	root.add_child(_effects)
 	_partner = PartnerHand.new()
 	root.add_child(_partner)
 	_hand = HandView.new()
@@ -1795,7 +1798,7 @@ func set_active_player(side: int, place: int, look: Dictionary) -> void:
 
 
 func set_tags(tags: Array[Dictionary]) -> void:
-	var blocked: Array[Rect2] = _hand.effect_rects()
+	var blocked: Array[Rect2] = _effects.rects()
 	for box: Control in [_help_box, _message_box, _partner]:
 		if box.is_visible_in_tree():
 			blocked.append(box.get_global_rect())
@@ -1981,7 +1984,8 @@ func set_hand_visible(v: bool) -> void:
 
 
 func set_effects(list: Array[Dictionary]) -> void:
-	_hand.set_effects(list)
+	# Embaixo vem a barra do poder e, na dupla, as cartas do parceiro em cima dela
+	_effects.set_effects(list, _root.size.y - EffectsPanel.TOP - (412.0 if _partner.visible else 300.0))
 
 
 func announce_cards(headline: String, ids: Array[String], chalk: int = 0) -> void:
@@ -2038,6 +2042,7 @@ func _announce(show_it: Callable) -> void:
 ## Onde está a branca na tela: o balão do poder não fica em cima dela.
 func set_ball_spot(at: Vector2) -> void:
 	_power_meter.balloon.ball = at
+	_effects.ball = at
 
 
 func set_power_meter(id: String, charge: int, why: String, who: int) -> void:

@@ -282,6 +282,7 @@ static func _apply(state: MatchState, card: CardData, player: int, enemy: int, p
 	for i: int in balls.size():
 		data["ball%d" % i] = balls[i]
 	state.modifiers[-1]["data"] = data
+	state.modifiers[-1]["by"] = player
 
 
 ## Solta o efeito da carta `id` sem gastar nada (Baralho Maluco, Maldição): em quem jogou,

@@ -1182,12 +1182,7 @@ func _refresh_hand() -> void:
 	for i: int in CardSystem.hand(state, me).size():
 		reasons.append(CardSystem.why_not(state, me, i))
 	_hud.set_hand(CardSystem.hand(state, me), CardSystem.chalk(state, me), CardSystem.MAX_CHALK, reasons)
-	var effects: Array[Dictionary] = []
-	for m: Dictionary in state.modifiers:
-		var everyone: bool = CardLibrary.get_card(m["card"]).effect.target == CardEffect.Target.EVERYONE
-		effects.append({"id": m["card"], "who": _player_name(-1 if everyone else int(m["player"])),
-			"bad": CardLibrary.get_card(m["card"]).is_attack() and int(m["player"]) == me and _mode != "local_2p"})
-	_hud.set_effects(effects)
+	_hud.set_effects(EffectInfo.list(state, me))
 
 
 func _refresh_power() -> void:

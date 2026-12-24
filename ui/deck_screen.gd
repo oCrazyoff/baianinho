@@ -1,18 +1,21 @@
 class_name DeckScreen
 extends Control
-## Montar o deck, em duas partes que não se confundem: à esquerda, o seu deck, uma carta por linha, e o
-## poder; à direita, a coleção, só com as cartas que não estão nele. Um toque leva a carta de um lado para
-## o outro; com o deck cheio, ela espera você tocar na que sai. As regras moram em `Deck`.
+## Montar o deck, em duas partes que não se confundem: à esquerda, o seu deck e o poder; à
+## direita, a coleção, só com as cartas que não estão nele. Dos dois lados a carta tem a mesma cara que na
+## partida (pedido do dono: é assim que se aprende a reconhecer a raridade). Um toque leva a carta de um
+## lado para o outro; com o deck cheio, ela espera você tocar na que sai. As regras moram em `Deck`.
 
 signal changed
 signal closed
 signal power_requested
 
-const LEFT_W: float = 318.0
-const RIGHT_W: float = 836.0
-const LINE_H: float = 68.0
+const LEFT_W: float = 446.0
+const RIGHT_W: float = 708.0
+const POWER_H: float = 68.0
+const DECK_CARD_W: float = 122.0 ## maior que as da coleção
+const DECK_ROW: int = 3 ## 3 em cima e 2 embaixo
 const CARD_W: float = 112.0
-const COLUMNS: int = 6
+const COLUMNS: int = 5
 const MANY_NEW: int = 6 ## com mais novas que isso, o selo em todas só atrapalha
 
 var profile: PlayerProfile
@@ -24,7 +27,7 @@ var _count: Label
 var _tabs: HBoxContainer
 var _tab_buttons: Array[Button] = []
 var _note: Label
-var _lines: VBoxContainer
+var _rows: Array[HBoxContainer] = []
 var _power: Button
 var _power_art: CenterContainer
 var _power_name: Label
@@ -86,13 +89,18 @@ func _build_deck() -> Control:
 	_note.custom_minimum_size.y = 40
 	_note.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	col.add_child(_note)
-	_lines = VBoxContainer.new()
-	_lines.add_theme_constant_override("separation", 7)
-	col.add_child(_lines)
-	var gap := Control.new()
-	gap.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	col.add_child(gap)
-	_power = UiKit.paint(UiKit.button("", func() -> void: power_requested.emit(), Vector2(0, LINE_H)), UiKit.PURPLE)
+	var cards := VBoxContainer.new()
+	cards.alignment = BoxContainer.ALIGNMENT_CENTER
+	cards.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	cards.add_theme_constant_override("separation", 20)
+	col.add_child(cards)
+	for i: int in 2:
+		var row := HBoxContainer.new()
+		row.alignment = BoxContainer.ALIGNMENT_CENTER
+		row.add_theme_constant_override("separation", 20)
+		cards.add_child(row)
+		_rows.append(row)
+	_power = UiKit.paint(UiKit.button("", func() -> void: power_requested.emit(), Vector2(0, POWER_H)), UiKit.PURPLE)
 	col.add_child(_power)
 	var power_row := _inside(_power)
 	_power_art = CenterContainer.new()
@@ -194,7 +202,7 @@ func _deck() -> Array[String]:
 func refresh_power() -> void:
 	UiKit.clear(_power_art)
 	var id: String = profile.power_in(online)
-	_power_art.add_child(CardView.art_view(id, LINE_H - 12.0))
+	_power_art.add_child(CardView.art_view(id, POWER_H - 12.0))
 	_power_name.text = CardLibrary.get_card(id).title
 
 
@@ -204,9 +212,10 @@ func _refresh() -> void:
 	_count.text = "%d/%d" % [_deck().size(), Deck.SIZE]
 	_count.add_theme_color_override("font_color", UiKit.TEXT if Deck.is_closed(_deck()) else UiKit.WARNING)
 	_say()
-	UiKit.clear(_lines)
+	for row: HBoxContainer in _rows:
+		UiKit.clear(row)
 	for i: int in Deck.SIZE:
-		_lines.add_child(_line(_deck()[i]) if i < _deck().size() else _hole())
+		_rows[i / DECK_ROW].add_child(_deck_card(_deck()[i]) if i < _deck().size() else _hole())
 	var kept: int = _scroll.scroll_vertical
 	UiKit.clear(_list)
 	var mine: Array[String] = profile.cards(online)
@@ -266,30 +275,21 @@ func _say() -> void:
 		_note.text = "Escolha mais %s. Com o deck aberto você não joga" % ("1 carta" if left == 1 else "%d cartas" % left)
 		color = UiKit.WARNING
 	elif PlayerProfile.split_online(online):
-		_note.text = "Online com tudo liberado até a versão 1.0. Só cabe 1 lendária"
+		_note.text = "Tudo liberado até a versão 1.0. Só cabe 1 lendária"
 	else:
 		_note.text = "Cada partida começa com 3 destas. Só cabe 1 lendária"
 	_note.add_theme_color_override("font_color", color)
 
 
-## Uma carta do deck: linha com o desenho, o nome e o custo. Tocar tira, ou troca pela que espera.
-func _line(id: String) -> Control:
-	var card: CardData = CardLibrary.get_card(id)
-	var b := UiKit.button("", _on_line.bind(id), Vector2(0, LINE_H))
-	UiKit.paint(b, UiKit.ORANGE.darkened(0.35) if _incoming != "" else CardView.type_color(card).darkened(0.3))
-	b.mouse_entered.connect(_show_info.bind(id))
-	b.focus_entered.connect(_show_info.bind(id))
-	var row := _inside(b)
-	var art := CardView.art_view(id, LINE_H - 12.0)
-	art.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	row.add_child(art)
-	var texts := _texts(row)
-	texts.add_child(UiKit.label(card.title, 18))
-	texts.add_child(UiKit.label(card.rarity_name(), 14, CardFrame.COLORS[card.rarity]) if _incoming == "" else UiKit.label("Toque para tirar", 14))
-	var cost := ChalkIcon.new(36, str(card.cost))
-	cost.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	row.add_child(cost)
-	return b
+## Uma carta do deck. Tocar tira, ou troca pela que espera.
+func _deck_card(id: String) -> Control:
+	var v := CardView.new(id, DECK_CARD_W, false)
+	v.pressed.connect(_on_deck_card.bind(id))
+	v.mouse_entered.connect(_show_info.bind(id))
+	v.focus_entered.connect(_show_info.bind(id))
+	if _incoming != "":
+		v.ready.connect(v.add_child.bind(_mark("Sai?", UiKit.ORANGE)))
+	return v
 
 
 func _hole() -> Control:
@@ -298,8 +298,9 @@ func _hole() -> Control:
 	sb.border_color = Color(1, 1, 1, 0.22)
 	sb.set_border_width_all(2)
 	p.add_theme_stylebox_override("panel", sb)
-	p.custom_minimum_size.y = LINE_H
-	var l := UiKit.label("Lugar vazio", 17, UiKit.SOFT)
+	p.custom_minimum_size = Vector2(DECK_CARD_W, DECK_CARD_W * 1.3)
+	var l := UiKit.label("Lugar\nvazio", 17, UiKit.SOFT)
+	l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	p.add_child(l)
 	return p
@@ -401,7 +402,7 @@ func _on_card(id: String) -> void:
 		_refresh()
 
 
-func _on_line(id: String) -> void:
+func _on_deck_card(id: String) -> void:
 	_show_info(id)
 	if _incoming != "":
 		_swap(id, _incoming)

@@ -1,11 +1,13 @@
 class_name CardBalloon
 extends Control
 ## Balão de diálogo em cima da carta levantada: nome, custo, tipo, o que ela faz e se
-## dá para jogar agora. Quem manda na posição e no aparecer/sumir é a HandView.
+## dá para jogar agora. Quem manda na posição e no aparecer/sumir é a HandView. A mão do parceiro
+## usa o mesmo balão, ao lado das cartas.
 
 const TAIL: float = 14.0
-const WIDTH: float = 316.0
 const BACK := Color("232235")
+
+var width: float = 316.0 ## mude antes de entrar na tela
 
 var _panel: PanelContainer
 var _title: Label
@@ -16,6 +18,7 @@ var _rarity: Label
 var _desc: Label
 var _foot: Label
 var _tip: float = 0.0 # para onde a ponta aponta
+var _side: int = 0 # -1 = à esquerda das cartas, 1 = à direita, 0 = em cima
 var _fresh: bool = true # acabou de aparecer: vai direto para o lugar
 var _shake: float = 0.0
 var _key: String = ""
@@ -56,7 +59,7 @@ func _ready() -> void:
 	tags.add_child(tag_panel)
 	_rarity = UiKit.label("", 13)
 	tags.add_child(_chip(_rarity))
-	_desc = UiKit.text("", 17, WIDTH - 28.0)
+	_desc = UiKit.text("", 17, width - 28.0)
 	box.add_child(_desc)
 	_foot = UiKit.label("", 14)
 	box.add_child(_foot)
@@ -88,13 +91,7 @@ func show_card(card: CardData, reason: String, two_steps: bool) -> void:
 	if key == _key:
 		return
 	_key = key
-	_title.text = card.title
-	_cost.text = str(card.cost)
-	_tag.text = card.target_name()
-	_tag_box.bg_color = CardView.type_color(card)
-	_rarity.text = card.rarity_name()
-	_rarity.add_theme_color_override("font_color", CardFrame.COLORS[card.rarity])
-	_desc.text = card.description
+	_fill(card)
 	if reason != "":
 		_foot.text = reason
 		_foot.add_theme_color_override("font_color", UiKit.WARNING)
@@ -102,6 +99,29 @@ func show_card(card: CardData, reason: String, two_steps: bool) -> void:
 		_foot.text = "Escolha de novo para jogar" if two_steps else "Clique para jogar"
 		_foot.add_theme_color_override("font_color", UiKit.SUCCESS.lightened(0.35))
 	_panel.reset_size()
+
+
+## Carta que é só para olhar. `note` é a linha do fim ("" = sem ela).
+func show_note(card: CardData, note: String) -> void:
+	var key: String = "%s|%s" % [card.id, note]
+	if key == _key:
+		return
+	_key = key
+	_fill(card)
+	_foot.text = note
+	_foot.visible = note != ""
+	_foot.add_theme_color_override("font_color", UiKit.MUTED)
+	_panel.reset_size()
+
+
+func _fill(card: CardData) -> void:
+	_title.text = card.title
+	_cost.text = str(card.cost)
+	_tag.text = card.target_name()
+	_tag_box.bg_color = CardView.type_color(card)
+	_rarity.text = card.rarity_name()
+	_rarity.add_theme_color_override("font_color", CardFrame.COLORS[card.rarity])
+	_desc.text = card.description
 
 
 ## `tip`: ponto da tela para onde o balão aponta (o topo da carta).
@@ -115,6 +135,14 @@ func follow(tip: Vector2, screen_w: float, k: float) -> void:
 	_panel.position.x = lerpf(_panel.position.x, x, k)
 	_panel.position.y = tip.y - TAIL - _panel.size.y
 	_tip = lerpf(_tip, tip.x, k)
+	queue_redraw()
+
+
+## Ao lado das cartas: `edge` é a beirada delas, na altura do meio; `left` = o balão fica à esquerda.
+func beside(edge: Vector2, left: bool) -> void:
+	_side = -1 if left else 1
+	_panel.reset_size()
+	_panel.position = Vector2(edge.x + TAIL if not left else edge.x - TAIL - _panel.size.x, edge.y - _panel.size.y * 0.5)
 	queue_redraw()
 
 
@@ -134,6 +162,11 @@ func shake() -> void:
 
 func _draw() -> void:
 	# A ponta do balão, por baixo da borda do painel
+	if _side != 0:
+		var x: float = _panel.position.x + (3.0 if _side > 0 else _panel.size.x - 3.0)
+		var mid: float = _panel.position.y + _panel.size.y * 0.5
+		draw_colored_polygon(PackedVector2Array([Vector2(x, mid - 13), Vector2(x, mid + 13), Vector2(x - (TAIL + 1.0) * _side, mid)]), UiKit.ORANGE)
+		return
 	var y: float = _panel.position.y + _panel.size.y - 3.0
 	var tip := Vector2(_tip, y + TAIL)
 	draw_colored_polygon(PackedVector2Array([Vector2(_tip - 15, y), Vector2(_tip + 15, y), tip + Vector2(0, 2)]), UiKit.ORANGE)

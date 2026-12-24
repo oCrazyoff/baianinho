@@ -244,3 +244,39 @@ static func _painted(preset: int, tone: String) -> int:
 				n += int(c.r > 0.5)
 	ch.free()
 	return n
+
+
+## A cor dos olhos pega só os olhos (pedido do dono: pegava a ponta da franja, o bigode e o
+## tapa-olho) e a do tênis deixa o solado branco, nas 13 cabeças e nos 13 corpos.
+static func eyes_and_soles() -> String:
+	for i: int in CharacterPresets.PRESETS.size():
+		var ch := ChibiCharacter.new({"model": CharacterPresets.PRESETS[i]["model"], "outfit": {"eyes": "3fbf6a", "shoes": "3b6fe2"}})
+		ch.rebuild()
+		var eyes: int = 0
+		var shoes: int = 0
+		var soles: int = 0
+		var wrong: String = ""
+		for mi: MeshInstance3D in ch.find_children("*", "MeshInstance3D", true, false):
+			if mi.mesh == null or mi.mesh.get_surface_count() == 0:
+				continue
+			var a: Array = mi.mesh.surface_get_arrays(0)
+			if not a[Mesh.ARRAY_COLOR] is PackedColorArray:
+				continue
+			var colors: PackedColorArray = a[Mesh.ARRAY_COLOR]
+			var vs: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
+			for v: int in colors.size():
+				var region: float = colors[v].a
+				if absf(region - CharacterKit.REGION_EYES) < 0.02:
+					eyes += 1
+					if vs[v].y > CharacterKit.EYES_TOP or vs[v].y < CharacterKit.EYES_BOTTOM:
+						wrong = "olho fora do lugar, na altura %.3f" % vs[v].y
+				elif absf(region - CharacterKit.REGION_SHOES) < 0.02:
+					shoes += 1
+				elif absf(region - CharacterKit.REGION_SOLE) < 0.02:
+					soles += 1
+		ch.free()
+		if wrong != "":
+			return "Cabeça %d: %s" % [i + 1, wrong]
+		if eyes == 0 or shoes == 0 or soles == 0:
+			return "Personagem %d: olhos %d, tênis %d, solado %d" % [i + 1, eyes, shoes, soles]
+	return ""

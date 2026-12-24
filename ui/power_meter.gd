@@ -21,6 +21,14 @@ var _time: float = 0.0
 var _pop: float = 0.0 # acabou de encher: dá um pulo e brilha
 var _told: Dictionary = {} # de quem já foi contado que encheu (dois no mesmo aparelho)
 var _emblem: PowerEmblem
+var _tag: PanelContainer # quanto falta (ou USAR), em cima do escudo, quando só ele aparece
+var _tag_label: Label
+var compact: bool = false: ## só o escudo, sem a barra ao lado
+	set(v):
+		if v != compact:
+			compact = v
+			_tag.visible = v
+			queue_redraw()
 var balloon: PowerBalloon ## o que ele faz, ao passar o mouse
 var _touch: bool = DisplayServer.is_touchscreen_available()
 
@@ -36,6 +44,13 @@ func _init() -> void:
 	_emblem = PowerEmblem.new(EMBLEM)
 	_emblem.position = Vector2(0, (SIZE.y - EMBLEM) * 0.5)
 	add_child(_emblem)
+	_tag = PanelContainer.new()
+	_tag.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_tag.visible = false
+	add_child(_tag)
+	_tag_label = UiKit.label("", 14)
+	_tag_label.add_theme_font_override("font", UiKit.font(700))
+	_tag.add_child(_tag_label)
 	balloon = PowerBalloon.new()
 	add_child(balloon)
 
@@ -64,6 +79,23 @@ func set_power(id: String, charge: int, why: String, who: int = 0) -> void:
 	balloon.set_power(CardLibrary.get_card(id), why)
 
 
+func _has_point(p: Vector2) -> bool:
+	return Rect2(Vector2.ZERO, Vector2(EMBLEM if compact else SIZE.x, SIZE.y)).has_point(p)
+
+
+func _refresh_tag() -> void:
+	var text: String = ("USAR" if _touch else "USAR (Q)") if _ready_now else "PRONTO!" if _charge >= 1.0 else "%d%%" % roundi(_charge * 100.0)
+	if text != _tag_label.text:
+		_tag_label.text = text
+		_tag_label.add_theme_color_override("font_color", Color("2a1500") if _ready_now else Color.WHITE)
+		var sb := UiKit.flat(UiKit.ORANGE if _ready_now else UiKit.PANEL_DARK, 9)
+		sb.content_margin_left = 8
+		sb.content_margin_right = 8
+		_tag.add_theme_stylebox_override("panel", sb)
+		_tag.reset_size()
+	_tag.position = Vector2((EMBLEM - _tag.size.x) * 0.5, SIZE.y - _tag.size.y)
+
+
 func is_ready_now() -> bool:
 	return _ready_now
 
@@ -88,11 +120,14 @@ func _process(delta: float) -> void:
 	scale = Vector2.ONE * (1.0 + 0.16 * sin(_pop * PI))
 	_emblem.scale = Vector2.ONE * (1.04 + 0.05 * sin(_time * 5.0) if _ready_now else 1.0)
 	balloon.follow(is_hovered() and UiKit.has_mouse(), Rect2(Vector2(0, 4), SIZE - Vector2(0, 8)), delta)
+	if compact:
+		_refresh_tag()
+		return
 	queue_redraw()
 
 
 func _draw() -> void:
-	if _id == "":
+	if _id == "" or compact:
 		return
 	var full: bool = _charge >= 1.0
 	var look: Array[Color] = PowerEmblem.colors(_id)

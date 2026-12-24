@@ -79,6 +79,8 @@ func _initialize() -> void:
 		if not c.is_visible_in_tree():
 			continue
 		var rects: Array[Rect2] = [c.get_global_rect()]
+		if c is PowerMeter and (c as PowerMeter).compact:
+			rects[0].size.x = PowerMeter.EMBLEM
 		if c is EffectsPanel:
 			rects = (c as EffectsPanel).rects()
 		var covered: int = 0

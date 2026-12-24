@@ -2232,6 +2232,11 @@ func set_ball_spot(at: Vector2) -> void:
 	_effects.ball = at
 
 
+## Na vista de cima só fica o escudo do poder: a barra inteira cobria a quina da mesa.
+func set_power_compact(on: bool) -> void:
+	_power_meter.compact = on
+
+
 func set_power_meter(id: String, charge: int, why: String, who: int) -> void:
 	_power_meter.set_power(id, charge, why, who)
 	_partner.offset_top = -298 if id != "" else -188 # a mão do parceiro fica em cima da barra

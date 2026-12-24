@@ -8,6 +8,8 @@ O projeto segue [versionamento semântico](https://semver.org/lang/pt-BR/) e fic
 
 ## [Não lançado]
 
+## [0.25.0] - 2026-12-24
+
 ### Adicionado
 - **O aviso conta o resultado:** quando o Espelho devolve uma carta, a segunda linha diz o que aconteceu ("2 bolas de Caio voltaram para a mesa"). O mesmo vale para a Volta dos Mortos e o Imposto do Giz jogados normalmente.
 - **Bola que volta acende no placar** por alguns segundos.

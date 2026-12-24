@@ -15,6 +15,7 @@ var _update: Button
 var _version: String = ""
 var _snooze: float = 0.0
 var _busy: bool = false
+var _told: bool = false # há um recado no lugar do texto de sempre
 
 
 func _ready() -> void:
@@ -57,7 +58,7 @@ func set_version(version: String) -> void:
 		_snooze = 0.0
 
 
-## Chamado a cada quadro. `allowed`: a pessoa está no menu ou na sala.
+## Chamado a cada quadro. `allowed`: a pessoa está no menu ou na sala. `in_room`: atualizar traz de volta à sala.
 func refresh(allowed: bool, in_room: bool, progress: float, delta: float) -> void:
 	_snooze = maxf(_snooze - delta, 0.0)
 	visible = allowed and _version != "" and (_snooze <= 0.0 or _busy)
@@ -69,18 +70,28 @@ func refresh(allowed: bool, in_room: bool, progress: float, delta: float) -> voi
 	_buttons.visible = not _busy
 	if _busy:
 		_note.text = "Baixando a atualização..."
-	elif _note.text == "" or not _note.text.begins_with("Não deu"):
-		_note.text = "Você está na %s. Seu progresso continua salvo%s." % [UpdateCheck.current(), " e você volta para esta sala" if in_room and OS.has_feature("web") else ""]
+	elif not _told:
+		_note.text = "Você está na %s. Seu progresso continua salvo%s." % [UpdateCheck.current(), " e você volta para esta sala" if in_room else ""]
 
 
 func set_busy(busy: bool) -> void:
 	_busy = busy
-	_note.text = ""
+	_told = false
 
 
 func show_error() -> void:
+	_tell("Não deu para baixar. Confira a internet e tente de novo.")
+
+
+## No Android, quando muda o app inteiro: quem termina é a tela de instalação do sistema.
+func show_installer() -> void:
+	_tell("Agora toque em Instalar ou Atualizar na tela do Android. Se ela não abriu, toque em Atualizar aqui de novo.")
+
+
+func _tell(text: String) -> void:
 	set_busy(false)
-	_note.text = "Não deu para baixar. Confira a internet e tente de novo."
+	_told = true
+	_note.text = text
 
 
 func is_busy() -> bool:
@@ -90,5 +101,5 @@ func is_busy() -> bool:
 func later() -> void:
 	if not _busy:
 		_snooze = REMIND_AFTER
-		_note.text = ""
+		_told = false
 		visible = false

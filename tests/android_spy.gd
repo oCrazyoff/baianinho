@@ -41,7 +41,7 @@ func _process(delta: float) -> void:
 		_play(main)
 	var tips: PackedStringArray = []
 	_tips(get_tree().root, tips)
-	var lines: PackedStringArray = [_state(main) + " dica=" + (",".join(tips) if not tips.is_empty() else "nao")]
+	var lines: PackedStringArray = [_state(main) + _build(main) + " dica=" + (",".join(tips) if not tips.is_empty() else "nao")]
 	_buttons(get_tree().root, lines)
 	var f := FileAccess.open(_dir + "spy.tmp", FileAccess.WRITE)
 	f.store_string("\n".join(lines) + "\n")
@@ -417,3 +417,13 @@ func _tips(n: Node, out: PackedStringArray) -> void:
 			out.append(file)
 	for c: Node in n.get_children():
 		_tips(c, out)
+
+
+## Versão que está rodando, a do pacote baixado e a sala aberta.
+func _build(main: Node) -> String:
+	var pack: String = "-"
+	if ResourceLoader.exists("res://boot/app_pack.gd"):
+		var script: Object = load("res://boot/app_pack.gd")
+		pack = "%s/%s" % [script.get("running"), script.get("confirmed")]
+	var room: Variant = (main.get("_online") as Object).call("ticket") if main.get("_online") != null else {}
+	return " versao=%s pacote=%s sala=%s" % [ProjectSettings.get_setting("application/config/version"), pack, room.get("code", "") if room is Dictionary else ""]

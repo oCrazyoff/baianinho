@@ -9,6 +9,7 @@
 #   final     final em dupla do Ato 2: cena, Mesa dos Campeões, troféu e poder novo
 #   ato3      instala por cima da anterior com o Ato 2 vencido: os quatro confrontos do Ato 3, o final e a loja
 #   entrada   com o 3D ligado, mede a travada ao entrar no pátio do Ato 3, comparando com a arena e o boteco
+#   atualizar botão Atualizar: pacote adulterado, pacote bom, pacote que não abre, volta à sala e .apk inteiro
 #   fundo     com o 3D sempre ligado: a vitória contra o Kurosawa e o começo da final em dupla, três vezes cada
 # Uso: android_test.sh <parte> <app.apk> [app da versão anterior.apk]. Prints e registros em $OUT.
 # Os toques procuram o botão pelo texto, em spy.txt (tests/android_spy.gd). Tela de celular 20:9.
@@ -494,6 +495,64 @@ fundo)
 			burst "g${n}_${step}_vitoria"
 		done
 	done
+	;;
+atualizar)
+	V=$(dirname "$APK")/versoes
+	mkdir -p "$OUT/site"
+	python3 -m http.server 8088 --directory "$OUT/site" > "$OUT/site.log" 2>&1 &
+	publish() { cp "$V/$1"/*.pck "$V/$1"/*.apk "$OUT/site/" 2>/dev/null; cp "$V/$1/version.json" "$OUT/site/"; say "no ar: $1"; }
+	is_version() { # is_version versão pacote segundos o quê
+		local end=$((SECONDS + $3))
+		while [ $SECONDS -lt $end ]; do [ "$(state versao)" = "$1" ] && [ "$(state pacote)" = "$2" ] && { say "$4: versão $1, pacote $2"; return 0; }; sleep 1; done
+		bad "$4: esperava $1 ($2) e está $(state versao) ($(state pacote))"; shot "versao_errada_${1//./_}"; return 1
+	}
+	kept() { [ "$(state historia)" = 4 ] && [ "$(state moedas)" = 900 ] || bad "o progresso mudou: $1: $(spy | head -1)"; }
+	ui() { adb shell uiautomator dump /sdcard/ui.xml > /dev/null 2>&1; adb shell cat /sdcard/ui.xml | tr '>' '\n' | grep -oE "text=\"$1\".*bounds=\"[^\"]*\"" | head -1 | grep -oE '\[[0-9]+,[0-9]+\]\[[0-9]+,[0-9]+\]' | tr '[],' '   ' | awk '{ print int(($1+$3)/2), int(($2+$4)/2) }'; }
+	relay
+	seed_profile
+	start_app
+	base=$(state versao); is_version "$base" /false 5 "app instalado"
+
+	publish adulterada
+	press Atualizar 200; for i in $(seq 20); do adb exec-out screencap -p > "$OUT/b_baixando_$i.png"; [ -n "$(where Atualizar)" ] && break; sleep 1; done
+	sleep 2; shot b_recusado; is_version "$base" /false 5 "pacote adulterado"
+	adb shell ls -l $DATA/update
+
+	press Depois; rm "$OUT/site/version.json"; adb shell am force-stop $PKG; start_app
+	press Online; press "Criar sala" 60; for i in $(seq 60); do [ -n "$(state sala)" ] && break; sleep 1; done
+	room=$(state sala); [ -n "$room" ] || bad "a sala não abriu"; shot c1_sala
+	publish boa
+	press Atualizar 200; say "tocou em Atualizar"
+	is_version 0.99.0 0.99.0/true 180 "depois do botão"
+	for i in $(seq 60); do [ "$(state sala)" = "$room" ] && break; sleep 1; done
+	[ "$(state sala)" = "$room" ] || bad "não voltou para a sala $room: '$(state sala)'"
+	sleep 5; shot c2_atualizado; kept "pacote"
+	adb shell ls -l $DATA/update
+	adb shell am force-stop $PKG; start_app; is_version 0.99.0 0.99.0/true 60 "fechar e abrir"; shot c3_reaberto; kept "reabrir"
+	press Jogar; press Solo; press "Continuar história"; sleep 8; shot c4_mapa; press Voltar
+
+	publish quebrada
+	press Atualizar 200; sleep 5
+	is_version 0.99.0 0.99.0/true 180 "pacote que não abre"; sleep 5; shot d_voltou; kept "volta"
+	adb logcat -d | grep -E "godot *: .*(0.99.1|voltando)" | tail -3
+	adb shell cat $DATA/update/state.cfg | grep -E "^bad"; adb shell ls -l $DATA/update
+	sleep 130; [ -z "$(where Atualizar)" ] || bad "ofereceu de novo a versão que não abre"
+
+	publish app
+	press Atualizar 200; sleep 40; adb exec-out screencap -p > "$OUT/e1_permissao.png"
+	adb shell uiautomator dump /sdcard/ui.xml > /dev/null; adb shell cat /sdcard/ui.xml > "$OUT/e1.xml"
+	adb shell input keyevent BACK; sleep 3
+	adb shell appops set $PKG REQUEST_INSTALL_PACKAGES allow # o que a pessoa liga na tela do Android
+	adb shell pidof $PKG > /dev/null || { open_app; ready; }
+	sleep 3; shot e2_recado
+	press Atualizar 200; sleep 40; adb exec-out screencap -p > "$OUT/e3_instalar.png"
+	adb shell uiautomator dump /sdcard/ui.xml > /dev/null; adb shell cat /sdcard/ui.xml > "$OUT/e3.xml"
+	at=$(ui "(Update|UPDATE|Install|INSTALL)"); say "botão do Android: $at"; [ -n "$at" ] && adb shell input tap $at
+	for i in $(seq 60); do adb shell dumpsys package $PKG | grep -q "versionName=0.99.5" && break; sleep 2; done
+	adb shell dumpsys package $PKG | grep -E "versionName|versionCode" | head -2
+	sleep 3; adb exec-out screencap -p > "$OUT/e4_instalado.png"
+	adb shell am force-stop $PKG; start_app; is_version 0.99.5 /false 60 "app inteiro"; shot e5_novo_app; kept "app inteiro"
+	adb shell ls -l $DATA/update
 	;;
 esac
 alive "fim"

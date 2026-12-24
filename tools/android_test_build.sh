@@ -9,6 +9,7 @@ sed -i 's#^const WEB_GAME: String = .*#const WEB_GAME: String = "http://10.0.2.2
 sed -i 's#^room_server=.*#room_server="ws://10.0.2.2:8799"#' project.godot
 cp "$2" android_spy.gd
 printf '\n[autoload]\n\nAndroidSpy="*res://android_spy.gd"\n' >> project.godot
+if [ -f tools/app_pack.sh ]; then tools/app_pack.sh prepare "$GODOT_ANDROID_KEYSTORE_RELEASE_PATH"; fi
 "$1" --headless --import || true
 # Uma exportação por vez: a Godot usa o mesmo .apk provisório em /tmp para todas
 flock /tmp/exportar.lock "$1" --headless --export-release "Android" "$3"

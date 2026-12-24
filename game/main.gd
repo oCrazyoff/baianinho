@@ -224,6 +224,7 @@ func _ready() -> void:
 		get_tree().create_timer(0.5).timeout.connect(func() -> void: ShaderWarmup.run(_camera, RoomView.FLOOR_Y))
 	if MapTour.wanted():
 		MapTour.run(self)
+	get_tree().create_timer(2.0).timeout.connect(AppPack.confirm) # chegou ao menu: a versão baixada funciona
 
 
 func _build_world() -> void:
@@ -2484,8 +2485,9 @@ func _setup_update() -> void:
 	_updates.found.connect(notice.set_version)
 	_updates.failed.connect(notice.show_error)
 	_updates.ready_to_restart.connect(func() -> void: _update_ready = true)
+	_updates.installer_opened.connect(notice.show_installer)
 	notice.update_requested.connect(func() -> void:
-		if OS.has_feature("web"):
+		if OS.has_feature("web") or OS.has_feature("android"):
 			notice.set_busy(true)
 		else:
 			notice.later() # o endereço de baixar abre fora do jogo
@@ -2499,7 +2501,7 @@ func _watch_update(delta: float) -> void:
 		_updates.check_now()
 	_updates.watching = here
 	var room: Dictionary = _online.ticket()
-	_hud.update_notice.refresh(here, not room.is_empty(), _updates.progress(), delta)
+	_hud.update_notice.refresh(here, not room.is_empty() and _updates.keeps_room(), _updates.progress(), delta)
 	if here and _update_ready:
 		_update_ready = false
 		profile.save()

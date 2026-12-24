@@ -16,7 +16,7 @@ on:
       partes:
         description: Partes do teste no Android simulado
         type: string
-        default: '["aviso", "historia", "torneio", "cartas", "solo", "ato1", "final", "ato3", "entrada"]'
+        default: '["aviso", "historia", "torneio", "cartas", "solo", "ato1", "final", "ato3", "entrada", "atualizar"]'
       anterior:
         description: Tag instalada antes, para testar a atualização (vazio = a última)
         type: string
@@ -149,7 +149,9 @@ jobs:
           fi
           export GODOT_ANDROID_KEYSTORE_RELEASE_PATH="$key" GODOT_ANDROID_KEYSTORE_RELEASE_USER=tacotorto GODOT_ANDROID_KEYSTORE_RELEASE_PASSWORD="$PASSWORD"
           sed -i "s/^version\/code=.*/version\/code=$(tools/app_version.sh code)/" export_presets.cfg
+          tools/app_pack.sh prepare "$key"
           ./godot --headless --export-release "Android" "dist-android/$name.apk"
+          tools/app_pack.sh export ./godot "$key" dist-android
           tools=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
           "$tools/apksigner" verify --print-certs "dist-android/$name.apk"
           "$tools/aapt2" dump badging "dist-android/$name.apk" | grep -E "^package|dkVersion|application:|native-code|uses-permission"
@@ -159,7 +161,7 @@ jobs:
             # verdade: estes ficam guardados à vista), para instalar um por cima do outro. Cada um na sua cópia do projeto, ao mesmo tempo.
             rm "$key"
             PASSWORD=descartavel
-            keytool -genkeypair -keystore "$key" -storetype PKCS12 -alias tacotorto -keyalg RSA -keysize 2048 -validity 60 -dname 'CN=Teste' -storepass "$PASSWORD"
+            keytool -genkeypair -keystore "$key" -storetype PKCS12 -alias tacotorto -keyalg RSA -keysize 4096 -validity 60 -dname 'CN=Teste' -storepass "$PASSWORD"
             export GODOT_ANDROID_KEYSTORE_RELEASE_PASSWORD="$PASSWORD"
             old=${ANTERIOR:-$(git ls-remote --tags origin 'v*' | sed 's#.*refs/tags/##' | grep -v '\^' | sort -V | tail -1)}
             git fetch -q --depth 1 origin "refs/tags/$old:refs/tags/$old"
@@ -168,7 +170,7 @@ jobs:
               git worktree add -q --detach "$RUNNER_TEMP/$ref" "$ref"
               cp -r .godot "$RUNNER_TEMP/$ref/"
             done
-            (cd "$RUNNER_TEMP/$GITHUB_SHA" && bash tools/android_test_build.sh "$game" "$spy" "$out/novo.apk") > novo.log 2>&1 & new=$!
+            (cd "$RUNNER_TEMP/$GITHUB_SHA" && bash tools/android_test_build.sh "$game" "$spy" "$out/novo.apk" && bash tools/android_test_update.sh "$game" "$out/versoes") > novo.log 2>&1 & new=$!
             (cd "$RUNNER_TEMP/$old" && bash "$OLDPWD/tools/android_test_build.sh" "$game" "$spy" "$out/anterior.apk") > anterior.log 2>&1 || { tail -40 anterior.log; exit 1; }
             wait $new || { tail -40 novo.log; exit 1; }
             echo "$old -> $GITHUB_SHA"; ls -l build/android
@@ -190,7 +192,7 @@ jobs:
           name: emulador
           retention-days: 1
           path: |
-            build/android/*.apk
+            build/android
             build/projeto.tgz
 
   emulador:
@@ -216,7 +218,7 @@ jobs:
           node-version: 24
 
       - name: Servidor de salas
-        if: matrix.parte == 'aviso' || matrix.parte == 'torneio'
+        if: matrix.parte == 'aviso' || matrix.parte == 'torneio' || matrix.parte == 'atualizar'
         run: npm ci
         working-directory: server/relay
 
@@ -270,7 +272,12 @@ jobs:
           # O build.mjs já deixa o version.json no site; aqui só entra o endereço do app
           file=baixado/site/version.json
           [ -f "$file" ] || tools/app_version.sh json > "$file"
-          jq --arg apk "$apk" '.apk = $apk' "$file" > version.tmp && mv version.tmp "$file"
+          pack=null
+          if [ -n "$apk" ] && [ -f baixado/android/pack.json ]; then # o que o botão Atualizar do app baixa
+            cp baixado/android/*.pck baixado/site/
+            pack=$(cat baixado/android/pack.json)
+          fi
+          jq --arg apk "$apk" --argjson pack "$pack" '.apk = $apk | .pack = $pack' "$file" > version.tmp && mv version.tmp "$file"
           head -c 300 "$file"
 
       - name: Guardar versão Web para o Pages

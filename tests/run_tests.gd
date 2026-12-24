@@ -119,6 +119,7 @@ func _initialize() -> void:
 	_run("torneio: do começo ao campeão", NetTests.cup_flow)
 	_run("campeonato solo contra bots", NetTests.solo_cup)
 	_run("torneio: quem sai, quem cai e bots", NetTests.cup_leaving)
+	_run("app: pacote baixado sozinho, assinatura e volta para a versão que funcionava", PackTests.full)
 
 	var summary := "%d passaram, %d falharam" % [_passed, _failed]
 	_log.append(summary)

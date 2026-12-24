@@ -160,7 +160,9 @@ func _build_face(side_px: int) -> Control:
 	back.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	back.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	back.add_theme_stylebox_override("panel", UiKit.flat(UiKit.ORANGE.darkened(0.5) if _side == 0 else UiKit.BLUE.darkened(0.35), 12))
-	var face := Portrait.new(side_px - 6)
+	var face := Portrait.new((side_px - 6) * 2) # desenhado no dobro, para não serrilhar em tela grande
+	face.scale = Vector2(0.5, 0.5)
+	face.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
 	face.position = Vector2(3, 3)
 	back.add_child(face)
 	_faces.append(face)

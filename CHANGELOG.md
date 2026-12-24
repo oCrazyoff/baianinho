@@ -8,6 +8,9 @@ O projeto segue [versionamento semântico](https://semver.org/lang/pt-BR/) e fic
 
 ## [Não lançado]
 
+### Adicionado
+- **Perfil com estatísticas:** toque no seu nome, no menu, para ver vitórias, aproveitamento, tempo de jogo, carta e poder favoritos, bolas, faltas, vitórias por modo e a sua coleção. A contagem começa nesta versão; a coleção e a história já aparecem com o que você tinha.
+
 ## [0.20.0] - 2026-12-24
 
 ### Adicionado

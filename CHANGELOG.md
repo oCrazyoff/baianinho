@@ -10,6 +10,7 @@ O projeto segue [versionamento semântico](https://semver.org/lang/pt-BR/) e fic
 
 ### Adicionado
 - **Caçapa Gigante com cara de lendária:** a caçapa vira uma boca de demônio, com garganta escura, gengiva vermelha pulsando e dentes que mastigam em volta de onde ela alcança, como no desenho da carta.
+- **Lendárias com mais espetáculo, como nos desenhos:** o Meteoro vira uma pedra de lava em chamas que espera em cima da bola escolhida, com um alvo no pano, e despenca na batida. O Buraco Negro ganha um disco de luz girando e poeira roxa sendo puxada. Na Chuva de Brancas, cada branca a mais desce num feixe de luz azul. Na Volta dos Mortos, as bolas saem de dentro do pano com fumaça verde. Na Troca de Destino, cada bola gira num redemoinho roxo.
 - **Bolas especiais com cara do que fazem:** a dourada é de ouro polido com uma estrela, a bomba é uma bombinha de ferro com pavio e faísca, e a de gelo tem gelo rachado com geada e brilhinhos. Elas não mostram mais cor nem número, porque não têm dono.
 
 ## [0.21.0] - 2026-12-24

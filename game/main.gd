@@ -76,6 +76,7 @@ var _story_won: bool = false
 var _story_table: String = "" # mesa do adversário, da conversa até voltar para o mapa
 ## Física da tacada atual, com as cartas ativas.
 var _params: ShotParams
+var _rising: bool = false # Volta dos Mortos: as bolas que voltam sobem do pano
 ## O que as cartas mudam na mira de quem está jogando (veja CardEffect.aim_flags).
 var _flags: Dictionary = {}
 var _sway: float = 0.0
@@ -1291,6 +1292,7 @@ func _after_play() -> void:
 ## Conta o que aconteceu com a carta ou o poder (`p` como em MatchState.last_play).
 func _tell_play(p: Dictionary) -> void:
 	_count_play(p)
+	_card_table_fx(String(p["id"]))
 	var card: CardData = CardLibrary.get_card(String(p["id"]))
 	var by: int = int(p["by"])
 	if CardLibrary.is_power(card.id):
@@ -1404,12 +1406,31 @@ func _tell_stolen(by: int, from: int, id: String) -> void:
 	_announce_play({"id": id, "by": by, "to": from, "how": "stolen"})
 
 
+## Desenho na mesa de cartas que não mexem na física da tacada (só o visual).
+func _card_table_fx(id: String) -> void:
+	match id:
+		"living_dead":
+			_rising = true # _show_table_changes faz as bolas subirem
+		"swap_fate":
+			_audio.play("card", 0.6)
+			for b: SimBall in state.balls:
+				if not b.pocketed and b.id != 0 and b.id != 8 and b.id < C.EXTRA_CUE:
+					_fx.swirl(TableView.to_world(b.pos))
+
 ## Uma carta mexeu nas bolas: leva a tela para o lugar novo, com um brilho em cada uma.
 func _show_table_changes() -> void:
+	var risen: Array[int] = []
 	for b: SimBall in state.balls:
 		if not b.pocketed and _table.ball_moved(b):
-			_fx.appear(TableView.to_world(b.pos))
+			if _rising:
+				_fx.revive(TableView.to_world(b.pos))
+				risen.append(b.id)
+			else:
+				_fx.appear(TableView.to_world(b.pos))
+	_rising = false
 	_table.sync_balls(state.balls)
+	for id: int in risen:
+		_table.rise(id)
 	_table.set_specials(state.specials)
 
 

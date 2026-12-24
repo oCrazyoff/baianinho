@@ -78,6 +78,7 @@ var _meteor: Node3D # pedra em chamas da carta Meteoro, parada em cima da bola e
 var _meteor_ball: int = -1
 var _meteor_mark: MeshInstance3D
 var _hole_fx: Node3D # disco de luz e poeira girando em volta do Buraco Negro
+var _rising: Dictionary = {} # id -> quanto a bola ainda está abaixo do pano (Volta dos Mortos)
 var _hole: MeshInstance3D
 var _tilt: MeshInstance3D
 var _level_tween: Tween # a mesa voltando ao plano
@@ -366,6 +367,50 @@ func _make_meteor() -> Node3D:
 	glow.omni_range = 0.9
 	root.add_child(glow)
 	return root
+
+## Chuva de Brancas (lendária): cada branca a mais desce num feixe de luz azul, como no desenho.
+func _beam(at: Vector3) -> void:
+	var mi := MeshInstance3D.new()
+	var cyl := CylinderMesh.new()
+	cyl.top_radius = C.BALL_RADIUS * 1.6
+	cyl.bottom_radius = C.BALL_RADIUS * 1.1
+	cyl.height = 1.2
+	cyl.radial_segments = 12
+	cyl.rings = 1
+	cyl.cap_top = false
+	cyl.cap_bottom = false
+	var m := StandardMaterial3D.new()
+	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	m.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	m.cull_mode = BaseMaterial3D.CULL_DISABLED
+	m.albedo_color = Color(0.45, 0.75, 1.0, 0.9)
+	cyl.material = m
+	mi.mesh = cyl
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	mi.position = at + Vector3(0, 0.6, 0)
+	mi.scale = Vector3(0.2, 1.0, 0.2)
+	add_child(mi)
+	var tw := mi.create_tween()
+	tw.tween_property(mi, "scale", Vector3.ONE, 0.12)
+	tw.tween_property(m, "albedo_color:a", 0.0, 0.55)
+	tw.tween_callback(mi.queue_free)
+
+
+## Volta dos Mortos (lendária): a bola sobe de dentro do pano, como quem sai da cova.
+func rise(id: int) -> void:
+	if not _balls.has(id):
+		return
+	_rising[id] = C.BALL_RADIUS * 2.2
+	_balls[id].position.y -= C.BALL_RADIUS * 2.2
+	var tw := create_tween()
+	tw.tween_interval(0.15)
+	tw.tween_method(func(v: float) -> void:
+		if _balls.has(id):
+			_balls[id].position.y += float(_rising.get(id, 0.0)) - v
+		_rising[id] = v, C.BALL_RADIUS * 2.2, 0.0, 0.8).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_BACK)
+	tw.tween_callback(func() -> void: _rising.erase(id))
+
 
 ## Caçapa Gigante (lendária): a caçapa vira uma boca de demônio, com gengiva vermelha e
 ## dentes em volta de onde ela alcança, que mastigam devagar. Só desenho: a regra é a mesma.
@@ -789,8 +834,11 @@ func sync_balls(balls: Array[SimBall], dt: float = 0.0) -> void:
 			_balls[id].visible = false # as brancas extras só existem durante a tacada
 	for b: SimBall in balls:
 		var mi: MeshInstance3D = _balls.get(b.id)
+		var arrived: bool = b.id >= C.EXTRA_CUE and not b.pocketed and (mi == null or not mi.visible)
 		if mi == null:
 			mi = _create_ball(b.id)
+		if arrived:
+			_beam(to_world(b.pos))
 		if b.pocketed:
 			if mi.visible and dt > 0.0 and not _dropping.has(b.id):
 				_drop_into_pocket(b.id, mi, b.pos)
@@ -816,7 +864,7 @@ func sync_balls(balls: Array[SimBall], dt: float = 0.0) -> void:
 			if dist > 0.00001 and dist < 0.5:
 				var axis2: Vector3 = Vector3.UP.cross(Vector3(delta.x, 0, delta.y)).normalized()
 				mi.basis = (Basis(axis2, dist / C.BALL_RADIUS) * mi.basis).orthonormalized()
-		mi.position = to_world(b.pos, C.BALL_RADIUS + b.z)
+		mi.position = to_world(b.pos, C.BALL_RADIUS + b.z - float(_rising.get(b.id, 0.0)))
 		_last_pos[b.id] = b.pos
 
 

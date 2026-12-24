@@ -257,3 +257,29 @@ func slash(pos: Vector3) -> void:
 func appear(pos: Vector3) -> void:
 	_burst(pos, 16, Color(1.0, 0.9, 1.0), Color(0.65, 0.35, 1.0), 0.6, 0.45, 0.9)
 	_ring(pos, Color(0.75, 0.5, 1.0, 1.0), 0.22, 0.4)
+
+
+## Volta dos Mortos: fumaça verde de cova e um anel verde onde a bola volta.
+func revive(pos: Vector3) -> void:
+	# A fumaça sobe devagar (sem a gravidade das faíscas)
+	var p := _particles(pos, 36, 1.4)
+	p.explosiveness = 0.6
+	p.direction = Vector3.UP
+	p.spread = 35.0
+	p.initial_velocity_min = 0.12
+	p.initial_velocity_max = 0.32
+	p.gravity = Vector3(0, 0.12, 0)
+	p.scale_amount_min = 2.0
+	p.scale_amount_max = 4.0
+	var ramp := Gradient.new()
+	ramp.offsets = PackedFloat32Array([0.0, 1.0])
+	ramp.colors = PackedColorArray([Color(0.55, 1.0, 0.35), Color(0.1, 0.4, 0.1, 0.0)])
+	p.color_ramp = ramp
+	p.emitting = true
+	_ring(pos, Color(0.4, 1.0, 0.3, 1.0), 0.35, 0.7)
+
+
+## Troca de Destino: cada bola gira num redemoinho roxo e laranja (os grupos trocaram).
+func swirl(pos: Vector3) -> void:
+	_burst(pos, 10, Color(0.85, 0.5, 1.0), Color(1.0, 0.6, 0.2), 0.45, 0.6, 0.8)
+	_ring(pos, Color(0.7, 0.4, 1.0, 1.0), 0.2, 0.55)

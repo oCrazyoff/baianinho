@@ -3,6 +3,7 @@ extends SceneTree
 ## Prints em user://cartafx_<efeito>_*.png
 ##   Godot --path . --script res://tests/card_fx_check.gd
 
+const C = preload("res://simulation/constants.gd")
 var _main: Node
 
 
@@ -91,4 +92,30 @@ func _go() -> void:
 	_main.call("_toggle_view")
 	await _wait(1.8)
 	await _save("buraco_cima")
+	# Chuva de Brancas: as brancas a mais chegam num feixe de luz
+	table.show_shot_params(ShotParams.new())
+	_main.call("_toggle_view")
+	await _wait(1.8)
+	var extra: Array[SimBall] = s.balls.duplicate()
+	for k: int in 2:
+		var e: SimBall = s.ball(0).copy()
+		e.id = C.EXTRA_CUE + k
+		e.pos = s.ball(0).pos + Vector2(0.0, 0.07 if k == 0 else -0.07)
+		extra.append(e)
+	table.sync_balls(extra)
+	await _wait(0.1)
+	await _save("chuva")
+	# Volta dos Mortos: duas bolas saem do pano
+	s.ball(4).pocketed = true
+	s.ball(11).pocketed = true
+	table.sync_balls(s.balls)
+	await _wait(0.3)
+	s.ball(4).pocketed = false
+	s.ball(4).pos = Vector2(0.15, 0.1)
+	s.ball(11).pocketed = false
+	s.ball(11).pos = Vector2(0.15, -0.1)
+	_main.call("_card_table_fx", "living_dead")
+	_main.call("_show_table_changes")
+	await _wait(0.25)
+	await _save("mortos")
 	quit(0)

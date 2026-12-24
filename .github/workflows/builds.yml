@@ -1,7 +1,7 @@
 name: Testes e builds
 
 # Roda os testes em todo push/PR. Ao criar uma tag vX.Y.Z, exporta
-# Web, Windows, Linux e Android, cria a Release no GitHub e publica a versão Web.
+# Web, Windows e Linux, cria a Release no GitHub e publica a versão Web. O app Android está parado (APP_FROZEN).
 on:
   push:
     branches: [main]
@@ -24,6 +24,9 @@ on:
 
 env:
   GODOT_VERSION: "4.8"
+  # O app fica parado nesta versão até a 1.0 (pedido do dono): uma tag nova publica só o site e o PC,
+  # e o link do app continua entregando este .apk. Para voltar, desfaça o commit que criou esta linha.
+  APP_FROZEN: v0.20.0
 
 jobs:
   build:
@@ -99,7 +102,7 @@ jobs:
   android:
     # O .apk. A chave de assinatura fica nos segredos (tools/android_key.ps1). Sem ela, uma tag
     # sai sem o app e o teste manual usa uma chave descartável, com "teste" no nome.
-    if: startsWith(github.ref, 'refs/tags/v') || github.event_name == 'workflow_dispatch'
+    if: inputs.emulador
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -248,10 +251,10 @@ jobs:
           path: android-test
 
   release:
-    # Junta tudo: o .apk vai para a Release e também para o site, com nome fixo (link que não
-    # muda), ao lado do version.json, que diz qual é a versão no ar.
+    # O site leva o .apk da versão parada, com nome fixo (link que não muda). O version.json sai sem
+    # "apk" e sem "pack": assim o app instalado não oferece uma versão que ninguém testou nele.
     if: startsWith(github.ref, 'refs/tags/v')
-    needs: [build, android]
+    needs: build
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -260,25 +263,18 @@ jobs:
         with:
           path: baixado
 
-      - name: Pôr o app no site
+      - name: Pôr o app parado no site
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
           mkdir -p dist
           mv baixado/builds/*.zip dist/
-          apk=
-          if ls baixado/android/*.apk > /dev/null 2>&1; then
-            cp baixado/android/*.apk dist/
-            cp baixado/android/*.apk baixado/site/TacoTorto.apk
-            apk=https://ocrazyoff.github.io/baianinho/TacoTorto.apk # o mesmo de NetConfig.APP_DOWNLOAD
-          fi
-          # O build.mjs já deixa o version.json no site; aqui só entra o endereço do app
+          gh release download "$APP_FROZEN" --pattern '*.apk' --output baixado/site/TacoTorto.apk
+          unzip -tq baixado/site/TacoTorto.apk
+          # O build.mjs já deixa o version.json no site
           file=baixado/site/version.json
           [ -f "$file" ] || tools/app_version.sh json > "$file"
-          pack=null
-          if [ -n "$apk" ] && [ -f baixado/android/pack.json ]; then # o que o botão Atualizar do app baixa
-            cp baixado/android/*.pck baixado/site/
-            pack=$(cat baixado/android/pack.json)
-          fi
-          jq --arg apk "$apk" --argjson pack "$pack" '.apk = $apk | .pack = $pack' "$file" > version.tmp && mv version.tmp "$file"
+          jq '.apk = "" | .pack = null' "$file" > version.tmp && mv version.tmp "$file"
           head -c 300 "$file"
 
       - name: Guardar versão Web para o Pages

@@ -138,6 +138,7 @@ Toda mensagem que chega do cliente é **validada no servidor**: se é a vez daqu
 
 ## App Android
 
+- **Parado na 0.20.0 até a 1.0** (pedido do dono): `APP_FROZEN` no `builds.yml`. Uma tag publica só o site e as versões de PC; o link do app continua entregando aquele `.apk`, e o `version.json` sai sem "apk" e sem "pack", para o app não oferecer versão não testada. Se `NetProtocol.VERSION` subir, o app deixa de jogar com o site: avise o dono antes. O que segue descreve como era e como volta.
 - O PC joga no navegador e o celular pelo app (pedido do dono). O `.apk` sai no job `android` do `builds.yml`, sem Gradle, junto com cada tag. Link fixo: `NetConfig.APP_DOWNLOAD`; o `version.json` do site diz a versão no ar (`tools/app_version.sh`).
 - **Nunca mude** o `package/unique_name` (`com.ocrazyoff.tacotorto`) nem a chave de assinatura: o app deixaria de atualizar por cima e o progresso se perderia. A chave é criada por `tools/android_key.ps1` e mora no PC do dono e nos segredos do GitHub, nunca no repositório.
 - **Botão Atualizar:** o app baixa só o jogo (`TacoTorto-X.Y.Z.pck`, uns 22 MB), confere e reabre. `boot/boot.tscn` é a primeira cena no Android (`run/main_scene.android`): `boot/app_pack.gd` confere a assinatura e carrega o pacote por cima do jogo do `.apk`. Se ele não chegar ao menu, volta sozinho para o último que funcionou.

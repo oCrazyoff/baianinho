@@ -1,6 +1,6 @@
 class_name GameAudio
 extends Node
-## Sons gravados (CC0), sons feitos para o jogo (tools/make_*.mjs) e música de fundo. Volumes nos barramentos "Music", "SFX" e "UI" (botões).
+## Sons gravados (CC0), montados e nivelados por tools/make_sfx.mjs, e música de fundo. Volumes nos barramentos "Music", "SFX" e "UI" (botões).
 ## Créditos e licenças em assets/audio/CREDITS.md.
 
 const POOL_SIZE: int = 12
@@ -24,13 +24,21 @@ const SFX_FILES: Dictionary = {
 	"other_turn": 0,
 	"foul": 0,
 	"win": 0,
+	"lose": 0,
 	"card": 2,
 	"card_draw": 2,
 	"chips": 0,
 	"boom": 0,
+	"meteor": 0,
+	"freeze": 0,
+	"slash": 0,
 	"power_ready": 0,
 	"power_use": 0,
 }
+
+## Momentos grandes: a música e o burburinho abaixam enquanto o som toca (segundos).
+const DUCKS: Dictionary = {"win": 3.5, "lose": 2.0, "power_ready": 1.2, "power_use": 1.6}
+const DUCK_DB: float = -9.0
 
 var _sfx: Dictionary = {} # nome -> Array[AudioStream]
 var _last_variant: Dictionary = {} # nome -> índice usado por último (evita repetir)
@@ -42,6 +50,8 @@ var _ambience: AudioStreamPlayer
 var _songs: Dictionary = {} # nome -> AudioStream já carregado
 var _song: int = -1
 var _music_mode: String = ""
+var _duck: AudioEffectAmplify # só abaixa a música; o volume escolhido pela pessoa não muda
+var _duck_tween: Tween
 var _rng := RandomNumberGenerator.new()
 
 
@@ -57,7 +67,7 @@ func _ready() -> void:
 	_voice = AudioStreamPlayer.new()
 	_voice.bus = "SFX"
 	_voice.volume_db = -9.0
-	_voice.stream = _voice_blip()
+	_voice.stream = load(SFX_DIR + "talk.ogg")
 	add_child(_voice)
 	_music = AudioStreamPlayer.new()
 	_music.bus = "Music"
@@ -134,6 +144,11 @@ func _setup_buses() -> void:
 			var idx: int = AudioServer.bus_count - 1
 			AudioServer.set_bus_name(idx, bus_name)
 			AudioServer.set_bus_send(idx, "Master")
+	var music_bus: int = AudioServer.get_bus_index("Music")
+	if AudioServer.get_bus_effect_count(music_bus) == 0:
+		AudioServer.add_bus_effect(music_bus, AudioEffectAmplify.new())
+	_duck = AudioServer.get_bus_effect(music_bus, 0) as AudioEffectAmplify
+	_duck.volume_db = 0.0
 
 
 ## volume de 0 a 1 (0 = mudo).
@@ -189,29 +204,20 @@ func play(sfx_name: String, strength: float = 1.0, pitch_jitter: float = 0.06) -
 	p.volume_db = linear_to_db(s * s * 0.7 + s * 0.3)
 	p.pitch_scale = (0.92 + 0.08 * s) * (1.0 + _rng.randf_range(-pitch_jitter, pitch_jitter))
 	p.play()
+	if DUCKS.has(sfx_name):
+		_duck_music(float(DUCKS[sfx_name]))
 
 
-## Sílaba da fala nos diálogos. `voice` é a afinação de quem fala (1 = normal).
+func _duck_music(hold: float) -> void:
+	if _duck_tween != null:
+		_duck_tween.kill()
+	_duck_tween = create_tween()
+	_duck_tween.tween_property(_duck, "volume_db", DUCK_DB, 0.12)
+	_duck_tween.tween_interval(hold)
+	_duck_tween.tween_property(_duck, "volume_db", 0.0, 1.2)
+
+
+## Sílaba da fala nos diálogos (uma nota curta de marimba). `voice` é a afinação de quem fala (1 = normal).
 func talk(voice: float) -> void:
 	_voice.pitch_scale = maxf(voice * _rng.randf_range(0.95, 1.05), 0.1)
 	_voice.play()
-
-
-## O som da fala, gerado aqui mesmo: um "blip" curto, meio quadrado, que some rápido.
-static func _voice_blip() -> AudioStreamWAV:
-	const RATE: int = 22050
-	const LENGTH: float = 0.055
-	const NOTE: float = 330.0
-	var data := PackedByteArray()
-	var n: int = int(RATE * LENGTH)
-	data.resize(n * 2)
-	for i: int in n:
-		var t: float = float(i) / RATE
-		var wave: float = sin(TAU * NOTE * t) + sin(TAU * NOTE * 3.0 * t) / 3.0 + sin(TAU * NOTE * 5.0 * t) / 5.0
-		var fade: float = minf(i / 60.0, 1.0) * pow(1.0 - float(i) / n, 1.5)
-		data.encode_s16(i * 2, int(clampf(wave * fade * 0.7, -1.0, 1.0) * 32767.0))
-	var s := AudioStreamWAV.new()
-	s.format = AudioStreamWAV.FORMAT_16_BITS
-	s.mix_rate = RATE
-	s.data = data
-	return s

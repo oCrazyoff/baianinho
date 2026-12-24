@@ -181,8 +181,17 @@ func set_options(p_map: String, p_cards_on: bool, p_difficulty: int, p_balls: in
 		_send_room()
 
 
+## Quem ainda está com o deck aberto (nomes). Com cartas, a partida espera todos fecharem.
+func open_decks() -> Array[String]:
+	var out_names: Array[String] = []
+	for s: Dictionary in seats.values() if cards_on else []:
+		if not Deck.is_closed(s["deck"]):
+			out_names.append(s["name"])
+	return out_names
+
+
 func start() -> bool:
-	if step not in [Step.LOBBY, Step.OVER] or humans() == 0:
+	if step not in [Step.LOBBY, Step.OVER] or humans() == 0 or not open_decks().is_empty():
 		return false
 	if cup_on:
 		step = Step.CUP
@@ -207,9 +216,11 @@ func start() -> bool:
 			for id: String in Story.powers_at(s["story"]):
 				if not id in powers:
 					powers.append(id)
-		var level: int = int(seats[1]["level"]) if solo else 999 # entre amigos nada fica bloqueado
+		var best: int = 0 # os bots montam o deck com as cartas de quem está mais longe na história
+		for s: Dictionary in seats.values():
+			best = maxi(best, int(s["story"]))
 		for i: int in players.size():
-			decks.append(CardLibrary.unlocked_ids(level))
+			decks.append(Deck.random(Story.cards_at(best), _rng) if slots[i] == 0 else seats[slots[i]]["deck"])
 			perks.append({"power": powers[_rng.randi_range(0, powers.size() - 1)] if slots[i] == 0 else seats[slots[i]]["power"]})
 		CardSystem.setup(state, decks, perks, int(_rng.randi()))
 	for seat: int in seats:
@@ -227,7 +238,7 @@ func _roster() -> Array[Dictionary]:
 	for i: int in slots.size():
 		if slots[i] > 0:
 			var s: Dictionary = seats[slots[i]]
-			list.append({"seat": slots[i], "name": s["name"], "level": s["level"], "character": s["character"], "outfit": s.get("outfit", {}), "online": s["online"], "power": s["power"]})
+			list.append({"seat": slots[i], "name": s["name"], "level": s["level"], "character": s["character"], "outfit": s.get("outfit", {}), "online": s["online"], "power": s["power"], "deck_ok": Deck.is_closed(s["deck"])})
 			continue
 		if in_cup:
 			list.append({"seat": 0, "name": faces[i]["name"], "level": 0, "character": faces[i]["character"], "outfit": faces[i]["outfit"], "online": true, "power": ""})
@@ -374,11 +385,13 @@ func _hello(seat: int, d: Dictionary) -> void:
 		"character": clampi(NetProtocol.integer(d, "character"), 0, CharacterPresets.PRESETS.size() - 1),
 		"story": maxi(NetProtocol.integer(d, "story"), 0),
 		"power": CardLibrary.FIRST_POWER,
+		"deck": [] as Array[String],
 		"outfit": CharacterKit.sanitize(NetProtocol.dict(d, "outfit")),
 		"online": true,
 		"away": 0.0,
 	}
 	_set_power(seat, d)
+	_set_deck(seat, d)
 	if not seat in slots:
 		slots[slots.find(0)] = seat
 	_send_room()
@@ -392,6 +405,8 @@ func _change_profile(seat: int, d: Dictionary) -> void:
 	seats[seat]["character"] = clampi(NetProtocol.integer(d, "character"), 0, CharacterPresets.PRESETS.size() - 1)
 	if d.has("power"):
 		_set_power(seat, d)
+	if d.has("deck"):
+		_set_deck(seat, d)
 	if d.has("outfit"):
 		seats[seat]["outfit"] = CharacterKit.sanitize(NetProtocol.dict(d, "outfit"))
 	_send_room()
@@ -401,6 +416,11 @@ func _change_profile(seat: int, d: Dictionary) -> void:
 func _set_power(seat: int, d: Dictionary) -> void:
 	var id: String = NetProtocol.text(d, "power")
 	seats[seat]["power"] = id if id in Story.powers_at(seats[seat]["story"]) else CardLibrary.FIRST_POWER
+
+
+## O deck da pessoa, só com o que ela liberou na história e dentro das regras. O que sai deixa o deck aberto.
+func _set_deck(seat: int, d: Dictionary) -> void:
+	seats[seat]["deck"] = Deck.clean(NetProtocol.list(d, "deck"), Story.cards_at(seats[seat]["story"]))
 
 
 ## Dois com o mesmo nome confundem o placar: o segundo ganha um número.

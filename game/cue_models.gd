@@ -36,7 +36,8 @@ const GOLD: Array = [Color(1.0, 0.74, 0.22), Color.BLACK, PLAIN, 1.0, 1.0, 0.18,
 const RUBBER: Array = [Color(0.05, 0.05, 0.05), Color.BLACK, PLAIN, 1.0, 1.0, 0.9]
 
 const SKINS: Dictionary = {
-	"": {"parts": [
+	# O comum: o seu taco torto da história, com só um leve empeno no cabo
+	"": {"bend": 0.013, "parts": [
 		[0.012, 0.0062, 0.0062, CHALK_TIP],
 		[0.022, 0.0063, 0.0064, IVORY],
 		[0.812, 0.0064, 0.0105, MAPLE],

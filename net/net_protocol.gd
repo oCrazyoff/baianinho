@@ -4,7 +4,7 @@ extends RefCounted
 ## estado da partida e a limpeza do que chega de fora. Código puro.
 ##
 ## Do jogador para quem roda a partida:
-##   hello {v, name, level, character, power}   sync   leave
+##   hello {v, name, level, character, power, deck}   sync   leave
 ##   aim {a, p, e, sx, sy}   shot {a, p, e, sx, sy, cx?, cy?}
 ##   golden_vote {gold} (a 8 caiu antes da hora: acabar ou tacada de ouro)
 ##   place {cx, cy} (a branca, depois de uma falta)   play_card {index, id, pocket, enemy, balls}   power   rematch
@@ -18,7 +18,7 @@ extends RefCounted
 ##   note {text}   beat (sinal de vida, se passou uns segundos sem mandar nada)
 
 ## Suba quando mudar mensagem, regra ou física: versões diferentes não jogam juntas.
-const VERSION: int = 14
+const VERSION: int = 15
 
 const C = preload("res://simulation/constants.gd")
 
@@ -162,7 +162,8 @@ static func apply_state(state: MatchState, d: Dictionary, with_balls: bool = tru
 		var hand: Array[String] = strings(list(s, "hand"))
 		while hand.size() < integer(s, "count"):
 			hand.append("") # carta virada: não dá para saber qual é
-		state.card_slots.append({"deck": [] as Array[String], "hand": hand, "discard": [] as Array[String],
+		state.card_slots.append({"deck": [] as Array[String], "hand": hand, "discard": [] as Array[String], "resting": [] as Array[String],
+			"legends": [] as Array[String], "borrowed": [],
 			"chalk": integer(s, "chalk"), "perks": {}, "power": text(s, "power"), "charge": integer(s, "charge"), "misses": 0})
 	var stealing: Array[int] = ints(list(d, "steal"))
 	if stealing.size() == 2 and stealing[1] >= 0 and maxi(stealing[0], stealing[1]) < state.card_slots.size():
@@ -173,7 +174,8 @@ static func apply_state(state: MatchState, d: Dictionary, with_balls: bool = tru
 		for k: String in data:
 			if data[k] is float:
 				data[k] = int(data[k])
-		state.modifiers.append({"card": text(m, "card"), "player": integer(m, "player"), "shots": integer(m, "shots"), "data": data})
+		state.modifiers.append({"card": text(m, "card"), "player": integer(m, "player"), "shots": integer(m, "shots"), "data": data,
+			"by": clampi(integer(m, "by", -1), -1, state.card_slots.size() - 1)})
 	if not with_balls:
 		return
 	state.golden = GoldenShot.unpack(dict(d, "golden"))

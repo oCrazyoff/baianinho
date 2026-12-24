@@ -13,6 +13,9 @@ var _was_flat: bool = false
 var _staging: bool = false
 var _show: bool = false # a cena montada precisa do 3D
 var _rng := RandomNumberGenerator.new()
+var _low: float = 0.0 # quanto a música está abaixada agora, em dB
+var _low_since: int = 0
+var _low_peak: float = -80.0 # o efeito mais alto tocado enquanto ela está abaixada
 
 
 func _ready() -> void:
@@ -26,6 +29,7 @@ func _ready() -> void:
 func _process(delta: float) -> void:
 	_next -= delta
 	var main: Node = get_tree().current_scene
+	_hear(main)
 	if _next > 0.0 or main == null:
 		return
 	_next = 0.3
@@ -41,8 +45,9 @@ func _process(delta: float) -> void:
 		_play(main)
 	var tips: PackedStringArray = []
 	_tips(get_tree().root, tips)
-	var lines: PackedStringArray = [_state(main) + _build(main) + " dica=" + (",".join(tips) if not tips.is_empty() else "nao")]
+	var lines: PackedStringArray = [_state(main) + _build(main) + _extras(main) + " dica=" + (",".join(tips) if not tips.is_empty() else "nao")]
 	_buttons(get_tree().root, lines)
+	_effects(main, lines)
 	var f := FileAccess.open(_dir + "spy.tmp", FileAccess.WRITE)
 	f.store_string("\n".join(lines) + "\n")
 	f.close()
@@ -205,9 +210,19 @@ func _stage(main: Node, scene: String) -> void:
 		await get_tree().process_frame
 	await _pause(2.0)
 	var s: MatchState = main.get("state")
-	if scene in ["final", "poder"]:
-		if scene == "final":
-			await _stage_last_ball(main, s)
+	if scene == "efeitos":
+		s.modifiers.clear()
+		for m: Array in [["chalk_shield", 0, -1, 0], ["shaky_hand", 0, 1, 1], ["tilted_table", -1, 2, 1], ["sticky_ball", 1, 1, 0]]:
+			CardSystem.add_modifier(s, m[0], m[1], m[2])
+			s.modifiers[-1]["data"] = CardLibrary.get_card(m[0]).effect.new_data(s, m[1])
+			s.modifiers[-1]["by"] = m[3]
+		main.call("_refresh_cards")
+		await _pause(2.0)
+	if scene in ["final", "derrota", "poder", "efeitos"]:
+		if scene in ["final", "derrota"]:
+			await _stage_last_ball(main, s, scene == "derrota")
+		elif scene == "efeitos":
+			pass
 		else:
 			s.card_slots[0]["charge"] = 100
 			main.call("_refresh_cards")
@@ -291,8 +306,8 @@ func _stage(main: Node, scene: String) -> void:
 	_show = false
 
 
-## Só falta a 8 para o seu time, na boca da caçapa, e a tacada que a derruba.
-func _stage_last_ball(main: Node, s: MatchState) -> void:
+## Só falta a 8 para o seu time, na boca da caçapa, e a tacada que a derruba. `lose`: a branca cai junto.
+func _stage_last_ball(main: Node, s: MatchState, lose: bool = false) -> void:
 	if main.get("_placing"):
 		main.call("_finish_placing")
 		await _pause(0.5)
@@ -313,8 +328,10 @@ func _stage_last_ball(main: Node, s: MatchState) -> void:
 	var aim: Object = main.get("_aim")
 	# De raspão, a branca não vai atrás da 8
 	var toward: Vector2 = (s.ball(8).pos - s.ball(0).pos).normalized()
-	aim.call("_set_angle", (s.ball(8).pos + toward.orthogonal() * 0.03 - s.ball(0).pos).angle())
-	aim.call("set_external_power", 0.4)
+	aim.call("_set_angle", (s.ball(8).pos + toward.orthogonal() * (0.0 if lose else 0.03) - s.ball(0).pos).angle())
+	if lose:
+		main.set("_spin", Vector2(0, 1))
+	aim.call("set_external_power", 0.6 if lose else 0.4)
 	await _pause(0.4)
 	aim.call("release_power")
 
@@ -358,6 +375,7 @@ func _stage_entry(main: Node, hud: Object, fight: int) -> void:
 		var began: int = Time.get_ticks_usec()
 		var before: PackedFloat32Array = await _frames(4.0, began)
 		began = Time.get_ticks_usec()
+		(main.get("profile") as Object).set("cards_told", 99) # sem o aviso de cartas novas por cima
 		main.call("_open_story")
 		var map: PackedFloat32Array = await _frames(8.0, began)
 		await _photo("entrada_%d_%d_mapa" % [fight, turn + 1])
@@ -427,3 +445,45 @@ func _build(main: Node) -> String:
 		pack = "%s/%s" % [script.get("running"), script.get("confirmed")]
 	var room: Variant = (main.get("_online") as Object).call("ticket") if main.get("_online") != null else {}
 	return " versao=%s pacote=%s sala=%s" % [ProjectSettings.get_setting("application/config/version"), pack, room.get("code", "") if room is Dictionary else ""]
+
+
+## Cartas no deck, efeito com o balão aberto, ângulo da mira e se o mapa da história ainda está ocupado.
+func _extras(main: Node) -> String:
+	var hud: Object = main.get("_hud")
+	var deck: Variant = (main.get("profile") as Object).get("deck")
+	var balloon: Object = _child(hud, "_effects", "_balloon") if hud != null and hud.get("_effects") != null else null
+	var open: String = ""
+	if balloon != null and (balloon.get("modulate") as Color).a > 0.9:
+		open = String((balloon.get("_title") as Label).text).replace(" ", "_")
+	return " deck=%s balao=%s angulo=%.3f ocupado=%s" % [(deck as Array).size() if deck is Array else -1, open,
+		float((main.get("_aim") as Object).get("angle")) if main.get("_aim") != null else 0.0, _child(hud, "story_map").get("_busy")]
+
+
+## Os efeitos ativos não são botões: entram na lista como "[efeito ativo 1]".
+func _effects(main: Node, lines: PackedStringArray) -> void:
+	var panel: Variant = (main.get("_hud") as Object).get("_effects")
+	if not (panel is Control) or not panel.has_method("rects") or not (panel as Control).is_visible_in_tree():
+		return
+	var scale: float = float(DisplayServer.screen_get_size().x) / (panel as Control).get_viewport_rect().size.x
+	var rects: Array = panel.call("rects")
+	for i: int in rects.size():
+		var at: Vector2 = (rects[i] as Rect2).get_center() * scale
+		lines.append("B %d %d - [efeito ativo %d]" % [at.x, at.y, i + 1])
+
+
+## Anota cada vez que a música abaixa para um som grande, quanto, por quanto tempo e se o som saiu.
+func _hear(main: Node) -> void:
+	var profile: Variant = main.get("profile") if main != null else null
+	var bus: int = AudioServer.get_bus_index("Music")
+	if not (profile is Object) or bus < 0:
+		return
+	var gap: float = linear_to_db(maxf(float(profile.get("music_volume")), 0.001)) - AudioServer.get_bus_volume_db(bus)
+	if gap > 3.0:
+		if _low <= 3.0:
+			_low_since = Time.get_ticks_msec()
+			_low_peak = -80.0
+		_low_peak = maxf(_low_peak, AudioServer.get_bus_peak_volume_left_db(AudioServer.get_bus_index("SFX"), 0))
+		_low = maxf(_low, gap)
+	elif _low > 3.0:
+		_note("som: música abaixou %.0f dB por %.1f s, efeito a %.0f dB, fase %s" % [_low, (Time.get_ticks_msec() - _low_since) / 1000.0, _low_peak, main.get("phase")])
+		_low = 0.0

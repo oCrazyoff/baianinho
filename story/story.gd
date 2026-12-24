@@ -5,13 +5,11 @@ extends RefCounted
 ##
 ## Ato: {"name", "place", "map" (id do MapCatalog, provisório até o cenário existir), "color",
 ##       "scene", "mood", "cue": descrições para quem for fazer o cenário e o taco,
-##       "best_card": a melhor raridade que sai nas partidas do ato (as cartas melhoram conforme você avança),
 ##       "outro": falas (com cenas) contadas uma vez, depois da festa do ato e do poder novo,
-##       "epics": quantas cópias de cada épica entram no baralho (1), "legendary": chance de cada carta
-##       comprada ser lendária (a do `CardPace.STORY`),
 ##       "fights": confrontos na ordem; o último é o do chefe}.
 ## Confronto: {"rivals": 1 ou 2 ids de PEOPLE (2 = partida em dupla), "partner" (só na dupla),
 ##       "difficulty", "balls": bolas de cada grupo, "power": poder que ele usa e que você ganha,
+##       "cards": cartas que ele usa e que você libera (`rival_deck`, `cards_at`),
 ##       "before", "after" e "lose" (você perdeu; opcional): falas [quem, texto]}. Quem: id, YOU
 ##       ou "" (narração). Um terceiro item na fala é o id da cena (SCENES) que aparece a partir dela;
 ##       "" tira a cena.
@@ -55,9 +53,9 @@ const PEOPLE: Dictionary = {
 	"cleide": {"name": "Dona Cleide", "about": "Freguesa antiga, óculos pendurado no cordão, copo de guaraná.", "look": 6, "outfit": {"shirt": "ff6fb0", "legs": "8a4fe0", "hair": "gray", "neck": "glasses_cord", "hand": "guarana"}, "voice": 1.25},
 	"juninho": {"name": "Juninho \"Fio Terra\"", "about": "Moleque do bairro, boné virado, fala rápido.", "look": 0, "outfit": {"head": "male-d", "skin_tone": "light", "shirt": "ffd23f", "legs": "3b6fe2", "hat": "cap_back"}, "voice": 1.5},
 	"ze": {"name": "Seu Zé", "about": "Dono do bar, camiseta regata, pano no ombro, respeito silencioso.", "look": 3, "outfit": {"shirt": "f2f2ee", "legs": "1f3a8a", "hair": "gray", "top": "tank", "neck": "towel", "body": "belly"}, "voice": 0.75},
-	"kyle": {"name": "Kyle Vance", "about": "Ex-amador de streaming, headset no pescoço, pose de influencer.", "look": 7, "outfit": {"hair": "blond", "shirt": "2fb7c9", "legs": "2b2b33", "face": "sunglasses", "neck": "headset", "hand": "phone"}, "voice": 1.15},
+	"kyle": {"name": "Kyle Vance", "about": "Streamer de sinuca, headset no pescoço, pose de influencer.", "look": 7, "outfit": {"hair": "blond", "shirt": "2fb7c9", "legs": "2b2b33", "face": "sunglasses", "neck": "headset", "hand": "phone"}, "voice": 1.15},
 	"brenda": {"name": "Brenda Cole", "about": "Jogadora de circuito regional, postura séria, caderno de anotações.", "look": 8, "outfit": {"shirt": "1f3a8a", "legs": "2b2b33", "face": "glasses", "hand": "notebook"}, "voice": 1.2},
-	"tony": {"name": "Tony \"Chalk\" Russo", "about": "Veterano de salão, jaqueta de couro. Vira seu parceiro no fim.", "look": 12, "outfit": {"hair": "black", "shirt": "8b5a2b", "legs": "2b2b33", "top": "jacket", "hand": "chalk"}, "voice": 0.8},
+	"tony": {"name": "Tony \"Chalk\" Russo", "about": "Veterano de salão, jaqueta de couro, tapa-olho e giz azul sempre na mão.", "look": 12, "outfit": {"hair": "black", "shirt": "8b5a2b", "legs": "2b2b33", "top": "jacket", "hand": "chalk"}, "voice": 0.8},
 	"rex": {"name": "Rex Sterling", "about": "Metade da dupla campeã nacional: uniforme idêntico, sorriso de comercial.", "look": 5, "outfit": {"shirt": "f2f2ee", "legs": "1f3a8a", "top": "jersey_r"}, "voice": 0.95},
 	"mitch": {"name": "Mitch Sterling", "about": "A outra metade da dupla campeã nacional.", "look": 5, "outfit": {"shirt": "f2f2ee", "legs": "1f3a8a", "top": "jersey_m"}, "voice": 0.9},
 	"kenji": {"name": "Kenji \"Fio Curto\"", "about": "Aprendiz apressado, faixa desalinhada, carrega uma lâmina fina.", "look": 3, "outfit": {"head": "male-d", "hair": "black", "shirt": "3b6fe2", "legs": "1f3a8a", "hat": "hachimaki", "top": "denim_jacket", "body": "thin_blade"}, "voice": 1.3},
@@ -74,14 +72,9 @@ const PEOPLE: Dictionary = {
 	"vazio": {"name": "O Campeão do Vazio", "about": "Silhueta de buraco negro, com um disco de luz girando em volta do torso e caçapas como pontos de gravidade.", "look": 0, "voice": 0.35},
 }
 
-## Com quantas cartas se começa um confronto (pedido do dono: nunca de mão cheia).
-const START_HAND: int = 3
-## A mão de quem começa a história: uma de mirar, uma de defesa e uma de ataque.
-const FIRST_HAND: Array[String] = ["long_aim", "chalk_shield", "shaky_hand"]
-
 const ACTS: Array[Dictionary] = [
 	{
-		"name": "O Boteco", "place": "Brasil", "map": "boteco", "color": Color("d98a1f"), "best_card": CardData.Rarity.RARE,
+		"name": "O Boteco", "place": "Brasil", "map": "boteco", "color": Color("d98a1f"),
 		"scene": "Bar de esquina úmido, ventilador rangendo, luz amarela estourada, copo americano suado na borda da mesa, pano verde gasto com marca de queimado.",
 		"mood": "Pé no chão, zoeira leve, início de quem ninguém conhece.", "known": "O Boteco inteiro",
 		"cue": "Taco torto de madeira com sola gasta; giz azul barato que esfarela na mão.",
@@ -92,19 +85,19 @@ const ACTS: Array[Dictionary] = [
 			["", "Aqui ninguém conhece você. Ainda."],
 		],
 		"fights": [
-			{"rivals": ["beto"], "difficulty": 0, "balls": 3,
+			{"rivals": ["beto"], "difficulty": 0, "balls": 3, "cards": ["recycle", "hiccup", "chalk_tax"],
 				"before": [["beto", "Fecha o caixa em dez minutos, hein. Quer tirar uma antes de eu trancar?"], [YOU, "Bora."]],
-				"after": [["beto", "Tá bom, você tem mão. Quer chegar no Seu Zé? Primeiro passa pela Dona Cleide."]],
+				"after": [["beto", "Tá bom, você tem mão. Quem manda aqui é o Seu Zé, mas antes dele tem a Dona Cleide."]],
 				"lose": [["beto", "Acontece. O caixa ainda não fechou, tenta de novo."]]},
-			{"rivals": ["cleide"], "difficulty": 0, "balls": 3,
+			{"rivals": ["cleide"], "difficulty": 0, "balls": 3, "cards": ["one_eye", "blocked_pocket", "second_chance"],
 				"before": [["cleide", "Então foi você que ganhou do Beto? Não liga pra cara feia, eu só acerto de tabela."], [YOU, "Pode vir."]],
 				"after": [["cleide", "Eita. Esse giz aí tá fazendo hora extra. Juninho, vem ver isso!"]],
 				"lose": [["cleide", "Viu só? Foi de tabela."]]},
-			{"rivals": ["juninho"], "difficulty": 0, "balls": 4,
+			{"rivals": ["juninho"], "difficulty": 0, "balls": 4, "cards": ["sticky_ball", "magnet", "explosive_ball"],
 				"before": [["juninho", "A Dona Cleide perdeu?! Aposto meu lanche que de mim você não passa."], [YOU, "Fechado."]],
 				"after": [["juninho", "Tá maluco, vou ter que pedir fiado. Ô, Seu Zé! Agora é com o senhor!"]],
 				"lose": [["juninho", "Valeu pelo lanche!"]]},
-			{"rivals": ["ze"], "difficulty": 1, "balls": 5, "power": "whirlpool",
+			{"rivals": ["ze"], "difficulty": 1, "balls": 5, "power": "whirlpool", "cards": ["card_up_sleeve", "inverted_cue", "double_shot"],
 				"before": [
 					["", "O ventilador range. Ninguém mais conversa.", "bar_stops"],
 					["ze", "Todo mundo fala de você hoje. Vamos ver se é sorte ou régua."],
@@ -112,7 +105,7 @@ const ACTS: Array[Dictionary] = [
 				],
 				"after": [
 					["ze", "Trinta anos atrás me chamaram pra jogar nos Estados Unidos. Eu fiquei.", "ze_gift"],
-					["ze", "Toma. Passaporte e passagem. Dessa vez alguém vai."],
+					["ze", "Toma. Passaporte e passagem, no seu nome. Dessa vez alguém vai."],
 					[YOU, "E se eu perder lá?"],
 					["ze", "Aí você volta e me conta. Aqui já deu."],
 				],
@@ -120,7 +113,7 @@ const ACTS: Array[Dictionary] = [
 		],
 	},
 	{
-		"name": "Liga EUA", "place": "Estados Unidos", "map": "arena", "color": Color("2f6fd6"), "best_card": CardData.Rarity.LEGENDARY,
+		"name": "Liga EUA", "place": "Estados Unidos", "map": "arena", "color": Color("2f6fd6"),
 		"scene": "Ginásios e arenas de TV com carpete azul e vinho, placar digital piscando, cheiro de carpete novo e câmera em cima da mesa.",
 		"mood": "Competitivo, televisivo: você vira a novidade da transmissão.", "known": "A Liga EUA inteira",
 		"cue": "Taco de fibra com empunhadura emborrachada; giz de competição seco.",
@@ -129,27 +122,27 @@ const ACTS: Array[Dictionary] = [
 		"intro": [
 			["", "Doze horas de voo. Um taco torto na bagagem de mão.", "flight"],
 			["", "Arena lotada, placar piscando, câmera em cima da mesa.", ""],
-			["", "Do outro lado do mundo, você é a novidade da transmissão."],
+			["", "Longe de casa, você é a novidade da transmissão."],
 		],
 		"fights": [
-			{"rivals": ["kyle"], "difficulty": 1, "balls": 4,
+			{"rivals": ["kyle"], "difficulty": 1, "balls": 4, "cards": ["greedy_pockets", "mirror"],
 				"before": [["kyle", "Brasil? Legal. Só tenta não travar a câmera."], [YOU, "Tanto faz."]],
 				"after": [["kyle", "Ok, cliparam isso. Amanhã todo mundo sabe quem você é."]],
 				"lose": [["kyle", "Esse corte vai bombar. Quer revanche ao vivo?"]]},
-			{"rivals": ["brenda"], "difficulty": 1, "balls": 4,
+			{"rivals": ["brenda"], "difficulty": 1, "balls": 4, "cards": ["ice_table", "ball_swap"],
 				"before": [
 					["brenda", "Vi o corte do Kyle. Você lê bem a mesa, mas aguenta relógio?"],
 					[YOU, "A gente vê."],
 				],
 				"after": [
-					["brenda", "Nada mal pra estreia. Agora me diz: quem é a sua dupla?", "empty_slot"],
+					["brenda", "Nada mal pra quem chegou ontem. Agora me diz: quem é a sua dupla?", "empty_slot"],
 					[YOU, "Que dupla?"],
 					["brenda", "A final é dois contra dois. Sem parceiro, você perde sem jogar."],
 					[YOU, "Joga comigo?"],
 					["brenda", "Meu ônibus sai hoje. Acha alguém, e rápido."],
 				],
 				"lose": [["brenda", "Anotei onde você errou. Volta quando corrigir."]]},
-			{"rivals": ["tony"], "difficulty": 1, "balls": 5,
+			{"rivals": ["tony"], "difficulty": 1, "balls": 5, "cards": ["tilted_table", "light_fingers"],
 				"before": [
 					["", "Semifinal em cinco minutos. E você continua sem dupla.", "tony_offer"],
 					["tony", "Essa cara aí não é medo de mim. É a final, né?"],
@@ -163,8 +156,8 @@ const ACTS: Array[Dictionary] = [
 					["tony", "É... não foi tão difícil assim.", "partners"],
 					["tony", "Promessa é promessa. Você carrega o ângulo, eu seguro a pressão. Bora pro título."],
 				],
-				"lose": [["tony", "Ainda não, garoto. Passa giz e tenta de novo."]]},
-			{"rivals": ["rex", "mitch"], "partner": "tony", "difficulty": 1, "balls": 7, "power": "heist",
+				"lose": [["tony", "Ainda não. Passa giz e tenta de novo."]]},
+			{"rivals": ["rex", "mitch"], "partner": "tony", "difficulty": 1, "balls": 7, "power": "heist", "cards": ["bribed_referee", "giant_pocket", "cue_rain"],
 				"before": [
 					["", "As luzes se apagam. Sobra só uma mesa.", "final_faceoff"],
 					["rex", "Ué, arrumou parceiro? A gente já ia comemorar sem jogar."],
@@ -175,18 +168,18 @@ const ACTS: Array[Dictionary] = [
 				"after": [
 					["rex", "Vocês levaram o troféu... e o radar do mundo inteiro.", "trophy"],
 					["tony", "Esperei anos por isso. Valeu pela parceria."],
-					["", "No vestiário, alguém deixou uma caixa comprida com o seu nome.", "invite"],
+					["", "No vestiário, alguém deixou uma caixa para você. Dentro, uma espada e um cartão preto.", "invite"],
 					["tony", "Uma espada com ponta de taco? Isso aí já não é comigo. Essa é sua."],
 				],
-				"lose": [["mitch", "Sorria pra câmera. O título continua em família."], ["tony", "Cabeça erguida, parceiro. A gente volta."]]},
+				"lose": [["mitch", "Sorria pra câmera. O título continua em família."], ["tony", "Cabeça erguida. A gente volta."]]},
 		],
 	},
 	{
-		"name": "Neo-Tóquio", "place": "Os Espadachins", "map": "temple", "color": Color("c2307f"), "best_card": CardData.Rarity.LEGENDARY,
+		"name": "Neo-Tóquio", "place": "Os Espadachins", "map": "temple", "color": Color("c2307f"),
 		"scene": "Pátio de templo sob chuva fina e letreiros neon refletindo no pano escuro; mesas baixas cercadas por lâminas cravadas no chão.",
 		"mood": "Absurdo estilizado, quase paródia séria de anime: todo mundo age como se sinuca de espada fosse normal.", "known": "Neo-Tóquio inteira",
 		"cue": "Katana-taco de aço escovado com guarda simples; giz branco de alta densidade.",
-		"zoom": 0.75, "epics": 2, "legendary": 0.05,
+		"zoom": 0.75,
 		"spots": [Vector2(0.251, 0.857), Vector2(0.423, 0.701), Vector2(0.576, 0.562), Vector2(0.734, 0.356), Vector2(0.602, 0.238)],
 		"intro": [
 			["", "O cartão preto só tinha um desenho. O taxista não perguntou nada.", "neon_gate"],
@@ -200,22 +193,22 @@ const ACTS: Array[Dictionary] = [
 			[YOU, "Ganhei. E tem um mestre que te esperou trinta anos."],
 			["ze", "O Kurosawa? Ele... guardou o meu lugar?"],
 			[YOU, "Mandou a espada. Disse que a almofada ainda é sua."],
-			["ze", "Beto, larga esse caixa. Juninho, pega os tacos. Hoje este bar não fecha."],
-			["", "Quando a última luz se apagou, uma bola continuou rolando.", "rift"],
+			["ze", "Beto, larga esse caixa. Juninho, pega os tacos. Hoje ninguém vai embora cedo."],
+			["", "De madrugada, a última luz se apagou. Uma bola continuou rolando.", "rift"],
 			["", "Sozinha. Na direção de uma fenda que não estava ali."],
 		],
 		"fights": [
-			{"rivals": ["kenji"], "difficulty": 1, "balls": 4,
+			{"rivals": ["kenji"], "difficulty": 1, "balls": 4, "cards": ["ghost_ball", "crazy_deck"],
 				"before": [
 					["kenji", "Vimos seu campeonato na TV. O mestre mandou a caixa. Eu era contra."],
 					[YOU, "Por quê?"],
-					["kenji", "Porque o primeiro corte é sempre meu."],
+					["kenji", "Porque ninguém de fora passa do primeiro corte. E o primeiro corte é meu."],
 				],
 				"after": [
 					["kenji", "A lâmina não mentiu... Sobe. A Aoi já está te olhando faz tempo."],
 				],
 				"lose": [["kenji", "Cortou torto. Arruma o pulso e volta."]]},
-			{"rivals": ["aoi"], "difficulty": 1, "balls": 5,
+			{"rivals": ["aoi"], "difficulty": 1, "balls": 5, "cards": ["living_dead", "black_hole"],
 				"before": [
 					["", "No telhado, uma dúzia de corvos. Nenhum faz barulho.", "crow_roof"],
 					["aoi", "Poucos atravessam o mar só pra errar aqui."],
@@ -227,7 +220,7 @@ const ACTS: Array[Dictionary] = [
 					["aoi", "Pergunte a ele."],
 				],
 				"lose": [["aoi", "Barulho demais. De novo."]]},
-			{"rivals": ["ryuji"], "difficulty": 1, "balls": 5,
+			{"rivals": ["ryuji"], "difficulty": 1, "balls": 5, "cards": ["meteor"],
 				"before": [
 					["ryuji", "O torneio inteiro gritou seu nome. Mostre se aguenta o peso.", "rain_shades"],
 					[YOU, "Óculos escuros? De noite? Na chuva?"],
@@ -237,12 +230,12 @@ const ACTS: Array[Dictionary] = [
 					["ryuji", "Não sobrou nem o reflexo. Pode entrar. E tira o sapato."],
 				],
 				"lose": [["ryuji", "Nem precisei tirar os óculos."]]},
-			{"rivals": ["kurosawa"], "difficulty": 1, "balls": 7, "power": "samurai_cut",
+			{"rivals": ["kurosawa"], "difficulty": 1, "balls": 7, "power": "samurai_cut", "cards": ["stop_time", "swap_fate"],
 				"before": [
-					["", "Uma mesa e duas almofadas. Uma delas está vazia há trinta anos.", "two_cushions"],
-					["kurosawa", "Esperei um brasileiro numa final. Ele nunca apareceu."],
-					[YOU, "Seu Zé."],
-					["kurosawa", "Então foi ele quem mandou você. Sente. Vamos terminar aquela partida."],
+					["", "Uma mesa e duas almofadas. Uma tem só poeira e uma foto antiga.", "two_cushions"],
+					["kurosawa", "Trinta anos atrás, esperei um brasileiro numa final. Ele nunca apareceu."],
+					[YOU, "Esse da foto... é o Seu Zé."],
+					["kurosawa", "Então, enfim, ele mandou alguém. Sente. Vamos jogar aquela partida."],
 				],
 				"after": [
 					["kurosawa", "Trinta anos de espera, e perco para um taco torto. Valeu cada dia.", "reverence"],
@@ -253,13 +246,13 @@ const ACTS: Array[Dictionary] = [
 		],
 	},
 	{
-		"name": "O Submundo", "place": "Inferno", "map": "cabin", "color": Color("b3261e"), "best_card": CardData.Rarity.LEGENDARY,
+		"name": "O Submundo", "place": "Inferno", "map": "cabin", "color": Color("b3261e"),
 		"scene": "Salão de obsidiana sob céu vermelho-ferrugem, brasa caindo perto das caçapas, correntes penduradas no teto como luminárias.",
 		"mood": "Pesado, teatral e exagerado: demônios tratando mesa de sinuca como tribunal de apostas.",
 		"cue": "Taco de osso negro com detalhes em brasa; giz cinza que solta faísca leve.",
 		"fights": [
 			{"rivals": ["malakor"], "difficulty": 1, "balls": 5,
-				"before": [["malakor", "Subiu pelo portal errado, turista. Paga na mesa."], [YOU, "Não tenho troco."]],
+				"before": [["malakor", "Desceu pela fenda errada, turista. Paga na mesa."], [YOU, "Não tenho troco."]],
 				"after": [["malakor", "Cadê o contrato disso?!"]]},
 			{"rivals": ["vespera"], "difficulty": 2, "balls": 5,
 				"before": [["vespera", "Até os mortais trazem giz? Que graça."], [YOU, "Serve."]],
@@ -273,7 +266,7 @@ const ACTS: Array[Dictionary] = [
 		],
 	},
 	{
-		"name": "Além da Mesa", "place": "Cósmico", "map": "future", "color": Color("6d3fd1"), "best_card": CardData.Rarity.LEGENDARY,
+		"name": "Além da Mesa", "place": "Cósmico", "map": "future", "color": Color("6d3fd1"),
 		"scene": "Vazio geométrico com nebulosas roxas e douradas, mesas suspensas por anéis de luz, estrelas passando atrás das caçapas.",
 		"mood": "Épico e silencioso: o fim da estrada depois de zerar o mundo e o submundo.",
 		"cue": "Haste de luz e obsidiana que muda de brilho conforme o deck; giz estelar que não deixa pó.",
@@ -371,42 +364,59 @@ static func owner_of(id: String) -> int:
 	return -1
 
 
-## As cartas que saem no confronto `index`: uma de cada, até a raridade do ato (`best_card`), e mais
-## cópias das épicas nos atos que pedem (`epics`).
-static func deck(index: int, level: int) -> Array[String]:
-	var best: int = act_of(index)["best_card"]
-	var out: Array[String] = CardLibrary.unlocked_ids(level).filter(func(id: String) -> bool: return CardLibrary.get_card(id).rarity <= best)
-	var epics: Array[String] = out.filter(func(id: String) -> bool: return CardLibrary.get_card(id).rarity == CardData.Rarity.EPIC)
-	for i: int in int(act_of(index).get("epics", 1)) - 1:
-		out.append_array(epics)
+## As cartas de quem já venceu `step` confrontos: as base, de todos, e as dos adversários vencidos.
+static func cards_at(step: int) -> Array[String]:
+	var out: Array[String] = Deck.BASE.duplicate()
+	for i: int in clampi(step, 0, total()):
+		out.append_array(cards_of(i))
 	return out
 
 
-## O ritmo do confronto: a sorte de vir uma lendária só existe nos atos que têm lendárias.
-static func pace(index: int) -> Dictionary:
-	var out: Dictionary = CardPace.STORY.duplicate()
-	out["legendary"] = act_of(index).get("legendary", out["legendary"])
-	if int(act_of(index)["best_card"]) < CardData.Rarity.LEGENDARY:
-		out["legendary"] = 0.0
+## As cartas que o confronto `index` libera.
+static func cards_of(index: int) -> Array[String]:
+	var out: Array[String] = []
+	out.assign(fight(index).get("cards", []))
 	return out
 
 
-## Com quantas cartas os outros começam o confronto: uma a mais para o chefe.
-static func rival_cards(index: int) -> int:
-	return START_HAND + (1 if locate(index)["boss"] else 0)
+## Quem vencer para liberar a carta `id` (-1 = ninguém: é base).
+static func card_owner(id: String) -> int:
+	for i: int in total():
+		if id in cards_of(i):
+			return i
+	return -1
 
 
-## A mão que você leva para o confronto `index`: o que sobrou da última vitória, completada com
-## cartas do ato até ter com o que começar.
-static func hand_for(index: int, kept: Array[String], level: int) -> Array[String]:
-	var out: Array[String] = kept.duplicate()
-	var pool: Array[String] = deck(index, level).filter(func(id: String) -> bool: return not id in kept)
-	pool.shuffle()
-	while out.size() < START_HAND and not pool.is_empty():
-		var id: String = pool.pop_back()
-		if not id in out:
+## O deck do adversário `who` (0 ou 1, na dupla): as cartas que ele libera, completadas com as dos
+## anteriores, da mais nova para a mais velha. Na dupla, cada um vem com uma lendária diferente.
+static func rival_deck(index: int, who: int = 0) -> Array[String]:
+	var out: Array[String] = []
+	for i: int in range(index, -1, -1):
+		var ids: Array[String] = cards_of(i)
+		if who == 1:
+			ids.reverse()
+		for id: String in ids:
+			if Deck.fits(out, id):
+				out.append(id)
+	for id: String in Deck.BASE:
+		if Deck.fits(out, id):
 			out.append(id)
 	return out
+
+
+## O deck de quem joga na posição `seat` do confronto (0 = você): o parceiro usa o que usou contra você.
+static func deck_for(index: int, seat: int) -> Array[String]:
+	if seat != 2:
+		return rival_deck(index, seat / 2)
+	for i: int in range(index - 1, -1, -1):
+		if fight(index)["partner"] in fight(i)["rivals"]:
+			return rival_deck(i)
+	return Deck.BASE.duplicate()
+
+
+## Quantas cartas a mais os outros têm na primeira mão: uma, se for o chefe.
+static func rival_extra(index: int) -> int:
+	return 1 if locate(index)["boss"] else 0
 
 
 static func look_of(id: String, player_character: int) -> Dictionary:

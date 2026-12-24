@@ -12,6 +12,7 @@ signal swap_requested(a: int, b: int)
 signal customize_requested
 signal options_changed(map: String, cards: bool, difficulty: int, balls: int)
 signal power_requested
+signal deck_requested
 
 const KEY_COLUMNS: int = 8
 ## Modos da sala: [nome, vagas, é torneio].
@@ -38,12 +39,15 @@ var _maps: Array[Button] = []
 var _levels: Array[Button] = []
 var _level_row: Control
 var _paces: Array[Button] = []
+var _loadout: HBoxContainer # o seu poder e o seu deck, embaixo de quem chegou
 var _power: Button
+var _deck: Button
 var _balls: Array[Button] = []
 var _summary: Label
 var _options: Control
 var _data: Dictionary = {}
 var _code: String = ""
+var _host_name: String = ""
 var asked_name: bool = false # já ofereceu trocar o nome padrão
 
 
@@ -216,6 +220,13 @@ func _build_room() -> Control:
 	cols.add_child(_players)
 	_power = UiKit.paint(UiKit.button("", func() -> void: power_requested.emit(), Vector2(0, 50)), UiKit.PURPLE)
 	_power.add_theme_font_size_override("font_size", 18)
+	_power.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_loadout = HBoxContainer.new()
+	_loadout.add_theme_constant_override("separation", 8)
+	_loadout.add_child(_power)
+	_deck = UiKit.paint(UiKit.button("", func() -> void: deck_requested.emit(), Vector2(118, 50)), UiKit.PURPLE)
+	_deck.add_theme_font_size_override("font_size", 18)
+	_loadout.add_child(_deck)
 	_room_side = VBoxContainer.new()
 	_room_side.add_theme_constant_override("separation", 10)
 	cols.add_child(_room_side)
@@ -302,26 +313,33 @@ func show_room(data: Dictionary, code: String) -> void:
 	_data = data
 	_code = code
 	_code_label.text = code
-	if _power.get_parent() != null:
-		_players.remove_child(_power)
+	if _loadout.get_parent() != null:
+		_players.remove_child(_loadout)
 	UiKit.clear(_players)
 	var list: Array = data["players"]
 	var host: bool = data["host"]
 	var bots: int = 0
-	var host_name: String = "quem criou"
+	_host_name = "quem criou"
 	for i: int in list.size():
 		var p: Dictionary = list[i]
 		if int(p["seat"]) == 0:
 			bots += 1
 		if int(p["seat"]) == 1:
-			host_name = p["name"]
+			_host_name = p["name"]
 		_players.add_child(_player_line(p, i, list.size(), host, i == int(data["you"]), bool(data["cup"])))
-	_players.add_child(_power)
-	refresh_power()
+	_players.add_child(_loadout)
+	refresh_loadout()
 	_start.visible = host
 	_start.text = "Começar torneio" if bool(data["cup"]) else "Começar com bot" if host and bots == list.size() - 1 else "Começar partida"
 	_start_note.visible = not host
-	_start_note.text = "Esperando %s começar..." % host_name
+	# Com cartas, a partida espera todos fecharem o deck
+	var late: PackedStringArray = []
+	for i: int in list.size():
+		if bool(data["cards"]) and i != int(data["you"]) and not bool(list[i].get("deck_ok", true)):
+			late.append(list[i]["name"])
+	_start.disabled = not late.is_empty()
+	if not late.is_empty():
+		_start.text = "Esperando %s fechar o deck" % " e ".join(late) if late.size() < 3 else "Esperando %d decks" % late.size()
 	_options.visible = host
 	_players.add_theme_constant_override("separation", 4 if list.size() > 4 else 8)
 	_map_preview.custom_minimum_size.y = 76 if host else 250
@@ -334,12 +352,17 @@ func show_room(data: Dictionary, code: String) -> void:
 	asked_name = true
 
 
-## Cada um escolhe o próprio poder; ele só vale no Caótico.
-func refresh_power() -> void:
+## Cada um escolhe o próprio poder e o próprio deck; eles só valem no Caótico.
+func refresh_loadout() -> void:
 	if _data.is_empty():
 		return
-	_power.visible = bool(_data["cards"])
-	_power.text = "Seu poder: %s" % CardLibrary.get_card(profile.power).title
+	_loadout.visible = bool(_data["cards"])
+	_power.text = "Poder: %s" % CardLibrary.get_card(profile.power).title
+	var closed: bool = Deck.is_closed(profile.deck)
+	if not bool(_data["host"]):
+		_start_note.text = "Feche o seu deck para a partida começar" if bool(_data["cards"]) and not closed else "Esperando %s começar..." % _host_name
+	_deck.text = "Seu deck" if closed else "Deck %d/%d" % [profile.deck.size(), Deck.SIZE]
+	UiKit.paint(_deck, UiKit.PURPLE if closed else UiKit.ERROR)
 
 
 func _refresh_options() -> void:
@@ -389,6 +412,8 @@ func _player_line(p: Dictionary, slot: int, total: int, host: bool, me: bool, cu
 		note += " • você"
 	elif not bool(p["online"]):
 		note = "Sem conexão"
+	elif bool(_data["cards"]) and not bool(p.get("deck_ok", true)):
+		note = "Montando o deck"
 	if total > 2 and not cup:
 		note = "Time %s • " % ["A", "B"][slot % 2] + note
 	texts.add_child(UiKit.label(note, 15, UiKit.SOFT))

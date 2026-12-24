@@ -41,4 +41,5 @@ func _go_back() -> void:
 	set_process(false)
 	push_warning("A versão %s não abriu: voltando para a anterior" % AppPack.running)
 	AppPack.reject()
+	await get_tree().create_timer(2.0).timeout # reiniciar no primeiro quadro derruba a Godot 4.8 no Android
 	AppPack.restart()

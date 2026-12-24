@@ -20,7 +20,7 @@ class Table:
 			hello(i + 1, level)
 
 	func hello(seat: int, level: int = 9) -> void:
-		say(seat, {"type": "hello", "v": NetProtocol.VERSION, "name": "Ana", "level": level, "character": seat})
+		say(seat, {"type": "hello", "v": NetProtocol.VERSION, "name": "Ana", "level": level, "character": seat, "deck": Deck.BASE})
 
 	func say(seat: int, m: Dictionary) -> void:
 		server.handle(seat, NetProtocol.decode(NetProtocol.encode(m)))
@@ -87,7 +87,7 @@ static func host_beat() -> String:
 	var session := OnlineSession.new()
 	session.server = MatchServer.new(func(_seat: int, _m: Dictionary) -> void: pass, 5)
 	for seat: int in [1, 2, 3]:
-		session.server.handle(seat, {"type": "hello", "v": NetProtocol.VERSION, "name": "Ana", "level": 1, "character": seat})
+		session.server.handle(seat, {"type": "hello", "v": NetProtocol.VERSION, "name": "Ana", "level": 1, "character": seat, "deck": Deck.BASE})
 	session.server.start()
 	session.set("_entered", true)
 	var worst: float = 0.0
@@ -430,6 +430,36 @@ static func daily_limit() -> String:
 	return "" if lisbon.ends_with("Volta amanhã às 00:00.") else lisbon
 
 
+## O deck de cada um: só com o que a pessoa liberou, e a partida com cartas espera todos fecharem.
+static func deck_check() -> String:
+	var t := Table.new(2)
+	t.say(2, {"type": "profile", "name": "Bia", "character": 2, "deck": ["meteor", "long_aim", "long_aim", 3, "turbo", "shaky_hand", "chalk_shield"]})
+	if t.server.seats[2]["deck"] != (["long_aim", "turbo", "shaky_hand", "chalk_shield"] as Array[String]):
+		return "aceitou o deck %s" % [t.server.seats[2]["deck"]]
+	if t.last(1, "room")["players"][1]["deck_ok"] or not t.last(1, "room")["players"][0]["deck_ok"]:
+		return "a sala não mostra quem está com o deck aberto"
+	if t.server.start() or t.server.step != MatchServer.Step.LOBBY:
+		return "começou com um deck aberto"
+	t.server.cards_on = false
+	if not t.server.start():
+		return "sem cartas não precisa de deck"
+	t = Table.new(2)
+	t.server.seats[2]["story"] = Story.playable()
+	var mine: Array[String] = ["meteor", "mirror", "magnet", "turbo", "recycle"]
+	t.say(2, {"type": "profile", "name": "Bia", "character": 2, "deck": mine + (["stop_time"] as Array[String])})
+	if not t.server.start():
+		return "não começou com os decks fechados"
+	for i: int in 2:
+		var slot: Dictionary = t.server.state.card_slots[i]
+		var all: Array = slot["deck"] + slot["hand"] + slot["legends"]
+		var want: Array = ([Deck.BASE, mine][i] as Array).duplicate()
+		all.sort()
+		want.sort()
+		if all != want:
+			return "jogador %d ficou com %s" % [i, all]
+	return ""
+
+
 ## Poder, bolas especiais e cartas que mexem na mesa chegam iguais para todos.
 static func chaos_online() -> String:
 	var t := Table.new(2)
@@ -515,7 +545,7 @@ static func chaos_same_physics() -> String:
 ## A roupa aparece para os outros, só com peças conhecidas, e trocar outra coisa não a apaga.
 static func outfits() -> String:
 	var t := Table.new(1)
-	t.say(2, {"type": "hello", "v": NetProtocol.VERSION, "name": "Bia", "level": 1, "character": 2, "outfit": {"hat": "straw_hat", "shirt": "xyz", "skin": "../x"}})
+	t.say(2, {"type": "hello", "v": NetProtocol.VERSION, "name": "Bia", "level": 1, "character": 2, "deck": Deck.BASE, "outfit": {"hat": "straw_hat", "shirt": "xyz", "skin": "../x"}})
 	var seen: Dictionary = t.last(1, "room")["players"][1]["outfit"]
 	if seen != {"hat": "straw_hat"}:
 		return "roupa errada: %s" % seen

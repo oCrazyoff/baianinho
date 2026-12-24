@@ -5,7 +5,8 @@ extends Resource
 ##
 ## Um "modificador" (mod) é o efeito ativo na partida, um Dictionary simples:
 ##   {"card": id, "player": quem é afetado (-1 = todos), "shots": tacadas que
-##    faltam (-1 = a partida toda), "data": dados do efeito}
+##    faltam (-1 = a partida toda), "data": dados do efeito,
+##    "by": quem usou, só para contar na tela (falta quando veio da própria mesa)}
 
 enum Target { SELF, ENEMY, EVERYONE, INSTANT }
 

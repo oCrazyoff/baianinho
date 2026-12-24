@@ -199,8 +199,8 @@ func _ready() -> void:
 	_hud.enemy_picked.connect(_on_enemy_picked)
 	_hud.balls_picked.connect(_on_balls_picked)
 	_hud.power_use_requested.connect(_use_power)
-	_hud.power_changed.connect(func() -> void:
-		_hud.online_screen.refresh_power()
+	_hud.loadout_changed.connect(func() -> void:
+		_hud.online_screen.refresh_loadout()
 		_online.update_profile(profile))
 	_hud.steal_picker.chosen.connect(_on_steal_chosen)
 	_hud.golden_vote.voted.connect(_on_golden_voted)
@@ -835,12 +835,11 @@ func _start_match(mode: String, difficulty: int, balls: int = 7, places: int = 4
 	state = MatchState.create(players, balls)
 	state.one_screen = _mode == "local_2p"
 	if profile.cards_on:
-		# Partida rápida: todo mundo joga com uma cópia de cada carta liberada, e os bots com
-		# um dos poderes que você já tem
+		# Partida rápida: você com o seu deck, e os bots com um deck e um poder sorteados do que você já tem
 		var decks: Array = []
 		var perks: Array = []
 		for i: int in players.size():
-			decks.append(CardLibrary.unlocked_ids(profile.level))
+			decks.append(Deck.random(profile.cards(), _rng) if players[i]["is_bot"] else profile.deck)
 			perks.append({"power": profile.power if i == 0 else profile.powers().pick_random()})
 		CardSystem.setup(state, decks, perks, Time.get_ticks_usec())
 	_set_map(profile.map)
@@ -941,6 +940,8 @@ func _tell_on_map(lines: Array) -> void:
 
 ## A conversa antes do confronto; quando acaba, a partida começa.
 func _talk_story(index: int) -> void:
+	if not _hud.deck_ready():
+		return
 	_story_fight = index
 	_story_won = false
 	_story_table = Story.table_of(index)
@@ -959,13 +960,10 @@ func _start_story_match() -> void:
 	var decks: Array = []
 	var perks: Array = []
 	for i: int in players.size():
-		decks.append(Story.deck(_story_fight, profile.level))
+		decks.append(profile.deck if i == 0 else Story.deck_for(_story_fight, i))
 		perks.append({"power": profile.power if i == 0 else Story.power_of(_story_fight) if i % 2 == 1 else CardLibrary.FIRST_POWER})
-		if i == 0:
-			perks[0]["cards"] = profile.story_hand.duplicate()
-		else:
-			perks[i]["hand"] = Story.rival_cards(_story_fight)
-	state.pace = Story.pace(_story_fight)
+		if i > 0:
+			perks[i]["hand"] = Story.rival_extra(_story_fight)
 	CardSystem.setup(state, decks, perks, Time.get_ticks_usec())
 	_launch_match()
 
@@ -1183,12 +1181,7 @@ func _refresh_hand() -> void:
 	for i: int in CardSystem.hand(state, me).size():
 		reasons.append(CardSystem.why_not(state, me, i))
 	_hud.set_hand(CardSystem.hand(state, me), CardSystem.chalk(state, me), CardSystem.MAX_CHALK, reasons)
-	var effects: Array[Dictionary] = []
-	for m: Dictionary in state.modifiers:
-		var everyone: bool = CardLibrary.get_card(m["card"]).effect.target == CardEffect.Target.EVERYONE
-		effects.append({"id": m["card"], "who": _player_name(-1 if everyone else int(m["player"])),
-			"bad": CardLibrary.get_card(m["card"]).is_attack() and int(m["player"]) == me and _mode != "local_2p"})
-	_hud.set_effects(effects)
+	_hud.set_effects(EffectInfo.list(state, me))
 
 
 func _refresh_power() -> void:
@@ -2167,14 +2160,14 @@ func _play_event_sounds() -> void:
 				_shake = maxf(_shake, 0.012)
 				played += 1
 			"meteor":
-				_audio.play("boom", 1.0, 0.0)
+				_audio.play("meteor", 1.0, 0.0)
 				_shake = maxf(_shake, 0.03)
 				played += 1
 			"freeze":
-				_audio.play("chips", 0.9)
+				_audio.play("freeze", 0.9)
 				played += 1
 			"slash":
-				_audio.play("cue", 1.0)
+				_audio.play("slash", 1.0)
 				_shake = maxf(_shake, 0.006)
 				played += 1
 
@@ -2251,7 +2244,7 @@ func _show_result(shooter: int, shooter_side: int, result: Dictionary) -> bool:
 		var winner_side: int = int(result["winner_side"])
 		var winner: String = _side_label(winner_side)
 		var won: bool = _mode != "local_2p" and not _is_spectator() and winner_side == int(state.players[_viewer()]["side"])
-		_audio.play("win" if (won or _mode == "local_2p" or _is_spectator()) else "foul", 1.0, 0.0)
+		_audio.play("win" if (won or _mode == "local_2p" or _is_spectator()) else "lose", 1.0, 0.0)
 		var reward: String = _give_rewards(won)
 		_hud.set_message("")
 		_hud.set_hand_visible(false)
@@ -2277,7 +2270,7 @@ func _show_result(shooter: int, shooter_side: int, result: Dictionary) -> bool:
 			var fresh: Array[String] = CardSystem.hand(state, shooter)
 			_hud.announce_cards("%s ganhou" % who, fresh.slice(fresh.size() - drawn), chalk)
 	elif int(result["own_pocketed"]) > 0 and not result["foul"] and CardSystem.enabled(state) and _is_local(shooter):
-		message += "  Mão cheia e giz no máximo: use uma carta"
+		message += "  Giz no máximo: use uma carta"
 	if result.get("rewind", false):
 		message = "Segunda Chance! Tente de novo."
 	elif int(result.get("gold", 0)) > 0:
@@ -2341,26 +2334,15 @@ func _give_rewards(won: bool) -> String:
 	if _mode == "story":
 		_story_won = won
 		if not won:
-			return _reward_text(5, 15) + "\nTente de novo quando quiser: as cartas que você trouxe voltam"
+			return _reward_text(5, 15) + "\nTente de novo quando quiser, com este deck ou com outro"
 		var had: int = profile.new_items().size()
+		var step: int = profile.story_step
 		var power: String = profile.win_story(_story_fight)
-		# O que sobrou na mão vai para a próxima. Perder ou sair não mexe na mão guardada
-		profile.story_hand = CardSystem.final_hand(state, 0)
-		profile.fix_story_hand()
 		var text: String = _reward_text(50, 60) + ("" if power == "" else "\nPoder novo: %s!" % CardLibrary.get_card(power).title)
+		if profile.story_step > step:
+			text += "\nCartas novas para o seu deck: %d!" % Story.cards_of(_story_fight).size()
 		return text + ("" if profile.new_items().size() <= had else "\nItens de %s liberados na loja!" % Story.title_of(_story_fight))
-	return _reward_text(50 if won else 10, 60 if won else 25) + _next_card_text()
-
-
-## Lembra quando vem a próxima carta por nível ("" se já tem todas).
-func _next_card_text() -> String:
-	if Unlocks.all_open:
-		return ""
-	for id: String in CardLibrary.all_ids():
-		var c: CardData = CardLibrary.get_card(id)
-		if c.unlock_level > profile.level:
-			return "\nPróxima carta: %s, no nível %d" % [c.title, c.unlock_level]
-	return ""
+	return _reward_text(50 if won else 10, 60 if won else 25)
 
 
 func _reward_text(coins: int, xp: int) -> String:
@@ -2391,7 +2373,9 @@ func _setup_online() -> void:
 	screen.leave_requested.connect(func() -> void:
 		_online.leave()
 		screen.open())
-	screen.start_requested.connect(func() -> void: _online.server.start())
+	screen.start_requested.connect(func() -> void:
+		if not _online.server.cards_on or _hud.deck_ready():
+			_online.server.start())
 	_hud.customize_closed.connect(func() -> void: _online.update_profile(profile))
 	screen.size_requested.connect(_on_room_size)
 	_hud.cup_view.leave_requested.connect(_on_cup_leave)

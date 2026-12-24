@@ -36,8 +36,11 @@ var story_intros: int = 0
 var story_acts_done: int = 0
 ## Até que ato o fecho ("outro") já foi contado.
 var story_outros: int = 0
-## As cartas que você leva para o próximo confronto da história: o que sobrou na mão da última vitória.
-var story_hand: Array[String] = Story.FIRST_HAND.duplicate()
+## O deck que você montou (`Deck`), usado em toda partida com cartas.
+var deck: Array[String] = Deck.BASE.duplicate()
+## Até que vitória as cartas novas já foram anunciadas no mapa e já foram vistas na tela do deck.
+var cards_told: int = 0
+var cards_seen: int = 0
 
 
 static func load_or_create() -> PlayerProfile:
@@ -71,9 +74,9 @@ static func load_or_create() -> PlayerProfile:
 		p.story_acts_done = cfg.get_value("player", "story_acts_done", p.story_acts_done)
 		p.story_outros = cfg.get_value("player", "story_outros", p.story_outros)
 		p.runs_won = cfg.get_value("player", "runs_won", p.runs_won)
-		if cfg.has_section_key("player", "story_hand"):
-			p.story_hand.assign((cfg.get_value("player", "story_hand") as Array).filter(func(id: Variant) -> bool: return str(id) in CardLibrary.all_ids()).slice(0, CardSystem.MAX_HAND))
-		p.fix_story_hand()
+		p.deck = Deck.clean(cfg.get_value("player", "deck", Deck.BASE), p.cards())
+		p.cards_told = cfg.get_value("player", "cards_told", p.cards_told)
+		p.cards_seen = cfg.get_value("player", "cards_seen", p.cards_seen)
 	return p
 
 
@@ -103,7 +106,9 @@ func save() -> void:
 	cfg.set_value("player", "story_intros", story_intros)
 	cfg.set_value("player", "story_acts_done", story_acts_done)
 	cfg.set_value("player", "story_outros", story_outros)
-	cfg.set_value("player", "story_hand", story_hand)
+	cfg.set_value("player", "deck", deck)
+	cfg.set_value("player", "cards_told", cards_told)
+	cfg.set_value("player", "cards_seen", cards_seen)
 	cfg.save(PATH)
 
 
@@ -118,7 +123,7 @@ func xp_to_next() -> int:
 	return 100 + (level - 1) * 50
 
 
-## Soma moedas e XP. Devolve o que mudou, uma linha por novidade (nível, cartas e mapas novos).
+## Soma moedas e XP. Devolve o que mudou, uma linha por novidade (nível e mapas novos).
 func add_rewards(p_coins: int, p_xp: int) -> PackedStringArray:
 	var news: PackedStringArray = []
 	var old_level: int = level
@@ -131,9 +136,6 @@ func add_rewards(p_coins: int, p_xp: int) -> PackedStringArray:
 		news.append("Subiu para o nível %d!" % level)
 		if Unlocks.all_open:
 			return news
-		for id: String in CardLibrary.unlocked_ids(level):
-			if CardLibrary.get_card(id).unlock_level > old_level:
-				news.append("Carta nova: %s" % CardLibrary.get_card(id).title)
 		for m: Dictionary in MapCatalog.MAPS:
 			if int(m["level"]) > old_level and int(m["level"]) <= level and not String(m["id"]) in bought_maps:
 				news.append("Mapa novo: %s" % m["name"])
@@ -141,7 +143,7 @@ func add_rewards(p_coins: int, p_xp: int) -> PackedStringArray:
 
 
 ## Os poderes que dá para usar: o primeiro e os dos chefes da história já vencidos. Pedido do
-## dono: ao contrário das cartas e dos mapas, isto vale já antes da 1.0 e também no online.
+## dono: ao contrário dos mapas, isto vale já antes da 1.0 e também no online.
 func powers() -> Array[String]:
 	return Story.powers_at(story_step)
 
@@ -159,12 +161,14 @@ func win_story(index: int) -> String:
 	return Story.fight(index).get("power", "")
 
 
-## Deixa a mão guardada pronta para o próximo confronto: sem carta que ainda não sai no ato em que
-## você está (só quem testou versões antigas tem) e com pelo menos `Story.START_HAND`.
-func fix_story_hand() -> void:
-	var best: int = Story.act_of(story_step)["best_card"]
-	var kept: Array[String] = story_hand.filter(func(id: String) -> bool: return CardLibrary.get_card(id).rarity <= best)
-	story_hand = Story.hand_for(story_step, kept, level)
+## As cartas que dá para pôr no deck: as base e as dos adversários vencidos, também no online.
+func cards() -> Array[String]:
+	return Story.cards_at(story_step)
+
+
+## As que ainda não viu na tela do deck.
+func new_cards() -> Array[String]:
+	return cards().slice(Story.cards_at(cards_seen).size())
 
 
 func has_map(id: String) -> bool:

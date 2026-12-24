@@ -10,6 +10,7 @@
 #   ato3      instala por cima da anterior com o Ato 2 vencido: os quatro confrontos do Ato 3, o final e a loja
 #   entrada   com o 3D ligado, mede a travada ao entrar no pátio do Ato 3, comparando com a arena e o boteco
 #   atualizar botão Atualizar: pacote adulterado, pacote bom, pacote que não abre, volta à sala e .apk inteiro
+#   deck      montar o deck com o toque, aviso de deck incompleto, balão dos efeitos ativos, e a música abaixando
 #   fundo     com o 3D sempre ligado: a vitória contra o Kurosawa e o começo da final em dupla, três vezes cada
 # Uso: android_test.sh <parte> <app.apk> [app da versão anterior.apk]. Prints e registros em $OUT.
 # Os toques procuram o botão pelo texto, em spy.txt (tests/android_spy.gd). Tela de celular 20:9.
@@ -133,6 +134,16 @@ find_scrolled() { # rola a lista da loja até o item aparecer inteiro
 	local n; for n in $(seq 12); do [ -n "$(where "$1")" ] && return 0; adb shell input swipe 1150 480 1150 330 800; sleep 2; done
 	bad "não achei na loja: $1"; return 1
 }
+news() { # no mapa da história: espera sossegar e fecha o aviso de cartas novas, se vier
+	local free=0
+	for i in $(seq 40); do
+		[ -n "$(where "Montar deck")" ] && { shot "${1:-novas_cartas}"; press Continuar; sleep 3; return; }
+		[ -n "$(where "Usar este poder")" ] && return
+		[ "$(state ocupado)" = false ] && free=$((free + 1)) || free=0
+		[ $free -ge 4 ] && return
+		sleep 1
+	done
+}
 fight() { # fight confronto nome mesa mapa [segundos jogando de verdade antes da cena montada]
 	local step=$1 name=$2 try
 	for try in 1 2 3; do
@@ -147,7 +158,7 @@ fight() { # fight confronto nome mesa mapa [segundos jogando de verdade antes da
 		shot "f${step}_${name}_fim$try"
 		press Continuar; talk_on; shot "f${step}_${name}_depois$try"
 		[ "$(state historia)" = $((step + 1)) ] && return 0
-		press Pular; sleep 5
+		press Pular; sleep 5; news
 	done
 	bad "não venceu: $name"; finish
 }
@@ -189,7 +200,7 @@ aviso)
 	pc Dono --role=host --people=2 --shots=14
 	start_app
 	press Atualizar 200; sleep 3; shot aviso # o arquivo não existe: tem de avisar e deixar tentar de novo
-	press Depois; sleep 2
+	press Depois; for i in $(seq 30); do [ -z "$(where Depois)" ] && break; sleep 1; done # depois do primeiro 3D o toque demora
 	[ -z "$(where Depois)" ] || bad "o aviso continuou aberto depois de Depois"
 	press Personalizar; shot personalizar
 	press Pronto
@@ -231,7 +242,7 @@ historia)
 	press "Jogar"; shot c1_modos
 	press "Solo"; sleep 1; shot c2_solo
 	press "Continuar história"; sleep 5; shot c3_chegada
-	press "Pular"; sleep 5; shot c4_mapa
+	press "Pular"; sleep 5; news c4_novas; shot c4_mapa
 	press "Jogar"; sleep 3; shot c5_conversa
 	press "Pular"
 	wait_state fase 1 120 || bad "a partida do Ato 2 não começou"
@@ -251,7 +262,7 @@ historia)
 	[ "$(state fase)" = 6 ] || bad "a partida do Ato 2 não acabou: $(spy | head -1)"
 	adb shell rm -f $DATA/autoplay
 	press "Continuar"; sleep 2; shot e2_conversa
-	press "Pular"; sleep 6; shot e3_mapa
+	press "Pular"; sleep 6; news e3_novas; shot e3_mapa
 	say "história: $(state historia)  moedas: $(state moedas)"
 	;;
 torneio)
@@ -312,7 +323,7 @@ cartas)
 	grep -q '^torta8: .*8 na mesa true, fase [12]$' "$OUT/cena.log" || bad "a 8 não voltou para a mesa com a Mesa Torta"
 	adb shell am force-stop $PKG
 	start_app
-	press "Cartas"; sleep 4; shot b1_colecao
+	press "Meu deck"; sleep 4; shot b1_colecao
 	for n in 2 3 4 5; do adb shell input swipe 800 600 800 150 900; sleep 3; shot b${n}_colecao; done
 	;;
 solo)
@@ -376,16 +387,16 @@ ato1)
 	wait_state fase 1 200 || bad "a partida contra o Beto não começou"
 	sleep 5; shot b1_beto; say "mão: $(state mao)"
 	check mesa table_beto "não é a mesa do Beto"; check mapa boteco "o Ato 1 não é no boteco"
-	check mao "long_aim,chalk_shield,shaky_hand" "a mão do começo"
+	[ "$(state mao | tr ',' '\n' | sort -u | grep -cxE "long_aim|turbo|shaky_hand|chalk_shield|extra_chalk")" = 3 ] || bad "a primeira mão não são 3 cartas do deck: $(state mao)"
 	for try in 1 2 3; do
 		play_out 600 || { bad "a partida do Beto não acabou"; shot b2_preso; finish; }
 		shot "b2_fim$try"; hand=$(state mao); say "mão no fim: $hand  história: $(state historia)"
-		press Continuar; sleep 2; press Pular; sleep 6
+		press Continuar; sleep 2; press Pular; sleep 6; news "c0_novas$try"
 		[ "$(state historia)" = 1 ] && break
 		press Jogar; press Pular; wait_state fase 1 200
 	done
 	check historia 1 "não venceu o Beto em 3 tentativas"
-	shot c1_mapa; adb exec-out cat $DATA/profile.cfg | tee "$OUT/depois.cfg" | grep -A3 story_hand
+	shot c1_mapa; adb exec-out cat $DATA/profile.cfg | tee "$OUT/depois.cfg" | grep -A3 deck
 	press Jogar; sleep 3; press Pular
 	wait_state fase 1 300 || bad "a partida contra a Cleide não começou"
 	sleep 4; shot c2_cleide; say "mão: $(state mao)"
@@ -397,7 +408,7 @@ ato1)
 final)
 	seed_profile 7 2
 	start_app
-	press Jogar; press Solo; press "Continuar história"; sleep 5; shot a1_mapa
+	press Jogar; press Solo; press "Continuar história"; sleep 5; news a0_novas; shot a1_mapa
 	for try in 1 2 3; do
 		press Jogar; for i in $(seq 40); do [ -n "$(where Pular)" ] && break; sleep 1; done; sleep 3; shot "a2_conversa$try"
 		check cena final_faceoff "a cena da final não apareceu"
@@ -410,11 +421,11 @@ final)
 		shot "c1_fim$try"
 		press Continuar; sleep 4; shot "c2_depois$try"
 		[ "$(state historia)" = 8 ] && break
-		press Pular; sleep 5
+		press Pular; sleep 5; news
 	done
 	check historia 8 "não venceu a final"
 	check cena trophy "a cena do troféu não apareceu"
-	press Pular; sleep 6; shot d1_festa
+	press Pular; sleep 6; news d0_novas; sleep 4; shot d1_festa
 	press "Usar este poder"; sleep 5; shot d2_chegada
 	check cena neon_gate "a chegada a Neo-Tóquio não apareceu"
 	press Pular; sleep 5; shot d3_mapa; has_text "Poder: Assalto" "nome do poder no mapa"
@@ -431,13 +442,13 @@ ato3)
 	start_app; shot a2_depois; check historia 8 "o progresso mudou"; check moedas 3000 "as moedas mudaram"
 	press Jogar; press Solo; press "Continuar história"; talk_on; shot b1_chegada
 	check cena neon_gate "a chegada a Neo-Tóquio não apareceu"
-	press Pular; sleep 6; shot b2_mapa
-	fight 8 kenji table_kenji temple 420; press Pular; sleep 6; shot b3_mapa
-	fight 9 aoi table_aoi temple; press Pular; sleep 6
-	fight 10 ryuji table_ryuji temple; press Pular; sleep 6
+	press Pular; sleep 6; news b2_novas; shot b2_mapa
+	fight 8 kenji table_kenji temple 420; press Pular; sleep 6; news b3_novas; shot b3_mapa
+	fight 9 aoi table_aoi temple; press Pular; sleep 6; news
+	fight 10 ryuji table_ryuji temple; press Pular; sleep 6; news
 	fight 11 kurosawa table_kurosawa temple 300
 	check cena reverence "a entrega da espada não apareceu"
-	press Pular; sleep 7; shot c1_festa
+	press Pular; sleep 7; news c1_novas; sleep 4; shot c1_festa
 	check cena "" "o boteco veio antes do poder novo"
 	press "Usar este poder"; talk_on; shot c2_outro
 	check cena tell_ze "o boteco não apareceu depois do poder novo"
@@ -475,6 +486,53 @@ entrada)
 	done
 	scene_photos
 	;;
+deck)
+	relay
+	seed_profile
+	start_app
+	check deck 5 "o deck do começo"
+	press "Meu deck"; sleep 3; shot a1_deck
+	press "Turbo"; check deck 4 "tocar numa carta do deck não tirou"; shot a2_quatro
+	press "Caçapas Gulosas"; check deck 4 "uma carta trancada entrou"; shot a2_trancada
+	adb shell input swipe 800 600 800 480 700; sleep 2; check deck 4 "arrastar a lista mexeu no deck"
+	press Pronto; shot a3_menu
+	press Jogar; press Solo; press "1v1 com IA"; shot b1_sala
+	press "Começar partida"; shot b2_aviso; check fase 0 "a partida começou com o deck incompleto"
+	has_text "Montar deck" "aviso de deck com menos de 5 cartas"
+	press "Agora não"; check fase 0 "Agora não começou a partida"
+	press "Começar partida"; press "Montar deck"; sleep 2; shot b3_montar
+	press "Soluço"; check deck 5 "a carta liberada não entrou"
+	press "Reciclagem"; shot b4_troca; check deck 5 "com o deck cheio, a sexta carta entrou"
+	press "Mira Longa"; sleep 1; shot b5_tocou_na_lista
+	adb shell am force-stop $PKG; start_app
+	adb shell cat $DATA/profile.cfg | tee "$OUT/depois.cfg" | grep -E "^deck"
+	n=$(state deck); say "deck depois de reabrir: $n"
+	press "Meu deck"; sleep 2; shot b6_reaberto
+	[ "$n" = 5 ] && { press "Escudo de Giz"; check deck 4 "não tirou"; }
+	press Pronto
+	press "Desafie seus amigos*"; press "Criar sala" 60; sleep 15; shot c1_sala_quatro
+	press "Deck 4/5"; sleep 2; press "Escudo de Giz"; check deck 5 "não montou pela sala"; press Pronto; shot c2_sala_cinco
+	has_text "Seu deck" "o botão da sala não voltou"
+	press "Sair da sala"; sleep 3; [ -n "$(where "Criar sala")" ] && press Voltar
+
+	stage efeitos 400; shot d1_efeitos
+	angle=$(state angulo)
+	for n in 1 2 3 4; do
+		press "[efeito ativo $n]"; adb exec-out screencap -p > "$OUT/d2_balao_$n.png"; say "balão $n: $(state balao)"
+		[ -n "$(state balao)" ] || bad "tocar no efeito $n não abriu o balão"
+	done
+	press "[efeito ativo 4]"; check balao "" "tocar de novo não fechou o balão"
+	press "[efeito ativo 1]"; adb shell input tap 800 330; sleep 2; check balao "" "tocar fora não fechou o balão"
+	check angulo "$angle" "os toques mexeram na mira"
+
+	stage poder; press "[poder]"; sleep 12
+	adb shell am force-stop $PKG; start_app
+	stage final 400; wait_state fase 6 200 || bad "a vitória não veio"; sleep 10; shot e1_vitoria
+	adb shell am force-stop $PKG; start_app
+	stage derrota 400; wait_state fase 6 200 || bad "a derrota não veio"; sleep 10; shot e2_derrota
+	scene_photos
+	[ "$(grep -c "^som: música abaixou 9 dB" "$OUT/cena.log")" -ge 4 ] || bad "a música não abaixou nos quatro momentos (poder pronto, poder, vitória e derrota)"
+	;;
 fundo)
 	burst() { # burst nome : seis fotos seguidas, sem mexer no 3D
 		local k; for k in 1 2 3 4 5 6; do adb exec-out screencap -p > "$OUT/$1_$k.png"; sleep 2; done; say "fotos $1 | $(spy | head -1)"
@@ -485,7 +543,7 @@ fundo)
 			seed_profile $step 3
 			[ $step = 11 ] && sed -i "s/^story_acts_done=.*/story_acts_done=2/" "$OUT/antes.cfg" && adb shell "cat > $DATA/profile.cfg" < "$OUT/antes.cfg"
 			adb shell rm -f $DATA/rapido $DATA/show3d $DATA/cena.log
-			start_app; press Jogar; press Solo; press "Continuar história"; sleep 8
+			start_app; press Jogar; press Solo; press "Continuar história"; sleep 8; news
 			press Jogar; talk_on; press Pular
 			wait_state fase 1 300 || bad "a partida não começou: $step, vez $n"
 			burst "g${n}_${step}_comeco"
@@ -528,11 +586,11 @@ atualizar)
 	sleep 5; shot c2_atualizado; kept "pacote"
 	adb shell ls -l $DATA/update
 	adb shell am force-stop $PKG; start_app; is_version 0.99.0 0.99.0/true 60 "fechar e abrir"; shot c3_reaberto; kept "reabrir"
-	press Jogar; press Solo; press "Continuar história"; talk_on; press Pular; sleep 6; shot c4_mapa; press Voltar
+	press Jogar; press Solo; press "Continuar história"; talk_on; press Pular; sleep 6; news; shot c4_mapa; press Voltar
 
 	publish quebrada
-	press Atualizar 200; sleep 5
-	is_version 0.99.0 0.99.0/true 180 "pacote que não abre"; sleep 5; shot d_voltou; kept "volta"
+	press Atualizar 200; sleep 1; adb shell rm -f $DATA/spy.txt; sleep 4
+	is_version 0.99.0 0.99.0/true 180 "pacote que não abre"; alive "voltar da versão que não abre"; sleep 5; shot d_voltou; kept "volta"
 	adb logcat -d | grep -E "godot *: .*(0.99.1|voltando)" | tail -3
 	adb shell cat $DATA/update/state.cfg | grep -E "^bad"; adb shell ls -l $DATA/update
 	sleep 130; [ -z "$(where Atualizar)" ] || bad "ofereceu de novo a versão que não abre"

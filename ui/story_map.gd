@@ -8,12 +8,14 @@ extends Control
 signal play_requested(index: int)
 signal lobby_requested
 signal power_requested
+signal _news_closed
 signal settled # chegou: já andou até o lugar novo e comemorou, se era o fim de um ato
 
 const SOON_W: float = 720.0
 const BODY: float = 150.0
 const PAD := Vector2(50.0, 31.0) # tamanho do círculo do desenho, com a tela em 720 de altura
 const WALK: float = 0.9
+const MAX_NEWS: int = 5
 
 var profile: PlayerProfile
 var audio: GameAudio
@@ -25,6 +27,8 @@ var _seconds: Dictionary = {} # confronto em dupla -> o segundo adversário
 var _me: Portrait
 var _ally: Portrait # o parceiro, ao seu lado antes de um confronto em dupla
 var _soon: Control
+var _soon_name: Label
+var _soon_place: Label
 var _picked: int = 0 # confronto escolhido; Story.playable() = "Em breve"
 var _faces: HBoxContainer
 var _title: Label
@@ -33,7 +37,13 @@ var _prize: Label
 var _play: Button
 var _progress: Label
 var _power: Button
-var _cards: PartnerHand # a mão que vai com você
+var deck_screen: DeckScreen
+var _cards: PartnerHand # o seu deck
+var _deck_badge: PanelContainer
+var _news: Control # as cartas que você acabou de liberar
+var _news_note: Label
+var _news_row: HBoxContainer
+var _news_more: Label
 var _party: Control # comemoração do fim do ato
 var _party_text: Label
 var _party_note: Label
@@ -103,6 +113,14 @@ func _ready() -> void:
 	top.add_child(chip)
 	_progress = UiKit.label("", 18)
 	chip.add_child(_progress)
+	var deck := UiKit.paint(UiKit.button("Montar deck", func() -> void: deck_screen.open(), Vector2(170, 50)), UiKit.PURPLE)
+	_deck_badge = UiKit.badge("")
+	_deck_badge.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT)
+	_deck_badge.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+	_deck_badge.offset_top = -8
+	_deck_badge.offset_right = 6
+	deck.add_child(_deck_badge)
+	top.add_child(deck)
 	_power = UiKit.paint(UiKit.button("", func() -> void: power_requested.emit(), Vector2(270, 50)), UiKit.PURPLE)
 	top.add_child(_power)
 	_cards = PartnerHand.new()
@@ -149,9 +167,10 @@ func _ready() -> void:
 	_play = UiKit.primary(UiKit.button("Jogar", _on_play, Vector2(0, 62)))
 	col.add_child(_play)
 	_build_party()
+	_build_news()
 
 
-## O próximo ato, ainda fechado: silhueta do lugar e a placa.
+## O próximo ato, ainda fechado: silhueta do lugar e a placa. O nome é surpresa (veja `_secret`).
 func _build_soon() -> Control:
 	var c := CenterContainer.new()
 	c.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -167,6 +186,9 @@ func _build_soon() -> Control:
 		l.add_theme_font_override("font", UiKit.font(900))
 		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		box.add_child(l)
+		_soon_place = l # a última linha
+		if line[0] == String(act["name"]).to_upper():
+			_soon_name = l
 	var tag := UiKit.paint(UiKit.button("Em breve", func() -> void: _pick(Story.playable()), Vector2(300, 84)), UiKit.PURPLE)
 	tag.add_theme_font_size_override("font_size", 38)
 	tag.focus_mode = Control.FOCUS_NONE
@@ -216,13 +238,100 @@ func _build_party() -> void:
 	row.add_child(_party_use)
 
 
+func _build_news() -> void:
+	_news = UiKit.overlay(0.72)
+	_news.visible = false
+	add_child(_news)
+	var center := CenterContainer.new()
+	center.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_news.add_child(center)
+	var panel := UiKit.panel(UiKit.PANEL_DARK, 24, 30)
+	center.add_child(panel)
+	var box := VBoxContainer.new()
+	box.add_theme_constant_override("separation", 12)
+	panel.add_child(box)
+	var head := UiKit.label("Cartas novas!", 42, UiKit.YELLOW)
+	head.add_theme_font_override("font", UiKit.font(900))
+	head.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	box.add_child(head)
+	_news_note = UiKit.text("", 19, 760)
+	_news_note.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_news_note.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	box.add_child(_news_note)
+	_news_row = HBoxContainer.new()
+	_news_row.alignment = BoxContainer.ALIGNMENT_CENTER
+	_news_row.add_theme_constant_override("separation", 26)
+	_news_row.custom_minimum_size.y = 370
+	box.add_child(_news_row)
+	_news_more = UiKit.label("", 19, UiKit.SOFT)
+	_news_more.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	box.add_child(_news_more)
+	var row := HBoxContainer.new()
+	row.alignment = BoxContainer.ALIGNMENT_CENTER
+	row.add_theme_constant_override("separation", 14)
+	box.add_child(row)
+	row.add_child(UiKit.paint(UiKit.button("Continuar", _end_news, Vector2(200, 60)), UiKit.GRAY))
+	row.add_child(UiKit.primary(UiKit.button("Montar deck", func() -> void:
+		_news.visible = false
+		deck_screen.open()
+		await deck_screen.closed
+		_end_news(), Vector2(240, 60))))
+
+
+## As cartas liberadas desde o último aviso. Quem já tinha avançado antes do deck existir recebe
+## todas de uma vez: aparecem as mais raras, e o resto vira um número.
+func _show_news() -> void:
+	var from: int = profile.cards_told
+	var step: int = profile.story_step
+	var ids: Array[String] = Story.cards_at(step).slice(Story.cards_at(from).size())
+	profile.cards_told = step
+	profile.save()
+	if ids.is_empty():
+		return
+	var total: int = ids.size()
+	if total > MAX_NEWS:
+		ids.sort_custom(func(a: String, b: String) -> bool: return CardLibrary.get_card(a).rarity > CardLibrary.get_card(b).rarity)
+		ids = ids.slice(0, MAX_NEWS)
+	_news_note.text = "Você venceu %s e liberou cartas para o seu deck." % Story.title_of(step - 1) if step == from + 1 else "Agora você monta o seu deck. Estas são dos adversários que você já venceu."
+	_news_more.text = "e mais %d" % (total - ids.size())
+	_news_more.visible = total > ids.size()
+	UiKit.clear(_news_row)
+	for i: int in ids.size():
+		var v := CardView.new(ids[i], 200.0 if ids.size() <= 4 else 180.0)
+		v.focus_mode = Control.FOCUS_NONE
+		v.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_news_row.add_child(v)
+		v.scale = Vector2.ONE * 0.2
+		v.modulate.a = 0.0
+		var t := v.create_tween().set_parallel()
+		t.tween_property(v, "scale", Vector2.ONE, 0.45).set_delay(0.2 + i * 0.15).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_BACK)
+		t.tween_property(v, "modulate:a", 1.0, 0.12).set_delay(0.2 + i * 0.15)
+	_news.visible = true
+	if audio != null:
+		audio.play("card_draw", 0.9)
+	await _news_closed
+
+
+func _end_news() -> void:
+	_news.visible = false
+	_news_closed.emit()
+
+
+## Esc ou "voltar" do Android.
+func go_back() -> void:
+	if _news.visible:
+		_end_news()
+	else:
+		lobby_requested.emit()
+
+
 ## Abre o mapa. Se você venceu desde a última vez, o personagem anda até o novo lugar.
 func open(p_profile: PlayerProfile) -> void:
 	profile = p_profile
 	visible = true
 	_party.visible = false
+	_news.visible = false
 	_me.set_look(profile.look())
-	_cards.set_own(profile.story_hand)
 	for i: int in _bodies.size():
 		_bodies[i].set_look(Story.look_of(Story.fight(i)["rivals"][0], profile.character))
 	for i: int in _seconds:
@@ -238,6 +347,8 @@ func open(p_profile: PlayerProfile) -> void:
 	_center_on(_my_spot(from).x)
 	if from < step:
 		await _walk_to(step)
+	if is_visible_in_tree():
+		await _show_news()
 	if is_visible_in_tree() and profile.story_acts_done < Story.acts_won(step):
 		_start_party()
 	else:
@@ -260,14 +371,29 @@ func set_quiet(v: bool) -> void:
 	_top.visible = not v
 	_info.visible = not v
 	_cards.visible = not v
+	if not v:
+		refresh() # o fecho do ato pode ter revelado o próximo
+
+
+## O próximo ato é surpresa até você ver o fecho do último que já dá para jogar.
+func _secret() -> bool:
+	return profile == null or profile.story_outros < Story.OPEN_ACTS
 
 
 func refresh() -> void:
 	if profile == null:
 		return
+	if _soon_name != null:
+		_soon_name.text = "???" if _secret() else String(Story.ACTS[Story.OPEN_ACTS]["name"]).to_upper()
+		_soon_place.visible = not _secret()
+	_land.secret = _secret()
+	_land.queue_redraw()
 	var total: int = Story.playable()
 	_progress.text = "%d de %d vitórias" % [mini(profile.story_step, total), total]
 	_power.text = "Poder: %s" % CardLibrary.get_card(profile.power).title
+	_cards.set_own(profile.deck)
+	var fresh: int = profile.new_cards().size()
+	UiKit.set_badge(_deck_badge, str(fresh) if fresh > 0 else "")
 	for i: int in _points.size():
 		_points[i].step = profile.story_step
 		_points[i].picked = i == _picked
@@ -390,7 +516,7 @@ func _pick(i: int) -> void:
 	if i >= Story.playable():
 		var next: Dictionary = Story.ACTS[mini(Story.OPEN_ACTS, Story.ACTS.size() - 1)]
 		_title.text = "Em breve"
-		_about.text = "Próxima parada: %s. O Ato %d ainda está sendo preparado." % [next["place"], Story.OPEN_ACTS + 1]
+		_about.text = ("" if _secret() else "Próxima parada: %s. " % next["place"]) + "O Ato %d ainda está sendo preparado." % (Story.OPEN_ACTS + 1)
 		_prize.text = "Enquanto isso, toque em qualquer lugar do mapa para jogar de novo."
 		_play.text = "Ver o Ato %d" % (Story.OPEN_ACTS + 1)
 		_play.disabled = false
@@ -405,8 +531,13 @@ func _pick(i: int) -> void:
 	_title.text = Story.title_of(i)
 	_about.text = String(Story.PEOPLE[f["rivals"][0]]["about"])
 	if f.has("partner"):
-		_about.text = "Final em dupla: você e %s contra a dupla campeã nacional." % Story.PEOPLE[f["partner"]]["name"]
-	_prize.text = "Chefe  •  Vença e ganhe o poder %s" % CardLibrary.get_card(f["power"]).title if f.has("power") else UiKit.match_size(int(f["balls"]))
+		# O parceiro é surpresa: só aparece quando a final abre
+		_about.text = "Final em dupla: você e %s contra a dupla campeã nacional." % Story.PEOPLE[f["partner"]]["name"] if open_now else "A dupla campeã nacional: uniforme idêntico, sorriso de comercial."
+	var gifts: int = Story.cards_of(i).size()
+	var gift: String = "%s para o deck" % ("1 carta" if gifts == 1 else "%d cartas" % gifts)
+	_prize.text = "Já venceu  •  %s" % UiKit.match_size(int(f["balls"])) if i < profile.story_step \
+		else "Chefe  •  Vença e ganhe o poder %s e %s" % [CardLibrary.get_card(f["power"]).title, gift] if f.has("power") \
+		else "%s  •  Vença e ganhe %s" % [UiKit.match_size(int(f["balls"])), gift]
 	_play.disabled = not open_now
 	_play.text = "Jogar" if i == profile.story_step else "Jogar de novo" if open_now else "Vença %s primeiro" % Story.short_name(Story.fight(profile.story_step)["rivals"][0])
 
@@ -445,8 +576,7 @@ func _start_party() -> void:
 	_party.modulate.a = 0.0
 	create_tween().tween_property(_party, "modulate:a", 1.0, 0.3)
 	if audio != null:
-		audio.play("win", 0.8)
-		audio.play("power_ready", 0.9, 0.0)
+		audio.play("win", 1.0, 0.0) # sozinho: o acorde do poder por cima embolava com os metais
 
 
 func _end_party() -> void:
@@ -482,6 +612,7 @@ func _input(event: InputEvent) -> void:
 ## O chão do mapa: o desenho de cada ato aberto e, no fim, o próximo ainda no escuro.
 class _Land extends Control:
 	var act_w: float = 1280.0
+	var secret: bool = true # não mostra que lugar é o próximo ato
 	var _art: Array[Texture2D] = []
 
 	func _init() -> void:
@@ -507,11 +638,12 @@ class _Land extends Control:
 			return
 		var x: float = act_w * Story.OPEN_ACTS
 		var area := Rect2(x, 0, size.x - x, size.y)
-		var c: Color = Story.ACTS[Story.OPEN_ACTS]["color"]
+		var c: Color = Color("4b3a78") if secret else Story.ACTS[Story.OPEN_ACTS]["color"]
 		var top: Color = c.darkened(0.8)
 		var low: Color = c.darkened(0.45)
 		draw_polygon(PackedVector2Array([area.position, area.position + Vector2(area.size.x, 0), area.end, area.end - Vector2(area.size.x, 0)]), PackedColorArray([top, top, low, low]))
-		_scenery(Story.OPEN_ACTS, area, c)
+		if not secret:
+			_scenery(Story.OPEN_ACTS, area, c)
 		_seam(x)
 
 	func _seam(x: float) -> void:

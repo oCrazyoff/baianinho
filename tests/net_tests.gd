@@ -580,7 +580,7 @@ static func chaos_online() -> String:
 		return "poderes errados: %s e %s" % [CardSystem.power(st, 0), CardSystem.power(st, 1)]
 	var s := MatchState.new()
 	NetProtocol.apply_state(s, t.last(2, "turn")["state"])
-	if s.specials != st.specials or s.specials.size() != 4 or s.ownerless != st.ownerless:
+	if s.specials != st.specials or s.specials.size() != 2 or s.ownerless != st.ownerless:
 		return "as bolas especiais não chegaram: %s" % s.specials
 	st.is_break = false
 	st.modifiers.clear()

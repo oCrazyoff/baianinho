@@ -8,6 +8,9 @@ O projeto segue [versionamento semântico](https://semver.org/lang/pt-BR/) e fic
 
 ## [Não lançado]
 
+### Mudado
+- **Mapa da história aos poucos:** cada lugar só aparece quando você zera o anterior. Antes dava para arrastar e ver todos os próximos. O "Em breve" também só aparece no fim.
+
 ## [0.26.0] - 2026-12-24
 
 ### Cartas e poderes refeitos

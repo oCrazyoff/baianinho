@@ -55,6 +55,19 @@ func _table_skin() -> String:
 	return (_main.get("_table") as TableView).skin
 
 
+## O mapa mostra só `acts` atos, e o "Em breve" só com `soon`.
+func _only_acts(acts: int, soon: bool = false) -> void:
+	await process_frame
+	var land: Control = _map.get("_land")
+	var wide: float = _map.size.y * 16.0 / 9.0
+	_expect(land.size.x < wide * acts + (StoryMap.SOON_W if soon else maxf(_map.size.x - wide, 0.0)) + 2.0, "dá para arrastar além do ato %d" % acts)
+	_expect((_map.get("_soon") as Control).visible == soon, "o \"Em breve\" na hora errada, com %d atos" % acts)
+	for i: int in Story.playable():
+		var known: bool = int(Story.locate(i)["act"]) < acts
+		_expect((_map.get("_points")[i] as Control).visible == known, "lugar %d: aparece=%s com %d atos no mapa" % [i, not known, acts])
+		_expect(known or not (_map.get("_bodies")[i] as Control).visible, "o adversário %d aparece antes da hora" % i)
+
+
 ## Joga o confronto escolhido no mapa e termina a mesa a favor de `winner`.
 func _fight(winner: int, shot: String = "") -> void:
 	_map.call("_on_play")
@@ -98,6 +111,7 @@ func _go() -> void:
 	await _wait(0.3)
 	await _talk("chegada")
 	await _save("mapa")
+	await _only_acts(1)
 	_map.call("_pick", 3)
 	_expect((_map.get("_play") as Button).disabled, "dá para pular direto para o chefe")
 	await _wait(0.2)
@@ -134,8 +148,10 @@ func _go() -> void:
 		if not last:
 			continue
 		_expect(_profile.has_power(Story.fight(i)["power"]), "não ganhou o poder do chefe %d" % i)
+		await _only_acts(int(Story.locate(i)["act"]) + 1)
 		_map.call("_end_party")
 		await _wait(1.7)
+		await _only_acts(mini(int(Story.locate(i)["act"]) + 2, Story.OPEN_ACTS), i + 1 == Story.playable())
 		if i + 1 < Story.playable():
 			await _talk("chegada_%d" % (int(Story.locate(i + 1)["act"]) + 1))
 			await _save("mapa_ato_%d" % (int(Story.locate(i + 1)["act"]) + 1))

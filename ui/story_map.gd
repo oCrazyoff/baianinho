@@ -1,8 +1,8 @@
 class_name StoryMap
 extends Control
-## Mapa da história: os atos já abertos lado a lado, cada um com o seu desenho
-## (`assets/story/act_<n>.png`, 16:9, n a partir de 1) na altura da tela, e depois deles o
-## "Em breve". Os adversários ficam em pé nos lugares de `spots`, e você anda até o próximo a
+## Mapa da história: os atos a que você já chegou lado a lado, cada um com o seu desenho
+## (`assets/story/act_<n>.png`, 16:9, n a partir de 1) na altura da tela. O ato seguinte só entra
+## no mapa quando você zera o anterior (`_acts`), e o "Em breve", quando zera todos. Os adversários ficam em pé nos lugares de `spots`, e você anda até o próximo a
 ## cada vitória. Arraste (ou a roda do mouse) para andar. Lê tudo de `Story`.
 
 signal play_requested(index: int)
@@ -381,12 +381,25 @@ func _secret() -> bool:
 	return profile == null or profile.story_outros < Story.OPEN_ACTS
 
 
+## Quantos atos aparecem: os que você já zerou e comemorou, mais o de agora.
+func _acts() -> int:
+	return 1 if profile == null else clampi(profile.story_acts_done + 1, 1, Story.OPEN_ACTS)
+
+
+## Zerou tudo o que dá para jogar? Só aí aparece o "Em breve".
+func _all_done() -> bool:
+	return profile != null and profile.story_acts_done >= Story.OPEN_ACTS
+
+
 func refresh() -> void:
 	if profile == null:
 		return
+	_soon.visible = _all_done()
 	if _soon_name != null:
 		_soon_name.text = "???" if _secret() else String(Story.ACTS[Story.OPEN_ACTS]["name"]).to_upper()
 		_soon_place.visible = not _secret()
+	_land.acts = _acts()
+	_land.soon = _all_done()
 	_land.secret = _secret()
 	_land.queue_redraw()
 	var total: int = Story.playable()
@@ -399,7 +412,8 @@ func refresh() -> void:
 		_points[i].step = profile.story_step
 		_points[i].picked = i == _picked
 		# Quem você já venceu dá o lugar; quem ainda está trancado aparece só como sombra
-		_bodies[i].visible = i >= _shown_step
+		_points[i].visible = int(Story.locate(i)["act"]) < _acts()
+		_bodies[i].visible = _points[i].visible and i >= _shown_step
 		_bodies[i].modulate = Color.WHITE if i <= profile.story_step else Color(0.13, 0.1, 0.2, 0.92)
 		if _seconds.has(i):
 			_seconds[i].visible = _bodies[i].visible
@@ -433,7 +447,9 @@ func _place() -> void:
 	if size.y < 1.0:
 		return
 	_land.act_w = _act_w()
-	_land.custom_minimum_size = Vector2(maxf(_act_w() * Story.OPEN_ACTS + SOON_W, size.x), 0)
+	# Tela mais larga que o desenho: sobra um escuro à direita, e o ato de agora continua no meio
+	var spare: float = SOON_W if _all_done() else maxf(size.x - _act_w(), 0.0) * 0.5
+	_land.custom_minimum_size = Vector2(maxf(_act_w() * _acts() + spare, size.x), 0)
 	_land.queue_redraw()
 	for i: int in _points.size():
 		var at: Vector2 = _spot(i + 1)
@@ -551,7 +567,7 @@ func _on_play() -> void:
 
 
 func _show_soon() -> void:
-	create_tween().tween_property(_scroll, "scroll_horizontal", int(_land.size.x - size.x), 1.1).set_ease(Tween.EASE_IN_OUT).set_trans(Tween.TRANS_CUBIC)
+	create_tween().tween_property(_scroll, "scroll_horizontal", int(_land.custom_minimum_size.x - size.x), 1.1).set_ease(Tween.EASE_IN_OUT).set_trans(Tween.TRANS_CUBIC)
 
 
 ## Venceu o chefe: a comemoração aparece uma vez e, no fim, você vai para o próximo ato (ou o
@@ -584,7 +600,8 @@ func _end_party() -> void:
 	profile.story_acts_done = Story.acts_won(profile.story_step)
 	profile.save()
 	_party.visible = false
-	_power.text = "Poder: %s" % CardLibrary.get_card(profile.power_in(false)).title # pode ter trocado na festa
+	refresh() # o poder pode ter trocado na festa, e o ato novo entra no mapa
+	_place()
 	if profile.story_acts_done >= Story.OPEN_ACTS:
 		_show_soon()
 		_settle()
@@ -613,6 +630,8 @@ func _input(event: InputEvent) -> void:
 ## O chão do mapa: o desenho de cada ato aberto e, no fim, o próximo ainda no escuro.
 class _Land extends Control:
 	var act_w: float = 1280.0
+	var acts: int = 1 # quantos atos aparecem
+	var soon: bool = false # mostra o "Em breve" depois deles
 	var secret: bool = true # não mostra que lugar é o próximo ato
 	var _art: Array[Texture2D] = []
 
@@ -623,15 +642,17 @@ class _Land extends Control:
 			_art.append(load("res://assets/story/act_%d.png" % (i + 1)))
 
 	func _draw() -> void:
-		for i: int in Story.OPEN_ACTS:
+		for i: int in acts:
 			draw_texture_rect(_art[i], Rect2(act_w * i, 0, act_w, size.y), false)
 		# Um desenho some no escuro antes do próximo, sem um corte seco
-		for i: int in range(1, Story.OPEN_ACTS):
+		for i: int in range(1, acts):
 			_seam(act_w * i)
 		# Os títulos vão por cima do escuro, senão ele apaga o começo das palavras
-		for i: int in Story.OPEN_ACTS:
+		for i: int in acts:
 			_act_title(i)
-		if Story.OPEN_ACTS >= Story.ACTS.size():
+		if not soon or Story.OPEN_ACTS >= Story.ACTS.size():
+			if size.x > act_w * acts + 1.0:
+				_unknown(act_w * acts)
 			return
 		var x: float = act_w * Story.OPEN_ACTS
 		var area := Rect2(x, 0, size.x - x, size.y)
@@ -642,6 +663,12 @@ class _Land extends Control:
 		if not secret:
 			_scenery(Story.OPEN_ACTS, area, c)
 		_seam(x)
+
+	## O que ainda falta descobrir, à direita do último ato: só escuro, sem contar que lugar é.
+	func _unknown(x: float) -> void:
+		draw_rect(Rect2(x, 0, size.x - x, size.y), Color(0.03, 0.02, 0.08))
+		draw_polygon(PackedVector2Array([Vector2(x - 170, 0), Vector2(x, 0), Vector2(x, size.y), Vector2(x - 170, size.y)]),
+			PackedColorArray([Color(0.03, 0.02, 0.08, 0), Color(0.03, 0.02, 0.08), Color(0.03, 0.02, 0.08), Color(0.03, 0.02, 0.08, 0)]))
 
 	func _act_title(i: int) -> void:
 		var act: Dictionary = Story.ACTS[i]

@@ -242,7 +242,12 @@ O bot escolhe a melhor combinação de bola e caçapa, calcula o ângulo e a for
 
 - Referência oficial: `docs/concept/art_direction.png` (o dono do projeto adorou e quer seguir ao máximo). É a **visão da versão 1.0**: veja a skill `.claude/skills/visao-1-0` antes de mexer em visual, UI ou roadmap.
 - Personagens chibi (cabeça grande), salão aconchegante com luz roxa/rosa de neon e luminária quente, mesa de madeira com pano verde.
-- **Guia de design da UI:** `docs/concept/design_guide.pdf` (do dono do projeto, 22/12/2026). Cores, fontes, raios e botões moram em `ui/ui_kit.gd`: não escreva cor solta nas telas. Montserrat em títulos e botões, Inter em textos e placar (`UiKit.font` e `UiKit.text_font`). Botões: laranja = ação principal, azul = secundário, roxo = loja, cinza = voltar/sair. Onde o guia contraria um pedido direto do dono, vale o pedido: sem linha guia por padrão e tacada em primeira pessoa. "Sinuca Online" aparece no guia, mas o nome do jogo é Taco Torto.
+- **Guia de design da UI:** `docs/concept/ui_guide.png` (do dono do projeto, 25/12/2026; substitui o `design_guide.pdf`). Tudo mora em `ui/ui_kit.gd`: não escreva cor, tamanho de letra nem moldura solta nas telas.
+  - Letra: só Montserrat, nos tamanhos `DISPLAY` 48, `H1` 36, `H2` 24, `H3` 20, `BODY` 16, `SMALL` 14 e `CAPTION` 12.
+  - Botões: laranja (`UiKit.primary`) = a ação principal, uma por tela; azul = outras ações; cinza = voltar, cancelar, sair.
+  - Abas com `UiKit.tab`, opções com `UiKit.choice`, quadros com foto com `UiKit.tile` (escolhido = fio laranja, trancado = cinza com cadeado), título de janela com `UiKit.header`, avisos com `hud.toast(texto, "good" | "bad" | "info")`.
+  - Vale só para a interface, não para os gráficos do jogo. Onde o guia contraria um pedido direto do dono, vale o pedido: layout A do menu, carta sempre em formato de carta, sem linha guia por padrão. Diamantes, ranking e amigos aparecem no desenho, mas não existem no jogo.
+  - Mexeu na interface, rode `tests/ui_check.gd` (em 1280x720 e 1600x720): fotografa todas as telas em `user://ui_*.png` e acusa o que saiu da tela.
 - Ilustrações: `assets/cards/<id>.png` e `assets/amulets/<id>.png` (fundo transparente), desenhadas por `CardView.art_view`; sem arquivo, vale o ícone de `ui/card_icon.gd`. Fotos dos mapas em `assets/ui/maps/`, refeitas com `tests/map_thumbs.gd` quando a mesa ou um mapa mudar.
 - Pausa: `Hud.set_paused` emite `pause_changed` e o `main.gd` pausa a árvore. Código da partida que espera quadros usa `_next_frame()`, e timers usam `create_timer(t, false)`.
 - Ícones: Material Symbols (Apache 2.0, cheios e arredondados) em `assets/ui/icons/`, desenhados por `ui/game_icon.gd`; créditos em `assets/ui/icons/CREDITS.md`.

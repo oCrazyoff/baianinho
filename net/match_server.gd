@@ -32,7 +32,7 @@ const RESULT_PAUSE_LONG: float = 2.2
 
 ## func(seat: int, message: Dictionary) -> void
 var out: Callable
-var seats: Dictionary = {} # assento -> {"name", "level", "character", "online", "away"}
+var seats: Dictionary = {} # assento -> {"name", "level", "title", "character", "online", "away"}
 var slots: Array[int] = [1, 0]
 var map: String = "neon"
 var difficulty: int = 1
@@ -239,16 +239,16 @@ func _roster() -> Array[Dictionary]:
 	for i: int in slots.size():
 		if slots[i] > 0:
 			var s: Dictionary = seats[slots[i]]
-			list.append({"seat": slots[i], "name": s["name"], "level": s["level"], "character": s["character"], "outfit": s.get("outfit", {}), "online": s["online"], "power": s["power"], "deck_ok": Deck.is_closed(s["deck"])})
+			list.append({"seat": slots[i], "name": s["name"], "level": s["level"], "title": s["title"], "character": s["character"], "outfit": s.get("outfit", {}), "online": s["online"], "power": s["power"], "deck_ok": Deck.is_closed(s["deck"])})
 			continue
 		if in_cup:
-			list.append({"seat": 0, "name": faces[i]["name"], "level": 0, "character": faces[i]["character"], "outfit": faces[i]["outfit"], "online": true, "power": ""})
+			list.append({"seat": 0, "name": faces[i]["name"], "level": 0, "title": "", "character": faces[i]["character"], "outfit": faces[i]["outfit"], "online": true, "power": ""})
 			continue
 		var c: int = 0
 		while c in used:
 			c += 1
 		used.append(c)
-		list.append({"seat": 0, "name": "%s (Bot)" % CharacterPresets.get_look(c)["name"], "level": 0, "character": c, "outfit": {}, "online": true, "power": ""})
+		list.append({"seat": 0, "name": "%s (Bot)" % CharacterPresets.get_look(c)["name"], "level": 0, "title": "", "character": c, "outfit": {}, "online": true, "power": ""})
 	return list
 
 
@@ -385,6 +385,7 @@ func _hello(seat: int, d: Dictionary) -> void:
 	seats[seat] = {
 		"name": _free_name(NetProtocol.text(d, "name", 16)),
 		"level": clampi(NetProtocol.integer(d, "level", 1), 1, 999),
+		"title": _known_title(NetProtocol.text(d, "title")),
 		"character": clampi(NetProtocol.integer(d, "character"), 0, CharacterPresets.PRESETS.size() - 1),
 		"story": maxi(NetProtocol.integer(d, "story"), 0),
 		"power": CardLibrary.FIRST_POWER,
@@ -398,6 +399,11 @@ func _hello(seat: int, d: Dictionary) -> void:
 	if not seat in slots:
 		slots[slots.find(0)] = seat
 	_send_room()
+
+
+## Só entra o id de um título que existe: é texto de fora, e os outros vão ler.
+static func _known_title(id: String) -> String:
+	return id if Titles.text(id) != "" else ""
 
 
 ## Trocou o nome ou o personagem na sala. No meio da partida não vale.

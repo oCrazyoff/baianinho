@@ -4,7 +4,7 @@ extends RefCounted
 ## estado da partida e a limpeza do que chega de fora. Código puro.
 ##
 ## Do jogador para quem roda a partida:
-##   hello {v, name, level, character, power, deck}   sync   leave
+##   hello {v, name, level, title, character, power, deck}   sync   leave
 ##   aim {a, p, e, sx, sy}   shot {a, p, e, sx, sy, cx?, cy?}
 ##   golden_vote {gold} (a 8 caiu antes da hora: acabar ou tacada de ouro)
 ##   place {cx, cy} (a branca, depois de uma falta)   play_card {index, id, pocket, enemy, balls}   power   rematch
@@ -18,7 +18,7 @@ extends RefCounted
 ##   note {text}   beat (sinal de vida, se passou uns segundos sem mandar nada)
 
 ## Suba quando mudar mensagem, regra ou física: versões diferentes não jogam juntas.
-const VERSION: int = 18
+const VERSION: int = 19
 
 const C = preload("res://simulation/constants.gd")
 

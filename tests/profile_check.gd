@@ -3,6 +3,7 @@ extends SceneTree
 ## de verdade contra bot e numa do campeonato (que passa pelo mesmo caminho do online, sem rede).
 ## Salva user://profile_*.png. Sem --headless. Não mexe no progresso salvo.
 ##   Godot --path . --script res://tests/profile_check.gd [-- --fotos]   (--fotos = só as telas)
+##   --so=bot, --so=historia ou --so=campeonato: só aquela parte
 
 var _main: Node
 var _hud: Hud
@@ -50,11 +51,16 @@ func _go() -> void:
 	_hud = _main.get("_hud")
 	_profile = _main.get("profile")
 	_profile.stats = PlayerStats.unpack({})
-	await _photos()
+	if not "--so=" in " ".join(OS.get_cmdline_user_args()):
+		await _photos()
 	_profile.stats = PlayerStats.unpack({})
-	if not "--fotos" in OS.get_cmdline_user_args():
-		await _bot_match()
-		await _cup_match()
+	var only: String = ""
+	for a: String in OS.get_cmdline_user_args():
+		if a.begins_with("--so="):
+			only = a.trim_prefix("--so=")
+	for part: Array in [["bot", _bot_match], ["historia", _story_match], ["campeonato", _cup_match]]:
+		if not "--fotos" in OS.get_cmdline_user_args() and only in ["", part[0]]:
+			await part[1].call()
 	print("%d erros" % _failed)
 	quit(_failed)
 
@@ -81,6 +87,36 @@ func _photos() -> void:
 	await _wait(0.5)
 	await _save("cheio")
 	_hud.profile_screen.close()
+	# O que já tinha feito é entregue de uma vez, com aviso e selo no menu
+	_main.call("_check_awards")
+	await _wait(0.8)
+	await _save("aviso_reputacao")
+	await _wait(3.6)
+	await _save("aviso_conquistas")
+	_check("o título é o da reputação", int(Titles.worn(_profile) == "rep_%d" % Reputation.level(_profile)), 1)
+	await _click(_hud.menu.profile_button)
+	await _wait(0.5)
+	await _save("conquistas")
+	_check("ver o perfil tira o selo", _profile.awards_unseen, 0)
+	var tabs: Array = _hud.profile_screen.get("_tabs")
+	await _click(tabs[2])
+	await _wait(0.3)
+	_check("abriu os títulos", _hud.profile_screen.get("_tab"), 2)
+	await _save("titulos")
+	var before: String = Titles.worn(_profile)
+	for b: Button in _hud.profile_screen.find_children("*", "Button", true, false):
+		if b.text == "Pé-Quente":
+			await _click(b)
+			break
+	_check("trocou o título", int(before != "streak_5" and Titles.worn(_profile) == "streak_5"), 1)
+	_hud.profile_screen.close()
+	await _wait(0.3)
+	await _save("menu_titulo")
+	await _room_photo()
+	_profile.title = ""
+	_profile.achievements = {}
+	_profile.reputation_seen = 0
+	_profile.story_step = 0
 
 
 ## Põe a bola `id` na boca da caçapa e a branca atrás dela; devolve o ângulo da tacada.
@@ -137,6 +173,9 @@ func _bot_match() -> void:
 	_check("partidas", s.count("matches"), 1)
 	_check("vitórias contra bots", s.count("bots_wins"), 1)
 	_check("bolas com a 8", s.count("balls"), 2)
+	_check("primeira vitória dá a conquista", int(_profile.achievements.has("first_win")), 1)
+	await _wait(1.0)
+	await _save("fim_bot")
 	# Sair no meio é derrota; sair depois do fim, não conta de novo
 	_main.call("_count_giving_up")
 	_check("depois do fim não conta", s.count("matches"), 1)
@@ -147,6 +186,41 @@ func _bot_match() -> void:
 	_main.call("_back_to_menu")
 	_check("desistir é derrota", s.count("matches") - s.count("wins"), 1)
 	_check("sequência zerou", s.count("streak"), 0)
+
+
+## Vence duas vezes o primeiro da história: a primeira vale mais.
+func _story_match() -> void:
+	for time: int in 2:
+		_main.set("_story_fight", 0)
+		_main.set("_mode", "story")
+		_main.call("_start_story_match")
+		await _until(_my_turn)
+		var state: MatchState = _main.get("state")
+		for b: SimBall in state.balls:
+			b.pocketed = b.id not in [0, 8, 9]
+		state.side_groups = [MatchState.Group.SOLIDS, MatchState.Group.STRIPES]
+		state.modifiers.clear()
+		state.specials.clear()
+		var angle: float = _easy(state, 8)
+		_main.set("_spin", Vector2(0, -0.7))
+		_main.call("_on_shot_requested", angle, 0.35)
+		await _until(func() -> bool: return _profile.stats.count("story_wins") > time)
+		_check("reputação depois da vitória %d" % (time + 1), Reputation.points(_profile), [100, 120][time])
+		await _wait(1.0)
+		await _save("fim_historia_%d" % (time + 1))
+		_main.call("_back_to_menu")
+
+
+## A sala online, com o título de cada um (dados de mentira, sem rede).
+func _room_photo() -> void:
+	var people: Array = []
+	for p: Array in [["Walysson", 12, "rep_4"], ["Bia", 9, "streak_5"], ["Um nome bem longo", 30, "rep_6"], ["Caio", 1, ""]]:
+		people.append({"seat": people.size() + 1, "name": p[0], "level": p[1], "title": p[2], "character": people.size(), "outfit": {}, "online": true, "power": CardLibrary.FIRST_POWER, "deck_ok": true})
+	_hud.online_screen.asked_name = true
+	_hud.online_screen.show_room({"you": 0, "host": true, "players": people, "map": "lounge", "cards": true, "difficulty": 1, "balls": 7, "cup": false}, "TACO1")
+	await _wait(0.4)
+	await _save("sala")
+	_hud.online_screen.close()
 
 
 func _cup_match() -> void:

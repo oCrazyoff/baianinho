@@ -145,6 +145,7 @@ var run_screen: RunScreen
 var deck_screen: DeckScreen
 var _deck_button: Button # na sala do Solo
 var profile_screen: ProfileScreen
+var awards: AwardNotice
 var shop: ShopScreen
 ## Mapa da história e as conversas dela.
 var story_map: StoryMap
@@ -250,6 +251,7 @@ func _ready() -> void:
 	profile_screen.profile = profile
 	_root.add_child(profile_screen)
 	profile_screen.customize_requested.connect(_open_customize)
+	profile_screen.changed.connect(refresh_profile)
 	_power_picker = PowerPicker.new()
 	_power_picker.profile = profile
 	_root.add_child(_power_picker)
@@ -290,6 +292,9 @@ func _ready() -> void:
 	_toast.offset_top = 90
 	_toast.modulate.a = 0.0
 	_root.add_child(_toast)
+	awards = AwardNotice.new()
+	awards.audio = audio
+	_root.add_child(awards)
 
 
 ## Todo botão que entra na tela cresce com o mouse em cima e faz um "clique".
@@ -492,7 +497,9 @@ func _build_lobby() -> Control:
 	menu.customize_requested.connect(_open_customize)
 	menu.shop_requested.connect(open_shop)
 	menu.settings_requested.connect(_open_settings)
-	menu.profile_requested.connect(func() -> void: profile_screen.open())
+	menu.profile_requested.connect(func() -> void:
+		awards.clear()
+		profile_screen.open())
 	menu.quit_requested.connect(func() -> void:
 		confirm("Quer sair do jogo?", "Sair", func() -> void: get_tree().quit(), "Ficar"))
 	return menu

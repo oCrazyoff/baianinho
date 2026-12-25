@@ -8,6 +8,13 @@ O projeto segue [versionamento semântico](https://semver.org/lang/pt-BR/) e fic
 
 ## [Não lançado]
 
+### Reputação, títulos e conquistas
+- **Reputação:** sobe a cada vitória na história, mais ainda contra os chefes. Quem já venceu adversários começa com a reputação deles, e vencer de novo também soma um pouco.
+- **Títulos:** cada nível de reputação dá um, e cada conquista também. O título aparece embaixo do nome no menu e na sala online. Sem escolher nenhum, ele acompanha a reputação.
+- **23 conquistas**, com o progresso de cada uma. As de um ato que você ainda não alcançou ficam em segredo.
+- O perfil ganhou as abas **Conquistas** e **Títulos**, e um aviso aparece no alto da tela quando você ganha algo novo.
+- O protocolo do online subiu para 19.
+
 ## [0.26.0] - 2026-12-24
 
 ### Cartas e poderes refeitos

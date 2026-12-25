@@ -659,6 +659,13 @@ static func outfits() -> String:
 	var t := Table.new(1)
 	t.say(2, {"type": "hello", "v": NetProtocol.VERSION, "name": "Bia", "level": 1, "character": 2, "deck": Deck.BASE, "outfit": {"hat": "straw_hat", "shirt": "xyz", "skin": "../x"}})
 	var seen: Dictionary = t.last(1, "room")["players"][1]["outfit"]
+	# O título vai só pelo id, e um que não existe fica de fora
+	t.say(3, {"type": "hello", "v": NetProtocol.VERSION, "name": "Caio", "level": 1, "character": 3, "deck": Deck.BASE, "title": "rep_2"})
+	t.say(4, {"type": "hello", "v": NetProtocol.VERSION, "name": "Dani", "level": 1, "character": 4, "deck": Deck.BASE, "title": "[b]Dono[/b]"})
+	if t.last(1, "room")["players"].map(func(p: Dictionary) -> String: return p["title"]).slice(1) != ["", "rep_2", ""]:
+		return "título errado na sala"
+	t.say(3, {"type": "leave"})
+	t.say(4, {"type": "leave"})
 	if seen != {"hat": "straw_hat"}:
 		return "roupa errada: %s" % seen
 	t.say(2, {"type": "profile", "name": "Bia", "character": 2, "power": "whirlpool"})

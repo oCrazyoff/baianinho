@@ -56,9 +56,12 @@ var cards_told: int = 0
 var cards_seen: int = 0
 ## Vitórias, bolas, cartas usadas... (a tela é `ui/profile_screen.gd`)
 var stats: PlayerStats = PlayerStats.unpack({})
-## Conquistas entregues (id -> dia) e a que dá o título em uso. Ainda desligado: `Achievements.released`.
+## Conquistas entregues (id -> dia) e o título escolhido (id de `Titles`; "" = o da reputação, sempre o maior).
 var achievements: Dictionary = {}
 var title: String = ""
+## O último nível de `Reputation` já avisado e quantas novidades ainda não foram vistas no perfil.
+var reputation_seen: int = 0
+var awards_unseen: int = 0
 
 
 static func load_or_create() -> PlayerProfile:
@@ -108,6 +111,8 @@ static func load_or_create() -> PlayerProfile:
 		p.stats = PlayerStats.unpack(cfg.get_value("stats", "all", {}))
 		p.achievements = cfg.get_value("stats", "achievements", {})
 		p.title = cfg.get_value("stats", "title", "")
+		p.reputation_seen = cfg.get_value("stats", "reputation_seen", 0)
+		p.awards_unseen = cfg.get_value("stats", "awards_unseen", 0)
 	return p
 
 
@@ -149,6 +154,8 @@ func save() -> void:
 	cfg.set_value("stats", "all", stats.pack())
 	cfg.set_value("stats", "achievements", achievements)
 	cfg.set_value("stats", "title", title)
+	cfg.set_value("stats", "reputation_seen", reputation_seen)
+	cfg.set_value("stats", "awards_unseen", awards_unseen)
 	cfg.save(PATH)
 
 

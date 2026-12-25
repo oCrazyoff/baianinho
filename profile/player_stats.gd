@@ -12,6 +12,7 @@ const KEYS: Array[String] = [
 	"cups", "golden_wins", "seconds",
 	"shots", "hits", "balls", "fouls", "best_run", "best_shot", # best_run = bolas sem errar; best_shot = numa tacada só
 	"cards_stolen", "attacks_stopped",
+	"story_replays", # vitórias contra quem já tinha sido vencido na história (vale `Reputation`)
 ]
 
 ## Dia em que a contagem começou neste aparelho ("2026-12-24").

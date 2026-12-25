@@ -22,6 +22,8 @@ const ENTER_TIME: float = 0.45
 
 var profile_button: Button
 var _name_label: Label
+var _title_label: Label
+var _profile_badge: PanelContainer
 var _level_label: Label
 var _xp_bar: ProgressBar
 var _coins_label: Label
@@ -49,6 +51,9 @@ func _ready() -> void:
 
 func refresh(profile: PlayerProfile) -> void:
 	_name_label.text = profile.name
+	_title_label.text = Titles.text(Titles.worn(profile))
+	_title_label.visible = _title_label.text != ""
+	UiKit.set_badge(_profile_badge, str(profile.awards_unseen) if profile.awards_unseen > 0 else "")
 	_level_label.text = "Nv. %d " % profile.level
 	_xp_bar.max_value = profile.xp_to_next()
 	_xp_bar.value = profile.xp
@@ -91,7 +96,7 @@ func _build_tiles() -> void:
 	_place(col, Control.PRESET_CENTER_LEFT, Vector2(EDGE, 40 - tall * 0.5), Vector2(TILE.x, tall), Vector2(-60, 0))
 
 
-## Card do jogador: coroa, nome, nível e barra de XP. Abre o perfil.
+## Card do jogador: coroa, nome, título, nível e barra de XP. Abre o perfil.
 func _build_profile() -> void:
 	profile_button = Button.new()
 	for style: String in ["normal", "hover", "pressed"]:
@@ -99,7 +104,7 @@ func _build_profile() -> void:
 		sb.set_corner_radius_all(16)
 		profile_button.add_theme_stylebox_override(style, sb)
 	profile_button.pressed.connect(profile_requested.emit)
-	UiKit.tip(profile_button, "Ver o seu perfil e as suas estatísticas")
+	UiKit.tip(profile_button, "Ver o seu perfil, as conquistas e os títulos")
 	_place(profile_button, Control.PRESET_TOP_LEFT, Vector2(EDGE, 24), Vector2.ZERO, Vector2(0, -40))
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 12)
@@ -112,10 +117,12 @@ func _build_profile() -> void:
 	crown.custom_minimum_size = Vector2(52, 52)
 	row.add_child(crown)
 	var info := VBoxContainer.new()
-	info.add_theme_constant_override("separation", 4)
+	info.add_theme_constant_override("separation", 2)
 	row.add_child(info)
 	_name_label = UiKit.label("Jogador", 22)
 	info.add_child(_name_label)
+	_title_label = UiKit.label("", 16, UiKit.YELLOW)
+	info.add_child(_title_label)
 	var lv_row := HBoxContainer.new()
 	lv_row.add_theme_constant_override("separation", 8)
 	info.add_child(lv_row)
@@ -129,6 +136,7 @@ func _build_profile() -> void:
 	_xp_bar.add_theme_stylebox_override("fill", _bar_box(UiKit.BLUE.lightened(0.15)))
 	lv_row.add_child(_xp_bar)
 	row.add_child(UiKit.label("›", 34, UiKit.SOFT)) # dá para tocar
+	_profile_badge = _corner_badge(profile_button)
 	for part: Control in [row, info, lv_row, _xp_bar]:
 		part.mouse_filter = Control.MOUSE_FILTER_IGNORE
 

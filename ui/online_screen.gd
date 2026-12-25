@@ -408,6 +408,9 @@ func _player_line(p: Dictionary, slot: int, total: int, host: bool, me: bool, cu
 	var bot: bool = int(p["seat"]) == 0
 	texts.add_child(UiKit.label(p["name"] if not (small and bot) else "Vaga livre", 17 if small else 21))
 	var note: String = ("um bot completa" if small else "Vaga livre, um bot completa") if bot else "Nível %d" % int(p["level"])
+	var title: String = Titles.text(str(p.get("title", "")))
+	if title != "":
+		note += " • " + title
 	if me:
 		note += " • você"
 	elif not bool(p["online"]):

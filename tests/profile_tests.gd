@@ -90,19 +90,63 @@ static func achievements() -> String:
 			return "%s pede um ato fechado" % a["id"]
 		if a["stat"] == "cards_tried" and int(a["goal"]) > Story.cards_at(Story.playable()).size():
 			return "%s pede cartas demais" % a["id"]
+	if not Achievements.check(p).is_empty():
+		return "entregou sem ter feito nada"
 	p.stats.end_match("bots", true)
-	if Achievements.released or not Achievements.check(p).is_empty() or not p.achievements.is_empty():
-		return "entregou com tudo desligado"
-	Achievements.released = true
 	var fresh: Array[Dictionary] = Achievements.check(p)
-	var again: Array[Dictionary] = Achievements.check(p)
-	Achievements.released = false
-	if fresh.size() != 1 or fresh[0]["id"] != "first_win" or not again.is_empty():
+	if fresh.size() != 1 or fresh[0]["id"] != "first_win" or not Achievements.check(p).is_empty():
 		return "entregou errado: %s" % [fresh]
-	if Achievements.title_of(p) != "":
-		return "título sem escolher"
+	# O nome da conquista de um ato só aparece quando a pessoa chega nele
+	for act: int in Story.OPEN_ACTS:
+		p.story_step = Story.first_of(act)
+		for a: Dictionary in Achievements.LIST:
+			if Achievements.is_secret(p, a) != (a["stat"] == "acts" and int(a["goal"]) > act + 1):
+				return "segredo errado em %s no ato %d" % [a["id"], act + 1]
+	return ""
+
+
+static func reputation() -> String:
+	var p := PlayerProfile.new()
+	if Reputation.level(p) != 0 or Titles.worn(p) != "" or not Titles.collect(p).is_empty():
+		return "começou com reputação"
+	var last: int = 0
+	for i: int in Story.playable():
+		p.win_story(i)
+		if Reputation.points(p) <= last:
+			return "vencer o confronto %d não deu reputação" % i
+		last = Reputation.points(p)
+	if last != 1500 or Reputation.level(p) != Reputation.LEVELS.size() - 2 or not is_zero_approx(Reputation.progress(p)):
+		return "fim da história com %d pontos, nível %d" % [last, Reputation.level(p)]
+	for i: int in range(1, Reputation.LEVELS.size()):
+		if int(Reputation.LEVELS[i]["points"]) <= int(Reputation.LEVELS[i - 1]["points"]):
+			return "nível %d fora de ordem" % i
+	p.stats.add("story_replays", 25) # vencer de novo quem já foi vencido também soma
+	return "" if Reputation.level(p) == Reputation.LEVELS.size() - 1 and Reputation.next(p).is_empty() and Reputation.progress(p) == 1.0 else "não chegou ao topo"
+
+
+static func titles() -> String:
+	var names: Array[String] = []
+	for list: Array in [Reputation.LEVELS, Achievements.LIST]:
+		for a: Dictionary in list:
+			var called: String = a.get("title", a["name"])
+			if called in names or called.length() > 18:
+				return "título repetido ou comprido: %s" % called
+			names.append(called)
+	var p := PlayerProfile.new()
 	p.title = "wins_100"
-	if Achievements.title_of(p) != "":
+	if Titles.worn(p) != "":
 		return "usou um título que não ganhou"
+	p.win_story(0)
+	p.stats.end_match("story", true)
+	var fresh: Array[Dictionary] = Titles.collect(p)
+	if fresh.size() != 2 or fresh[0]["kind"] != "reputation" or fresh[1]["title"] != "Calouro" or p.awards_unseen != 2 or not Titles.collect(p).is_empty():
+		return "avisou errado: %s" % [fresh]
+	p.title = ""
+	if Titles.worn(p) != "rep_1":
+		return "sem escolher, devia valer o da reputação"
+	p.win_story(1)
+	p.win_story(2)
+	if Titles.worn(p) != "rep_2":
+		return "o título não subiu com a reputação"
 	p.title = "first_win"
-	return "" if Achievements.title_of(p) == "Calouro" and Achievements.titles(p) == (["Calouro"] as Array[String]) else "título errado"
+	return "" if Titles.text(Titles.worn(p)) == "Calouro" and Titles.owned(p) == (["rep_2", "rep_1", "first_win"] as Array[String]) else "título errado"

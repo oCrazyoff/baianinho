@@ -245,6 +245,7 @@ func _ready() -> void:
 	_setup_online()
 	if OS.has_feature("web") or NetConfig.is_app():
 		get_tree().create_timer(0.5).timeout.connect(func() -> void: ShaderWarmup.run(_camera, RoomView.FLOOR_Y))
+	get_tree().create_timer(1.5).timeout.connect(_check_awards) # o que já foi cumprido antes de a conquista existir
 	if MapTour.wanted():
 		MapTour.run(self)
 	get_tree().create_timer(2.0).timeout.connect(AppPack.confirm) # chegou ao menu: a versão baixada funciona
@@ -2595,6 +2596,7 @@ func _show_result(shooter: int, shooter_side: int, result: Dictionary) -> bool:
 		var won: bool = _mode != "local_2p" and not _is_spectator() and winner_side == int(state.players[_viewer()]["side"])
 		_audio.play("win" if (won or _mode == "local_2p" or _is_spectator()) else "lose", 1.0, 0.0)
 		var reward: String = _give_rewards(won)
+		_check_awards()
 		_hud.set_message("")
 		_hud.set_hand_visible(false)
 		_hud.show_game_over("%s\n%s venceu!\nPlacar: %d a %d\n%s" % [result["message"], winner, _score(0), _score(1), reward], not _mode in ["run", "story"])
@@ -2687,21 +2689,34 @@ func _give_rewards(won: bool) -> String:
 			return _reward_text(5, 15) + "\nTente de novo quando quiser, com este deck ou com outro"
 		var had: int = profile.new_items().size()
 		var step: int = profile.story_step
+		var fame: int = Reputation.worth(_story_fight, _story_fight == step)
+		if _story_fight != step:
+			profile.stats.add("story_replays")
 		var power: String = profile.win_story(_story_fight)
-		var text: String = _reward_text(50, 60) + ("" if power == "" else "\nPoder novo: %s!" % CardLibrary.get_card(power).title)
+		var text: String = _reward_text(50, 60, "  •  +%d de reputação" % fame) + ("" if power == "" else "\nPoder novo: %s!" % CardLibrary.get_card(power).title)
 		if profile.story_step > step:
 			text += "\nCartas novas para o seu deck: %d!" % Story.cards_of(_story_fight).size()
 		return text + ("" if profile.new_items().size() <= had else "\nItens de %s liberados na loja!" % Story.title_of(_story_fight))
 	return _reward_text(50 if won else 10, 60 if won else 25)
 
 
-func _reward_text(coins: int, xp: int) -> String:
+func _reward_text(coins: int, xp: int, more: String = "") -> String:
 	var news: PackedStringArray = profile.add_rewards(coins, xp)
 	profile.save()
-	var text := "+%d moedas  •  +%d XP" % [coins, xp]
+	var text := "+%d moedas  •  +%d XP" % [coins, xp] + more
 	for line: String in news:
 		text += "\n" + line
 	return text
+
+
+## Reputação e conquistas: entrega o que a pessoa acabou de cumprir e avisa.
+func _check_awards() -> void:
+	var fresh: Array[Dictionary] = Titles.collect(profile)
+	if fresh.is_empty():
+		return
+	profile.save()
+	_hud.refresh_profile()
+	_hud.awards.tell(fresh)
 
 
 # --- estatísticas do perfil (PlayerStats) -------------------------------------------------
@@ -2740,6 +2755,7 @@ func _count_giving_up() -> void:
 	if _counts_for_me() and phase not in [Phase.MENU, Phase.GAME_OVER]:
 		profile.stats.end_match(_stats_mode(), false)
 		profile.save()
+		_check_awards()
 
 
 # --- online ------------------------------------------------------------------------------
@@ -2833,6 +2849,7 @@ func _open_cup() -> void:
 	if _cup.champion() == NetProtocol.integer(_cup_info, "you", -1):
 		profile.stats.add("cups")
 		_hud.toast("Prêmio do %s: " % _hud.cup_view.word() + _reward_text(100, 100).replace("\n", "  "))
+		_check_awards()
 
 
 func _on_cup_leave() -> void:

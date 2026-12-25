@@ -66,14 +66,14 @@ func _ready() -> void:
 	_flash.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_flash.modulate.a = 0.0
 	add_child(_flash)
-	_panel = UiKit.panel(UiKit.PANEL_DARK, 20, 16)
+	_panel = UiKit.panel(UiKit.PANEL_DARK, 18, 16)
 	_box = _panel.get_theme_stylebox("panel") as StyleBoxFlat
 	_box.set_border_width_all(4)
 	add_child(_panel)
 	var col := VBoxContainer.new()
 	col.add_theme_constant_override("separation", 8)
 	_panel.add_child(col)
-	_title = UiKit.label("", 32)
+	_title = UiKit.label("", UiKit.H1)
 	_title.add_theme_font_override("font", UiKit.font(800))
 	_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	col.add_child(_title)
@@ -89,7 +89,7 @@ func _ready() -> void:
 	_extras.alignment = BoxContainer.ALIGNMENT_CENTER
 	_extras.add_theme_constant_override("separation", 22)
 	col.add_child(_extras)
-	_note = UiKit.label("", 21)
+	_note = UiKit.label("", UiKit.H3)
 	_note.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	col.add_child(_note)
 	_let_through(self)
@@ -224,9 +224,9 @@ func open(play: Dictionary, players: Array[Dictionary], me: int) -> void:
 	var to: int = int(play.get("to", -1))
 	var color: Color = [UiKit.ORANGE, UiKit.ERROR, UiKit.SUCCESS][words["tone"]]
 	_box.border_color = color
-	_box.bg_color = Color("1e1e2ef5").lerp(color, 0.0 if words["tone"] == Tone.NEUTRAL else 0.14)
+	_box.bg_color = UiKit.PANEL.lerp(color, 0.0 if words["tone"] == Tone.NEUTRAL else 0.14)
 	_title.text = words["title"]
-	_title.add_theme_font_size_override("font_size", 32 if _title.text.length() <= 30 else 26)
+	_title.add_theme_font_size_override("font_size", UiKit.H1 if _title.text.length() <= 30 else UiKit.H2)
 	_title.add_theme_color_override("font_color", UiKit.YELLOW if words["tone"] == Tone.NEUTRAL else color.lightened(0.45))
 	_note.text = words["note"]
 	_note.visible = _note.text != ""
@@ -266,7 +266,7 @@ func _build_extras(play: Dictionary, names: Array[String], me: int) -> void:
 		view.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 		col.add_child(view)
 		var who: int = int(on[i]) if i < on.size() else -1
-		var l := UiKit.label("em todos" if who < 0 else "em você" if who == me else "em " + names[who], 16,
+		var l := UiKit.label("em todos" if who < 0 else "em você" if who == me else "em " + names[who], UiKit.BODY,
 			UiKit.ERROR.lightened(0.35) if who == me and card.is_attack() else UiKit.SOFT)
 		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		col.add_child(l)
@@ -451,7 +451,7 @@ class _Face extends Control:
 		_portrait = Portrait.new(int(FACE))
 		_portrait.size = Vector2(FACE, FACE)
 		add_child(_portrait)
-		_name = UiKit.label("", 19)
+		_name = UiKit.label("", UiKit.H3)
 		_name.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		_name.clip_text = true
 		_name.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
@@ -481,7 +481,7 @@ class _Face extends Control:
 		sb.content_margin_bottom = 2
 		_mark.add_theme_stylebox_override("panel", sb)
 		_mark.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		_mark.add_child(UiKit.label(text, 16))
+		_mark.add_child(UiKit.label(text, UiKit.BODY))
 		add_child(_mark)
 		_mark.reset_size()
 		_mark.position = Vector2((FACE - _mark.size.x) * 0.5, FACE - 8.0)
@@ -501,7 +501,7 @@ class _Face extends Control:
 		draw_style_box(_ring_box(), Rect2(-3, -3, FACE + 6, FACE + 6))
 
 	func _ring_box() -> StyleBoxFlat:
-		var sb := UiKit.flat(Color("3b3a58"), 16)
+		var sb := UiKit.flat(UiKit.PANEL_LIGHT, 16)
 		sb.border_color = _ring
 		sb.set_border_width_all(4)
 		return sb

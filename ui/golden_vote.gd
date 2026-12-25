@@ -38,20 +38,20 @@ func _ready() -> void:
 	var box := VBoxContainer.new()
 	box.add_theme_constant_override("separation", 12)
 	panel.add_child(box)
-	_title = _line(box, 30, UiKit.YELLOW)
-	_note = _line(box, 18, UiKit.SOFT)
+	_title = _line(box, UiKit.H1, UiKit.YELLOW)
+	_note = _line(box, UiKit.BODY, UiKit.SOFT)
 	_row = HBoxContainer.new()
 	_row.alignment = BoxContainer.ALIGNMENT_CENTER
 	_row.add_theme_constant_override("separation", 22)
 	box.add_child(_row)
-	_ask = _line(box, 20, UiKit.TEXT)
+	_ask = _line(box, UiKit.H3, UiKit.TEXT)
 	_buttons = HBoxContainer.new()
 	_buttons.alignment = BoxContainer.ALIGNMENT_CENTER
 	_buttons.add_theme_constant_override("separation", 16)
 	box.add_child(_buttons)
 	_buttons.add_child(UiKit.primary(UiKit.button("Tacada de ouro", _vote.bind(true), Vector2(280, 66))))
 	_buttons.add_child(UiKit.paint(UiKit.button("Acabar a partida", _vote.bind(false), Vector2(280, 66)), UiKit.BLUE))
-	_clock = _line(box, 15, UiKit.SOFT)
+	_clock = _line(box, UiKit.BODY, UiKit.SOFT)
 
 
 func _line(box: Control, font_size: int, color: Color) -> Label:
@@ -76,8 +76,8 @@ func open(title: String, note: String, players: Array[Dictionary], seconds: floa
 		face.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 		col.add_child(face)
 		face.set_look(p["look"])
-		_line(col, 17, UiKit.TEXT).text = p["name"]
-		var v := _line(col, 16, UiKit.SOFT)
+		_line(col, UiKit.BODY, UiKit.TEXT).text = p["name"]
+		var v := _line(col, UiKit.BODY, UiKit.SOFT)
 		v.custom_minimum_size.x = 150
 		_votes.append(v)
 		_names.append(p["name"])

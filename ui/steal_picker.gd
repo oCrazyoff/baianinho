@@ -22,7 +22,7 @@ func _init() -> void:
 
 func _ready() -> void:
 	var dim := ColorRect.new()
-	dim.color = Color(0, 0, 0, 0.45)
+	dim.color = Color(UiKit.VEIL, 0.55)
 	dim.set_anchors_preset(Control.PRESET_FULL_RECT)
 	dim.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(dim)
@@ -41,15 +41,15 @@ func _ready() -> void:
 	box.add_child(_mirror)
 	_mirror.add_child(CardView.art_view("mirror", 60))
 	(_mirror.get_child(0) as Control).custom_minimum_size = Vector2(60, 60)
-	_mirror.add_child(UiKit.label("", 21, UiKit.SUCCESS.lightened(0.45)))
-	_title = UiKit.label("", 26, UiKit.YELLOW)
+	_mirror.add_child(UiKit.label("", UiKit.H3, UiKit.SUCCESS.lightened(0.45)))
+	_title = UiKit.label("", UiKit.H2, UiKit.YELLOW)
 	_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	box.add_child(_title)
 	_row = HBoxContainer.new()
 	_row.alignment = BoxContainer.ALIGNMENT_CENTER
 	_row.add_theme_constant_override("separation", 26)
 	box.add_child(_row)
-	_note = UiKit.label("", 17, UiKit.SOFT)
+	_note = UiKit.label("", UiKit.BODY, UiKit.SOFT)
 	_note.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	box.add_child(_note)
 

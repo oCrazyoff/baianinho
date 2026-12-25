@@ -29,9 +29,9 @@ func _ready() -> void:
 	var head := HBoxContainer.new()
 	head.add_theme_constant_override("separation", 16)
 	box.add_child(head)
-	_title = UiKit.label("", 28, UiKit.YELLOW)
+	_title = UiKit.label("", UiKit.H2, UiKit.YELLOW)
 	head.add_child(_title)
-	_note = UiKit.label("", 17, UiKit.SOFT)
+	_note = UiKit.label("", UiKit.BODY, UiKit.SOFT)
 	_note.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	head.add_child(_note)
 	var back := UiKit.paint(UiKit.button("Voltar", close, Vector2(140, 50)), UiKit.GRAY)

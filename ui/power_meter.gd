@@ -48,7 +48,7 @@ func _init() -> void:
 	_tag.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_tag.visible = false
 	add_child(_tag)
-	_tag_label = UiKit.label("", 14)
+	_tag_label = UiKit.label("", UiKit.SMALL)
 	_tag_label.add_theme_font_override("font", UiKit.font(700))
 	_tag.add_child(_tag_label)
 	balloon = PowerBalloon.new()
@@ -87,7 +87,7 @@ func _refresh_tag() -> void:
 	var text: String = ("USAR" if _touch else "USAR (Q)") if _ready_now else "PRONTO!" if _charge >= 1.0 else "%d%%" % roundi(_charge * 100.0)
 	if text != _tag_label.text:
 		_tag_label.text = text
-		_tag_label.add_theme_color_override("font_color", Color("2a1500") if _ready_now else Color.WHITE)
+		_tag_label.add_theme_color_override("font_color", Color.WHITE)
 		var sb := UiKit.flat(UiKit.ORANGE if _ready_now else UiKit.PANEL_DARK, 9)
 		sb.content_margin_left = 8
 		sb.content_margin_right = 8
@@ -133,8 +133,8 @@ func _draw() -> void:
 	var look: Array[Color] = PowerEmblem.colors(_id)
 	var f: Font = UiKit.font(700)
 	var plate := Rect2(PLATE_X, 10, SIZE.x - PLATE_X, SIZE.y - 20)
-	var frame := UiKit.flat(look[1].darkened(0.62) if full else UiKit.PANEL_DARK, 18)
-	frame.border_color = UiKit.YELLOW if _ready_now else look[0] if full else Color(1, 1, 1, 0.14)
+	var frame := UiKit.flat(look[1].darkened(0.62) if full else UiKit.PANEL_DARK, 14)
+	frame.border_color = UiKit.YELLOW if _ready_now else look[0] if full else UiKit.EDGE
 	frame.set_border_width_all(4 if _ready_now else 3 if full else 2)
 	if _ready_now:
 		frame.shadow_color = Color(look[0], 0.35 + 0.2 * sin(_time * 5.0))
@@ -143,9 +143,9 @@ func _draw() -> void:
 	if _pop > 0.0:
 		draw_style_box(UiKit.flat(Color(look[0], _pop * 0.5), 20), plate.grow(16.0 * (1.0 - _pop)))
 	var w: float = SIZE.x - TEXT_X - 14.0
-	draw_string(f, Vector2(TEXT_X, 32), "SEU PODER", HORIZONTAL_ALIGNMENT_LEFT, w, 12, look[0].lightened(0.35))
+	draw_string(f, Vector2(TEXT_X, 32), "SEU PODER", HORIZONTAL_ALIGNMENT_LEFT, w, UiKit.CAPTION, look[0].lightened(0.35))
 	var title: String = CardLibrary.get_card(_id).title
-	var fit: int = 19
+	var fit: int = UiKit.H3
 	while fit > 13 and f.get_string_size(title, HORIZONTAL_ALIGNMENT_LEFT, -1, fit).x > w:
 		fit -= 1
 	draw_string(f, Vector2(TEXT_X, 53), title, HORIZONTAL_ALIGNMENT_LEFT, w, fit, Color.WHITE)
@@ -153,21 +153,21 @@ func _draw() -> void:
 	if _ready_now:
 		var glow: float = 0.5 + 0.5 * sin(_time * 5.0)
 		draw_style_box(UiKit.flat(UiKit.ORANGE.lightened(0.25 * glow), 10), bar)
-		_centered(f, "USAR" if _touch else "USAR  (Q)", bar, 18, Color("2a1500"), false)
+		_centered(f, "USAR" if _touch else "USAR  (Q)", bar, UiKit.BODY, Color.WHITE, true, UiKit.ON_ORANGE)
 		_draw_arrow(plate)
 		return
-	draw_style_box(UiKit.flat(Color("12121c"), 10), bar)
+	draw_style_box(UiKit.flat(UiKit.FIELD, 10), bar)
 	var fill: float = (w - 6.0) * (_shown if not full else 1.0)
 	if fill > 8.0:
 		draw_style_box(UiKit.flat(look[1].lerp(look[0], _shown * 0.6).darkened(0.15), 8), Rect2(bar.position + Vector2(3, 3), Vector2(fill, bar.size.y - 6.0)))
-	_centered(f, "PRONTO!" if full else "%d%%" % roundi(_charge * 100.0), bar, 16, Color.WHITE, true)
+	_centered(f, "PRONTO!" if full else "%d%%" % roundi(_charge * 100.0), bar, UiKit.BODY, Color.WHITE, true)
 
 
-func _centered(f: Font, text: String, area: Rect2, height: int, color: Color, outlined: bool) -> void:
+func _centered(f: Font, text: String, area: Rect2, height: int, color: Color, outlined: bool, around: Color = UiKit.OUTLINE) -> void:
 	var tw: float = f.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, height).x
 	var at := Vector2(area.position.x + (area.size.x - tw) * 0.5, area.get_center().y + height * 0.36)
 	if outlined:
-		draw_string_outline(f, at, text, HORIZONTAL_ALIGNMENT_LEFT, -1, height, 5, UiKit.OUTLINE)
+		draw_string_outline(f, at, text, HORIZONTAL_ALIGNMENT_LEFT, -1, height, 5, around)
 	draw_string(f, at, text, HORIZONTAL_ALIGNMENT_LEFT, -1, height, color)
 
 

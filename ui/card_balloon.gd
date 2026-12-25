@@ -5,7 +5,7 @@ extends Control
 ## usa o mesmo balão, ao lado das cartas.
 
 const TAIL: float = 14.0
-const BACK := Color("232235")
+const BACK := Color("15162f") # UiKit.PANEL sem transparência
 
 var width: float = 316.0 ## mude antes de entrar na tela
 
@@ -31,7 +31,7 @@ func _init() -> void:
 
 
 func _ready() -> void:
-	_panel = UiKit.panel(BACK, 16, 14)
+	_panel = UiKit.panel(BACK, 14, 14)
 	var sb := _panel.get_theme_stylebox("panel") as StyleBoxFlat
 	sb.border_color = UiKit.ORANGE
 	sb.shadow_color = Color(0, 0, 0, 0.4)
@@ -44,24 +44,24 @@ func _ready() -> void:
 	_panel.add_child(box)
 	var head := _row()
 	box.add_child(head)
-	_title = UiKit.label("", 22, UiKit.YELLOW)
+	_title = UiKit.label("", UiKit.H2, UiKit.YELLOW)
 	_title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	head.add_child(_title)
-	_cost = UiKit.label("", 20)
-	_cost.add_theme_font_override("font", UiKit.text_font(700))
+	_cost = UiKit.label("", UiKit.H3)
+	_cost.add_theme_font_override("font", UiKit.font(700))
 	head.add_child(_cost)
 	head.add_child(ChalkIcon.new(26))
 	var tags := _row()
 	box.add_child(tags)
-	_tag = UiKit.label("", 13)
+	_tag = UiKit.label("", UiKit.SMALL)
 	var tag_panel := _chip(_tag)
 	_tag_box = tag_panel.get_theme_stylebox("panel") as StyleBoxFlat
 	tags.add_child(tag_panel)
-	_rarity = UiKit.label("", 13)
+	_rarity = UiKit.label("", UiKit.SMALL)
 	tags.add_child(_chip(_rarity))
-	_desc = UiKit.text("", 17, width - 28.0)
+	_desc = UiKit.text("", UiKit.BODY, width - 28.0)
 	box.add_child(_desc)
-	_foot = UiKit.label("", 14)
+	_foot = UiKit.label("", UiKit.SMALL)
 	box.add_child(_foot)
 
 

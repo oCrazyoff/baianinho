@@ -14,8 +14,9 @@ signal profile_requested
 signal quit_requested
 
 const EDGE: float = 28.0 ## distância das bordas
-const TILE := Vector2(164, 148)
-const GAP: int = 16
+const TILE := Vector2(248, 82) ## botão da coluna: desenho à esquerda, nome ao lado (guia)
+const GAP: int = 14
+const ICON_X: float = 50.0 ## o meio do desenho
 const SIDE: float = 372.0 ## largura da logo e do Jogar
 const PLAY_TALL: float = 116.0
 const ENTER_TIME: float = 0.45
@@ -83,13 +84,13 @@ func _build_tiles() -> void:
 	var col := VBoxContainer.new()
 	col.add_theme_constant_override("separation", GAP)
 	var deck := _tile("Meu deck", UiKit.BLUE, deck_requested)
-	_deck_fan = _Fan.new(TILE.y * 0.33)
-	_deck_fan.position = Vector2(TILE.x * 0.5, TILE.y * 0.37)
+	_deck_fan = _Fan.new(TILE.y * 0.4)
+	_deck_fan.position = Vector2(ICON_X, TILE.y * 0.5)
 	deck.add_child(_deck_fan)
 	_deck_badge = _corner_badge(deck)
 	col.add_child(deck)
 	col.add_child(_tile("Personalizar", UiKit.BLUE, customize_requested, "wardrobe"))
-	var shop := _tile("Loja", UiKit.PURPLE, shop_requested, "shop")
+	var shop := _tile("Loja", UiKit.BLUE, shop_requested, "shop")
 	_shop_badge = _corner_badge(shop)
 	col.add_child(shop)
 	var tall: float = TILE.y * 3 + GAP * 2
@@ -100,8 +101,7 @@ func _build_tiles() -> void:
 func _build_profile() -> void:
 	profile_button = Button.new()
 	for style: String in ["normal", "hover", "pressed"]:
-		var sb := UiKit.button_box(UiKit.PANEL if style == "normal" else UiKit.PANEL_LIGHT, style == "pressed")
-		sb.set_corner_radius_all(16)
+		var sb := UiKit.button_box(Color(UiKit.PANEL if style == "normal" else UiKit.PANEL_LIGHT, 1.0), style == "pressed", UiKit.EDGE)
 		profile_button.add_theme_stylebox_override(style, sb)
 	profile_button.pressed.connect(profile_requested.emit)
 	UiKit.tip(profile_button, "Ver o seu perfil, as conquistas e os títulos")
@@ -119,23 +119,23 @@ func _build_profile() -> void:
 	var info := VBoxContainer.new()
 	info.add_theme_constant_override("separation", 2)
 	row.add_child(info)
-	_name_label = UiKit.label("Jogador", 22)
+	_name_label = UiKit.label("Jogador", UiKit.H2)
 	info.add_child(_name_label)
-	_title_label = UiKit.label("", 16, UiKit.YELLOW)
+	_title_label = UiKit.label("", UiKit.BODY, UiKit.YELLOW)
 	info.add_child(_title_label)
 	var lv_row := HBoxContainer.new()
 	lv_row.add_theme_constant_override("separation", 8)
 	info.add_child(lv_row)
-	_level_label = UiKit.label("Nv. 1", 16, UiKit.SOFT)
+	_level_label = UiKit.label("Nv. 1", UiKit.BODY, UiKit.SOFT)
 	lv_row.add_child(_level_label)
 	_xp_bar = ProgressBar.new()
 	_xp_bar.custom_minimum_size = Vector2(150, 12)
 	_xp_bar.show_percentage = false
 	_xp_bar.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	_xp_bar.add_theme_stylebox_override("background", _bar_box(Color("12121c")))
-	_xp_bar.add_theme_stylebox_override("fill", _bar_box(UiKit.BLUE.lightened(0.15)))
+	_xp_bar.add_theme_stylebox_override("background", UiKit.bar_box(UiKit.FIELD))
+	_xp_bar.add_theme_stylebox_override("fill", UiKit.bar_box(UiKit.BLUE.lightened(0.15)))
 	lv_row.add_child(_xp_bar)
-	row.add_child(UiKit.label("›", 34, UiKit.SOFT)) # dá para tocar
+	row.add_child(UiKit.label("›", UiKit.H1, UiKit.SOFT)) # dá para tocar
 	_profile_badge = _corner_badge(profile_button)
 	for part: Control in [row, info, lv_row, _xp_bar]:
 		part.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -148,7 +148,7 @@ func _build_corner() -> void:
 	row.alignment = BoxContainer.ALIGNMENT_END
 	_place(row, Control.PRESET_TOP_RIGHT, Vector2(-EDGE - 400, 24), Vector2(400, 64), Vector2(0, -40))
 	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var coins := UiKit.panel(UiKit.PANEL, 16, 10)
+	var coins := UiKit.panel(UiKit.PANEL, 14, 10)
 	coins.custom_minimum_size.x = 130
 	row.add_child(coins)
 	var inner := HBoxContainer.new()
@@ -157,7 +157,7 @@ func _build_corner() -> void:
 	var coin := GameIcon.new("coins", Color.WHITE)
 	coin.custom_minimum_size = Vector2(36, 36)
 	inner.add_child(coin)
-	_coins_label = UiKit.label("0", 22)
+	_coins_label = UiKit.label("0", UiKit.H2)
 	_coins_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_coins_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	inner.add_child(_coins_label)
@@ -174,32 +174,30 @@ func _corner_button(icon: String, hint: String, on_press: Signal) -> IconButton:
 	return b
 
 
-## Botão grande com o desenho em cima e o nome embaixo.
+## Botão com o desenho à esquerda e o nome ao lado.
 func _tile(title: String, color: Color, on_press: Signal, icon: String = "") -> Button:
 	var b := UiKit.paint(UiKit.button(title, on_press.emit, TILE), color)
-	b.add_theme_font_size_override("font_size", 20)
+	b.alignment = HORIZONTAL_ALIGNMENT_LEFT
 	for style: String in ["normal", "hover", "pressed"]:
 		var sb := b.get_theme_stylebox(style) as StyleBoxFlat
-		sb.set_corner_radius_all(18)
-		sb.content_margin_left = 6
-		sb.content_margin_right = 6
-		sb.content_margin_top = TILE.y * 0.66 # o nome fica na parte de baixo
+		sb.content_margin_left = ICON_X * 2.0
+		sb.content_margin_right = 8
 	if icon != "":
 		var ic := GameIcon.new(icon, Color.WHITE) # desenhos coloridos, como as cartas do deck
-		ic.size = Vector2.ONE * TILE.y * 0.54
-		ic.position = Vector2((TILE.x - ic.size.x) * 0.5, TILE.y * 0.11)
+		ic.size = Vector2.ONE * TILE.y * 0.72
+		ic.position = Vector2(ICON_X - ic.size.x * 0.5, (TILE.y - ic.size.y) * 0.5)
 		b.add_child(ic)
 	return b
 
 
 func _play_button() -> Button:
 	var b := UiKit.primary(UiKit.button("Jogar", play_requested.emit, Vector2(SIDE, PLAY_TALL)))
-	b.add_theme_font_override("font", UiKit.font(900))
-	b.add_theme_font_size_override("font_size", 46)
+	b.add_theme_font_override("font", UiKit.font(800))
+	b.add_theme_font_size_override("font_size", UiKit.DISPLAY)
 	b.add_theme_constant_override("outline_size", 10)
 	for style: String in ["normal", "hover", "pressed"]:
 		var sb := b.get_theme_stylebox(style) as StyleBoxFlat
-		sb.set_corner_radius_all(22)
+		sb.set_corner_radius_all(18)
 		sb.content_margin_left = 72 # lugar da seta, para os dois ficarem juntos no meio
 	var arrow := GameIcon.new("play", GameIcon.WHITE)
 	arrow.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
@@ -225,20 +223,13 @@ func _corner_badge(b: Control) -> PanelContainer:
 
 ## Versão, para saber em qual você está jogando.
 func _build_version() -> void:
-	var version := UiKit.label("v%s" % ProjectSettings.get_setting("application/config/version", ""), 14, UiKit.SOFT)
+	var version := UiKit.label("v%s" % ProjectSettings.get_setting("application/config/version", ""), UiKit.SMALL, UiKit.SOFT)
 	add_child(version)
 	version.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_LEFT)
 	version.grow_vertical = Control.GROW_DIRECTION_BEGIN
 	version.offset_left = EDGE
 	version.offset_top = -8
 	version.offset_bottom = -8
-
-
-func _bar_box(color: Color) -> StyleBoxFlat:
-	var sb := StyleBoxFlat.new()
-	sb.bg_color = color
-	sb.set_corner_radius_all(6)
-	return sb
 
 
 ## Cada grupo entra pela borda mais perto. Só o desenho anda: o clique já vale no lugar certo.

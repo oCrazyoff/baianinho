@@ -202,6 +202,6 @@ class _Back extends Control:
 		sb.border_color = UiKit.YELLOW
 		sb.set_border_width_all(3)
 		draw_style_box(sb, AREA)
-		draw_circle(Vector2.ZERO, 17.0, Color("12101c"), true, -1.0, true)
+		draw_circle(Vector2.ZERO, 17.0, UiKit.OUTLINE, true, -1.0, true)
 		draw_circle(Vector2.ZERO, 8.5, Color.WHITE, true, -1.0, true)
-		draw_string(UiKit.font(800), Vector2(-4.5, 5), "8", HORIZONTAL_ALIGNMENT_LEFT, -1, 14, Color("12101c"))
+		draw_string(UiKit.font(800), Vector2(-4.5, 5), "8", HORIZONTAL_ALIGNMENT_LEFT, -1, 14, UiKit.OUTLINE)

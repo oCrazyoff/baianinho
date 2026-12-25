@@ -47,7 +47,7 @@ func _init() -> void:
 func _ready() -> void:
 	var shade := ColorRect.new()
 	_shade = shade
-	shade.color = Color(0.03, 0.02, 0.07, 0.55)
+	shade.color = Color(UiKit.VEIL, 0.55)
 	shade.set_anchors_preset(Control.PRESET_FULL_RECT)
 	shade.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(shade)
@@ -60,10 +60,10 @@ func _ready() -> void:
 		spot.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		add_child(spot)
 		_faces.append(spot)
-	var box := UiKit.panel(UiKit.PANEL_DARK, 18, 26)
+	var box := UiKit.panel(UiKit.PANEL, 14, 26)
 	_box = box
-	(box.get_theme_stylebox("panel") as StyleBoxFlat).border_color = Color.WHITE
-	(box.get_theme_stylebox("panel") as StyleBoxFlat).set_border_width_all(4)
+	(box.get_theme_stylebox("panel") as StyleBoxFlat).border_color = UiKit.EDGE.lightened(0.45)
+	(box.get_theme_stylebox("panel") as StyleBoxFlat).set_border_width_all(3)
 	box.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
 	box.offset_left = -BOX_W * 0.5
 	box.offset_right = BOX_W * 0.5
@@ -71,18 +71,18 @@ func _ready() -> void:
 	box.offset_bottom = -24.0
 	box.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(box)
-	_text = UiKit.text("", 26, BOX_W - 60.0)
+	_text = UiKit.text("", UiKit.H2, BOX_W - 60.0)
 	_text.vertical_alignment = VERTICAL_ALIGNMENT_TOP
 	_text.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	_text.visible_characters_behavior = TextServer.VC_CHARS_AFTER_SHAPING # a palavra já nasce na linha certa
 	box.add_child(_text)
-	_name_box = UiKit.panel(UiKit.PURPLE, 12, 8)
+	_name_box = UiKit.panel(UiKit.PANEL, 14, 8)
 	_name_box.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
 	_name_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_name_box)
-	_name = UiKit.label("", 22)
+	_name = UiKit.label("", UiKit.H3, UiKit.YELLOW)
 	_name_box.add_child(_name)
-	_next = UiKit.label("▼", 24, UiKit.YELLOW)
+	_next = UiKit.label("▼", UiKit.H2, UiKit.YELLOW)
 	_next.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
 	add_child(_next)
 	var skip := UiKit.paint(UiKit.button("Pular", skip_all, Vector2(110, 48)), UiKit.GRAY)

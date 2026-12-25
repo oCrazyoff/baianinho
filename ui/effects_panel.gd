@@ -136,19 +136,19 @@ func _chip(e: Dictionary) -> Control:
 	var p := _panel(_box(kind, 14), CHIP)
 	p.add_child(_art(e["id"], 42, Vector2(6, 5)))
 	var c: Color = color(kind)
-	p.add_child(_label(CardLibrary.get_card(e["id"]).title, 16, UiKit.TEXT, Rect2(54, 4, 124, 24)))
-	p.add_child(_label(e["line"], 13, c.lerp(Color.WHITE, 0.45), Rect2(54, 25, 124, 21)))
+	p.add_child(_label(CardLibrary.get_card(e["id"]).title, UiKit.SMALL, UiKit.TEXT, Rect2(54, 4, 124, 24)))
+	p.add_child(_label(e["line"], UiKit.CAPTION, c.lerp(Color.WHITE, 0.45), Rect2(54, 25, 124, 21)))
 	var plate := _panel(UiKit.flat(Color(0, 0, 0, 0.32), 9), Vector2(48, 40))
 	plate.position = Vector2(CHIP.x - 54, 6)
 	p.add_child(plate)
 	var count: int = e["count"]
 	if e.has("plate"):
 		var big: bool = String(e["plate"][0]).is_valid_int()
-		plate.add_child(_label(e["plate"][0], 19 if big else 13, UiKit.TEXT, Rect2(0, 2 if big else 4, 48, 22 if big else 16), true))
-		plate.add_child(_label(e["plate"][1], 11 if big else 13, UiKit.SOFT if big else UiKit.TEXT, Rect2(0, 22 if big else 20, 48, 16), true))
+		plate.add_child(_label(e["plate"][0], UiKit.H3 if big else UiKit.CAPTION, UiKit.TEXT, Rect2(0, 2 if big else 4, 48, 22 if big else 16), true))
+		plate.add_child(_label(e["plate"][1], UiKit.CAPTION, UiKit.SOFT if big else UiKit.TEXT, Rect2(0, 22 if big else 20, 48, 16), true))
 		return p
-	plate.add_child(_label("até" if count < 0 else str(count), 12 if count < 0 else 19, UiKit.TEXT, Rect2(0, 2 if count >= 0 else 5, 48, 22 if count >= 0 else 16), true))
-	plate.add_child(_label("usar" if count < 0 else "tacada" if count == 1 else "tacadas", 12 if count < 0 else 11, UiKit.TEXT if count < 0 else UiKit.SOFT, Rect2(0, 20 if count < 0 else 22, 48, 16), true))
+	plate.add_child(_label("até" if count < 0 else str(count), UiKit.CAPTION if count < 0 else UiKit.H3, UiKit.TEXT, Rect2(0, 2 if count >= 0 else 5, 48, 22 if count >= 0 else 16), true))
+	plate.add_child(_label("usar" if count < 0 else "tacada" if count == 1 else "tacadas", UiKit.CAPTION, UiKit.TEXT if count < 0 else UiKit.SOFT, Rect2(0, 20 if count < 0 else 22, 48, 16), true))
 	return p
 
 
@@ -230,7 +230,7 @@ class _Balloon:
 		z_index = 30
 		modulate.a = 0.0
 		visible = false
-		_panel = UiKit.panel(CardBalloon.BACK, 16, 14)
+		_panel = UiKit.panel(CardBalloon.BACK, 14, 14)
 		_panel.custom_minimum_size.x = WIDTH
 		_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		_box = _panel.get_theme_stylebox("panel") as StyleBoxFlat
@@ -241,10 +241,10 @@ class _Balloon:
 		box.add_theme_constant_override("separation", 4)
 		box.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		_panel.add_child(box)
-		_title = UiKit.label("", 19, UiKit.YELLOW)
-		_about = UiKit.text("", 16, WIDTH - 28.0)
-		_when = UiKit.text("", 14, WIDTH - 28.0, UiKit.WARNING)
-		_who = UiKit.text("", 14, WIDTH - 28.0, UiKit.MUTED)
+		_title = UiKit.label("", UiKit.H3, UiKit.YELLOW)
+		_about = UiKit.text("", UiKit.BODY, WIDTH - 28.0)
+		_when = UiKit.text("", UiKit.SMALL, WIDTH - 28.0, UiKit.WARNING)
+		_who = UiKit.text("", UiKit.SMALL, WIDTH - 28.0, UiKit.MUTED)
 		for l: Label in [_title, _about, _when, _who]:
 			box.add_child(l)
 

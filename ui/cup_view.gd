@@ -35,12 +35,12 @@ func _ready() -> void:
 	add_child(w["dim"])
 	(w["dim"] as Control).visible = true
 	var box: VBoxContainer = w["box"]
-	_title = _line(box, 32, UiKit.YELLOW)
+	_title = _line(box, UiKit.H1, UiKit.YELLOW)
 	_bracket = Control.new()
 	_bracket.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_bracket.draw.connect(_draw_lines)
 	box.add_child(_bracket)
-	_note = _line(box, 21, UiKit.TEXT)
+	_note = _line(box, UiKit.H3, UiKit.TEXT)
 	var row := HBoxContainer.new()
 	row.alignment = BoxContainer.ALIGNMENT_CENTER
 	row.add_theme_constant_override("separation", 14)
@@ -143,7 +143,7 @@ func _build() -> void:
 	_bracket.custom_minimum_size = Vector2(columns * COLUMN + 190.0, HEIGHT + 30.0)
 	for c: int in columns:
 		var n: int = first >> c
-		var name_label := UiKit.label(Cup.round_name(n), 17, UiKit.SOFT)
+		var name_label := UiKit.label(Cup.round_name(n), UiKit.BODY, UiKit.SOFT)
 		name_label.position = Vector2(c * COLUMN, 0)
 		name_label.custom_minimum_size.x = CARD.x
 		name_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -171,7 +171,7 @@ func _build() -> void:
 	crown.position = spot + Vector2(59, -160 if champion >= 0 else -28)
 	_bracket.add_child(crown)
 	if champion >= 0:
-		var l := UiKit.label(_cup.entrants[champion]["name"], 20, UiKit.YELLOW)
+		var l := UiKit.label(_cup.entrants[champion]["name"], UiKit.H3, UiKit.YELLOW)
 		l.position = spot + Vector2(-4, 50)
 		l.size = Vector2(182, 30)
 		l.clip_text = true
@@ -207,7 +207,7 @@ func _add_player(at: Vector2, entrant: int, winner: int) -> void:
 	var face := Portrait.new(30)
 	row.add_child(face)
 	face.set_look(_look(entrant))
-	var l := UiKit.label(_cup.entrants[entrant]["name"] + (" (você)" if entrant == _me else ""), 17, UiKit.YELLOW if won else UiKit.TEXT)
+	var l := UiKit.label(_cup.entrants[entrant]["name"] + (" (você)" if entrant == _me else ""), UiKit.BODY, UiKit.YELLOW if won else UiKit.TEXT)
 	l.clip_text = true
 	l.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	l.size_flags_horizontal = Control.SIZE_EXPAND_FILL

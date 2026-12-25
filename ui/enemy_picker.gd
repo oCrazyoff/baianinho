@@ -20,7 +20,7 @@ func _init() -> void:
 
 func _ready() -> void:
 	var dim := ColorRect.new()
-	dim.color = Color(0, 0, 0, 0.45)
+	dim.color = Color(UiKit.VEIL, 0.55)
 	dim.set_anchors_preset(Control.PRESET_FULL_RECT)
 	dim.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(dim)
@@ -40,7 +40,7 @@ func _ready() -> void:
 	_art = Control.new()
 	_art.custom_minimum_size = Vector2(54, 54)
 	head.add_child(_art)
-	_title = UiKit.label("", 26, UiKit.YELLOW)
+	_title = UiKit.label("", UiKit.H2, UiKit.YELLOW)
 	head.add_child(_title)
 	_row = HBoxContainer.new()
 	_row.alignment = BoxContainer.ALIGNMENT_CENTER
@@ -77,7 +77,7 @@ func open(card: CardData, options: Array[Dictionary]) -> void:
 		face.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		col.add_child(face)
 		face.set_look(o["look"])
-		for line: Array in [[o["name"], 20, UiKit.TEXT], [o["note"] if ok else o["why"], 15, UiKit.TEXT if ok else UiKit.SOFT]]:
+		for line: Array in [[o["name"], UiKit.H3, UiKit.TEXT], [o["note"] if ok else o["why"], UiKit.SMALL, UiKit.TEXT if ok else UiKit.SOFT]]:
 			var l := UiKit.label(line[0], line[1], line[2])
 			l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 			col.add_child(l)

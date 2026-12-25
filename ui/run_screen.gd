@@ -87,7 +87,7 @@ func _header() -> Control:
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 14)
 	var title: String = Campaign.ALL[run.campaign]["title"] if run.is_over() else "Ato %d: %s" % [run.act() + 1, run.chapter()["name"]]
-	row.add_child(UiKit.title_chip(title))
+	row.add_child(UiKit.header(title, "", false))
 	var track := _Track.new()
 	track.run = run
 	track.stage = run.stage
@@ -105,12 +105,12 @@ func _header() -> Control:
 	var ci := CardIcon.new("chips", 30)
 	ci.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	chips.add_child(ci)
-	chips.add_child(UiKit.label("%d fichas" % run.chips, 22))
+	chips.add_child(UiKit.label("%d fichas" % run.chips, UiKit.H2))
 	return row
 
 
 func _stat_box(parent: Control) -> HBoxContainer:
-	var p := UiKit.panel(UiKit.PANEL_DARK, 20, 10)
+	var p := UiKit.panel(UiKit.PANEL_DARK, 18, 10)
 	p.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	parent.add_child(p)
 	var row := HBoxContainer.new()
@@ -138,40 +138,40 @@ func _opponent_card(index: int) -> Control:
 	var quirk: Dictionary = Opponents.TRAITS[o["trait"]]
 	var level: int = int(o["level"])
 	var accent: Color = [UiKit.SUCCESS, UiKit.ORANGE, RED][level]
-	var p := UiKit.panel(UiKit.PANEL, 18, 18)
+	var p := UiKit.panel(UiKit.PANEL, 14, 18)
 	(p.get_theme_stylebox("panel") as StyleBoxFlat).border_color = accent
 	p.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	var box := VBoxContainer.new()
 	box.add_theme_constant_override("separation", 8)
 	box.custom_minimum_size.x = 290
 	p.add_child(box)
-	var tag := UiKit.label(["Adversário comum", "Casca-grossa", "CHEFE"][level], 18, accent)
+	var tag := UiKit.label(["Adversário comum", "Casca-grossa", "CHEFE"][level], UiKit.BODY, accent)
 	tag.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	box.add_child(tag)
 	var portrait := Portrait.new(150)
 	portrait.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	box.add_child(portrait)
 	portrait.set_look(CharacterPresets.rival_look(int(o["look"]), player_character))
-	var n := UiKit.label(o["name"], 28)
+	var n := UiKit.label(o["name"], UiKit.H2)
 	n.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	box.add_child(n)
-	box.add_child(UiKit.text("%s • %s" % [BotPlayer.difficulty_name(int(o["difficulty"])), _balls_text()], 17, 290, UiKit.SOFT))
-	box.add_child(UiKit.label(quirk["title"], 19, UiKit.YELLOW))
-	var desc := UiKit.text(quirk["desc"], 17, 290)
+	box.add_child(UiKit.text("%s • %s" % [BotPlayer.difficulty_name(int(o["difficulty"])), _balls_text()], UiKit.BODY, 290, UiKit.SOFT))
+	box.add_child(UiKit.label(quirk["title"], UiKit.H3, UiKit.YELLOW))
+	var desc := UiKit.text(quirk["desc"], UiKit.BODY, 290)
 	desc.custom_minimum_size.y = 48
 	box.add_child(desc)
-	box.add_child(UiKit.label("Poder: %s" % CardLibrary.get_card(o.get("power", CardLibrary.FIRST_POWER)).title, 16, Color("d8b4fe")))
+	box.add_child(UiKit.label("Poder: %s" % CardLibrary.get_card(o.get("power", CardLibrary.FIRST_POWER)).title, UiKit.BODY, UiKit.PURPLE_SOFT))
 	var prize: String = "Prêmio: %d fichas e 1 carta%s" % [[15, 25, 35][level] + run.act() * 5, ["", " melhor", ""][level]]
 	if level == 2 and run.stage < run.total_stages() - 1:
 		prize = "Prêmio: fichas, carta e amuleto"
 	elif level == 2:
 		prize = "Vença para terminar a jornada!"
-	box.add_child(UiKit.label(prize, 16, Color("86efac")))
+	box.add_child(UiKit.label(prize, UiKit.BODY, UiKit.SUCCESS_SOFT))
 	var play := UiKit.primary(UiKit.button("Jogar", func() -> void:
 		_sound("click", 0.6)
 		play_requested.emit(index), Vector2(290, 58)))
 	play.alignment = HORIZONTAL_ALIGNMENT_CENTER
-	play.add_theme_font_size_override("font_size", 26)
+	play.add_theme_font_size_override("font_size", UiKit.H2)
 	box.add_child(play)
 	return p
 
@@ -181,13 +181,13 @@ func _balls_text() -> String:
 
 
 func _counter() -> Control:
-	var p := UiKit.panel(UiKit.PANEL_DARK, 18, 16)
+	var p := UiKit.panel(UiKit.PANEL_DARK, 14, 16)
 	p.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	var box := VBoxContainer.new()
 	box.add_theme_constant_override("separation", 10)
 	p.add_child(box)
-	box.add_child(UiKit.label("Balcão", 24, UiKit.YELLOW))
-	box.add_child(UiKit.label("Gaste suas fichas antes da partida", 16, UiKit.SOFT))
+	box.add_child(UiKit.label("Balcão", UiKit.H2, UiKit.YELLOW))
+	box.add_child(UiKit.label("Gaste suas fichas antes da partida", UiKit.BODY, UiKit.SOFT))
 	var cards := HBoxContainer.new()
 	cards.add_theme_constant_override("separation", 14)
 	box.add_child(cards)
@@ -206,22 +206,22 @@ func _counter() -> Control:
 		col.add_child(v)
 		var b := UiKit.button("%d fichas" % price, buy, Vector2(152, 44))
 		b.alignment = HORIZONTAL_ALIGNMENT_CENTER
-		b.add_theme_font_size_override("font_size", 18)
+		b.add_theme_font_size_override("font_size", UiKit.BODY)
 		b.disabled = run.chips < price
 		col.add_child(b)
 	if run.shop.is_empty():
-		var sold := UiKit.text("Você levou tudo! Volte depois da próxima partida.", 18, 318, UiKit.SOFT)
+		var sold := UiKit.text("Você levou tudo! Volte depois da próxima partida.", UiKit.BODY, 318, UiKit.SOFT)
 		sold.custom_minimum_size.y = 80
 		cards.add_child(sold)
 	var heal := UiKit.button("+1 vida  (%d fichas)" % RunState.HEAL_COST, func() -> void:
 		if run.heal():
 			_done("chips"), Vector2(318, 46))
 	heal.disabled = not run.can_heal()
-	heal.add_theme_font_size_override("font_size", 18)
+	heal.add_theme_font_size_override("font_size", UiKit.BODY)
 	box.add_child(heal)
 	var remove := UiKit.button("Tirar uma carta  (%d fichas)" % RunState.REMOVE_COST, func() -> void: _open_deck(true), Vector2(318, 46))
 	remove.disabled = not run.can_remove()
-	remove.add_theme_font_size_override("font_size", 18)
+	remove.add_theme_font_size_override("font_size", UiKit.BODY)
 	box.add_child(remove)
 	return p
 
@@ -230,17 +230,17 @@ func _footer() -> Control:
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 12)
 	row.add_child(UiKit.paint(UiKit.button("Meu baralho (%d)" % run.deck.size(), func() -> void: _open_deck(false), Vector2(220, 50)), UiKit.BLUE))
-	row.add_child(UiKit.paint(UiKit.button("Poder: %s" % CardLibrary.get_card(profile.power_in(false)).title, func() -> void: power_requested.emit(), Vector2(260, 50)), UiKit.PURPLE))
+	row.add_child(UiKit.paint(UiKit.button("Poder: %s" % CardLibrary.get_card(profile.power_in(false)).title, func() -> void: power_requested.emit(), Vector2(260, 50)), UiKit.BLUE))
 	for id: String in run.amulets:
 		var a: Dictionary = Amulets.get_amulet(id)
-		var chip := UiKit.panel(UiKit.PANEL_DARK, 12, 6)
+		var chip := UiKit.panel(UiKit.PANEL_DARK, 14, 6)
 		UiKit.tip(chip, a["desc"])
 		var r := HBoxContainer.new()
 		r.add_theme_constant_override("separation", 6)
 		r.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		chip.add_child(r)
 		r.add_child(CardView.art_view(id, 36))
-		r.add_child(UiKit.label(a["title"], 16))
+		r.add_child(UiKit.label(a["title"], UiKit.BODY))
 		row.add_child(chip)
 	var gap := Control.new()
 	gap.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -302,10 +302,10 @@ func _build_amulets() -> void:
 		var icon := CardView.art_view(a["id"], 130)
 		icon.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 		col.add_child(icon)
-		var t := UiKit.label(a["title"], 25, UiKit.YELLOW)
+		var t := UiKit.label(a["title"], UiKit.H2, UiKit.YELLOW)
 		t.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		col.add_child(t)
-		var d := UiKit.text(a["desc"], 18, 250)
+		var d := UiKit.text(a["desc"], UiKit.BODY, 250)
 		d.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 		d.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		col.add_child(d)
@@ -315,11 +315,11 @@ func _build_amulets() -> void:
 func _build_end() -> void:
 	var won: bool = run.step == RunState.Step.WON
 	var box := _centered("Você zerou a jornada!" if won else "Fim da jornada")
-	var info := UiKit.label("%d de %d partidas vencidas  •  baralho com %d cartas" % [run.wins, run.total_stages(), run.deck.size()], 22)
+	var info := UiKit.label("%d de %d partidas vencidas  •  baralho com %d cartas" % [run.wins, run.total_stages(), run.deck.size()], UiKit.H2)
 	info.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	box.add_child(info)
 	if summary != "":
-		var s := CoinText.new(summary, 22, Color("86efac"))
+		var s := CoinText.new(summary, UiKit.H2, UiKit.SUCCESS_SOFT)
 		box.add_child(s)
 	var row := _row(box)
 	var again := UiKit.primary(UiKit.button("Nova jornada", func() -> void: new_run_requested.emit(), Vector2(280, 62)))
@@ -336,7 +336,7 @@ func _centered(title: String) -> VBoxContainer:
 	box.alignment = BoxContainer.ALIGNMENT_CENTER
 	box.add_theme_constant_override("separation", 26)
 	_body.add_child(box)
-	var t := UiKit.label(title, 32, UiKit.YELLOW)
+	var t := UiKit.label(title, UiKit.H1, UiKit.YELLOW)
 	t.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	box.add_child(t)
 	return box

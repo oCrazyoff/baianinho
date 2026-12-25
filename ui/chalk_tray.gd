@@ -47,15 +47,15 @@ func _process(delta: float) -> void:
 
 func _draw() -> void:
 	var sb := UiKit.flat(UiKit.PANEL_DARK, 14)
-	sb.border_color = Color(1, 1, 1, 0.1)
+	sb.border_color = UiKit.EDGE
 	sb.set_border_width_all(2)
 	draw_style_box(sb, Rect2(Vector2.ZERO, size))
 	var short: bool = preview > _value
-	draw_string(UiKit.font(700), Vector2(12, 21), "Giz", HORIZONTAL_ALIGNMENT_LEFT, -1, 15, UiKit.YELLOW)
+	draw_string(UiKit.font(700), Vector2(12, 21), "Giz", HORIZONTAL_ALIGNMENT_LEFT, -1, UiKit.SMALL, UiKit.YELLOW)
 	var count: String = "%d de %d" % [_value, _max]
-	var font: Font = UiKit.text_font(700)
-	var w: float = font.get_string_size(count, HORIZONTAL_ALIGNMENT_LEFT, -1, 15).x
-	draw_string(font, Vector2(size.x - 12 - w, 21), count, HORIZONTAL_ALIGNMENT_LEFT, -1, 15, UiKit.ERROR.lightened(0.25) if short else UiKit.TEXT)
+	var font: Font = UiKit.font(700)
+	var w: float = font.get_string_size(count, HORIZONTAL_ALIGNMENT_LEFT, -1, UiKit.SMALL).x
+	draw_string(font, Vector2(size.x - 12 - w, 21), count, HORIZONTAL_ALIGNMENT_LEFT, -1, UiKit.SMALL, UiKit.ERROR.lightened(0.25) if short else UiKit.TEXT)
 	var pulse: float = 0.5 + 0.5 * sin(_time * 7.0)
 	for i: int in _max:
 		var spends: bool = not short and i < _value and i >= _value - preview

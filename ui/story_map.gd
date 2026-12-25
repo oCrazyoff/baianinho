@@ -112,9 +112,9 @@ func _ready() -> void:
 	top.add_child(gap)
 	var chip := UiKit.panel(UiKit.PANEL_DARK, 14, 10)
 	top.add_child(chip)
-	_progress = UiKit.label("", 18)
+	_progress = UiKit.label("", UiKit.BODY)
 	chip.add_child(_progress)
-	var deck := UiKit.paint(UiKit.button("Montar deck", func() -> void: deck_screen.open(), Vector2(170, 50)), UiKit.PURPLE)
+	var deck := UiKit.paint(UiKit.button("Montar deck", func() -> void: deck_screen.open(), Vector2(170, 50)), UiKit.BLUE)
 	_deck_badge = UiKit.badge("")
 	_deck_badge.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT)
 	_deck_badge.grow_horizontal = Control.GROW_DIRECTION_BEGIN
@@ -122,7 +122,7 @@ func _ready() -> void:
 	_deck_badge.offset_right = 6
 	deck.add_child(_deck_badge)
 	top.add_child(deck)
-	_power = UiKit.paint(UiKit.button("", func() -> void: power_requested.emit(), Vector2(270, 50)), UiKit.PURPLE)
+	_power = UiKit.paint(UiKit.button("", func() -> void: power_requested.emit(), Vector2(270, 50)), UiKit.BLUE)
 	top.add_child(_power)
 	_cards = PartnerHand.new()
 	add_child(_cards)
@@ -135,7 +135,7 @@ func _ready() -> void:
 	_cards.offset_bottom = 80
 
 	# Quem está no lugar escolhido, no canto vazio do desenho
-	var info := UiKit.panel(UiKit.PANEL_DARK, 18, 16)
+	var info := UiKit.panel(UiKit.PANEL_DARK, 14, 16)
 	info.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
 	info.grow_horizontal = Control.GROW_DIRECTION_BEGIN
 	info.grow_vertical = Control.GROW_DIRECTION_BEGIN
@@ -159,11 +159,11 @@ func _ready() -> void:
 	texts.custom_minimum_size.y = 112
 	texts.add_theme_constant_override("separation", 3)
 	row.add_child(texts)
-	_title = UiKit.label("", 24, UiKit.YELLOW)
+	_title = UiKit.label("", UiKit.H2, UiKit.YELLOW)
 	texts.add_child(_title)
-	_about = UiKit.text("", 16, 300, UiKit.TEXT)
+	_about = UiKit.text("", UiKit.BODY, 300, UiKit.TEXT)
 	texts.add_child(_about)
-	_prize = UiKit.text("", 15, 300, Color("d8b4fe"))
+	_prize = UiKit.text("", UiKit.BODY, 300, UiKit.PURPLE_SOFT)
 	texts.add_child(_prize)
 	_play = UiKit.primary(UiKit.button("Jogar", _on_play, Vector2(0, 62)))
 	col.add_child(_play)
@@ -182,16 +182,16 @@ func _build_soon() -> Control:
 	if Story.OPEN_ACTS >= Story.ACTS.size():
 		return c
 	var act: Dictionary = Story.ACTS[Story.OPEN_ACTS]
-	for line: Array in [["ATO %d" % (Story.OPEN_ACTS + 1), 26, UiKit.YELLOW], [String(act["name"]).to_upper(), 50, Color.WHITE], [act["place"], 22, (act["color"] as Color).lightened(0.55)]]:
+	for line: Array in [["ATO %d" % (Story.OPEN_ACTS + 1), UiKit.H2, UiKit.YELLOW], [String(act["name"]).to_upper(), UiKit.DISPLAY, Color.WHITE], [act["place"], UiKit.H2, (act["color"] as Color).lightened(0.55)]]:
 		var l := UiKit.label(line[0], line[1], line[2])
-		l.add_theme_font_override("font", UiKit.font(900))
+		l.add_theme_font_override("font", UiKit.font(800))
 		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		box.add_child(l)
 		_soon_place = l # a última linha
 		if line[0] == String(act["name"]).to_upper():
 			_soon_name = l
-	var tag := UiKit.paint(UiKit.button("Em breve", func() -> void: _pick(Story.playable()), Vector2(300, 84)), UiKit.PURPLE)
-	tag.add_theme_font_size_override("font_size", 38)
+	var tag := UiKit.paint(UiKit.button("Em breve", func() -> void: _pick(Story.playable()), Vector2(300, 84)), UiKit.BLUE)
+	tag.add_theme_font_size_override("font_size", UiKit.H1)
 	tag.focus_mode = Control.FOCUS_NONE
 	tag.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	box.add_child(tag)
@@ -205,27 +205,27 @@ func _build_party() -> void:
 	var center := CenterContainer.new()
 	center.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_party.add_child(center)
-	var panel := UiKit.panel(UiKit.PANEL_DARK, 24, 34)
+	var panel := UiKit.panel(UiKit.PANEL_DARK, 18, 34)
 	center.add_child(panel)
 	var box := VBoxContainer.new()
 	box.add_theme_constant_override("separation", 14)
 	panel.add_child(box)
-	_party_text = UiKit.label("", 44, UiKit.YELLOW)
-	_party_text.add_theme_font_override("font", UiKit.font(900))
+	_party_text = UiKit.label("", UiKit.DISPLAY, UiKit.YELLOW)
+	_party_text.add_theme_font_override("font", UiKit.font(800))
 	_party_text.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	box.add_child(_party_text)
-	var fresh := UiKit.label("Novo poder", 22, UiKit.TEXT)
+	var fresh := UiKit.label("Novo poder", UiKit.H2, UiKit.TEXT)
 	fresh.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	box.add_child(fresh)
 	_party_art = CenterContainer.new()
 	_party_art.custom_minimum_size.y = 236
 	box.add_child(_party_art)
-	_party_power = UiKit.label("", 46)
-	_party_power.add_theme_font_override("font", UiKit.font(900))
+	_party_power = UiKit.label("", UiKit.DISPLAY)
+	_party_power.add_theme_font_override("font", UiKit.font(800))
 	_party_power.add_theme_constant_override("outline_size", 12)
 	_party_power.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	box.add_child(_party_power)
-	_party_note = UiKit.text("", 20, 620)
+	_party_note = UiKit.text("", UiKit.H3, 620)
 	_party_note.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	box.add_child(_party_note)
 	var row := HBoxContainer.new()
@@ -246,16 +246,16 @@ func _build_news() -> void:
 	var center := CenterContainer.new()
 	center.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_news.add_child(center)
-	var panel := UiKit.panel(UiKit.PANEL_DARK, 24, 30)
+	var panel := UiKit.panel(UiKit.PANEL_DARK, 18, 30)
 	center.add_child(panel)
 	var box := VBoxContainer.new()
 	box.add_theme_constant_override("separation", 12)
 	panel.add_child(box)
-	var head := UiKit.label("Cartas novas!", 42, UiKit.YELLOW)
-	head.add_theme_font_override("font", UiKit.font(900))
+	var head := UiKit.label("Cartas novas!", UiKit.DISPLAY, UiKit.YELLOW)
+	head.add_theme_font_override("font", UiKit.font(800))
 	head.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	box.add_child(head)
-	_news_note = UiKit.text("", 19, 760)
+	_news_note = UiKit.text("", UiKit.H3, 760)
 	_news_note.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_news_note.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	box.add_child(_news_note)
@@ -264,7 +264,7 @@ func _build_news() -> void:
 	_news_row.add_theme_constant_override("separation", 26)
 	_news_row.custom_minimum_size.y = 370
 	box.add_child(_news_row)
-	_news_more = UiKit.label("", 19, UiKit.SOFT)
+	_news_more = UiKit.label("", UiKit.H3, UiKit.SOFT)
 	_news_more.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	box.add_child(_news_more)
 	var row := HBoxContainer.new()
@@ -672,12 +672,12 @@ class _Land extends Control:
 
 	func _act_title(i: int) -> void:
 		var act: Dictionary = Story.ACTS[i]
-		var f: Font = UiKit.font(900)
+		var f: Font = UiKit.font(800)
 		var at := Vector2(act_w * i + 28.0, 110.0)
-		draw_string_outline(f, at, "ATO %d  •  %s" % [i + 1, act["place"]], HORIZONTAL_ALIGNMENT_LEFT, -1, 22, 10, UiKit.OUTLINE)
-		draw_string(f, at, "ATO %d  •  %s" % [i + 1, act["place"]], HORIZONTAL_ALIGNMENT_LEFT, -1, 22, UiKit.YELLOW)
-		draw_string_outline(f, at + Vector2(0, 46), String(act["name"]).to_upper(), HORIZONTAL_ALIGNMENT_LEFT, -1, 46, 16, UiKit.OUTLINE)
-		draw_string(f, at + Vector2(0, 46), String(act["name"]).to_upper(), HORIZONTAL_ALIGNMENT_LEFT, -1, 46, Color.WHITE)
+		draw_string_outline(f, at, "ATO %d  •  %s" % [i + 1, act["place"]], HORIZONTAL_ALIGNMENT_LEFT, -1, UiKit.H2, 10, UiKit.OUTLINE)
+		draw_string(f, at, "ATO %d  •  %s" % [i + 1, act["place"]], HORIZONTAL_ALIGNMENT_LEFT, -1, UiKit.H2, UiKit.YELLOW)
+		draw_string_outline(f, at + Vector2(0, 46), String(act["name"]).to_upper(), HORIZONTAL_ALIGNMENT_LEFT, -1, UiKit.DISPLAY, 16, UiKit.OUTLINE)
+		draw_string(f, at + Vector2(0, 46), String(act["name"]).to_upper(), HORIZONTAL_ALIGNMENT_LEFT, -1, UiKit.DISPLAY, Color.WHITE)
 
 	func _seam(x: float) -> void:
 		var fade := Color(0.03, 0.02, 0.08)
@@ -793,6 +793,6 @@ class _Point extends Button:
 		if _index < step:
 			draw_polyline(PackedVector2Array([tag + Vector2(-6, 0), tag + Vector2(-1.5, 5), tag + Vector2(6.5, -5)]), Color.WHITE, 3.5, true)
 			return
-		var f: Font = UiKit.text_font(700)
+		var f: Font = UiKit.font(700)
 		var t: String = str(int(Story.locate(_index)["fight"]) + 1)
-		draw_string(f, tag + Vector2(-f.get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, 16).x * 0.5, 6), t, HORIZONTAL_ALIGNMENT_LEFT, -1, 16, Color.WHITE)
+		draw_string(f, tag + Vector2(-f.get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, UiKit.BODY).x * 0.5, 6), t, HORIZONTAL_ALIGNMENT_LEFT, -1, UiKit.BODY, Color.WHITE)

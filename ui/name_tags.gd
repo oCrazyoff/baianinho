@@ -104,7 +104,7 @@ func _paint(t: Dictionary) -> void:
 	var tri: PackedVector2Array = arrow(box, head, ARROW if active else ARROW * 0.65)
 	if not tri.is_empty():
 		draw_colored_polygon(tri, (UiKit.YELLOW if active else team) * Color(1, 1, 1, a))
-	var style := UiKit.flat(Color("b86a00f5") if active else UiKit.PANEL_DARK, 12)
+	var style := UiKit.flat(UiKit.CHOSEN if active else UiKit.PANEL_DARK, 12)
 	style.border_color = UiKit.YELLOW if active else team
 	style.set_border_width_all(3 if active else 2)
 	style.bg_color.a *= a

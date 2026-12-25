@@ -66,7 +66,7 @@ func _draw() -> void:
 	var w: float = 30.0
 	var x: float = (size.x - w) * 0.5
 	var track := Rect2(x, t.position.y, w, t.size.y)
-	draw_style_box(UiKit.flat(Color("151520"), 15), track)
+	draw_style_box(UiKit.flat(UiKit.FIELD, 15), track)
 	# Preenchimento azul de baixo para cima
 	var inner_h: float = t.size.y - 8.0
 	var fill_h: float = inner_h * value

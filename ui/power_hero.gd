@@ -31,11 +31,11 @@ func _init(width: float) -> void:
 	_emblem.position = Vector2(22, (HEIGHT - EMBLEM) * 0.5)
 	add_child(_emblem)
 	var w: float = width - TEXT_X - 14.0
-	_name = UiKit.label("", 25)
+	_name = UiKit.label("", UiKit.H2)
 	_name.add_theme_font_override("font", UiKit.font(800))
 	_name.position = Vector2(TEXT_X, 32)
 	add_child(_name)
-	_about = UiKit.text("", 15, w)
+	_about = UiKit.text("", UiKit.SMALL, w)
 	_about.position = Vector2(TEXT_X, 66)
 	_about.size = Vector2(w, 62)
 	add_child(_about)
@@ -85,9 +85,9 @@ func _draw() -> void:
 	frame.border_color = _main.lightened(0.15 + 0.35 * glow if not is_hovered() else 0.7)
 	frame.set_border_width_all(4)
 	draw_style_box(frame, area)
-	draw_string(UiKit.font(800), Vector2(TEXT_X, 28), "SEU PODER", HORIZONTAL_ALIGNMENT_LEFT, -1, 14, _main.lightened(0.55))
+	draw_string(UiKit.font(800), Vector2(TEXT_X, 28), "SEU PODER", HORIZONTAL_ALIGNMENT_LEFT, -1, UiKit.SMALL, _main.lightened(0.55))
 	var f: Font = UiKit.font(700)
-	var w: float = f.get_string_size("Trocar", HORIZONTAL_ALIGNMENT_LEFT, -1, 16).x + 26.0
+	var w: float = f.get_string_size("Trocar", HORIZONTAL_ALIGNMENT_LEFT, -1, UiKit.BODY).x + 26.0
 	var pill := Rect2(size.x - w - 12.0, 11.0, w, 30.0)
 	draw_style_box(UiKit.flat(UiKit.ORANGE.lightened(0.2 if is_hovered() else 0.0), 15), pill)
-	draw_string(f, pill.position + Vector2(13, 21), "Trocar", HORIZONTAL_ALIGNMENT_LEFT, -1, 16, UiKit.OUTLINE)
+	draw_string(f, pill.position + Vector2(13, 21), "Trocar", HORIZONTAL_ALIGNMENT_LEFT, -1, UiKit.BODY, Color.WHITE)

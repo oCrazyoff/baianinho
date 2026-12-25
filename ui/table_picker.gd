@@ -17,7 +17,7 @@ func _init() -> void:
 
 
 func _ready() -> void:
-	var top := UiKit.panel(UiKit.PANEL, 16, 12)
+	var top := UiKit.panel(UiKit.PANEL, 14, 12)
 	top.set_anchors_preset(Control.PRESET_CENTER_TOP)
 	top.grow_horizontal = Control.GROW_DIRECTION_BOTH
 	top.offset_top = 14
@@ -33,9 +33,9 @@ func _ready() -> void:
 	texts.alignment = BoxContainer.ALIGNMENT_CENTER
 	texts.add_theme_constant_override("separation", 0)
 	row.add_child(texts)
-	_title = UiKit.label("", 24, UiKit.YELLOW)
+	_title = UiKit.label("", UiKit.H2, UiKit.YELLOW)
 	texts.add_child(_title)
-	_sub = UiKit.label("", 16, UiKit.SOFT)
+	_sub = UiKit.label("", UiKit.BODY, UiKit.SOFT)
 	texts.add_child(_sub)
 	var back := UiKit.paint(UiKit.button("Cancelar", func() -> void: cancelled.emit(), Vector2(190, 54)), UiKit.GRAY)
 	back.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)

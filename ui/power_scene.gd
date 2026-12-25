@@ -54,11 +54,11 @@ func _ready() -> void:
 	_texts.alignment = BoxContainer.ALIGNMENT_CENTER
 	_texts.add_theme_constant_override("separation", -4)
 	add_child(_texts)
-	_top = UiKit.label("", 24)
-	_title = UiKit.label("", 58)
-	_title.add_theme_font_override("font", UiKit.font(900))
+	_top = UiKit.label("", UiKit.H2)
+	_title = UiKit.label("", UiKit.DISPLAY)
+	_title.add_theme_font_override("font", UiKit.font(800))
 	_title.add_theme_constant_override("outline_size", 14)
-	_note = UiKit.text("", 19, 560)
+	_note = UiKit.text("", UiKit.H3, 560)
 	for l: Label in [_top, _title, _note]:
 		l.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		_texts.add_child(l)

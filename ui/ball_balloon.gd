@@ -50,18 +50,18 @@ func _ready() -> void:
 		else:
 			_icon.draw_circle(Vector2(14, 14), 13.0, Color("f4f1e8"), true, -1.0, true))
 	head.add_child(_icon)
-	_title = UiKit.label("", 21, UiKit.YELLOW)
+	_title = UiKit.label("", UiKit.H3, UiKit.YELLOW)
 	head.add_child(_title)
 	var tags := HBoxContainer.new()
 	tags.add_theme_constant_override("separation", 6)
 	box.add_child(tags)
-	_group = UiKit.label("", 13)
+	_group = UiKit.label("", UiKit.SMALL)
 	tags.add_child(_chip(_group))
-	_owner = UiKit.label("", 13)
+	_owner = UiKit.label("", UiKit.SMALL)
 	var owner_chip := _chip(_owner)
 	_owner_box = owner_chip.get_theme_stylebox("panel") as StyleBoxFlat
 	tags.add_child(owner_chip)
-	_text = UiKit.text("", 16, WIDTH)
+	_text = UiKit.text("", UiKit.BODY, WIDTH)
 	box.add_child(_text)
 	_let_through(_panel)
 

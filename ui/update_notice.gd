@@ -26,8 +26,8 @@ func _ready() -> void:
 	add_child(w["dim"])
 	(w["dim"] as Control).visible = true
 	var box: VBoxContainer = w["box"]
-	_title = _line(box, 30, UiKit.YELLOW)
-	_note = _line(box, 19, UiKit.SOFT)
+	_title = _line(box, UiKit.H1, UiKit.YELLOW)
+	_note = _line(box, UiKit.H3, UiKit.SOFT)
 	_note.custom_minimum_size.x = 540
 	_note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_bar = ProgressBar.new()

@@ -17,12 +17,12 @@ func _init(p_kind: String = "camera", p_diameter: float = 64.0) -> void:
 
 func _ready() -> void:
 	var sb := StyleBoxFlat.new()
-	sb.bg_color = UiKit.PANEL
-	sb.set_corner_radius_all(int(diameter * 0.26))
-	sb.border_color = Color(1, 1, 1, 0.12)
+	sb.bg_color = UiKit.PANEL_LIGHT
+	sb.set_corner_radius_all(UiKit.RADIUS)
+	sb.border_color = UiKit.EDGE
 	sb.set_border_width_all(2)
 	var hover := sb.duplicate() as StyleBoxFlat
-	hover.bg_color = UiKit.PANEL_LIGHT
+	hover.bg_color = UiKit.GRAY.lightened(0.12)
 	var pressed := sb.duplicate() as StyleBoxFlat
 	pressed.bg_color = UiKit.ORANGE
 	add_theme_stylebox_override("normal", sb)

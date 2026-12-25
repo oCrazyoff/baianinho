@@ -64,7 +64,7 @@ func _show_next() -> void:
 
 
 func _build(a: Dictionary) -> Control:
-	var p := UiKit.panel(UiKit.PANEL_DARK, 16, 12)
+	var p := UiKit.panel(UiKit.PANEL_DARK, 14, 12)
 	p.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	(p.get_theme_stylebox("panel") as StyleBoxFlat).border_color = UiKit.ORANGE
 	var row := HBoxContainer.new()
@@ -78,7 +78,7 @@ func _build(a: Dictionary) -> Control:
 	col.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	col.add_theme_constant_override("separation", 0)
 	row.add_child(col)
-	col.add_child(UiKit.label(a["head"], 15, UiKit.SOFT))
-	col.add_child(UiKit.label(a["name"], 24, UiKit.YELLOW))
-	col.add_child(UiKit.label(a["note"], 16))
+	col.add_child(UiKit.label(a["head"], UiKit.BODY, UiKit.SOFT))
+	col.add_child(UiKit.label(a["name"], UiKit.H2, UiKit.YELLOW))
+	col.add_child(UiKit.label(a["note"], UiKit.BODY))
 	return p

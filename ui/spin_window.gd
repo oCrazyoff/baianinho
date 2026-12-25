@@ -40,12 +40,12 @@ func _ready() -> void:
 	side.alignment = BoxContainer.ALIGNMENT_CENTER
 	side.add_theme_constant_override("separation", 16)
 	row.add_child(side)
-	side.add_child(UiKit.title_chip("Efeito", true))
-	var hint := UiKit.label("Toque ou arraste até onde o taco vai bater na bola", 18, UiKit.SOFT)
+	side.add_child(UiKit.header("Efeito", "target"))
+	var hint := UiKit.label("Toque ou arraste até onde o taco vai bater na bola", UiKit.BODY, UiKit.SOFT)
 	hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	side.add_child(hint)
-	_note = UiKit.label("", 22, UiKit.YELLOW)
+	_note = UiKit.label("", UiKit.H2, UiKit.YELLOW)
 	_note.custom_minimum_size.y = 96
 	_note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_note.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER

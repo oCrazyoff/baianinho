@@ -64,7 +64,7 @@ func _ready() -> void:
 
 
 func _build_deck() -> Control:
-	var side := UiKit.panel(UiKit.PANEL_DARK, 18, 14)
+	var side := UiKit.panel(UiKit.PANEL_DARK, 14, 14)
 	(side.get_theme_stylebox("panel") as StyleBoxFlat).border_color = UiKit.ORANGE
 	side.custom_minimum_size.x = LEFT_W
 	var col := VBoxContainer.new()
@@ -76,9 +76,8 @@ func _build_deck() -> Control:
 	col.add_child(_tabs)
 	for i: int in 2:
 		var b := UiKit.button(["História e Solo", "Online"][i], _show_deck.bind(i == 1), Vector2(0, 42))
-		b.toggle_mode = true
 		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		b.add_theme_font_size_override("font_size", 16)
+		b.add_theme_font_size_override("font_size", UiKit.BODY)
 		_tabs.add_child(b)
 		_tab_buttons.append(b)
 	_power = PowerHero.new(LEFT_W - 28.0)
@@ -86,14 +85,14 @@ func _build_deck() -> Control:
 	col.add_child(_power)
 	var head := HBoxContainer.new()
 	col.add_child(head)
-	_name = UiKit.label("", 25, UiKit.YELLOW)
+	_name = UiKit.label("", UiKit.H2, UiKit.YELLOW)
 	_name.add_theme_font_override("font", UiKit.font(700))
 	_name.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	head.add_child(_name)
-	_count = UiKit.label("", 25)
+	_count = UiKit.label("", UiKit.H2)
 	_count.add_theme_font_override("font", UiKit.font(700))
 	head.add_child(_count)
-	_note = UiKit.text("", 15, LEFT_W - 28.0)
+	_note = UiKit.text("", UiKit.BODY, LEFT_W - 28.0)
 	col.add_child(_note)
 	var cards := VBoxContainer.new()
 	cards.alignment = BoxContainer.ALIGNMENT_CENTER
@@ -117,7 +116,8 @@ func _build_collection() -> Control:
 	head.add_theme_constant_override("separation", 14)
 	col.add_child(head)
 	head.add_child(_build_info())
-	var done := UiKit.primary(UiKit.button("Pronto", close, Vector2(160, 0)))
+	var done := UiKit.primary(UiKit.button("Pronto", close, Vector2(160, 56)))
+	done.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
 	head.add_child(done)
 	_scroll = ScrollContainer.new()
 	_scroll.custom_minimum_size.y = 482 - (SAME_H + 10 if Unlocks.online_open else 0)
@@ -136,14 +136,14 @@ func _build_collection() -> Control:
 
 ## Liga e desliga o deck único, com o interruptor desenhado à direita.
 func _build_same() -> Button:
-	var b := UiKit.paint(UiKit.button("Usar o mesmo deck nos dois modos", func() -> void: pass, Vector2(0, SAME_H)), UiKit.PANEL_LIGHT)
+	var b := UiKit.paint(UiKit.button("Usar o mesmo deck nos dois modos", func() -> void: pass, Vector2(0, SAME_H)), UiKit.GRAY)
 	b.toggle_mode = true
 	# Ligado e com o mouse em cima, o tema pintaria de laranja, e o texto da direita sumiria
-	b.add_theme_stylebox_override("hover_pressed", UiKit.button_box(UiKit.PANEL_LIGHT.lightened(0.12)))
+	b.add_theme_stylebox_override("hover_pressed", UiKit.button_box(UiKit.GRAY.lightened(0.12)))
 	b.alignment = HORIZONTAL_ALIGNMENT_LEFT
-	b.add_theme_font_size_override("font_size", 18)
+	b.add_theme_font_size_override("font_size", UiKit.BODY)
 	b.toggled.connect(_on_same)
-	var about := UiKit.label("", 15, Color.WHITE)
+	var about := UiKit.label("", UiKit.BODY, Color.WHITE)
 	b.set_meta("about", about)
 	about.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	about.set_anchors_and_offsets_preset(Control.PRESET_CENTER_RIGHT)
@@ -179,18 +179,18 @@ func _build_info() -> Control:
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 8)
 	col.add_child(row)
-	_title = UiKit.label("", 21, UiKit.YELLOW)
+	_title = UiKit.label("", UiKit.H3, UiKit.YELLOW)
 	row.add_child(_title)
 	var cost := ChalkIcon.new(22)
 	cost.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	row.add_child(cost)
-	_cost_text = UiKit.label("", 17)
+	_cost_text = UiKit.label("", UiKit.BODY)
 	row.add_child(_cost_text)
-	_kind = UiKit.label("", 15)
+	_kind = UiKit.label("", UiKit.BODY)
 	row.add_child(_kind)
-	_about = UiKit.text("", 16, RIGHT_W - 200.0)
+	_about = UiKit.text("", UiKit.BODY, RIGHT_W - 200.0)
 	col.add_child(_about)
-	_where = UiKit.text("", 15, RIGHT_W - 200.0, UiKit.YELLOW)
+	_where = UiKit.text("", UiKit.BODY, RIGHT_W - 200.0, UiKit.YELLOW)
 	col.add_child(_where)
 	return info
 
@@ -213,7 +213,7 @@ func _show_deck(for_online: bool) -> void:
 		(_same.get_meta("about") as Label).text = "Só as cartas já liberadas na história" if profile.shares_deck() else "História, Solo e Online"
 		_same.queue_redraw()
 	for i: int in 2:
-		_tab_buttons[i].set_pressed_no_signal((i == 1) == online)
+		UiKit.tab(_tab_buttons[i], (i == 1) == online)
 	_scroll.scroll_vertical = 0
 	_refresh()
 	_show_info(_deck()[0] if not _deck().is_empty() else Deck.BASE[0])
@@ -307,7 +307,7 @@ func _by_rarity(ids: Array[String]) -> Array[String]:
 func _section(title: String, ids: Array[String], locked: bool) -> void:
 	if ids.is_empty():
 		return
-	var head := UiKit.label("%s  (%d)" % [title, ids.size()], 18, UiKit.SOFT if locked else UiKit.TEXT)
+	var head := UiKit.label("%s  (%d)" % [title, ids.size()], UiKit.BODY, UiKit.SOFT if locked else UiKit.TEXT)
 	_list.add_child(head)
 	var pad := MarginContainer.new()
 	pad.mouse_filter = Control.MOUSE_FILTER_PASS
@@ -365,7 +365,7 @@ func _hole(optional: bool) -> Control:
 	sb.set_border_width_all(2)
 	p.add_theme_stylebox_override("panel", sb)
 	p.custom_minimum_size = Vector2(DECK_CARD_W, DECK_CARD_W * 1.3)
-	var l := UiKit.label("Mais uma\n(opcional)" if optional else "Falta\numa carta", 16, UiKit.SOFT if optional else UiKit.WARNING)
+	var l := UiKit.label("Mais uma\n(opcional)" if optional else "Falta\numa carta", UiKit.BODY, UiKit.SOFT if optional else UiKit.WARNING)
 	l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	p.add_child(l)
@@ -411,7 +411,7 @@ func _mark(text: String, color: Color) -> Control:
 	sb.set_border_width_all(2)
 	p.add_theme_stylebox_override("panel", sb)
 	p.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	p.add_child(UiKit.label(text, 14))
+	p.add_child(UiKit.label(text, UiKit.SMALL))
 	p.set_anchors_preset(Control.PRESET_TOP_RIGHT)
 	p.grow_horizontal = Control.GROW_DIRECTION_BEGIN
 	p.offset_left = 8

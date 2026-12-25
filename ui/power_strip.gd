@@ -5,8 +5,6 @@ extends Control
 ## Enche da esquerda para a direita dos dois lados. O seu poder, para usar, é o `PowerMeter`.
 ## Só redesenha enquanto a barra anda: placar que se redesenha a cada quadro pesa na Web.
 
-const TRACK := Color("0f0e18")
-
 var _icon: float
 var _id: String = ""
 var _charge: float = 0.0 # 0 a 1
@@ -86,7 +84,7 @@ func _draw() -> void:
 	var tint: Color = look[0] if look[0].s >= look[1].s else look[1] # a mais viva das duas
 	var bar: Rect2 = _bar()
 	var round: int = int(bar.size.y * 0.5)
-	var track := UiKit.flat(TRACK, round)
+	var track := UiKit.flat(UiKit.FIELD, round)
 	track.border_color = UiKit.YELLOW if full else Color(1, 1, 1, 0.22)
 	track.set_border_width_all(2)
 	draw_style_box(track, bar)
@@ -99,15 +97,12 @@ func _draw() -> void:
 		draw_style_box(UiKit.flat(tint.darkened(0.12), round - 3), fill)
 		draw_style_box(UiKit.flat(Color(1, 1, 1, 0.22), 2), Rect2(fill.position + Vector2(round, 1), Vector2(maxf(fill.size.x - round * 2.0, 0.0), 3)))
 	var text: String = "PRONTO!" if full else "%d%%" % roundi(_charge * 100.0)
-	var f: Font = UiKit.text_font(800)
+	var f: Font = UiKit.font(800)
 	var fs: int = int(bar.size.y * 0.72)
 	var room: Rect2 = Rect2(_icon, bar.position.y, size.x - _icon, bar.size.y)
 	var at := Vector2(room.get_center().x - f.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x * 0.5, room.get_center().y + fs * 0.36)
-	if full:
-		draw_string(f, at, text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color("2a1500"))
-	else:
-		draw_string_outline(f, at, text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, 5, UiKit.OUTLINE)
-		draw_string(f, at, text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color.WHITE)
+	draw_string_outline(f, at, text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, 5, UiKit.ON_ORANGE if full else UiKit.OUTLINE)
+	draw_string(f, at, text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color.WHITE)
 	var disc := UiKit.flat(look[1].darkened(0.7) if look[1].s > 0.2 else look[0].darkened(0.7), int(_icon * 0.5))
 	disc.border_color = UiKit.YELLOW if full else tint
 	disc.set_border_width_all(2)

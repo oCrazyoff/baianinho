@@ -51,7 +51,7 @@ func _process(delta: float) -> void:
 
 func _draw() -> void:
 	if not _ids.is_empty() and _left.is_empty():
-		var f: Font = UiKit.text_font(700)
+		var f: Font = UiKit.font(700)
 		var from: float = size.x - _d - 7.0 - f.get_string_size(LAST, HORIZONTAL_ALIGNMENT_LEFT, -1, 14).x if right else 0.0
 		paint_ball(self, Vector2(from + _d * 0.5, _d * 0.5), _d * 0.5, 8)
 		draw_string(f, Vector2(from + _d + 7, _d * 0.78), LAST, HORIZONTAL_ALIGNMENT_LEFT, -1, 14, UiKit.WARNING)

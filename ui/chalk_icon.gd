@@ -35,7 +35,7 @@ static func paint(ci: CanvasItem, rect: Rect2, on: bool = true, number: String =
 	if glow > 0.0:
 		ci.draw_texture_rect(GLOW, box, false, Color(1, 1, 1, glow * 0.75))
 	if number != "":
-		var font: Font = UiKit.text_font(800)
+		var font: Font = UiKit.font(800)
 		var fs: int = int(s * 0.62)
 		var text_w: float = font.get_string_size(number, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
 		var at: Vector2 = c + Vector2(-text_w * 0.5, fs * 0.42)

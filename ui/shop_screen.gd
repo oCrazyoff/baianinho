@@ -40,7 +40,7 @@ var _ask: Control
 
 
 func _init() -> void:
-	color = Color(Color("0c0a16"), 0.86)
+	color = Color(UiKit.VEIL, 0.86)
 	set_anchors_preset(Control.PRESET_FULL_RECT)
 	visible = false
 
@@ -51,7 +51,7 @@ func _ready() -> void:
 	var center := CenterContainer.new()
 	center.set_anchors_preset(Control.PRESET_FULL_RECT)
 	add_child(center)
-	var panel := UiKit.panel(UiKit.PANEL, 20, 20)
+	var panel := UiKit.panel(UiKit.PANEL, 18, 20)
 	center.add_child(panel)
 	var box := VBoxContainer.new()
 	box.add_theme_constant_override("separation", 14)
@@ -79,7 +79,7 @@ func _ready() -> void:
 	margin.add_child(list)
 	list.add_child(_grid)
 	if Story.OPEN_ACTS < Story.ACTS.size():
-		var more := UiKit.label("Mais itens chegam junto com o próximo ato da história", 17, UiKit.SOFT)
+		var more := UiKit.label("Mais itens chegam junto com o próximo ato da história", UiKit.BODY, UiKit.SOFT)
 		more.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		list.add_child(more)
 
@@ -87,9 +87,9 @@ func _ready() -> void:
 func _build_header() -> Control:
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 10)
-	row.add_child(UiKit.title_chip("Loja"))
+	row.add_child(UiKit.header("Loja", "shop", false))
 	for i: int in TABS.size():
-		var b := UiKit.button(TABS[i][0], func() -> void: _open_tab(i), Vector2(130, 48))
+		var b := UiKit.button(TABS[i][0], func() -> void: _open_tab(i), Vector2(120, 48))
 		b.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		row.add_child(b)
 		_tab_buttons.append(b)
@@ -102,7 +102,7 @@ func _build_header() -> Control:
 	var space := Control.new()
 	space.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	row.add_child(space)
-	var purse := UiKit.panel(UiKit.PANEL_DARK, 12, 8)
+	var purse := UiKit.panel(UiKit.PANEL_DARK, 14, 8)
 	purse.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	row.add_child(purse)
 	var pr := HBoxContainer.new()
@@ -111,7 +111,7 @@ func _build_header() -> Control:
 	_coin_icon = GameIcon.new("coins", Color.WHITE)
 	_coin_icon.custom_minimum_size = Vector2(32, 32)
 	pr.add_child(_coin_icon)
-	_coins = UiKit.label("0", 22)
+	_coins = UiKit.label("0", UiKit.H2)
 	_coins.custom_minimum_size.x = 64
 	_coins.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	pr.add_child(_coins)
@@ -129,17 +129,17 @@ func _build_item_side() -> Control:
 	side.add_child(frame)
 	_preview = ShopPreview.new(PREVIEW)
 	frame.add_child(_preview)
-	_name = UiKit.label("", 26, UiKit.YELLOW)
+	_name = UiKit.label("", UiKit.H2, UiKit.YELLOW)
 	side.add_child(_name)
-	_about = UiKit.text("", 17, PREVIEW.x, UiKit.SOFT)
+	_about = UiKit.text("", UiKit.BODY, PREVIEW.x, UiKit.SOFT)
 	side.add_child(_about)
 	var space := Control.new()
 	space.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	side.add_child(space)
-	_state = CoinText.new("", 17, UiKit.TEXT, PREVIEW.x)
+	_state = CoinText.new("", UiKit.BODY, UiKit.TEXT, PREVIEW.x)
 	side.add_child(_state)
 	_action = UiKit.primary(UiKit.button("", _on_action, Vector2(PREVIEW.x, 62)))
-	_action.add_theme_font_size_override("font_size", 24)
+	_action.add_theme_font_size_override("font_size", UiKit.H2)
 	side.add_child(_action)
 	return side
 
@@ -204,7 +204,7 @@ func _open_to_buy(it: Dictionary) -> bool:
 func _refresh_tabs() -> void:
 	var fresh: Array[String] = profile.new_items()
 	for i: int in TABS.size():
-		UiKit.paint(_tab_buttons[i], UiKit.PURPLE if i == _tab else UiKit.GRAY)
+		UiKit.tab(_tab_buttons[i], i == _tab)
 		var n: int = fresh.filter(func(id: String) -> bool: return ShopCatalog.find(id)["type"] == TABS[i][1]).size()
 		UiKit.set_badge(_tab_badges[i], str(n) if n > 0 else "")
 
@@ -234,7 +234,7 @@ func _add_card(it: Dictionary, fresh: bool) -> void:
 	lock.offset_top = -21
 	lock.offset_bottom = 21
 	photo.add_child(lock)
-	var title := UiKit.label(it["name"], 15)
+	var title := UiKit.label(it["name"], UiKit.BODY)
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	title.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	title.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -249,14 +249,16 @@ func _add_card(it: Dictionary, fresh: bool) -> void:
 	var icon := GameIcon.new("coins", Color.WHITE)
 	icon.custom_minimum_size = Vector2(22, 22)
 	row.add_child(icon)
-	var note := UiKit.label("", 15)
+	var note := UiKit.label("", UiKit.SMALL)
 	row.add_child(note)
 	if fresh:
 		var badge := UiKit.badge("NOVO")
 		badge.position = Vector2(8, 8)
 		b.add_child(badge)
 	b.set_meta("item", it)
-	b.set_meta("parts", [photo, lock, icon, note])
+	var mark := UiKit.check_mark(30.0)
+	photo.add_child(mark)
+	b.set_meta("parts", [photo, lock, icon, note, mark])
 	_grid.add_child(b)
 	_cards[it["id"]] = b
 	_refresh_card(b)
@@ -288,13 +290,8 @@ func _refresh_card(b: Button) -> void:
 		icon.color = UiKit.SUCCESS
 		note.text = "Em uso" if profile.is_wearing(it) else "É seu"
 	note.add_theme_color_override("font_color", UiKit.SOFT if locked else UiKit.TEXT)
-	var chosen: bool = it["id"] == _item.get("id", "")
-	for state: String in ["normal", "hover", "pressed"]:
-		var sb: StyleBoxFlat = UiKit.button_box(UiKit.PANEL_LIGHT if state != "hover" else UiKit.PANEL_LIGHT.lightened(0.1))
-		if chosen:
-			sb.set_border_width_all(3)
-			sb.border_color = UiKit.ORANGE
-		b.add_theme_stylebox_override(state, sb)
+	UiKit.tile(b, it["id"] == _item.get("id", ""), locked)
+	(parts[4] as Control).visible = profile.is_wearing(it)
 
 
 func _select(it: Dictionary) -> void:
@@ -338,7 +335,7 @@ func _set_action(text: String, color_of: Color, enabled: bool = true) -> void:
 	_action.text = text
 	_action.disabled = not enabled
 	UiKit.paint(_action, color_of)
-	_action.add_theme_color_override("font_outline_color", Color("8a4300") if color_of == UiKit.ORANGE else UiKit.OUTLINE)
+	_action.add_theme_color_override("font_outline_color", UiKit.ON_ORANGE if color_of == UiKit.ORANGE else UiKit.OUTLINE)
 
 
 func _on_action() -> void:
@@ -374,15 +371,15 @@ func _ask_buy() -> void:
 	photo.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	box.add_child(photo)
 	_thumbs.fill(_item, photo)
-	box.add_child(CoinText.new("Comprar %s por %d moedas?" % [_item["name"], price], 24, UiKit.TEXT, 540))
-	box.add_child(CoinText.new("Você fica com %d moedas" % (profile.coins - price), 17, UiKit.SOFT, 460))
+	box.add_child(CoinText.new("Comprar %s por %d moedas?" % [_item["name"], price], UiKit.H2, UiKit.TEXT, 540))
+	box.add_child(CoinText.new("Você fica com %d moedas" % (profile.coins - price), UiKit.BODY, UiKit.SOFT, 460))
 	var row := HBoxContainer.new()
 	row.alignment = BoxContainer.ALIGNMENT_CENTER
 	row.add_theme_constant_override("separation", 16)
 	box.add_child(row)
 	row.add_child(UiKit.paint(UiKit.button("Agora não", _close_ask, Vector2(200, 58)), UiKit.GRAY))
 	var yes := UiKit.primary(UiKit.button("Comprar", _buy, Vector2(200, 58)))
-	yes.add_theme_font_size_override("font_size", 24)
+	yes.add_theme_font_size_override("font_size", UiKit.H2)
 	row.add_child(yes)
 
 

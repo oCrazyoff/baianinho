@@ -51,22 +51,22 @@ func _ready() -> void:
 	texts.add_theme_constant_override("separation", -2)
 	texts.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_row.add_child(texts)
-	_title = UiKit.label("", 50)
+	_title = UiKit.label("", UiKit.DISPLAY)
 	_title.add_theme_font_override("font", UiKit.font(800))
 	texts.add_child(_title)
-	_note = UiKit.label("", 21)
+	_note = UiKit.label("", UiKit.H3)
 	texts.add_child(_note)
 
 
 ## `color`: cor do lado de quem joga. `mine` deixa a faixa cheia, mais forte e mais demorada.
 func open(title: String, note: String, face: Texture2D, color: Color, mine: bool) -> void:
 	_title.text = title
-	_title.add_theme_font_size_override("font_size", 50 if title.length() <= 20 else 38)
+	_title.add_theme_font_size_override("font_size", UiKit.DISPLAY if title.length() <= 20 else UiKit.H1)
 	_note.text = note
 	_note.visible = note != ""
 	_note.add_theme_color_override("font_color", UiKit.TEXT if mine else UiKit.SOFT)
 	_face.texture = face
-	var sb := UiKit.flat(Color("b86a00f2") if mine else UiKit.PANEL_DARK, 0)
+	var sb := UiKit.flat(UiKit.CHOSEN if mine else UiKit.PANEL_DARK, 0)
 	sb.border_color = UiKit.YELLOW if mine else color
 	sb.border_width_top = 4
 	sb.border_width_bottom = 4

@@ -75,12 +75,12 @@ func _build_extras() -> void:
 	icon.custom_minimum_size = Vector2(18, 18)
 	icon.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	row.add_child(icon)
-	_cards = UiKit.label("0", 14, UiKit.SOFT)
+	_cards = UiKit.label("0", UiKit.SMALL, UiKit.SOFT)
 	row.add_child(_cards)
 	var cube := ChalkIcon.new(15)
 	cube.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	row.add_child(cube)
-	_chalk = UiKit.label("0", 14, UiKit.SOFT)
+	_chalk = UiKit.label("0", UiKit.SMALL, UiKit.SOFT)
 	row.add_child(_chalk)
 
 
@@ -90,13 +90,13 @@ func _build_note() -> void:
 	_note.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_note.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	_note.visible = false
-	var sb := UiKit.flat(Color("b86a00f0"), 8)
+	var sb := UiKit.flat(UiKit.ORANGE.darkened(0.35), 8)
 	sb.content_margin_left = 8
 	sb.content_margin_right = 8
 	sb.content_margin_top = 1
 	sb.content_margin_bottom = 1
 	_note.add_theme_stylebox_override("panel", sb)
-	_note_label = UiKit.label("", 14)
+	_note_label = UiKit.label("", UiKit.SMALL)
 	_note.add_child(_note_label)
 
 
@@ -136,7 +136,7 @@ func _build_seats(count: int) -> void:
 		texts.alignment = BoxContainer.ALIGNMENT_CENTER
 		texts.add_theme_constant_override("separation", 2 if pair else 1)
 		texts.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		var n := UiKit.label("", 15 if pair else 19)
+		var n := UiKit.label("", UiKit.BODY if pair else UiKit.H3)
 		n.add_theme_font_override("font", UiKit.font(700))
 		n.clip_text = true
 		n.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
@@ -226,10 +226,10 @@ func set_active(place: int) -> void:
 
 
 func _paint() -> void:
-	var sb := UiKit.flat(Color("3a3148f5") if _active else UiKit.PANEL, 16)
+	var sb := UiKit.flat(Color(UiKit.CHOSEN, 0.96) if _active else UiKit.PANEL, 14)
 	sb.set_content_margin_all(7)
-	sb.border_color = UiKit.ORANGE if _active else Color(1, 1, 1, 0.1)
-	sb.set_border_width_all(4 if _active else 2)
+	sb.border_color = UiKit.ORANGE if _active else UiKit.EDGE
+	sb.set_border_width_all(3 if _active else 2)
 	add_theme_stylebox_override("panel", sb)
 	for i: int in _names.size():
 		var on: bool = _active and i == _place

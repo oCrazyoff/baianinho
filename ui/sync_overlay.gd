@@ -26,7 +26,7 @@ func _ready() -> void:
 	center.set_anchors_preset(Control.PRESET_FULL_RECT)
 	center.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(center)
-	var panel := UiKit.panel(UiKit.PANEL, 20, 26)
+	var panel := UiKit.panel(UiKit.PANEL, 18, 26)
 	center.add_child(panel)
 	var box := VBoxContainer.new()
 	box.add_theme_constant_override("separation", 16)
@@ -36,7 +36,7 @@ func _ready() -> void:
 	_spinner.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	_spinner.draw.connect(_draw_spinner)
 	box.add_child(_spinner)
-	_label = UiKit.label("", 24)
+	_label = UiKit.label("", UiKit.H2)
 	_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	box.add_child(_label)
 	_leave = UiKit.paint(UiKit.button("Sair da partida", func() -> void: leave_requested.emit(), Vector2(260, 54)), UiKit.GRAY)

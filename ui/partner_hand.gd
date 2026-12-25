@@ -50,23 +50,23 @@ func _init() -> void:
 
 func _ready() -> void:
 	_box = UiKit.flat(UiKit.PANEL_DARK, 14)
-	_box.border_color = Color(1, 1, 1, 0.12)
+	_box.border_color = UiKit.EDGE
 	_box.set_border_width_all(2)
 	var head := HBoxContainer.new()
 	head.position = Vector2(PAD, 5)
 	head.add_theme_constant_override("separation", 6)
 	head.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(head)
-	_title = UiKit.label("", 15, UiKit.YELLOW)
+	_title = UiKit.label("", UiKit.BODY, UiKit.YELLOW)
 	_title.add_theme_font_override("font", UiKit.font(700))
 	_title.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	head.add_child(_title)
 	_chalk_icon = ChalkIcon.new(18)
 	_chalk_icon.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	head.add_child(_chalk_icon)
-	_chalk = UiKit.label("0", 15)
+	_chalk = UiKit.label("0", UiKit.BODY)
 	head.add_child(_chalk)
-	_empty = UiKit.label("Sem cartas", 14, UiKit.SOFT)
+	_empty = UiKit.label("Sem cartas", UiKit.SMALL, UiKit.SOFT)
 	_empty.position = Vector2(PAD, HEAD + 18.0)
 	add_child(_empty)
 	_cards_root = Control.new()
@@ -86,7 +86,7 @@ func set_partner(who: String, ids: Array[String], chalk: int) -> void:
 		return
 	_title.text = "Cartas de %s" % who
 	# Nome comprido termina em reticências
-	_title.custom_minimum_size.x = minf(ceilf(UiKit.font(700).get_string_size(_title.text, HORIZONTAL_ALIGNMENT_LEFT, -1, 15).x) + 1.0, TITLE_W)
+	_title.custom_minimum_size.x = minf(ceilf(UiKit.font(700).get_string_size(_title.text, HORIZONTAL_ALIGNMENT_LEFT, -1, UiKit.BODY).x) + 1.0, TITLE_W)
 	_chalk.text = str(chalk)
 	_note = "Carta do parceiro: só para olhar"
 	_show_cards(ids)

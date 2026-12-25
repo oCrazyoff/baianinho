@@ -27,7 +27,7 @@ func _init() -> void:
 	z_index = 30
 	modulate.a = 0.0
 	visible = false
-	_panel = UiKit.panel(CardBalloon.BACK, 16, 12)
+	_panel = UiKit.panel(CardBalloon.BACK, 14, 12)
 	_panel.custom_minimum_size.x = WIDTH
 	_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var sb := _panel.get_theme_stylebox("panel") as StyleBoxFlat
@@ -48,12 +48,12 @@ func _init() -> void:
 	texts.add_theme_constant_override("separation", 3)
 	texts.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	row.add_child(texts)
-	_title = UiKit.label("", 18, UiKit.YELLOW)
+	_title = UiKit.label("", UiKit.BODY, UiKit.YELLOW)
 	texts.add_child(_title)
 	var w: float = WIDTH - ART - 34.0
-	_desc = UiKit.text("", 15, w)
+	_desc = UiKit.text("", UiKit.BODY, w)
 	texts.add_child(_desc)
-	_foot = UiKit.text("", 13, w, UiKit.WARNING)
+	_foot = UiKit.text("", UiKit.SMALL, w, UiKit.WARNING)
 	texts.add_child(_foot)
 
 

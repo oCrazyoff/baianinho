@@ -16,11 +16,11 @@ func _init(p_text: String, p_size: int, color: Color = UiKit.TEXT, wrap: float =
 	texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	autowrap_mode = TextServer.AUTOWRAP_WORD_SMART if wrap > 0.0 else TextServer.AUTOWRAP_OFF
 	custom_minimum_size.x = wrap
-	add_theme_font_override("normal_font", UiKit.text_font(500) if wrap > 0.0 else UiKit.font(700) if p_size >= 21 else UiKit.text_font(600))
+	add_theme_font_override("normal_font", UiKit.font_for(p_size))
 	add_theme_font_size_override("normal_font_size", p_size)
 	add_theme_color_override("default_color", color)
 	add_theme_color_override("font_outline_color", UiKit.OUTLINE)
-	add_theme_constant_override("outline_size", 6 if p_size >= 21 else 4)
+	add_theme_constant_override("outline_size", 6 if p_size >= UiKit.H2 else 4)
 	write(p_text)
 
 

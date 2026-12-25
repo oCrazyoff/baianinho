@@ -4,7 +4,7 @@ extends Control
 
 signal changed
 
-const TILE := Vector2(330, 172)
+const TILE := Vector2(368, 184)
 
 var profile: PlayerProfile
 var online: bool = false ## escolhendo o do online, que pode ser outro
@@ -22,8 +22,8 @@ func _ready() -> void:
 	_dim = w["dim"]
 	add_child(_dim)
 	var box: VBoxContainer = w["box"]
-	box.add_child(UiKit.title_chip("Escolha seu poder", true))
-	var note := UiKit.label("A barra enche mais rápido quando você erra, leva cartas ou tem mais bolas na mesa que o adversário", 16, UiKit.SOFT)
+	box.add_child(UiKit.header("Escolha seu poder", "power"))
+	var note := UiKit.label("A barra enche mais rápido quando você erra, leva cartas ou tem mais bolas na mesa que o adversário", UiKit.BODY, UiKit.SOFT)
 	note.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	box.add_child(note)
 	_grid = GridContainer.new()
@@ -33,7 +33,7 @@ func _ready() -> void:
 	box.add_child(_grid)
 	var done := UiKit.primary(UiKit.button("Pronto", close, Vector2(180, 54)))
 	done.size_flags_horizontal = Control.SIZE_SHRINK_END
-	done.add_theme_font_size_override("font_size", 24)
+	done.add_theme_font_size_override("font_size", UiKit.H2)
 	box.add_child(done)
 
 
@@ -61,7 +61,7 @@ func _tile(id: String) -> Button:
 	var card: CardData = CardLibrary.get_card(id)
 	var mine: bool = profile.has_power(id, online)
 	var on: bool = profile.power_in(online) == id
-	var b := UiKit.paint(UiKit.button("", _choose.bind(id), TILE), UiKit.PURPLE if on else UiKit.PANEL_LIGHT)
+	var b := UiKit.tile(UiKit.button("", _choose.bind(id), TILE), on, not mine)
 	b.disabled = not mine
 	var row := HBoxContainer.new()
 	row.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -81,12 +81,12 @@ func _tile(id: String) -> Button:
 	texts.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	texts.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	row.add_child(texts)
-	texts.add_child(UiKit.label(card.title, 20, UiKit.YELLOW if on else UiKit.TEXT))
-	texts.add_child(UiKit.text(card.description, 15, 196, UiKit.TEXT if on else UiKit.SOFT))
+	texts.add_child(UiKit.label(card.title, UiKit.H3, UiKit.YELLOW if on else UiKit.TEXT))
+	texts.add_child(UiKit.text(card.description, UiKit.SMALL, 234, UiKit.TEXT if on else UiKit.SOFT))
 	if on:
-		texts.add_child(UiKit.label("Escolhido", 14, UiKit.YELLOW))
+		texts.add_child(UiKit.label("Escolhido", UiKit.SMALL, UiKit.YELLOW))
 	elif not mine:
-		texts.add_child(UiKit.text(_how_to_win(id), 14, 196, UiKit.YELLOW))
+		texts.add_child(UiKit.text(_how_to_win(id), UiKit.SMALL, 234, UiKit.YELLOW))
 	return b
 
 

@@ -57,7 +57,10 @@ var _pause: Control
 var _asking: Control # pergunta aberta (confirm)
 var _custom: Control
 var _game_over: Control
-var _toast: Label
+var _toast: PanelContainer
+var _toast_text: Label
+var _toast_icon: Control
+var _toast_kind: String = "info"
 var _toast_tween: Tween
 
 # Lobby
@@ -285,12 +288,7 @@ func _ready() -> void:
 	_root.add_child(_settings)
 	update_notice = UpdateNotice.new()
 	_root.add_child(update_notice)
-	_toast = UiKit.label("", 22)
-	_toast.set_anchors_preset(Control.PRESET_CENTER_TOP)
-	_toast.grow_horizontal = Control.GROW_DIRECTION_BOTH
-	_toast.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_toast.offset_top = 90
-	_toast.modulate.a = 0.0
+	_toast = _build_toast()
 	_root.add_child(_toast)
 	awards = AwardNotice.new()
 	awards.audio = audio
@@ -320,7 +318,7 @@ const SETTINGS: Array[Array] = [
 func _build_settings() -> Control:
 	var w := UiKit.window()
 	var box: VBoxContainer = w["box"]
-	box.add_child(UiKit.title_chip("Configurações", true))
+	box.add_child(UiKit.header("Configurações", "settings"))
 	var sliders: Array[HSlider] = []
 	for item: Array in SETTINGS:
 		var key: String = item[1]
@@ -328,7 +326,7 @@ func _build_settings() -> Control:
 		var row := HBoxContainer.new()
 		row.add_theme_constant_override("separation", 16)
 		box.add_child(row)
-		var title := UiKit.label(item[0], 19)
+		var title := UiKit.label(item[0], UiKit.H3)
 		title.custom_minimum_size.x = 220
 		row.add_child(title)
 		var slider := HSlider.new()
@@ -338,7 +336,7 @@ func _build_settings() -> Control:
 		slider.custom_minimum_size = Vector2(300, 48)
 		slider.value = float(profile.get(key)) if profile else 0.8
 		row.add_child(slider)
-		var shown := UiKit.label("%d%%" % roundi(slider.value * 100.0), 18, UiKit.SOFT)
+		var shown := UiKit.label("%d%%" % roundi(slider.value * 100.0), UiKit.BODY, UiKit.SOFT)
 		shown.custom_minimum_size.x = 58
 		shown.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 		row.add_child(shown)
@@ -365,7 +363,7 @@ func _build_settings() -> Control:
 	foot.add_child(gap)
 	var dim: Control = w["dim"]
 	var done := UiKit.primary(UiKit.button("Pronto", func() -> void: dim.visible = false, Vector2(180, 54)))
-	done.add_theme_font_size_override("font_size", 24)
+	done.add_theme_font_size_override("font_size", UiKit.H2)
 	foot.add_child(done)
 	return dim
 
@@ -376,14 +374,50 @@ func set_view_button_visible(v: bool) -> void:
 
 
 
-func toast(text: String) -> void:
-	_toast.text = text
+## Aviso curto no alto da tela. `kind`: "info" (azul), "good" (verde, deu certo) ou "bad" (vermelho, não deu).
+func toast(text: String, kind: String = "info") -> void:
+	_toast_kind = kind
+	_toast_text.text = text
+	(_toast.get_theme_stylebox("panel") as StyleBoxFlat).border_color = TOASTS[kind][1]
+	_toast_icon.queue_redraw()
+	_toast.reset_size()
 	if _toast_tween:
 		_toast_tween.kill()
 	_toast_tween = create_tween()
 	_toast.modulate.a = 1.0
-	_toast_tween.tween_interval(1.6)
+	_toast_tween.tween_interval(maxf(1.6, text.length() * 0.05))
 	_toast_tween.tween_property(_toast, "modulate:a", 0.0, 0.5)
+
+
+const TOASTS: Dictionary = {"info": ["info", UiKit.BLUE], "good": ["tick", UiKit.SUCCESS], "bad": ["close", UiKit.ERROR]}
+
+
+func _build_toast() -> PanelContainer:
+	var p := UiKit.panel(UiKit.PANEL, 14, 12)
+	p.set_anchors_preset(Control.PRESET_CENTER_TOP)
+	p.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	p.offset_top = 90
+	p.modulate.a = 0.0
+	p.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 12)
+	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	p.add_child(row)
+	_toast_icon = Control.new()
+	_toast_icon.custom_minimum_size = Vector2(32, 32)
+	_toast_icon.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	_toast_icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_toast_icon.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	for kind: String in TOASTS:
+		GameIcon.texture(TOASTS[kind][0]) # carrega antes do primeiro desenho
+	_toast_icon.draw.connect(func() -> void:
+		UiKit.icon_disc(_toast_icon, Rect2(0, 0, 32, 32), TOASTS[_toast_kind][0], TOASTS[_toast_kind][1]))
+	row.add_child(_toast_icon)
+	_toast_text = UiKit.label("", UiKit.BODY)
+	_toast_text.add_theme_font_override("font", UiKit.font(600))
+	row.add_child(_toast_text)
+	return p
+
 
 ## A pessoa está no menu ou na sala, e não no meio da Jornada, da história ou de uma partida?
 func on_menu() -> bool:
@@ -404,7 +438,7 @@ func confirm(question: String, yes_text: String, yes: Callable, no_text: String 
 	var box := VBoxContainer.new()
 	box.add_theme_constant_override("separation", 20)
 	panel.add_child(box)
-	var q := CoinText.new(question, 24, UiKit.TEXT, 480)
+	var q := CoinText.new(question, UiKit.H3, UiKit.TEXT, 480)
 	box.add_child(q)
 	var row := HBoxContainer.new()
 	row.alignment = BoxContainer.ALIGNMENT_CENTER
@@ -418,7 +452,7 @@ func confirm(question: String, yes_text: String, yes: Callable, no_text: String 
 		dim.queue_free()
 		_asking = null
 		yes.call(), Vector2(290 if push_yes else 170, 58))
-	UiKit.primary(go if push_yes else stay).add_theme_font_size_override("font_size", 24)
+	UiKit.primary(go if push_yes else stay).add_theme_font_size_override("font_size", UiKit.H2)
 	UiKit.paint(stay if push_yes else go, UiKit.GRAY)
 	row.add_child(go if push_yes else stay)
 	row.add_child(stay if push_yes else go)
@@ -516,7 +550,7 @@ func _open_modes() -> void:
 
 func _open_online() -> void:
 	if NetConfig.server_url() == "":
-		toast("O servidor do online ainda não está no ar")
+		toast("O servidor do online ainda não está no ar", "bad")
 		return
 	_close_menus()
 	online_screen.open()
@@ -550,7 +584,7 @@ func _close_customize() -> void:
 func _build_modes() -> Control:
 	var w := UiKit.window()
 	var box: VBoxContainer = w["box"]
-	box.add_child(UiKit.title_chip("Como você quer jogar?", true))
+	box.add_child(UiKit.header("Como você quer jogar?"))
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 16)
 	box.add_child(row)
@@ -574,11 +608,15 @@ func _way_card(icon: String, title: String, desc: String, cb: Callable, main: bo
 	ic.custom_minimum_size = Vector2.ONE * (120 if main else 90)
 	ic.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	box.add_child(ic)
-	var t := UiKit.label(title, 52 if main else 36)
-	t.add_theme_font_override("font", UiKit.font(900))
+	var t := UiKit.label(title, UiKit.DISPLAY if main else 36)
+	t.add_theme_font_override("font", UiKit.font(800))
 	t.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	box.add_child(t)
-	var d := UiKit.label(desc, 19)
+	var d := UiKit.label(desc, UiKit.BODY)
+	d.add_theme_font_override("font", UiKit.font(600))
+	if main:
+		for l: Label in [t, d]:
+			l.add_theme_color_override("font_outline_color", UiKit.ON_ORANGE)
 	d.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	box.add_child(d)
 	return b
@@ -587,10 +625,10 @@ func _way_card(icon: String, title: String, desc: String, cb: Callable, main: bo
 func _build_solo() -> Control:
 	var w := UiKit.window()
 	var box: VBoxContainer = w["box"]
-	box.add_child(UiKit.title_chip("Solo", true))
+	box.add_child(UiKit.header("Solo", "person"))
 	_story_button = UiKit.primary(UiKit.button("Modo história", func() -> void: story_requested.emit(), Vector2(0, 96)))
 	box.add_child(_story_button)
-	_story_note = UiKit.label("", 17, UiKit.SOFT)
+	_story_note = UiKit.label("", UiKit.BODY, UiKit.SOFT)
 	_story_note.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	box.add_child(_story_note)
 
@@ -624,8 +662,8 @@ func _close_menus() -> void:
 func _build_room() -> Control:
 	var w := UiKit.window()
 	var box: VBoxContainer = w["box"]
-	var chip := UiKit.title_chip("", true)
-	_room_title = chip.get_child(0)
+	var chip := UiKit.header("", "trophy")
+	_room_title = chip.get_node("Title")
 	box.add_child(chip)
 	var cols := HBoxContainer.new()
 	cols.add_theme_constant_override("separation", 20)
@@ -662,21 +700,21 @@ func _build_room() -> Control:
 	var opts := HBoxContainer.new()
 	opts.add_theme_constant_override("separation", 8)
 	right.add_child(opts)
-	_bots_label = UiKit.label("Bots", 18, UiKit.SOFT)
+	_bots_label = UiKit.label("Bots", UiKit.BODY, UiKit.SOFT)
 	opts.add_child(_bots_label)
 	for d: int in 3:
 		var b := Button.new()
 		b.text = BotPlayer.difficulty_name(d)
 		b.toggle_mode = true
 		b.custom_minimum_size = Vector2(98, 50)
-		b.add_theme_font_size_override("font_size", 18)
+		b.add_theme_font_size_override("font_size", UiKit.BODY)
 		b.pressed.connect(_set_difficulty.bind(d))
 		opts.add_child(b)
 		_difficulty_buttons.append(b)
 	var sizes := HBoxContainer.new()
 	sizes.add_theme_constant_override("separation", 8)
 	right.add_child(sizes)
-	sizes.add_child(UiKit.label("Bolas de cada lado", 18, UiKit.SOFT))
+	sizes.add_child(UiKit.label("Bolas de cada lado", UiKit.BODY, UiKit.SOFT))
 	for n: int in OnlineScreen.BALLS:
 		_size_buttons.append(_small_toggle(sizes, str(n), 64, func() -> void:
 			_match_balls[_room_mode] = n
@@ -684,7 +722,7 @@ func _build_room() -> Control:
 	_places_row = HBoxContainer.new()
 	_places_row.add_theme_constant_override("separation", 8)
 	sizes.add_child(_places_row)
-	_places_row.add_child(UiKit.label("  Vagas", 18, UiKit.SOFT))
+	_places_row.add_child(UiKit.label("  Vagas", UiKit.BODY, UiKit.SOFT))
 	for n: int in [4, 8]:
 		_place_buttons.append(_small_toggle(_places_row, str(n), 64, func() -> void:
 			_places = n
@@ -692,22 +730,22 @@ func _build_room() -> Control:
 	var pace := HBoxContainer.new()
 	pace.add_theme_constant_override("separation", 8)
 	right.add_child(pace)
-	pace.add_child(UiKit.label("Modo", 18, UiKit.SOFT))
+	pace.add_child(UiKit.label("Modo", UiKit.BODY, UiKit.SOFT))
 	for i: int in CardPace.CHOICES.size():
 		var b := Button.new()
 		b.text = CardPace.CHOICES[i]
 		UiKit.tip(b, CardPace.ABOUT[i])
 		b.toggle_mode = true
 		b.custom_minimum_size = Vector2(98, 50)
-		b.add_theme_font_size_override("font_size", 18)
+		b.add_theme_font_size_override("font_size", UiKit.BODY)
 		b.pressed.connect(_set_pace.bind(i))
 		pace.add_child(b)
 		_pace_buttons.append(b)
-	_power_button = UiKit.paint(UiKit.button("", func() -> void: _power_picker.open(), Vector2(0, 50)), UiKit.PURPLE)
+	_power_button = UiKit.paint(UiKit.button("", func() -> void: _power_picker.open(), Vector2(0, 50)), UiKit.BLUE)
 	_power_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_power_button.add_theme_font_size_override("font_size", 16)
-	_deck_button = UiKit.paint(UiKit.button("Deck", func() -> void: deck_screen.open(), Vector2(92, 50)), UiKit.PURPLE)
-	_deck_button.add_theme_font_size_override("font_size", 16)
+	_power_button.add_theme_font_size_override("font_size", UiKit.BODY)
+	_deck_button = UiKit.paint(UiKit.button("Deck", func() -> void: deck_screen.open(), Vector2(92, 50)), UiKit.BLUE)
+	_deck_button.add_theme_font_size_override("font_size", UiKit.BODY)
 	pace.add_child(_deck_button)
 	pace.add_child(_power_button)
 
@@ -728,7 +766,7 @@ func _small_toggle(row: Control, text: String, width: float, cb: Callable) -> Bu
 	b.text = text
 	b.toggle_mode = true
 	b.custom_minimum_size = Vector2(width, 50)
-	b.add_theme_font_size_override("font_size", 18)
+	b.add_theme_font_size_override("font_size", UiKit.BODY)
 	b.pressed.connect(cb)
 	row.add_child(b)
 	return b
@@ -786,8 +824,8 @@ func _refresh_room_players() -> void:
 		texts.alignment = BoxContainer.ALIGNMENT_BEGIN if small else BoxContainer.ALIGNMENT_CENTER
 		texts.add_theme_constant_override("separation", 12 if small else 0)
 		row.add_child(texts)
-		texts.add_child(UiKit.label(p["name"], 21))
-		texts.add_child(UiKit.label(("Time %s • " % ["A", "B"][int(p["side"])] if _room_mode == "2v2_bots" else "") + String(p["note"]), 15, UiKit.SOFT))
+		texts.add_child(UiKit.label(p["name"], UiKit.H3))
+		texts.add_child(UiKit.label(("Time %s • " % ["A", "B"][int(p["side"])] if _room_mode == "2v2_bots" else "") + String(p["note"]), UiKit.BODY, UiKit.SOFT))
 
 
 ## Atualiza a história, a sala, mapas liberados e o botão de cartas.
@@ -808,7 +846,7 @@ func refresh_modes() -> void:
 		_map_buttons[i].text = m["name"] if open else "%s\n%d moedas" % [m["name"], m["price"]]
 		_map_buttons[i].icon = null if open else GameIcon.texture("coins")
 		_map_buttons[i].add_theme_constant_override("icon_max_width", 26)
-		_map_buttons[i].add_theme_font_size_override("font_size", 15 if open else 14)
+		_map_buttons[i].add_theme_font_size_override("font_size", UiKit.BODY if open else 14)
 		_map_buttons[i].modulate = Color.WHITE if open else Color(0.78, 0.77, 0.85)
 		_map_buttons[i].set_pressed_no_signal(profile.map == m["id"])
 	_map_preview.texture = load("res://assets/ui/maps/%s.png" % profile.map)
@@ -838,14 +876,14 @@ func _on_map_pressed(id: String) -> void:
 		var m: Dictionary = MapCatalog.get_map(id)
 		refresh_modes() # solta o botão: ainda não é seu
 		if profile.coins < int(m["price"]):
-			toast("%s: chegue ao nível %d ou junte %d moedas" % [m["name"], m["level"], m["price"]])
+			toast("%s: chegue ao nível %d ou junte %d moedas" % [m["name"], m["level"], m["price"]], "bad")
 			return
 		confirm("Comprar %s por %d moedas? Ele também libera de graça no nível %d." % [m["name"], m["price"], m["level"]], "Comprar", func() -> void:
 			if profile.buy_map(id):
-				toast("%s é seu!" % m["name"])
+				toast("%s é seu!" % m["name"], "good")
 				if audio:
 					audio.play("chips", 0.8)
-				_use_map(id), "Agora não")
+				_use_map(id), "Agora não", true)
 		return
 	_use_map(id)
 
@@ -861,6 +899,7 @@ func _use_map(id: String) -> void:
 func _mode_card(icon: String, title: String, desc: String, cb: Callable) -> Control:
 	var b := Button.new()
 	b.custom_minimum_size = Vector2(270, 190)
+	UiKit.tile(b, false)
 	b.pressed.connect(cb)
 	var box := VBoxContainer.new()
 	box.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -872,10 +911,10 @@ func _mode_card(icon: String, title: String, desc: String, cb: Callable) -> Cont
 	ic.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	ic.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	box.add_child(ic)
-	var t := UiKit.label(title, 26)
+	var t := UiKit.label(title, UiKit.H2)
 	t.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	box.add_child(t)
-	var d := UiKit.label(desc, 17, UiKit.SOFT)
+	var d := UiKit.label(desc, UiKit.BODY, UiKit.SOFT)
 	d.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	box.add_child(d)
 	return b
@@ -907,7 +946,7 @@ func _build_customize() -> Control:
 	var box := VBoxContainer.new()
 	box.add_theme_constant_override("separation", 14)
 	panel.add_child(box)
-	box.add_child(UiKit.title_chip("Personalizar", true))
+	box.add_child(UiKit.header("Personalizar", "wardrobe"))
 
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 20)
@@ -934,33 +973,38 @@ func _build_customize() -> Control:
 	for id: String in [""] + PlayerProfile.heroes():
 		var b := Button.new()
 		b.toggle_mode = true
-		b.custom_minimum_size = Vector2(88, 112)
+		b.custom_minimum_size = Vector2(96, 112)
 		var p := Portrait.new(82)
-		p.position = Vector2(3, 4)
+		p.position = Vector2(7, 4)
 		p.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		b.add_child(p)
-		var cap := UiKit.label("Montar" if id == "" else Story.short_name(id), 12)
+		var cap := UiKit.label("Montar" if id == "" else Story.short_name(id), UiKit.CAPTION)
 		cap.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		cap.position = Vector2(0, 88)
-		cap.size = Vector2(88, 20)
+		cap.size = Vector2(96, 20)
 		cap.clip_text = true
 		cap.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		b.add_child(cap)
 		var lock := GameIcon.new("lock", UiKit.TEXT)
-		lock.position = Vector2(28, 26)
+		lock.position = Vector2(32, 26)
 		lock.size = Vector2(32, 32)
 		lock.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		lock.name = "Lock"
 		b.add_child(lock)
 		b.set_meta("portrait", p)
+		var mark := UiKit.check_mark(24.0)
+		mark.offset_top -= 20.0
+		mark.offset_bottom -= 20.0
+		b.add_child(mark)
+		b.set_meta("check", mark)
 		b.pressed.connect(func() -> void: _pick_hero(id))
 		grid.add_child(b)
 		_char_buttons.append(b)
 		_char_ids.append(id)
-	_hero_info = UiKit.text("", 17, 600, UiKit.SOFT)
+	_hero_info = UiKit.text("", UiKit.BODY, 600, UiKit.SOFT)
 	right.add_child(_hero_info)
 
-	right.add_child(UiKit.label("Nome", 20, UiKit.YELLOW))
+	right.add_child(UiKit.label("Nome", UiKit.H3, UiKit.YELLOW))
 	var name_edit := LineEdit.new()
 	name_edit.max_length = 16
 	name_edit.custom_minimum_size = Vector2(300, 46)
@@ -997,19 +1041,19 @@ func _build_customize() -> Control:
 	for i: int in pages.size():
 		var t: String = ["Personagens", "Roupas", "Cores", "Acessórios", "Taco e mesa"][i]
 		var tb := UiKit.button(t, func() -> void: _show_custom_page(i), Vector2(132, 44))
-		tb.add_theme_font_size_override("font_size", 17)
+		tb.add_theme_font_size_override("font_size", UiKit.BODY)
 		tabs.add_child(tb)
 		_custom_tabs.append(tb)
 	_show_custom_page(0)
-	tabs.add_child(UiKit.label("Em breve:", 17, UiKit.SOFT))
+	tabs.add_child(UiKit.label("Em breve:", UiKit.BODY, UiKit.SOFT))
 	for t: String in ["Ambientes"]:
 		var soon := UiKit.button(t, _soon, Vector2(132, 44))
-		soon.add_theme_font_size_override("font_size", 17)
+		soon.add_theme_font_size_override("font_size", UiKit.BODY)
 		soon.modulate.a = 0.65
 		tabs.add_child(soon)
 	var done := UiKit.primary(UiKit.button("Pronto", _close_customize, Vector2(180, 54)))
 	done.size_flags_horizontal = Control.SIZE_SHRINK_END
-	done.add_theme_font_size_override("font_size", 24)
+	done.add_theme_font_size_override("font_size", UiKit.H2)
 	box.add_child(done)
 	return dim
 
@@ -1024,9 +1068,9 @@ func _build_body_page() -> Control:
 	page.add_theme_constant_override("separation", 10)
 	page.custom_minimum_size = Vector2(600, 0)
 	var list := _inventory_scroll(page)
-	list.add_child(UiKit.label("Roupa", 20, UiKit.YELLOW))
+	list.add_child(UiKit.label("Roupa", UiKit.H3, UiKit.YELLOW))
 	_body_flow = _tile_flow(list)
-	list.add_child(UiKit.label("Cabeça", 20, UiKit.YELLOW))
+	list.add_child(UiKit.label("Cabeça", UiKit.H3, UiKit.YELLOW))
 	_head_flow = _tile_flow(list)
 	return page
 
@@ -1037,7 +1081,7 @@ func _build_clothes_page() -> Control:
 	page.add_theme_constant_override("separation", 10)
 	page.custom_minimum_size = Vector2(600, 0)
 	var list := _inventory_scroll(page)
-	list.add_child(UiKit.text("Enquanto você escolhe as cores, o boneco tira o chapéu (e os óculos ou a barba, nos olhos e na boca).", 16, 600, UiKit.SOFT))
+	list.add_child(UiKit.text("Enquanto você escolhe as cores, o boneco tira o chapéu (e os óculos ou a barba, nos olhos e na boca).", UiKit.BODY, 600, UiKit.SOFT))
 	var named := func(table: Dictionary) -> Array:
 		var out: Array = []
 		for id: String in table:
@@ -1058,7 +1102,7 @@ func _build_clothes_page() -> Control:
 		["shoes", "Tênis", listed.call(CharacterKit.COLORS, "Tênis")],
 	]
 	for kind: Array in kinds:
-		list.add_child(UiKit.label(kind[1], 20, UiKit.YELLOW))
+		list.add_child(UiKit.label(kind[1], UiKit.H3, UiKit.YELLOW))
 		var grid := GridContainer.new()
 		grid.columns = 10
 		grid.add_theme_constant_override("h_separation", 8)
@@ -1066,7 +1110,7 @@ func _build_clothes_page() -> Control:
 		list.add_child(grid)
 		# "Original" do mesmo tamanho das outras amostras (pedido do dono)
 		var orig := _outfit_button(kind[0], "", "", SWATCH, UiKit.GRAY)
-		var mark := UiKit.label("Orig.", 13, Color.WHITE)
+		var mark := UiKit.label("Orig.", UiKit.SMALL, Color.WHITE)
 		mark.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 		mark.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		mark.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
@@ -1092,7 +1136,7 @@ func _build_accessories_page() -> Control:
 	for slot: String in CharacterKit.OUTFIT_SLOTS:
 		if not ShopCatalog.has_choices(slot):
 			continue # só tem peça de um ato que ainda não abriu
-		list.add_child(UiKit.label(CharacterKit.SLOT_TITLES[slot], 20, UiKit.YELLOW))
+		list.add_child(UiKit.label(CharacterKit.SLOT_TITLES[slot], UiKit.H3, UiKit.YELLOW))
 		_slot_flows[slot] = _tile_flow(list)
 	page.add_child(_shop_link("Mais peças na loja", 1))
 	return page
@@ -1105,16 +1149,16 @@ func _build_gear_page() -> Control:
 	page.custom_minimum_size = Vector2(600, 0)
 	var list := _inventory_scroll(page, 330.0)
 	for slot: String in ["cue", "table"]:
-		list.add_child(UiKit.label("Taco" if slot == "cue" else "Mesa", 20, UiKit.YELLOW))
+		list.add_child(UiKit.label("Taco" if slot == "cue" else "Mesa", UiKit.H3, UiKit.YELLOW))
 		_slot_flows[slot] = _tile_flow(list)
-	page.add_child(UiKit.text("A mesa vale nas suas partidas. No online, vale a de quem criou a sala.", 17, 560, UiKit.SOFT))
+	page.add_child(UiKit.text("A mesa vale nas suas partidas. No online, vale a de quem criou a sala.", UiKit.BODY, 560, UiKit.SOFT))
 	page.add_child(_shop_link("Mais tacos e mesas na loja", 0))
 	return page
 
 
 func _shop_link(text: String, tab: int) -> Button:
-	var b := UiKit.paint(UiKit.button(text, func() -> void: open_shop(tab), Vector2(0, 46)), UiKit.PURPLE)
-	b.add_theme_font_size_override("font_size", 16)
+	var b := UiKit.paint(UiKit.button(text, func() -> void: open_shop(tab), Vector2(0, 46)), UiKit.BLUE)
+	b.add_theme_font_size_override("font_size", UiKit.BODY)
 	b.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	return b
 
@@ -1222,7 +1266,7 @@ func _item_tile(slot: String, id: String) -> Button:
 	var name := _tile_name(slot, id)
 	UiKit.tip(b, name)
 	if id == "":
-		var t := UiKit.label(name, 15)
+		var t := UiKit.label(name, UiKit.BODY)
 		t.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		t.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 		t.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -1239,7 +1283,7 @@ func _item_tile(slot: String, id: String) -> Button:
 		b.add_child(photo)
 		_thumbs.fill(_tile_item(slot, id), photo)
 		if slot in ["@head", "@body"]:
-			var num := UiKit.label(str(int(id) + 1), 16)
+			var num := UiKit.label(str(int(id) + 1), UiKit.BODY)
 			num.position = Vector2(6, 2)
 			num.mouse_filter = Control.MOUSE_FILTER_IGNORE
 			b.add_child(num)
@@ -1250,6 +1294,9 @@ func _item_tile(slot: String, id: String) -> Button:
 			lock.mouse_filter = Control.MOUSE_FILTER_IGNORE
 			lock.name = "Lock"
 			b.add_child(lock)
+	var mark := UiKit.check_mark(24.0)
+	b.add_child(mark)
+	b.set_meta("check", mark)
 	b.pressed.connect(func() -> void: _tap_tile(slot, id))
 	_item_tiles["%s|%s" % [slot, id]] = b
 	return b
@@ -1324,7 +1371,7 @@ static func worn_head(character: int, outfit: Dictionary) -> String:
 ## Um botão de roupa: com texto ("Original") ou só a cor (amostra).
 func _outfit_button(slot: String, value: String, text: String, min_size: Vector2, swatch: Color = Color.WHITE) -> Button:
 	var b := UiKit.button(text, func() -> void: _set_outfit(slot, value), min_size)
-	b.add_theme_font_size_override("font_size", 16)
+	b.add_theme_font_size_override("font_size", UiKit.BODY)
 	b.set_meta("swatch", swatch)
 	_outfit_buttons["%s|%s" % [slot, value]] = b
 	return b
@@ -1350,12 +1397,12 @@ func _refresh_outfit_buttons() -> void:
 			var sb := StyleBoxFlat.new()
 			sb.bg_color = b.get_meta("swatch", Color.WHITE)
 			sb.set_corner_radius_all(10)
-			sb.set_border_width_all(4 if chosen else 1)
-			sb.border_color = Color.WHITE if chosen else Color(0, 0, 0, 0.4)
+			sb.set_border_width_all(4 if chosen else 2)
+			sb.border_color = UiKit.ORANGE if chosen else UiKit.EDGE
 			for s: String in ["normal", "hover", "pressed", "focus"]:
 				b.add_theme_stylebox_override(s, sb)
 		else:
-			UiKit.paint(b, UiKit.ORANGE if chosen else UiKit.GRAY)
+			UiKit.tab(b, chosen)
 	for key: String in _item_tiles:
 		var tile: Button = _item_tiles[key]
 		if not is_instance_valid(tile):
@@ -1363,16 +1410,8 @@ func _refresh_outfit_buttons() -> void:
 		var parts: PackedStringArray = key.split("|")
 		var worn: bool = _worn_in(parts[0]) == parts[1]
 		var locked: bool = parts[1] != "" and not parts[0] in ["@body", "@head"] and not profile.owns(parts[1])
-		var sb := StyleBoxFlat.new()
-		sb.bg_color = UiKit.PANEL_LIGHT if worn else UiKit.PANEL_DARK
-		sb.set_corner_radius_all(12)
-		sb.set_border_width_all(4 if worn else 2)
-		sb.border_color = UiKit.ORANGE if worn else UiKit.GRAY
-		var hover: StyleBoxFlat = sb.duplicate()
-		hover.border_color = UiKit.ORANGE if worn else UiKit.SOFT
-		for s: String in ["normal", "pressed", "focus"]:
-			tile.add_theme_stylebox_override(s, sb)
-		tile.add_theme_stylebox_override("hover", hover)
+		UiKit.tile(tile, worn, locked)
+		(tile.get_meta("check") as Control).visible = worn
 		if tile.has_node("Lock"):
 			(tile.get_node("Lock") as Control).visible = locked
 		for c: Node in tile.get_children():
@@ -1402,7 +1441,7 @@ func _show_custom_page(i: int) -> void:
 	for j: int in _custom_pages.size():
 		_custom_pages[j].visible = j == i
 		var off: bool = profile != null and profile.hero_ready() and j in [1, 2, 3]
-		UiKit.paint(_custom_tabs[j], UiKit.BLUE if j == i else UiKit.GRAY)
+		UiKit.tab(_custom_tabs[j], j == i)
 		_custom_tabs[j].modulate.a = 0.4 if off else 1.0
 		UiKit.tip(_custom_tabs[j], "Personagem da história: só o taco e a mesa mudam" if off else "")
 	_color_focus = ""
@@ -1427,7 +1466,10 @@ func _refresh_heroes() -> void:
 		var id: String = _char_ids[i]
 		var b: Button = _char_buttons[i]
 		var open: bool = id == "" or profile.hero_open(id)
-		b.button_pressed = id == (profile.hero if profile.hero_ready() else "")
+		var on: bool = id == (profile.hero if profile.hero_ready() else "")
+		b.button_pressed = on
+		UiKit.tile(b, on, not open)
+		(b.get_meta("check") as Control).visible = on
 		var p: Portrait = b.get_meta("portrait")
 		p.set_look(profile.custom_look() if id == "" else profile.hero_look(id))
 		p.modulate = Color.WHITE if open else Color(0.12, 0.1, 0.16)
@@ -1538,10 +1580,10 @@ func _build_game() -> Control:
 	_turn_box = _pill(16)
 	top.add_child(_turn_box)
 	var turn_row := _turn_box.get_child(0) as HBoxContainer
-	_turn_label = UiKit.label("", 22)
+	_turn_label = UiKit.label("", UiKit.H2)
 	_turn_label.add_theme_font_override("font", UiKit.font(700))
 	turn_row.add_child(_turn_label)
-	_groups_label = UiKit.label("", 15, UiKit.SOFT)
+	_groups_label = UiKit.label("", UiKit.BODY, UiKit.SOFT)
 	turn_row.add_child(_groups_label)
 
 	# Mensagem ("Boa! Joga de novo.")
@@ -1550,7 +1592,7 @@ func _build_game() -> Control:
 	_message_box.grow_horizontal = Control.GROW_DIRECTION_BOTH
 	_message_box.offset_top = MESSAGE_TOP
 	(_message_box.get_theme_stylebox("panel") as StyleBoxFlat).border_color = UiKit.ORANGE
-	_message_label = UiKit.label("", 24, UiKit.YELLOW)
+	_message_label = UiKit.label("", UiKit.H2, UiKit.YELLOW)
 	_message_box.get_child(0).add_child(_message_label)
 	_message_box.visible = false
 	root.add_child(_message_box)
@@ -1577,7 +1619,7 @@ func _build_game() -> Control:
 	root.add_child(_power_bar)
 
 	# Efeito na branca, embaixo à esquerda
-	var spin_box := UiKit.panel(UiKit.PANEL_DARK, 16, 10)
+	var spin_box := UiKit.panel(UiKit.PANEL_DARK, 14, 10)
 	spin_box.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
 	spin_box.grow_vertical = Control.GROW_DIRECTION_BEGIN
 	spin_box.offset_left = 24
@@ -1586,7 +1628,7 @@ func _build_game() -> Control:
 	var spin_col := VBoxContainer.new()
 	spin_col.add_theme_constant_override("separation", 4)
 	spin_box.add_child(spin_col)
-	var spin_title := UiKit.label("Efeito", 15, UiKit.YELLOW)
+	var spin_title := UiKit.label("Efeito", UiKit.BODY, UiKit.YELLOW)
 	spin_title.add_theme_font_override("font", UiKit.font(700))
 	spin_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	spin_col.add_child(spin_title)
@@ -1680,7 +1722,7 @@ func _build_game() -> Control:
 	root.add_child(_watch_bar)
 	var tag := UiKit.panel(UiKit.PANEL_DARK, 14, 12)
 	tag.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	tag.add_child(UiKit.label("Você está assistindo", 20, UiKit.SOFT))
+	tag.add_child(UiKit.label("Você está assistindo", UiKit.H3, UiKit.SOFT))
 	_watch_bar.add_child(tag)
 	_other_table = UiKit.paint(UiKit.button("Ver outra mesa", func() -> void: table_requested.emit(), Vector2(190, 58)), UiKit.BLUE)
 	_watch_bar.add_child(_other_table)
@@ -1694,12 +1736,12 @@ func _build_game() -> Control:
 ## Pastilha escura que se ajusta ao conteúdo. O primeiro filho é a linha onde ele entra.
 func _pill(margin: int) -> PanelContainer:
 	var p := PanelContainer.new()
-	var sb := UiKit.flat(UiKit.PANEL_DARK, 16)
+	var sb := UiKit.flat(UiKit.PANEL_DARK, 14)
 	sb.content_margin_left = margin
 	sb.content_margin_right = margin
 	sb.content_margin_top = 4
 	sb.content_margin_bottom = 5
-	sb.border_color = Color(1, 1, 1, 0.1)
+	sb.border_color = UiKit.EDGE
 	sb.set_border_width_all(2)
 	p.add_theme_stylebox_override("panel", sb)
 	p.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
@@ -1728,12 +1770,12 @@ func _build_score_box() -> Control:
 	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	box.add_child(row)
 	for side: int in 2:
-		var score := UiKit.label("0", 30)
-		score.add_theme_font_override("font", UiKit.text_font(700))
+		var score := UiKit.label("0", UiKit.H1)
+		score.add_theme_font_override("font", UiKit.font(700))
 		_score_labels.append(score)
 		row.add_child(score)
 		if side == 0:
-			row.add_child(UiKit.label("-", 28, UiKit.MUTED))
+			row.add_child(UiKit.label("-", UiKit.H2, UiKit.MUTED))
 	var clock_row := HBoxContainer.new()
 	clock_row.alignment = BoxContainer.ALIGNMENT_CENTER
 	clock_row.add_theme_constant_override("separation", 5)
@@ -1743,7 +1785,7 @@ func _build_score_box() -> Control:
 	clock.custom_minimum_size = Vector2(16, 16)
 	clock.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	clock_row.add_child(clock)
-	_timer_label = UiKit.label("00:00", 15, UiKit.SOFT)
+	_timer_label = UiKit.label("00:00", UiKit.BODY, UiKit.SOFT)
 	clock_row.add_child(_timer_label)
 	return p
 
@@ -1754,9 +1796,7 @@ func _build_pause() -> Control:
 	var w := UiKit.window(0.65, 16)
 	var box: VBoxContainer = w["box"]
 	box.custom_minimum_size.x = 340
-	var title := UiKit.label("Pausado", 32)
-	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	box.add_child(title)
+	box.add_child(UiKit.header("Pausado", "pause"))
 	box.add_child(UiKit.primary(UiKit.button("Continuar", set_paused.bind(false), Vector2(0, 66))))
 	box.add_child(UiKit.paint(UiKit.button("Configurações", _open_settings, Vector2(0, 58)), UiKit.GRAY))
 	box.add_child(UiKit.paint(UiKit.button("Sair da partida", func() -> void: menu_requested.emit(), Vector2(0, 58)), UiKit.GRAY))
@@ -1836,10 +1876,10 @@ func _build_game_over() -> Control:
 	var box := VBoxContainer.new()
 	box.add_theme_constant_override("separation", 16)
 	panel.add_child(box)
-	_game_over_label = UiKit.label("", 34)
+	_game_over_label = UiKit.label("", UiKit.H1, UiKit.YELLOW)
 	_game_over_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	box.add_child(_game_over_label)
-	_game_over_note = CoinText.new("", 20, UiKit.SOFT)
+	_game_over_note = CoinText.new("", UiKit.H3, UiKit.SOFT)
 	box.add_child(_game_over_note)
 	var row := HBoxContainer.new()
 	row.alignment = BoxContainer.ALIGNMENT_CENTER
@@ -2019,8 +2059,8 @@ func set_turn(text: String, note: String, mine: bool, short: String = "") -> voi
 	_groups_label.text = note
 	_groups_label.visible = note != ""
 	var sb := _turn_box.get_theme_stylebox("panel") as StyleBoxFlat
-	sb.bg_color = Color("b86a00f0") if mine else UiKit.PANEL_DARK
-	sb.border_color = UiKit.ORANGE if mine else Color(1, 1, 1, 0.1)
+	sb.bg_color = UiKit.CHOSEN if mine else UiKit.PANEL_DARK
+	sb.border_color = UiKit.ORANGE if mine else UiKit.EDGE
 	_groups_label.add_theme_color_override("font_color", UiKit.TEXT if mine else UiKit.SOFT)
 
 
@@ -2084,7 +2124,7 @@ func set_help(text: String) -> void:
 	_help_text = text
 	UiKit.clear(_help_lines)
 	for line: String in text.split(" • ", false):
-		_help_lines.add_child(UiKit.text(line, 14, 204, UiKit.SOFT))
+		_help_lines.add_child(UiKit.text(line, UiKit.SMALL, 204, UiKit.SOFT))
 	_help_box.reset_size()
 	if _help_tween:
 		_help_tween.kill()

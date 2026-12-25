@@ -2769,7 +2769,7 @@ func _setup_online() -> void:
 	_online.message.connect(_on_online_message)
 	_online.trouble.connect(func(lost: bool) -> void:
 		if not lost or _mode != "online": # na partida, o carregando já avisa
-			_hud.toast("A internet caiu. Tentando voltar..." if lost else "Conectado de novo!"))
+			_hud.toast("A internet caiu. Tentando voltar..." if lost else "Conectado de novo!", "bad" if lost else "good"))
 	_online.ended.connect(_on_online_ended)
 	var screen: OnlineScreen = _hud.online_screen
 	screen.create_requested.connect(_open_online.bind(""))
@@ -2810,7 +2810,7 @@ func _on_room_size(n: int, cup: bool) -> void:
 	if cup and not server.cup_on and server.balls == 7:
 		server.balls = 5 # torneio com partida completa demora: começa na média, e dá para mudar
 	if not server.set_size(n, cup):
-		_hud.toast("Tem gente demais na sala para isso")
+		_hud.toast("Tem gente demais na sala para isso", "bad")
 		server.sync_all()
 
 
@@ -2848,7 +2848,7 @@ func _open_cup() -> void:
 	_audio.play("win", 1.0, 0.0)
 	if _cup.champion() == NetProtocol.integer(_cup_info, "you", -1):
 		profile.stats.add("cups")
-		_hud.toast("Prêmio do %s: " % _hud.cup_view.word() + _reward_text(100, 100).replace("\n", "  "))
+		_hud.toast("Prêmio do %s: " % _hud.cup_view.word() + _reward_text(100, 100).replace("\n", "  "), "good")
 		_check_awards()
 
 
@@ -2950,11 +2950,11 @@ func _ask_rematch() -> void:
 		_open_cup()
 		return
 	if _online.is_active():
-		_hud.toast("Pedido de revanche enviado!")
+		_hud.toast("Pedido de revanche enviado!", "good")
 		_online.send({"type": "rematch"})
 	else:
 		_leave_online()
-		_hud.toast("A sala acabou")
+		_hud.toast("A sala acabou", "bad")
 
 
 func _on_online_message(d: Dictionary) -> void:

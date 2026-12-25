@@ -84,7 +84,7 @@ func _ready() -> void:
 	hint_icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	hint_icon.custom_minimum_size = Vector2(20, 20)
 	hint_row.add_child(hint_icon)
-	_hint_label = UiKit.label("", 15)
+	_hint_label = UiKit.label("", UiKit.BODY)
 	hint_row.add_child(_hint_label)
 
 	_react = _ReactBar.new()
@@ -94,10 +94,10 @@ func _ready() -> void:
 	_guard = _GuardBadge.new()
 	add_child(_guard)
 
-	_handle = UiKit.paint(UiKit.button("", toggle_open, Vector2(126, 48)), UiKit.PANEL_LIGHT)
+	_handle = UiKit.paint(UiKit.button("", toggle_open, Vector2(126, 48)), UiKit.GRAY)
 	_handle.focus_mode = Control.FOCUS_NONE
 	_handle.add_theme_constant_override("icon_max_width", 26)
-	_handle.add_theme_font_size_override("font_size", 16)
+	_handle.add_theme_font_size_override("font_size", UiKit.BODY)
 	UiKit.tip(_handle, "Esconder ou mostrar as cartas (C)")
 	for s: String in ["normal", "hover", "pressed"]:
 		var sb := _handle.get_theme_stylebox(s) as StyleBoxFlat
@@ -107,7 +107,7 @@ func _ready() -> void:
 	_sell = UiKit.button("", _toggle_sell, Vector2(126, 48))
 	_sell.focus_mode = Control.FOCUS_NONE
 	_sell.add_theme_constant_override("icon_max_width", 24)
-	_sell.add_theme_font_size_override("font_size", 16)
+	_sell.add_theme_font_size_override("font_size", UiKit.BODY)
 	UiKit.tip(_sell, "Trocar uma carta pelo giz que ela custa (X)")
 	add_child(_sell)
 
@@ -232,7 +232,7 @@ func _stamp(v: CardView, text: String, color: Color) -> void:
 	p.set_meta("text", text)
 	p.name = "stamp"
 	p.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var l := UiKit.label(text, 17)
+	var l := UiKit.label(text, UiKit.BODY)
 	p.add_child(l)
 	v.add_child(p)
 	p.reset_size()
@@ -349,7 +349,7 @@ func _layout() -> void:
 	_sell.visible = _handle.visible and _open and not _no_sale.is_empty()
 	_sell.text = "Cancelar" if _selling else "Vender"
 	_sell.icon = null if _selling else GameIcon.texture("sell")
-	UiKit.paint(_sell, UiKit.ORANGE if _selling else UiKit.PANEL_LIGHT)
+	UiKit.paint(_sell, UiKit.ORANGE if _selling else UiKit.GRAY)
 	_sell.position = _handle.position - Vector2(0, _sell.size.y + 8.0)
 	_hint_label.text = "Escolha a carta que vira giz" if _selling else "Mão cheia: encaçape uma bola sua, sem falta, e ganhe giz" if _views.size() >= CardSystem.MAX_HAND else "Encaçape uma bola sua, sem falta, e ganhe 1 carta e 1 giz"
 
@@ -513,7 +513,7 @@ func announce(headline: String, card_ids: Array[String], chalk: int = 0) -> void
 	var title_box := UiKit.panel(UiKit.PANEL_DARK, 14, 8)
 	title_box.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	title_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	title_box.add_child(UiKit.label(headline, 26, UiKit.YELLOW))
+	title_box.add_child(UiKit.label(headline, UiKit.H2, UiKit.YELLOW))
 	box.add_child(title_box)
 	var row := HBoxContainer.new()
 	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -535,7 +535,7 @@ func announce(headline: String, card_ids: Array[String], chalk: int = 0) -> void
 		var cube := ChalkIcon.new(84.0, "+%d" % chalk)
 		cube.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 		stack.add_child(cube)
-		stack.add_child(UiKit.label("Sem carta para comprar: giz no lugar", 18))
+		stack.add_child(UiKit.label("Sem carta para comprar: giz no lugar", UiKit.BODY))
 		row.add_child(gift)
 	box.reset_size()
 	box.position = -box.size * 0.5 + Vector2(0, -12) # entre as mensagens do topo e a mão
@@ -630,9 +630,9 @@ class _GuardBadge extends Control:
 		sb.shadow_size = 8
 		draw_style_box(sb, Rect2(Vector2.ZERO, size))
 		var w: float = size.x - 64.0
-		draw_string(UiKit.font(800), Vector2(56, 23), "Protegido!", HORIZONTAL_ALIGNMENT_LEFT, w, 17, Color.WHITE)
-		draw_string(UiKit.text_font(700), Vector2(56, 40), CardLibrary.get_card(id).title if id != "" else "", HORIZONTAL_ALIGNMENT_LEFT, w, 13, Color.WHITE)
-		draw_string(UiKit.text_font(600), Vector2(56, 56), "Só nesta vez" if rounds <= 0 else "Por 1 rodada" if rounds == 1 else "Por %d rodadas" % rounds, HORIZONTAL_ALIGNMENT_LEFT, w, 13, UiKit.SUCCESS.lightened(0.6))
+		draw_string(UiKit.font(800), Vector2(56, 23), "Protegido!", HORIZONTAL_ALIGNMENT_LEFT, w, UiKit.BODY, Color.WHITE)
+		draw_string(UiKit.font(700), Vector2(56, 40), CardLibrary.get_card(id).title if id != "" else "", HORIZONTAL_ALIGNMENT_LEFT, w, UiKit.CAPTION, Color.WHITE)
+		draw_string(UiKit.font(600), Vector2(56, 56), "Só nesta vez" if rounds <= 0 else "Por 1 rodada" if rounds == 1 else "Por %d rodadas" % rounds, HORIZONTAL_ALIGNMENT_LEFT, w, UiKit.CAPTION, UiKit.SUCCESS.lightened(0.6))
 
 
 ## "Dá tempo de atrapalhar!" com a barra do tempo que falta.
@@ -651,8 +651,8 @@ class _ReactBar extends Control:
 		draw_style_box(sb, Rect2(Vector2.ZERO, size))
 		var text: String = "Dá tempo de atrapalhar!"
 		var font: Font = UiKit.font(700)
-		var w: float = font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, 17).x
-		draw_string(font, Vector2((size.x - w) * 0.5, 23), text, HORIZONTAL_ALIGNMENT_LEFT, -1, 17, UiKit.TEXT)
+		var w: float = font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, UiKit.BODY).x
+		draw_string(font, Vector2((size.x - w) * 0.5, 23), text, HORIZONTAL_ALIGNMENT_LEFT, -1, UiKit.BODY, UiKit.TEXT)
 		draw_style_box(UiKit.flat(Color(0, 0, 0, 0.45), 4), Rect2(16, 33, size.x - 32, 7))
 		if left > 0.02:
 			draw_style_box(UiKit.flat(UiKit.ORANGE, 4), Rect2(16, 33, (size.x - 32) * left, 7))

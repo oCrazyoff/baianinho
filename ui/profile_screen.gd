@@ -40,12 +40,12 @@ func _ready() -> void:
 	var head := HBoxContainer.new()
 	head.add_theme_constant_override("separation", 14)
 	box.add_child(head)
-	head.add_child(UiKit.title_chip("Seu perfil"))
+	head.add_child(UiKit.header("Seu perfil", "crown", false))
 	for i: int in TAB_NAMES.size():
 		var b := UiKit.button(TAB_NAMES[i], _open_tab.bind(i), Vector2(170, 52))
 		_tabs.append(b)
 		head.add_child(b)
-	_since = UiKit.label("", 15, UiKit.SOFT)
+	_since = UiKit.label("", UiKit.BODY, UiKit.SOFT)
 	_since.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_since.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	head.add_child(_since)
@@ -68,13 +68,13 @@ func _build_player() -> Control:
 	card.add_child(col)
 	_portrait = Portrait.new(256, true)
 	col.add_child(_portrait)
-	_name = UiKit.label("", 24)
+	_name = UiKit.label("", UiKit.H2)
 	_name.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_name.custom_minimum_size.x = 256
 	_name.clip_text = true
 	_name.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	col.add_child(_name)
-	_title = UiKit.label("", 18, UiKit.YELLOW)
+	_title = UiKit.label("", UiKit.BODY, UiKit.YELLOW)
 	_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	col.add_child(_title)
 	var level_row := HBoxContainer.new()
@@ -84,12 +84,12 @@ func _build_player() -> Control:
 	var crown := GameIcon.new("crown", GameIcon.GOLD)
 	crown.custom_minimum_size = Vector2(30, 30)
 	level_row.add_child(crown)
-	_level = UiKit.label("", 21, UiKit.YELLOW)
+	_level = UiKit.label("", UiKit.H3, UiKit.YELLOW)
 	level_row.add_child(_level)
 	_xp = _bar(0.0, 14)
 	_xp.custom_minimum_size.x = 256
 	col.add_child(_xp)
-	_xp_text = UiKit.label("", 16, UiKit.SOFT)
+	_xp_text = UiKit.label("", UiKit.BODY, UiKit.SOFT)
 	_xp_text.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	col.add_child(_xp_text)
 	col.add_child(UiKit.paint(UiKit.button("Personalizar", func() -> void:
@@ -124,7 +124,7 @@ func is_open() -> bool:
 
 func _refresh() -> void:
 	for i: int in _tabs.size():
-		UiKit.paint(_tabs[i], UiKit.BLUE if i == _tab else UiKit.GRAY)
+		UiKit.tab(_tabs[i], i == _tab)
 	_title.text = Titles.text(Titles.worn(profile))
 	_title.visible = _title.text != ""
 	_portrait.set_look(profile.look())
@@ -221,11 +221,13 @@ func _achievement(a: Dictionary) -> Control:
 	col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	col.add_theme_constant_override("separation", 2)
 	row.add_child(col)
-	col.add_child(UiKit.label("Em segredo" if secret else a["name"], 18, UiKit.YELLOW if done else UiKit.TEXT))
-	var about := UiKit.text("Continue a história para descobrir" if secret else a["text"], 15, 0, UiKit.SOFT)
+	var called := UiKit.label("Em segredo" if secret else a["name"], UiKit.BODY, UiKit.YELLOW if done else UiKit.TEXT)
+	called.add_theme_font_override("font", UiKit.font(700))
+	col.add_child(called)
+	var about := UiKit.text("Continue a história para descobrir" if secret else a["text"], UiKit.BODY, 0, UiKit.SOFT)
 	col.add_child(about)
 	if not secret:
-		col.add_child(UiKit.label("Título: %s" % a["title"], 15, UiKit.TEXT if done else UiKit.SOFT))
+		col.add_child(UiKit.label("Título: %s" % a["title"], UiKit.BODY, UiKit.TEXT if done else UiKit.SOFT))
 	if done or secret:
 		return p
 	var bar_row := HBoxContainer.new()
@@ -233,7 +235,7 @@ func _achievement(a: Dictionary) -> Control:
 	bar_row.add_theme_constant_override("separation", 10)
 	col.add_child(bar_row)
 	bar_row.add_child(_bar(Achievements.progress(profile, a), 10))
-	bar_row.add_child(UiKit.label("%d/%d" % [mini(Achievements.value(profile, a["stat"]), a["goal"]), a["goal"]], 14, UiKit.SOFT))
+	bar_row.add_child(UiKit.label("%d/%d" % [mini(Achievements.value(profile, a["stat"]), a["goal"]), a["goal"]], UiKit.SMALL, UiKit.SOFT))
 	return p
 
 
@@ -241,9 +243,9 @@ func _fill_titles() -> void:
 	_page.add_child(_reputation())
 	var ids: Array[String] = Titles.owned(profile)
 	if ids.is_empty():
-		_page.add_child(UiKit.text("Vença o primeiro adversário da história ou cumpra uma conquista para ganhar um título.", 18, WIDTH, UiKit.SOFT))
+		_page.add_child(UiKit.text("Vença o primeiro adversário da história ou cumpra uma conquista para ganhar um título.", UiKit.BODY, WIDTH, UiKit.SOFT))
 		return
-	_page.add_child(UiKit.label("Escolha o título que aparece embaixo do seu nome", 18, UiKit.SOFT))
+	_page.add_child(UiKit.label("Escolha o título que aparece embaixo do seu nome", UiKit.BODY, UiKit.SOFT))
 	var grid := _scroll_grid(3)
 	if Reputation.level(profile) > 0:
 		grid.add_child(_title_button("", "Seguir a reputação"))
@@ -253,14 +255,14 @@ func _fill_titles() -> void:
 
 func _title_button(id: String, called: String) -> Button:
 	var on: bool = profile.title == id
-	var b := UiKit.paint(UiKit.button(called, func() -> void:
+	var b := UiKit.choice(UiKit.button(called, func() -> void:
 		profile.title = id
 		profile.save()
 		_refresh()
-		changed.emit(), Vector2(0, 54)), UiKit.BLUE if on else UiKit.GRAY)
+		changed.emit(), Vector2(0, 54)), on)
 	b.mouse_filter = Control.MOUSE_FILTER_PASS
 	b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	b.add_theme_font_size_override("font_size", 18)
+	b.add_theme_font_size_override("font_size", UiKit.BODY)
 	return b
 
 
@@ -281,12 +283,12 @@ func _reputation() -> Control:
 	names.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	names.add_theme_constant_override("separation", 0)
 	head.add_child(names)
-	names.add_child(UiKit.label("Sua reputação", 15, UiKit.SOFT))
-	names.add_child(UiKit.label(Reputation.LEVELS[Reputation.level(profile)]["name"], 24, UiKit.YELLOW))
+	names.add_child(UiKit.label("Sua reputação", UiKit.BODY, UiKit.SOFT))
+	names.add_child(UiKit.label(Reputation.LEVELS[Reputation.level(profile)]["name"], UiKit.H2, UiKit.YELLOW))
 	var points: int = Reputation.points(profile)
-	head.add_child(UiKit.label("%d pontos" % points if goal.is_empty() else "%d de %d" % [points, goal["points"]], 20))
+	head.add_child(UiKit.label("%d pontos" % points if goal.is_empty() else "%d de %d" % [points, goal["points"]], UiKit.H3))
 	col.add_child(_bar(Reputation.progress(profile), 16))
-	col.add_child(UiKit.label("Você chegou ao topo" if goal.is_empty() else "Próximo título: %s. Vença na história para subir" % goal["name"], 16, UiKit.SOFT))
+	col.add_child(UiKit.label("Você chegou ao topo" if goal.is_empty() else "Próximo título: %s. Vença na história para subir" % goal["name"], UiKit.BODY, UiKit.SOFT))
 	return p
 
 
@@ -342,7 +344,7 @@ func _big(title: String, value: String, color: Color = UiKit.TEXT) -> Control:
 	var col := VBoxContainer.new()
 	col.add_theme_constant_override("separation", 0)
 	p.add_child(col)
-	for line: Array in [[value, 34, color], [title, 16, UiKit.SOFT]]:
+	for line: Array in [[value, UiKit.H1, color], [title, UiKit.BODY, UiKit.SOFT]]:
 		var l := UiKit.label(line[0], line[1], line[2])
 		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		col.add_child(l)
@@ -355,14 +357,14 @@ func _list(title: String, lines: Array) -> Control:
 	var col := VBoxContainer.new()
 	col.add_theme_constant_override("separation", 5)
 	p.add_child(col)
-	col.add_child(UiKit.label(title, 18, UiKit.YELLOW))
+	col.add_child(UiKit.label(title, UiKit.BODY, UiKit.YELLOW))
 	for line: Array in lines:
 		var row := HBoxContainer.new()
 		col.add_child(row)
-		var l := UiKit.label(line[0], 16, UiKit.SOFT)
+		var l := UiKit.label(line[0], UiKit.BODY, UiKit.SOFT)
 		l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		row.add_child(l)
-		row.add_child(UiKit.label(line[1], 17))
+		row.add_child(UiKit.label(line[1], UiKit.BODY))
 	return p
 
 
@@ -372,9 +374,9 @@ func _favorite(title: String, fav: Dictionary) -> Control:
 	var col := VBoxContainer.new()
 	col.add_theme_constant_override("separation", 6)
 	p.add_child(col)
-	col.add_child(UiKit.label(title, 18, UiKit.YELLOW))
+	col.add_child(UiKit.label(title, UiKit.BODY, UiKit.YELLOW))
 	if fav.is_empty():
-		var none := UiKit.text("Jogue uma partida no modo Caótico para descobrir", 16, 0, UiKit.SOFT)
+		var none := UiKit.text("Jogue uma partida no modo Caótico para descobrir", UiKit.BODY, 0, UiKit.SOFT)
 		none.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 		none.size_flags_vertical = Control.SIZE_EXPAND_FILL
 		col.add_child(none)
@@ -391,10 +393,10 @@ func _favorite(title: String, fav: Dictionary) -> Control:
 	texts.alignment = BoxContainer.ALIGNMENT_CENTER
 	texts.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	row.add_child(texts)
-	var called := UiKit.text(card.title, 19, 0)
+	var called := UiKit.text(card.title, UiKit.H3, 0)
 	called.add_theme_font_override("font", UiKit.font(700))
 	texts.add_child(called)
-	texts.add_child(UiKit.label("usou 1 vez" if int(fav["uses"]) == 1 else "usou %d vezes" % fav["uses"], 16, UiKit.SOFT))
+	texts.add_child(UiKit.label("usou 1 vez" if int(fav["uses"]) == 1 else "usou %d vezes" % fav["uses"], UiKit.BODY, UiKit.SOFT))
 	return p
 
 

@@ -26,6 +26,11 @@ const FILES: Dictionary = {
 	"exit": "logout.svg",
 	"play": "play_arrow.svg",
 	"sell": "delete.svg",
+	"close": "close.svg",
+	"tick": "check.svg",
+	"info": "info.svg",
+	"person": "person.svg",
+	"power": "bolt.svg",
 }
 const GOLD := Color(1.0, 0.76, 0.22)
 const WHITE := Color(0.97, 0.95, 0.92)
@@ -41,6 +46,15 @@ var color: Color = WHITE:
 ## Fração do tamanho do controle ocupada pelo ícone.
 var fill: float = 1.0
 var shadow: bool = true
+
+
+## Já têm as próprias cores: desenhe com branco.
+const COLORED: Array[String] = ["coins", "shop", "wardrobe"]
+
+
+## A cor para desenhar `p_kind`: a dele, ou `tint`.
+static func own_color(p_kind: String, tint: Color) -> Color:
+	return Color.WHITE if p_kind in COLORED else tint
 
 
 static var _cache: Dictionary = {}

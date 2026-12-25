@@ -101,7 +101,10 @@ func _release() -> void:
 
 func _draw() -> void:
 	var mid := size * 0.5
-	draw_style_box(UiKit.flat(UiKit.PANEL_DARK, 18), Rect2(Vector2.ZERO, size))
+	var frame := UiKit.flat(UiKit.PANEL_DARK, 14)
+	frame.border_color = UiKit.EDGE
+	frame.set_border_width_all(2)
+	draw_style_box(frame, Rect2(Vector2.ZERO, size))
 	for side: int in [-1, 1]:
 		var c := Vector2(mid.x + side * (size.x - ARROW) * 0.5, mid.y)
 		if _arrow == side:
@@ -110,7 +113,7 @@ func _draw() -> void:
 		draw_polyline(PackedVector2Array([tip + Vector2(-side * 14.0, -12), tip, tip + Vector2(-side * 14.0, 12)]), UiKit.TEXT, 5.0, true)
 	var half: float = mid.x - ARROW
 	var track := Rect2(ARROW, mid.y - 15.0, half * 2.0, 30.0)
-	draw_style_box(UiKit.flat(Color("151520"), 15), track)
+	draw_style_box(UiKit.flat(UiKit.FIELD, 15), track)
 	var gap: float = 18.0
 	var shift: float = fposmod(_roll / TICK_ANGLE * gap, gap)
 	var x: float = -half + 10.0 + shift

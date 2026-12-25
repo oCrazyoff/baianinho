@@ -100,6 +100,6 @@ class _Target extends Button:
 				draw_polyline(PackedVector2Array([tip - arrow * 12.0 + wing, tip, tip - arrow * 12.0 - wing]), look[0], look[1], true)
 		var tag: Vector2 = c + Vector2(26, -26)
 		draw_circle(tag, 12, UiKit.OUTLINE, true, -1.0, true)
-		var font: Font = UiKit.text_font(700)
-		var w: float = font.get_string_size(str(_number), HORIZONTAL_ALIGNMENT_LEFT, -1, 15).x
-		draw_string(font, tag + Vector2(-w * 0.5, 5.5), str(_number), HORIZONTAL_ALIGNMENT_LEFT, -1, 15, Color.WHITE)
+		var font: Font = UiKit.font(700)
+		var w: float = font.get_string_size(str(_number), HORIZONTAL_ALIGNMENT_LEFT, -1, UiKit.SMALL).x
+		draw_string(font, tag + Vector2(-w * 0.5, 5.5), str(_number), HORIZONTAL_ALIGNMENT_LEFT, -1, UiKit.SMALL, Color.WHITE)

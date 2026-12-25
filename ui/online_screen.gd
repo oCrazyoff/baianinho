@@ -93,9 +93,9 @@ func open(note: String = "") -> void:
 func _build_entry() -> Control:
 	var w := UiKit.window(0.55, 12)
 	var box: VBoxContainer = w["box"]
-	box.add_child(UiKit.title_chip("Jogar com amigos", true))
+	box.add_child(UiKit.header("Jogar com amigos", "duo"))
 	box.add_child(UiKit.primary(UiKit.button("Criar sala", func() -> void: create_requested.emit(), Vector2(0, 72))))
-	_note = UiKit.label("", 18, UiKit.SOFT)
+	_note = UiKit.label("", UiKit.BODY, UiKit.SOFT)
 	_note.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	box.add_child(_note)
 	var row := HBoxContainer.new()
@@ -103,9 +103,9 @@ func _build_entry() -> Control:
 	row.add_theme_constant_override("separation", 10)
 	box.add_child(row)
 	for i: int in NetConfig.CODE_LENGTH:
-		var p := UiKit.panel(UiKit.PANEL_DARK, 12, 6)
+		var p := UiKit.panel(UiKit.PANEL_DARK, 14, 6)
 		p.custom_minimum_size = Vector2(66, 70)
-		var l := UiKit.label("", 38, UiKit.YELLOW)
+		var l := UiKit.label("", UiKit.H1, UiKit.YELLOW)
 		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		p.add_child(l)
 		row.add_child(p)
@@ -119,7 +119,7 @@ func _build_entry() -> Control:
 	for c: String in NetConfig.ALPHABET:
 		var b := UiKit.button(c, func() -> void: _type(_typed + c), Vector2(72, 56))
 		b.focus_mode = Control.FOCUS_NONE # Enter é "entrar", não repetir a letra
-		b.add_theme_font_size_override("font_size", 24)
+		b.add_theme_font_size_override("font_size", UiKit.H2)
 		keys.add_child(b)
 	var foot := HBoxContainer.new()
 	foot.add_theme_constant_override("separation", 12)
@@ -177,7 +177,7 @@ func _unhandled_key_input(event: InputEvent) -> void:
 func _build_waiting() -> Control:
 	var w := UiKit.window(0.55, 18)
 	var box: VBoxContainer = w["box"]
-	_waiting_label = UiKit.label("", 26)
+	_waiting_label = UiKit.label("", UiKit.H2)
 	_waiting_label.custom_minimum_size.x = 380
 	_waiting_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	box.add_child(_waiting_label)
@@ -198,15 +198,15 @@ func _build_room() -> Control:
 	var top := HBoxContainer.new()
 	top.add_theme_constant_override("separation", 12)
 	box.add_child(top)
-	var chip := UiKit.panel(UiKit.PANEL_DARK, 12, 8)
+	var chip := UiKit.panel(UiKit.PANEL_DARK, 14, 8)
 	chip.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	top.add_child(chip)
 	var chip_row := HBoxContainer.new()
 	chip_row.alignment = BoxContainer.ALIGNMENT_CENTER
 	chip_row.add_theme_constant_override("separation", 14)
 	chip.add_child(chip_row)
-	chip_row.add_child(UiKit.label("Código da sala", 18, UiKit.SOFT))
-	_code_label = UiKit.label("", 38, UiKit.YELLOW)
+	chip_row.add_child(UiKit.label("Código da sala", UiKit.BODY, UiKit.SOFT))
+	_code_label = UiKit.label("", UiKit.H1, UiKit.YELLOW)
 	chip_row.add_child(_code_label)
 	top.add_child(UiKit.paint(UiKit.button("Copiar código", func() -> void: _copy(_code, "Código copiado!"), Vector2(180, 60)), UiKit.BLUE))
 	top.add_child(UiKit.paint(UiKit.button("Copiar convite", func() -> void: _copy(NetConfig.invite_link(_code), "Link copiado! Mande para o seu amigo."), Vector2(190, 60)), UiKit.BLUE))
@@ -218,14 +218,14 @@ func _build_room() -> Control:
 	_players.custom_minimum_size = Vector2(400, 356)
 	_players.add_theme_constant_override("separation", 8)
 	cols.add_child(_players)
-	_power = UiKit.paint(UiKit.button("", func() -> void: power_requested.emit(), Vector2(0, 50)), UiKit.PURPLE)
-	_power.add_theme_font_size_override("font_size", 18)
+	_power = UiKit.paint(UiKit.button("", func() -> void: power_requested.emit(), Vector2(0, 50)), UiKit.BLUE)
+	_power.add_theme_font_size_override("font_size", UiKit.BODY)
 	_power.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_loadout = HBoxContainer.new()
 	_loadout.add_theme_constant_override("separation", 8)
 	_loadout.add_child(_power)
-	_deck = UiKit.paint(UiKit.button("", func() -> void: deck_requested.emit(), Vector2(118, 50)), UiKit.PURPLE)
-	_deck.add_theme_font_size_override("font_size", 18)
+	_deck = UiKit.paint(UiKit.button("", func() -> void: deck_requested.emit(), Vector2(118, 50)), UiKit.BLUE)
+	_deck.add_theme_font_size_override("font_size", UiKit.BODY)
 	_loadout.add_child(_deck)
 	_room_side = VBoxContainer.new()
 	_room_side.add_theme_constant_override("separation", 10)
@@ -239,7 +239,7 @@ func _build_room() -> Control:
 	_map_preview.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	frame.add_child(_map_preview)
 
-	_summary = UiKit.label("", 17, UiKit.TEXT)
+	_summary = UiKit.label("", UiKit.BODY, UiKit.TEXT)
 	_summary.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_room_side.add_child(_summary)
 	var opts := VBoxContainer.new()
@@ -253,18 +253,18 @@ func _build_room() -> Control:
 	for m: Array in MODES:
 		_sizes.append(_toggle(size_row, m[0], 121, func() -> void: size_requested.emit(m[1], m[2])))
 	var ball_row := _row(opts)
-	ball_row.add_child(UiKit.label("Tamanho", 18, UiKit.SOFT))
+	ball_row.add_child(UiKit.label("Tamanho", UiKit.BODY, UiKit.SOFT))
 	for n: int in BALLS:
 		_balls.append(_toggle(ball_row, "%d bolas" % n, 110, func() -> void: _change({"balls": n})))
 		UiKit.tip(_balls[-1], UiKit.match_size(n))
 	var pace_row := _row(opts)
-	pace_row.add_child(UiKit.label("Modo", 18, UiKit.SOFT))
+	pace_row.add_child(UiKit.label("Modo", UiKit.BODY, UiKit.SOFT))
 	for i: int in CardPace.CHOICES.size():
 		_paces.append(_toggle(pace_row, CardPace.CHOICES[i], 110, func() -> void: _change({"cards": i == 1})))
 		UiKit.tip(_paces[i], CardPace.ABOUT[i])
 	var levels := _row(opts)
 	_level_row = levels
-	levels.add_child(UiKit.label("Bots", 18, UiKit.SOFT))
+	levels.add_child(UiKit.label("Bots", UiKit.BODY, UiKit.SOFT))
 	for d: int in 3:
 		_levels.append(_toggle(levels, BotPlayer.difficulty_name(d), 110, func() -> void: _change({"difficulty": d})))
 
@@ -275,7 +275,7 @@ func _build_room() -> Control:
 	_start = UiKit.primary(UiKit.button("Começar partida", func() -> void: start_requested.emit(), Vector2(0, 64)))
 	_start.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	foot.add_child(_start)
-	_start_note = UiKit.label("", 20, UiKit.SOFT)
+	_start_note = UiKit.label("", UiKit.H3, UiKit.SOFT)
 	_start_note.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_start_note.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	foot.add_child(_start_note)
@@ -292,7 +292,7 @@ func _row(parent: Control) -> HBoxContainer:
 func _toggle(parent: Control, text: String, width: float, cb: Callable) -> Button:
 	var b := UiKit.button(text, cb, Vector2(width, 50))
 	b.toggle_mode = true
-	b.add_theme_font_size_override("font_size", 17)
+	b.add_theme_font_size_override("font_size", UiKit.BODY)
 	parent.add_child(b)
 	return b
 
@@ -362,7 +362,7 @@ func refresh_loadout() -> void:
 	if not bool(_data["host"]):
 		_start_note.text = "Feche o seu deck para a partida começar" if bool(_data["cards"]) and not closed else "Esperando %s começar..." % _host_name
 	_deck.text = "Seu deck" if closed else "Deck %d/%d" % [profile.deck_in(true).size(), Deck.MIN_SIZE]
-	UiKit.paint(_deck, UiKit.PURPLE if closed else UiKit.ERROR)
+	UiKit.paint(_deck, UiKit.BLUE if closed else UiKit.ERROR)
 
 
 func _refresh_options() -> void:
@@ -406,7 +406,7 @@ func _player_line(p: Dictionary, slot: int, total: int, host: bool, me: bool, cu
 	texts.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	row.add_child(texts)
 	var bot: bool = int(p["seat"]) == 0
-	texts.add_child(UiKit.label(p["name"] if not (small and bot) else "Vaga livre", 17 if small else 21))
+	texts.add_child(UiKit.label(p["name"] if not (small and bot) else "Vaga livre", UiKit.BODY if small else 21))
 	var note: String = ("um bot completa" if small else "Vaga livre, um bot completa") if bot else "Nível %d" % int(p["level"])
 	var title: String = Titles.text(str(p.get("title", "")))
 	if title != "":
@@ -419,18 +419,18 @@ func _player_line(p: Dictionary, slot: int, total: int, host: bool, me: bool, cu
 		note = "Montando o deck"
 	if total > 2 and not cup:
 		note = "Time %s • " % ["A", "B"][slot % 2] + note
-	texts.add_child(UiKit.label(note, 15, UiKit.SOFT))
+	texts.add_child(UiKit.label(note, UiKit.BODY, UiKit.SOFT))
 	if me:
 		var edit := UiKit.paint(UiKit.button("Trocar", func() -> void: customize_requested.emit(), Vector2(90, 32 if small else 48)), UiKit.BLUE)
 		UiKit.tip(edit, "Trocar seu nome e personagem")
-		edit.add_theme_font_size_override("font_size", 16)
+		edit.add_theme_font_size_override("font_size", UiKit.BODY)
 		edit.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		row.add_child(edit)
 	# Montar as duplas: quem criou é sempre o primeiro do time A
 	if host and total > 2 and not cup and not bot and not me:
 		var mine: bool = slot == 2
 		var b := UiKit.paint(UiKit.button("Time B" if mine else "Time A", func() -> void: swap_requested.emit(slot, 1 if mine else 2), Vector2(96, 48)), UiKit.BLUE)
-		b.add_theme_font_size_override("font_size", 16)
+		b.add_theme_font_size_override("font_size", UiKit.BODY)
 		b.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		row.add_child(b)
 	return line

@@ -179,7 +179,7 @@ func _pause(seconds: float) -> void:
 	await get_tree().create_timer(seconds).timeout
 
 
-## "lendarias": mão cheia, com lendárias nas duas mãos. "torta" e "torta8": Mesa Torta e mão cheia, com
+## "lendarias": mão cheia, com lendárias nas duas mãos. "torta" e "torta8": Bola Torta e mão cheia, com
 ## uma bola sua (ou a 8, antes da hora) na boca da caçapa, e a tacada que a derruba. "poder": a barra cheia.
 ## "final": na partida em andamento, só falta a sua 8, que cai. "cenas": as conversas com cena, no lobby.
 func _stage(main: Node, scene: String) -> void:
@@ -212,7 +212,7 @@ func _stage(main: Node, scene: String) -> void:
 	var s: MatchState = main.get("state")
 	if scene == "efeitos":
 		s.modifiers.clear()
-		for m: Array in [["chalk_shield", 0, -1, 0], ["shaky_hand", 0, 1, 1], ["tilted_table", -1, 2, 1], ["sticky_ball", 1, 1, 0]]:
+		for m: Array in [["chalk_shield", 0, -1, 0], ["shaky_hand", 0, 1, 1], ["ice_table", -1, 2, 1], ["sticky_ball", 1, 1, 0]]:
 			CardSystem.add_modifier(s, m[0], m[1], m[2])
 			s.modifiers[-1]["data"] = CardLibrary.get_card(m[0]).effect.new_data(s, m[1])
 			s.modifiers[-1]["by"] = m[3]
@@ -234,7 +234,7 @@ func _stage(main: Node, scene: String) -> void:
 		_show = false
 		return
 	var mine: Array[String] = ["stop_time", "black_hole", "light_fingers", "giant_pocket", "meteor"]
-	var theirs: Array[String] = ["swap_fate", "crazy_deck", "living_dead", "cue_rain", "ice_table"]
+	var theirs: Array[String] = ["swap_fate", "crazy_deck", "living_dead", "cue_rain", "magnet"]
 	s.card_slots[0]["hand"] = mine
 	s.card_slots[1]["hand"] = theirs
 	s.card_slots[0]["chalk"] = 5 if scene == "lendarias" else 1
@@ -250,8 +250,8 @@ func _stage(main: Node, scene: String) -> void:
 	s.cue_free = false
 	s.side_groups = [1, 2]
 	s.modifiers.clear()
-	CardSystem.add_modifier(s, "tilted_table", 0, 2)
-	s.modifiers[-1]["data"] = {"side": 1}
+	s.specials = {1: "tilt"}
+	s.ownerless = [1, 9] as Array[int]
 	for b: SimBall in s.balls:
 		b.pocketed = b.id not in [0, 1, 2, 8, 9, 10]
 		b.stop()
@@ -284,8 +284,8 @@ func _stage(main: Node, scene: String) -> void:
 		await get_tree().process_frame
 		if not seen.has("caiu") and s.ball(target).pocketed:
 			seen["caiu"] = true
-			_note("%s: caiu a bola %d, inclinação %s" % [scene, target, (main.get("_params") as Object).get("tilt")])
-		if not seen.has("volta") and table.get("_level_tween") != null:
+			_note("%s: caiu a bola %d, mesa tombada %s" % [scene, target, arrows.visible])
+		if not seen.has("volta") and seen.has("caiu") and not arrows.visible:
 			seen["volta"] = true
 			await _photo(scene + "_2_voltando")
 		if seen.has("volta") and not seen.has("reta") and not arrows.visible:
@@ -299,8 +299,8 @@ func _stage(main: Node, scene: String) -> void:
 		if not seen.has("turno") and s.shot_count > 0 and int(main.get("phase")) in [1, 2, 6] and seen.has("caiu"):
 			seen["turno"] = true
 	await _photo(scene + "_5_fim")
-	_note("%s: viu %s | giz %d, cartas %d, mesa torta ativa %s, 8 na mesa %s, fase %d" % [scene, seen.keys(), CardSystem.chalk(s, 0),
-		CardSystem.hand(s, 0).size(), s.modifiers.any(func(m: Dictionary) -> bool: return m["card"] == "tilted_table"), not s.ball(8).pocketed, main.get("phase")])
+	_note("%s: viu %s | giz %d, cartas %d, Bola Torta sem usar %s, 8 na mesa %s, fase %d" % [scene, seen.keys(), CardSystem.chalk(s, 0),
+		CardSystem.hand(s, 0).size(), not s.specials.is_empty(), not s.ball(8).pocketed, main.get("phase")])
 	_note("pronta " + scene)
 	_staging = false
 	_show = false

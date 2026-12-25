@@ -3,17 +3,13 @@ extends RefCounted
 ## Ajustes de uma tacada, preenchidos pelas cartas antes da física rodar.
 ## Sem cartas, os valores padrão dão a física normal da mesa.
 
-## Quanto da batida na tabela as bolas no gelo de quem taca devolvem: quase tudo.
-const ICE_BOUNCE: float = 0.93
-
 ## Multiplica o atrito do pano (0.3 = mesa de gelo).
 var friction_scale: float = 1.0
 ## Multiplica o alcance das caçapas para qualquer bola colorida.
 var capture_scale: float = 1.0
-## As bolas de quem taca. Só para elas valem `own_capture` (caçapa maior) e `own_friction` (pano de gelo).
+## As bolas de quem taca. Só para elas vale `own_capture` (caçapa maior).
 var own_ids: Array[int] = []
 var own_capture: float = 1.0
-var own_friction: float = 1.0
 ## Índices das caçapas fechadas: a bola bate como se fosse tabela.
 var blocked_pockets: Array[int] = []
 ## Ganchos chamados a cada batida entre bolas:
@@ -25,7 +21,7 @@ var on_pocket: Array[Callable] = []
 ## Ganchos do primeiro instante da tacada, com a branca já batida:
 ## func(balls: Array[SimBall], events: Array[Dictionary]) -> void
 var on_start: Array[Callable] = []
-## Forças sobre cada bola que está rolando (ímã, mesa torta): func(ball: SimBall, dt: float) -> void.
+## Forças sobre cada bola que está rolando (ímã, a mesa que tombou): func(ball: SimBall, dt: float) -> void.
 ## Use `push`, para a bola continuar rolando em vez de deslizar.
 var forces: Array[Callable] = []
 ## Índice da caçapa -> quantas vezes maior ela está (além de `capture_scale`).
@@ -44,8 +40,6 @@ var must_hit: int = -1
 var armed: Array[int] = []
 ## Onde o Buraco Negro aparece (Vector2.INF = não tem). Ele puxa, mas não engole ninguém.
 var hole: Vector2 = Vector2.INF
-## Para onde a mesa está inclinada (ZERO = reta), em m/s². Volta a ZERO no meio da tacada, quando a primeira bola cai.
-var tilt: Vector2 = Vector2.ZERO
 ## Os ganchos de `on_start` já rodaram? Um ShotParams vale para uma tacada só.
 var started: bool = false
 
@@ -53,14 +47,6 @@ var started: bool = false
 ## Quantas vezes maior a caçapa está para a bola `id` (-1 = para as de quem taca).
 func capture_of(pocket: int, id: int = -1) -> float:
 	return capture_scale * float(pocket_scale.get(pocket, 1.0)) * (own_capture if id < 0 or id in own_ids else 1.0)
-
-
-func friction_of(id: int) -> float:
-	return friction_scale * (own_friction if own_friction != 1.0 and id in own_ids else 1.0)
-
-
-func bounce_of(id: int) -> float:
-	return ICE_BOUNCE if own_friction < 1.0 and id in own_ids else SimConstants.CUSHION_RESTITUTION
 
 
 func max_capture() -> float:

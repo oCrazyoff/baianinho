@@ -6,15 +6,14 @@
 [sub_resource type="Resource" id="effect"]
 script = ExtResource("2")
 target = 0
-shots = 3
-scale = 0.3
+shots = 2
 
 [resource]
 script = ExtResource("1")
 id = "ice_table"
 title = "Mesa de Gelo"
-description = "Nas suas próximas 3 tacadas, as suas bolas deslizam muito mais. As do inimigo e a branca rolam normal."
-cost = 1
+description = "A mesa congelou: todas as bolas deslizam muito mais."
+cost = 0
 rarity = 1
 unlock_level = 2
 effect = SubResource("effect")

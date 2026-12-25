@@ -38,8 +38,6 @@ const TEXTS: Dictionary = {
 	"master_hand": ["Você vê o caminho inteiro das bolas, e as caçapas ficam maiores para as suas.", "{x} vê o caminho inteiro das bolas, e as caçapas ficam maiores para as dessa pessoa."],
 	"samurai_cut": ["Uma espada rebate para a caçapa a primeira bola sua que a branca tocar. Se só falta a 8, vale nela.", "Uma espada rebate para a caçapa a primeira bola de {x} que a branca tocar. Se só falta a 8, vale nela."],
 	# Mudam o pano
-	"ice_table": ["O pano virou gelo: as suas bolas deslizam muito mais.", "O pano virou gelo: as bolas de {x} deslizam muito mais."],
-	"tilted_table": ["Quando a branca bater, as suas bolas escorregam para o lado das setas. A 8 não faz ninguém perder.", "Quando a branca bater, as bolas de {x} escorregam para o lado das setas."],
 }
 
 
@@ -107,8 +105,6 @@ static func describe(state: MatchState, m: Dictionary, me: int) -> Dictionary:
 	if turns > 0:
 		return {"id": card.id, "kind": kind, "line": line, "count": turns, "when": when, "who": who, "about": about(card, to == me, to_name),
 			"plate": [str(turns), "vez" if turns == 1 else "vezes"]}
-	if to < 0 and card.id == "ice_table":
-		return {"id": card.id, "kind": kind, "line": line, "count": later, "when": when, "who": who, "about": "A mesa congelou: todas as bolas deslizam muito mais."}
 	return {"id": card.id, "kind": kind, "line": line, "count": count if count < 0 else later, "when": when, "who": who,
 		"about": about(card, to < 0 or to == me, to_name)}
 

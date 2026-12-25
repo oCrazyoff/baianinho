@@ -58,7 +58,7 @@ func _initialize() -> void:
 		if case == "vazia":
 			s.modifiers.append({"card": "mirror", "player": 0, "shots": 2, "data": {}})
 		if case == "efeitos":
-			for id: String in ["ice_table", "shaky_hand", "tilted_table", "greedy_pockets"]:
+			for id: String in ["ice_table", "shaky_hand", "greedy_pockets"]:
 				s.modifiers.append({"card": id, "player": 0, "shots": 1, "data": {}})
 		hand.set_open(case != "escondida")
 		_main.call("_refresh_cards")

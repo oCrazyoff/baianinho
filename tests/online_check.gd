@@ -2,7 +2,7 @@ extends SceneTree
 ## Ferramenta de desenvolvimento: joga online de verdade, com um ou mais jogos abertos
 ## conversando pelo servidor de salas (`npx wrangler dev --port 8799` em server/relay).
 ##   Godot --path . --script res://tests/online_check.gd -- --server=ws://127.0.0.1:8799 --role=host --people=2 --file=C:/x/sala.txt
-##   (os outros com --role=guest). Opções: --shots=6, --cards, --power=whirlpool (usa esse poder em toda vez), --deck=meteor,mirror,magnet,turbo,recycle, --name=, --customize, --hold=5, --foul, --drop (cai e volta), --outfit=hat:straw_hat,skin:void, --normal (sem cartas), --eight (a 8 cai antes da hora e vira tacada de ouro), --steal (todos com a Mão Leve), --slow=16 (mira por muito tempo), --freeze=6 (trava uns segundos na vez do outro, como um celular guardado), --tilt (Mesa Torta e mão cheia em toda tacada, uma em cada três mirando a 8 antes da hora), --limit (servidor no limite do dia)
+##   (os outros com --role=guest). Opções: --shots=6, --cards, --power=whirlpool (usa esse poder em toda vez), --deck=meteor,mirror,magnet,turbo,recycle, --name=, --customize, --hold=5, --foul, --drop (cai e volta), --outfit=hat:straw_hat,skin:void, --normal (sem cartas), --eight (a 8 cai antes da hora e vira tacada de ouro), --steal (todos com a Mão Leve), --slow=16 (mira por muito tempo), --freeze=6 (trava uns segundos na vez do outro, como um celular guardado), --tilt (Bola Torta e mão cheia em toda tacada, uma em cada três mirando a 8 antes da hora), --limit (servidor no limite do dia)
 ## Quem é host grava o código em --file. Cada jogo taca com um bot pela tela de verdade
 ## e imprime a mesa depois de cada resultado, para comparar os dois lados. No fim diz quantas
 ## tacadas a tela mostrou rolando: tem de ser igual ao número de resultados.
@@ -276,14 +276,14 @@ func _cards_text(state: MatchState) -> String:
 	return out
 
 
-## --tilt: mesa inclinada, mãos cheias e, conforme a tacada, bolas na boca da caçapa, a 8 antes da hora ou bolas soltas.
+## --tilt: a 1 é a Bola Torta, mãos cheias e, conforme a tacada, bolas na boca da caçapa, a 8 antes da hora ou bolas soltas.
 func _stage_tilt(server: MatchServer) -> void:
 	var s: MatchState = server.state
 	s.is_break = false
 	s.side_groups = [1, 2]
 	s.modifiers.clear()
-	CardSystem.add_modifier(s, "tilted_table", -1, 2)
-	s.modifiers[-1]["data"] = {"side": s.shot_count * 3 % 8}
+	s.specials = {1: "tilt"}
+	s.ownerless = [1, 9] as Array[int]
 	for slot: Dictionary in s.card_slots:
 		while (slot["hand"] as Array).size() < CardSystem.MAX_HAND:
 			slot["hand"].append("long_aim")

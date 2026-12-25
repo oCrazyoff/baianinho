@@ -2,9 +2,9 @@ shader_type spatial;
 // Bola de sinuca: cor sólida ou listrada, círculo branco com o número dos dois
 // lados e verniz brilhante (reflexo falso do salão para brilhar até sem luz).
 // As bolas especiais não têm dono, então viram por inteiro o que fazem (kind):
-//   1 = ouro polido com estrela, 2 = bombinha de ferro, 3 = gelo rachado.
+//   1 = ouro polido com estrela, 2 = faixa inclinada com setas (Bola Torta), 3 = gelo rachado.
 // 7 e 8 são a gengiva e os dentes da Caçapa Gigante.
-// O mesmo shader desenha o pavio da bomba (4 = corda, 5 = faísca, 6 = tampa de metal),
+// O mesmo shader desenha o pavio da Bola Explosiva (4 = corda, 5 = faísca, 6 = tampa de metal),
 // para a partida não precisar compilar shader novo (peso na Web).
 
 uniform vec4 base_color : source_color = vec4(1.0);
@@ -118,18 +118,25 @@ void fragment() {
 		EMISSION = c * (0.12 + env * 0.55 + band) + vec3(1.0, 0.95, 0.75) * twinkle(n, 9.0, TIME) * 2.5;
 		EMISSION += gold * fres * 0.5;
 	} else if (kind == 2) {
-		// Bombinha: ferro preto fosco com a junta do molde e um brilho azulado na borda
-		vec3 iron = vec3(0.06, 0.065, 0.08);
-		float seam = smoothstep(0.035, 0.0, abs(n.y)) * 0.6;
-		float pits = noise3(n * 14.0);
-		vec3 c = iron * (0.85 + pits * 0.35);
-		c = mix(c, vec3(0.16, 0.17, 0.2), seam);
+		// Bola Torta: roxa, com uma faixa inclinada onde correm as mesmas setas laranja que aparecem no pano
+		vec3 axis = normalize(vec3(0.42, 0.86, 0.28));
+		float lat = dot(n, axis);
+		vec3 u = normalize(cross(axis, vec3(0.0, 0.0, 1.0)));
+		float lon = atan(dot(n, cross(axis, u)), dot(n, u)) / 6.28318;
+		float at = fract(lon * 5.0 + abs(lat) * 0.95 - TIME * 0.35);
+		float inside = smoothstep(0.5, 0.47, abs(lat));
+		float arrow = smoothstep(0.16, 0.2, at) * smoothstep(0.62, 0.58, at) * smoothstep(0.4, 0.37, abs(lat));
+		float ring = smoothstep(0.05, 0.03, abs(abs(lat) - 0.52));
+		vec3 orange = vec3(1.0, 0.5, 0.06);
+		vec3 c = mix(vec3(0.34, 0.12, 0.5), vec3(0.09, 0.03, 0.14), inside);
+		c = mix(c, vec3(1.0, 0.82, 0.5), ring);
+		c = mix(c, orange, arrow);
 		ALBEDO = c;
-		ROUGHNESS = 0.42;
-		SPECULAR = 0.6;
-		CLEARCOAT = 0.5;
-		CLEARCOAT_ROUGHNESS = 0.3;
-		EMISSION = vec3(0.35, 0.42, 0.6) * fres * 0.55 + vec3(0.9, 0.8, 0.7) * smoothstep(0.86, 0.97, refl.y) * 0.25;
+		ROUGHNESS = 0.14;
+		SPECULAR = 0.7;
+		CLEARCOAT = 1.0;
+		CLEARCOAT_ROUGHNESS = 0.05;
+		EMISSION = orange * arrow * 0.55 + vec3(0.7, 0.4, 0.9) * fres * 0.4;
 	} else if (kind == 3) {
 		// Gelo: miolo azul fundo que parece transparente, borda branca de geada,
 		// rachaduras em duas camadas (a de dentro anda com o olhar) e brilhinhos

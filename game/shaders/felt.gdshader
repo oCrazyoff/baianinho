@@ -4,7 +4,7 @@ shader_type spatial;
 uniform vec3 color : source_color = vec3(0.05, 0.42, 0.28);
 // 0 = pano normal, 1 = mesa de gelo
 uniform float ice : hint_range(0.0, 1.0) = 0.0;
-// Rachaduras do gelo: mais apagadas quando há outro desenho no pano (Mesa Torta)
+// Rachaduras do gelo: mais apagadas quando há outro desenho no pano (as setas da Bola Torta)
 uniform float cracks : hint_range(0.0, 1.0) = 1.0;
 
 // Desenho das mesas da loja (game/table_skins.gd), sempre discreto para as bolas e as cartas se

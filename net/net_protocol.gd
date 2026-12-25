@@ -18,7 +18,7 @@ extends RefCounted
 ##   note {text}   beat (sinal de vida, se passou uns segundos sem mandar nada)
 
 ## Suba quando mudar mensagem, regra ou física: versões diferentes não jogam juntas.
-const VERSION: int = 18
+const VERSION: int = 19
 
 const C = preload("res://simulation/constants.gd")
 
@@ -214,6 +214,7 @@ static func read_result(d: Dictionary) -> Dictionary:
 		"chalk_gained": integer(d, "chalk_gained"),
 		"gold": integer(d, "gold"),
 		"frozen": bool(d.get("frozen", false)),
+		"tipped": bool(d.get("tipped", false)),
 		"rewind": bool(d.get("rewind", false)),
 		"golden": text(d, "golden"),
 		"cursed": bool(d.get("cursed", false)),

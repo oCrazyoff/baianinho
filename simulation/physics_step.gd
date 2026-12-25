@@ -113,7 +113,7 @@ static func _substep(balls: Array[SimBall], events: Array[Dictionary], params: S
 				continue # no ar não há atrito do pano
 		for force: Callable in params.forces:
 			force.call(b, dt)
-		_apply_friction(b, dt, params.friction_of(b.id))
+		_apply_friction(b, dt, params.friction_scale)
 
 	# 2) Colisões bola-bola. Bola parada só precisa olhar as que se movem
 	# (`active`, em ordem); o resultado é idêntico ao de testar todos os pares.
@@ -245,7 +245,6 @@ static func _apply_friction(b: SimBall, dt: float, scale: float) -> void:
 
 static func _collide_cushions(b: SimBall, events: Array[Dictionary], params: ShotParams) -> void:
 	var r: float = C.BALL_RADIUS
-	var keep: float = params.bounce_of(b.id)
 	var impact: float = 0.0
 	# Tabelas compridas (y = ±HALF_W), com abertura no meio e nos cantos
 	var ax: float = absf(b.pos.x)
@@ -253,18 +252,18 @@ static func _collide_cushions(b: SimBall, events: Array[Dictionary], params: Sho
 	if (ax > C.SIDE_MOUTH and ax < C.HALF_L - C.CORNER_MOUTH) or _mouth_blocked(b, params):
 		if b.pos.y > C.HALF_W - r and b.vel.y > 0.0:
 			b.pos.y = C.HALF_W - r
-			impact = maxf(impact, _bounce(b, Vector2(0, 1), keep))
+			impact = maxf(impact, _bounce(b, Vector2(0, 1)))
 		elif b.pos.y < -C.HALF_W + r and b.vel.y < 0.0:
 			b.pos.y = -C.HALF_W + r
-			impact = maxf(impact, _bounce(b, Vector2(0, -1), keep))
+			impact = maxf(impact, _bounce(b, Vector2(0, -1)))
 	# Tabelas curtas (x = ±HALF_L)
 	if absf(b.pos.y) < C.HALF_W - C.CORNER_MOUTH or (ax > C.HALF_L - C.CORNER_MOUTH and _mouth_blocked(b, params)):
 		if b.pos.x > C.HALF_L - r and b.vel.x > 0.0:
 			b.pos.x = C.HALF_L - r
-			impact = maxf(impact, _bounce(b, Vector2(1, 0), keep))
+			impact = maxf(impact, _bounce(b, Vector2(1, 0)))
 		elif b.pos.x < -C.HALF_L + r and b.vel.x < 0.0:
 			b.pos.x = -C.HALF_L + r
-			impact = maxf(impact, _bounce(b, Vector2(-1, 0), keep))
+			impact = maxf(impact, _bounce(b, Vector2(-1, 0)))
 	if impact > 0.0:
 		events.append({"type": "cushion", "ball": b.id, "speed": impact})
 
@@ -284,11 +283,11 @@ static func _mouth_blocked(b: SimBall, params: ShotParams) -> bool:
 
 ## Rebate a bola numa tabela. `n` aponta da bola para a tabela.
 ## Retorna a velocidade do impacto.
-static func _bounce(b: SimBall, n: Vector2, keep: float = C.CUSHION_RESTITUTION) -> float:
+static func _bounce(b: SimBall, n: Vector2) -> float:
 	var vn: float = b.vel.dot(n)
 	if vn <= 0.0:
 		return 0.0
-	b.vel -= n * vn * (1.0 + keep)
+	b.vel -= n * vn * (1.0 + C.CUSHION_RESTITUTION)
 	# O giro "pra frente" contra a tabela se inverte em parte
 	var sn: float = b.spin.dot(n)
 	b.spin -= n * sn * (1.0 + C.CUSHION_SPIN_KEEP)

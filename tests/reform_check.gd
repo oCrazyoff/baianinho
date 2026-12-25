@@ -110,13 +110,6 @@ func _mortos() -> void:
 
 
 func _escolhas() -> void:
-	_use("tilted_table")
-	await _wait(1.6)
-	await _save("lado")
-	_main.call("_on_pocket_picked", 1)
-	await _wait(1.0)
-	await _save("torta")
-	_clear()
 	_use("ball_swap")
 	await _wait(1.5)
 	await _save("troca")
@@ -138,10 +131,6 @@ func _ajudas() -> void:
 	await _save("ima_cima")
 	_main.call("_toggle_view")
 	await _wait(1.0)
-	_clear()
-	_use("ice_table")
-	await _wait(1.0)
-	await _save("gelo")
 
 
 func _mesa() -> void:

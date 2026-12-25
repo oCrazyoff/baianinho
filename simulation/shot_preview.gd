@@ -40,7 +40,6 @@ var _events: Array[Dictionary] = []
 var _length: float = 0.0
 var _target_length: float = 0.0
 var _tick: int = 0
-var _tilted: bool = false # Mesa Torta: a física desliga a inclinação quando cai a primeira bola
 var _speeds: Dictionary = {} # id -> velocidade no tick anterior
 var _corners: Dictionary = {} # id -> índices do caminho em que ela bateu em algo
 var _last_tick: int = MAX_TICKS
@@ -53,7 +52,6 @@ func _init(state: MatchState, angle: float, power: float, spin: Vector2, level: 
 	_level = level
 	var shot: Dictionary = CardSystem.resolve_intent(state, angle, power, spin, elevation)
 	_params = CardSystem.shot_params(state)
-	_tilted = _params.tilt != Vector2.ZERO
 	for b: SimBall in state.balls:
 		if not b.pocketed:
 			_balls.append(b.copy())
@@ -168,10 +166,10 @@ func _mark(id: int, index: int) -> void:
 	_corners[id].append(index)
 
 
-## O caminho em retas, de uma batida até a outra. O que uma carta entorta de propósito (Mesa Torta, Ímã,
+## O caminho em retas, de uma batida até a outra. O que uma carta entorta de propósito (Bola Torta, Ímã,
 ## Buraco Negro) continua curvo.
 func _straight(id: int, path: PackedVector2Array) -> PackedVector2Array:
-	if not _params.forces.is_empty() and (_tilted or not PhysicsStep.is_cue(id)):
+	if not _params.forces.is_empty() and not PhysicsStep.is_cue(id):
 		return path
 	var out := path.duplicate()
 	var stops: Array[int] = []

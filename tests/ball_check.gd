@@ -90,7 +90,7 @@ func _go() -> void:
 		if b.id > 0:
 			b.pos = Vector2(rng.randf_range(-0.2, 0.95), rng.randf_range(-0.45, 0.45))
 	_state.ball(8).pos = Vector2(0.3, 0.0)
-	_state.specials = {1: "gold", 10: "bomb", 5: "ice"}
+	_state.specials = {1: "gold", 10: "tilt", 5: "ice"}
 	_main.get("_table").sync_balls(_state.balls)
 	_main.get("_table").set_specials(_state.specials)
 	await _wait(4.0)
@@ -100,7 +100,7 @@ func _go() -> void:
 	_expect("mouse nas cartas", "")
 	_main.call("_toggle_view")
 	await _wait(1.8)
-	await _hover(10, "Bola Bomba", "top_bomb")
+	await _hover(10, "Bola Torta", "top_tilt")
 	await _hover(1, "Bola Dourada", "top_gold")
 	await _hover(5, "Bola de Gelo", "top_ice")
 	await _hover(3, "Bola 3", "top_3")

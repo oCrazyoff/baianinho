@@ -6,17 +6,20 @@ extends RefCounted
 const DIR := "res://cards/data/"
 ## Poderes da barra: mesmos efeitos das cartas, mas não entram em baralho nenhum.
 const POWER_DIR := "res://cards/powers/"
+## Efeitos da mesa inteira, sem dono (o gelo da Bola de Gelo): também usam `CardData`, mas ninguém joga nem ganha.
+const TABLE_DIR := "res://cards/table/"
 ## O poder com que todo mundo começa.
 const FIRST_POWER := "master_hand"
 
 static var _cards: Dictionary = {} # id -> CardData
 static var _powers: Array[String] = []
+static var _table: Array[String] = []
 
 
 static func _load() -> void:
 	if not _cards.is_empty():
 		return
-	for dir: String in [DIR, POWER_DIR]:
+	for dir: String in [DIR, POWER_DIR, TABLE_DIR]:
 		var files: PackedStringArray = ResourceLoader.list_directory(dir)
 		files.sort()
 		for f: String in files:
@@ -26,6 +29,8 @@ static func _load() -> void:
 					_cards[c.id] = c
 					if dir == POWER_DIR:
 						_powers.append(c.id)
+					elif dir == TABLE_DIR:
+						_table.append(c.id)
 	_powers.sort_custom(func(a: String, b: String) -> bool: return _cards[a].unlock_level < _cards[b].unlock_level)
 
 
@@ -39,7 +44,7 @@ static func all_ids() -> Array[String]:
 	_load()
 	var out: Array[String] = []
 	for id: String in _cards:
-		if not id in _powers:
+		if not id in _powers and not id in _table:
 			out.append(id)
 	out.sort_custom(func(a: String, b: String) -> bool:
 		var la: int = _cards[a].unlock_level

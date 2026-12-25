@@ -22,9 +22,9 @@ const BALL_COLORS: Array[Color] = [
 ]
 
 ## Brilho de cada tipo de bola especial (SpecialBalls.KINDS).
-const SPECIAL_COLORS: Dictionary = {"gold": Color(1.0, 0.76, 0.15), "bomb": Color(1.0, 0.22, 0.08), "ice": Color(0.25, 0.8, 1.0)}
+const SPECIAL_COLORS: Dictionary = {"gold": Color(1.0, 0.76, 0.15), "tilt": Color(1.0, 0.5, 0.06), "ice": Color(0.25, 0.8, 1.0)}
 ## Desenho de cada uma no ball.gdshader (uniform kind).
-const SPECIAL_KINDS: Dictionary = {"gold": 1, "bomb": 2, "ice": 3}
+const SPECIAL_KINDS: Dictionary = {"gold": 1, "tilt": 2, "ice": 3}
 const CUE_LENGTH: float = 1.45
 const GUIDE_PIECES: int = 1200
 const MASTER_GOLD := Color(1.0, 0.76, 0.18) # caminho da branca na Mão de Mestre
@@ -70,7 +70,7 @@ var _guide_ring: MeshInstance3D
 var _guide_rings: MultiMesh # anéis da Mão de Mestre
 var _specials: Dictionary = {} # id -> tipo, como em MatchState.specials
 var _halos: Dictionary = {} # id -> MeshInstance3D (anel no pano)
-var _fuses: Dictionary = {} # id -> Node3D (tampa, pavio e faísca da bola bomba)
+var _fuses: Dictionary = {} # id -> Node3D (tampa, pavio e faísca da bola armada)
 var _ownerless: Array[int] = [] # bolas sem dono (MatchState.ownerless)
 var _spent: Dictionary = {} # especiais que já usaram o poder e seguem sem dono
 var _cue_fx: Array[String] = [] # o que as cartas fazem na branca agora (set_cue_fx)
@@ -86,6 +86,8 @@ var _hole_fx: Node3D # disco de luz e poeira girando em volta do Buraco Negro
 var _rising: Dictionary = {} # id -> quanto a bola ainda está abaixo do pano (Volta dos Mortos)
 var _hole: MeshInstance3D
 var _tilt: MeshInstance3D
+var _tipped: Vector2 = Vector2.ZERO # para que lado a mesa tombou
+var _tip_tween: Tween
 var _gliding: Dictionary = {} # id -> quanto falta (Vector2) para a bola chegar ao lugar dela (Redemoinho)
 var _arm_rings: Dictionary = {} # id -> anel no pano
 var _armed: Array[int] = [] # com a bomba da Bola Explosiva
@@ -132,7 +134,7 @@ static func ball_color(id: int) -> Color:
 
 
 ## Acende as bolas especiais que ainda valem. As que já usaram o poder continuam sem dono
-## (`ownerless`, como em MatchState): mantêm a cara, sem o anel no pano e sem o pavio aceso.
+## (`ownerless`, como em MatchState): mantêm a cara, sem o anel no pano.
 func set_specials(specials: Dictionary, ownerless: Array[int] = _ownerless) -> void:
 	if specials == _specials and ownerless == _ownerless:
 		return
@@ -147,9 +149,6 @@ func set_specials(specials: Dictionary, ownerless: Array[int] = _ownerless) -> v
 				_spent[id] = true
 			else:
 				_ball_material(id).set_shader_parameter("kind", 0)
-			if _fuses.has(id):
-				_fuses[id].queue_free()
-				_fuses.erase(id)
 	_specials = specials.duplicate()
 	for id: int in _specials:
 		if not _balls.has(id):
@@ -158,8 +157,6 @@ func set_specials(specials: Dictionary, ownerless: Array[int] = _ownerless) -> v
 		# Sem dono: a bola vira por inteiro o que faz (ball.gdshader, kind)
 		_ball_material(id).set_shader_parameter("kind", SPECIAL_KINDS[_specials[id]])
 		_spent.erase(id)
-		if _specials[id] == "bomb" and not _fuses.has(id):
-			_fuses[id] = _make_fuse()
 		if not _halos.has(id):
 			_halos[id] = _felt_quad(Vector2.ONE * C.BALL_RADIUS * 4.6, "special_ring")
 		_quad_material(_halos[id]).set_shader_parameter("color", color)
@@ -1343,14 +1340,8 @@ func show_shot_params(params: ShotParams) -> void:
 	if _hole.visible:
 		_hole.position = Vector3(params.hole.x, 0.0014, params.hole.y)
 	_show_hole_fx(params.hole if _hole.visible else Vector2.INF)
-	_tilt.visible = params.tilt != Vector2.ZERO
-	if _tilt.visible:
-		_quad_material(_tilt).set_shader_parameter("direction", params.tilt.normalized())
-		_quad_material(_tilt).set_shader_parameter("strength", 1.0)
-	for m: ShaderMaterial in [_felt_mat, _cushion_mat]:
-		m.set_shader_parameter("cracks", 0.0 if _tilt.visible else 1.0)
 	show_armed(params.armed)
-	var ice: float = 1.0 if minf(params.friction_scale, params.own_friction) < 0.9 else 0.0
+	var ice: float = 1.0 if params.friction_scale < 0.9 else 0.0
 	if ice != _ice:
 		if _ice_tween:
 			_ice_tween.kill()
@@ -1359,6 +1350,27 @@ func show_shot_params(params: ShotParams) -> void:
 			_felt_mat.set_shader_parameter("ice", v)
 			_cushion_mat.set_shader_parameter("ice", v * 0.7), _ice, ice, 0.6)
 		_ice = ice
+
+
+## Bola Torta: a mesa inteira cai para o lado `down`, com as setas no pano, e fica assim até a tacada acabar. ZERO volta
+## ao plano. É só o desenho: na física quem anda são as bolas.
+const TIP_ANGLE: float = 0.1
+
+
+func tip(down: Vector2) -> void:
+	if down == _tipped:
+		return
+	_tipped = down
+	if _tip_tween:
+		_tip_tween.kill()
+	_tip_tween = create_tween()
+	var goal := Vector3(down.y, 0.0, -down.x) * TIP_ANGLE
+	_tip_tween.tween_property(self, "rotation", goal, 0.45).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_BOUNCE if down != Vector2.ZERO else Tween.TRANS_BACK)
+	_tilt.visible = down != Vector2.ZERO
+	if _tilt.visible:
+		_quad_material(_tilt).set_shader_parameter("direction", down)
+	for m: ShaderMaterial in [_felt_mat, _cushion_mat]:
+		m.set_shader_parameter("cracks", 0.0 if _tilt.visible else 1.0)
 
 
 ## Taco invertido: o cabo fica na frente.

@@ -450,8 +450,6 @@ static func _apply(state: MatchState, card: CardData, player: int, enemy: int, p
 		data["turns"] = card.effect.turns
 		if state.shot_running and who == state.turn_index:
 			data["late"] = 1 # a tacada que está rolando não conta: se ela acabar com a vez, vale a próxima
-	if card.effect.needs_side():
-		data["side"] = pocket if pocket >= 0 and pocket < 4 else card.effect.pick_side(state, who)
 	if card.effect.needs_pocket():
 		data = data.merged( {"pocket": pocket if pocket >= 0 else BlockedPocketEffect.best_pocket(state, int(state.players[who]["side"])), "chosen": true})
 	for i: int in balls.size():
@@ -724,14 +722,6 @@ static func can_rewind(state: MatchState) -> bool:
 ## O que cair nesta tacada não conta? (Maldição)
 static func voids_pockets(state: MatchState) -> bool:
 	return active_for(state, state.turn_index).any(func(m: Dictionary) -> bool: return _effect(m).voids_pockets())
-
-
-## Um efeito desta tacada impede de perder pela 8? (Mesa Torta)
-static func saves_eight(state: MatchState) -> bool:
-	for m: Dictionary in active_for(state, state.turn_index):
-		if _effect(m).saves_eight():
-			return true
-	return false
 
 
 static func aim_flags(state: MatchState, player: int) -> Dictionary:

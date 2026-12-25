@@ -55,17 +55,6 @@ func needs_pocket() -> bool:
 	return false
 
 
-## Quem joga precisa escolher um dos 4 lados da mesa? Vai no lugar da caçapa: 0 direita, 1 baixo, 2 esquerda, 3 cima
-## (na mesa vista de cima; `SimTable.side_dir`).
-func needs_side() -> bool:
-	return false
-
-
-## O lado que o bot escolhe (ou o de quem não escolheu).
-func pick_side(_state: MatchState, _player: int) -> int:
-	return 0
-
-
 ## Quantas bolas quem joga precisa escolher na mesa.
 func needs_balls() -> int:
 	return 0
@@ -148,11 +137,6 @@ func modify_result(_result: Dictionary, _state: MatchState, _mod: Dictionary) ->
 
 ## Nada do que esta pessoa encaçapa conta, nem a 8 que ganharia a partida? (Maldição)
 func voids_pockets() -> bool:
-	return false
-
-
-## Nesta tacada, a 8 que cairia fazendo alguém perder volta para a mesa?
-func saves_eight() -> bool:
 	return false
 
 

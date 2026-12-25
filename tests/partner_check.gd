@@ -3,7 +3,7 @@ extends "res://tests/effects_check.gd"
 ## user://partner_*.png. Rode com --resolution 1600x720 para a tela de um celular.
 ##   Godot --path . --resolution 1280x720 --script res://tests/partner_check.gd
 
-const HANDS: Array = [["turbo"], ["shaky_hand", "chalk_shield", "turbo"], ["meteor", "shaky_hand", "mirror", "tilted_table", "magnet"]]
+const HANDS: Array = [["turbo"], ["shaky_hand", "chalk_shield", "turbo"], ["meteor", "shaky_hand", "mirror", "hiccup", "magnet"]]
 
 var _hand: PartnerHand
 

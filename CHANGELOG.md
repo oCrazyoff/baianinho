@@ -8,8 +8,17 @@ O projeto segue [versionamento semântico](https://semver.org/lang/pt-BR/) e fic
 
 ## [Não lançado]
 
+### Adicionado
+- **Bola Torta**, no lugar da Bola Bomba: na primeira batida forte, a mesa tomba para o lado em que ela sair, e as outras bolas escorregam para lá até o fim da tacada. A branca não escorrega, e a 8 que faria alguém perder volta para a mesa.
+
+### Removido
+- **Mesa de Gelo e Mesa Torta** não são mais cartas. Agora são só efeitos das bolas especiais. São 31 cartas; quem tinha uma delas no deck precisa escolher outra se ficar com menos de 5.
+
 ### Mudado
 - **Mapa da história aos poucos:** cada lugar só aparece quando você zera o anterior. Antes dava para arrastar e ver todos os próximos. O "Em breve" também só aparece no fim.
+
+### Corrigido
+- **Corte do Samurai:** a espada corta na direção da caçapa em que a bola vai cair. Antes o golpe e o risco de luz iam para outro lado.
 
 ## [0.26.0] - 2026-12-24
 

@@ -92,7 +92,7 @@ func _initialize() -> void:
 	_run("caos: as cartas da reforma", ChaosTests.reformed_cards)
 	_run("caos: puxar só as bolas de quem jogou", ChaosTests.pulls_only_mine)
 	_run("caos: o balão da bola", ChaosTests.ball_info)
-	_run("caos: a Mesa Torta devolve a 8", ChaosTests.tilt_is_kind)
+	_run("caos: a Bola Torta tomba a mesa e devolve a 8", ChaosTests.tilt_is_kind)
 	_run("caos: quem começa a vez sempre tem o que jogar", ChaosTests.always_something)
 	_run("caos: deck e cartas da história", ChaosTests.deck_rules)
 	_run("caos: as cartas do deck giram", ChaosTests.deck_cycle)
@@ -714,7 +714,7 @@ func _test_card_draws() -> String:
 	CardSystem.play(s, 0, 0)
 	if CardSystem.stealing_from(s, 0) != 1 or CardSystem.hand(s, 1).size() != theirs:
 		return "roubou sem deixar escolher"
-	if CardSystem.steal(s, 0, "ice_table") != "" or CardSystem.stealing_from(s, 0) != 1:
+	if CardSystem.steal(s, 0, "magnet") != "" or CardSystem.stealing_from(s, 0) != 1:
 		return "roubou uma carta que o inimigo não tem"
 	if CardSystem.steal(s, 0, "long_aim") != "long_aim" or CardSystem.stealing_from(s, 0) != -1:
 		return "não roubou a escolhida"

@@ -206,6 +206,12 @@ func explosion(pos: Vector3) -> void:
 	tw.tween_callback(light.queue_free)
 
 
+## Bola Torta: um anel laranja e poeira saindo da bola quando a mesa tomba.
+func tip(pos: Vector3) -> void:
+	_burst(pos, 34, Color(1.0, 0.75, 0.3), Color(0.55, 0.3, 0.75), 1.2, 0.6, 1.3)
+	_ring(pos, Color(1.0, 0.55, 0.1, 1.0), 1.6, 0.6)
+
+
 ## Bola de Gelo: estilhaços azuis e um anel que cobre a mesa.
 func freeze(pos: Vector3) -> void:
 	_burst(pos, 40, Color(0.9, 1.0, 1.0), Color(0.3, 0.75, 1.0), 1.1, 0.7, 1.2)
@@ -230,8 +236,8 @@ func meteor(pos: Vector3) -> void:
 	p.emitting = true
 
 
-## Corte do Samurai: um risco de luz atravessando a bola.
-func slash(pos: Vector3) -> void:
+## Corte do Samurai: um risco de luz que atravessa a bola e corre para `toward`, a caçapa em que ela vai cair.
+func slash(pos: Vector3, toward: Vector3) -> void:
 	_burst(pos, 26, Color(1.0, 1.0, 1.0), Color(1.0, 0.25, 0.35), 1.2, 0.35, 0.8)
 	var mi := MeshInstance3D.new()
 	var box := BoxMesh.new()
@@ -243,39 +249,43 @@ func slash(pos: Vector3) -> void:
 	m.albedo_color = Color(1.0, 0.85, 0.9, 1.0)
 	box.material = m
 	mi.mesh = box
-	mi.position = pos + Vector3(0, 0.03, 0)
-	mi.rotation = Vector3(0.0, 0.7, 0.25)
+	var way: Vector3 = _flat_way(pos, toward)
+	mi.position = pos + Vector3(0, 0.03, 0) - way * 0.2
+	mi.rotation.y = atan2(-way.z, way.x)
 	mi.scale = Vector3(0.05, 1.0, 1.0)
 	add_child(mi)
 	var tw := mi.create_tween()
 	tw.tween_property(mi, "scale:x", 1.0, 0.09)
+	tw.parallel().tween_property(mi, "position", mi.position + way * 0.4, 0.14)
 	tw.tween_property(m, "albedo_color:a", 0.0, 0.3)
 	tw.tween_callback(mi.queue_free)
 
 
-## Corte do Samurai: a espada aparece ao lado da bola que subiu (`at`), arma o golpe e rebate ela para `toward`, com um
-## rastro de luz. O golpe acerta `strike` segundos depois de começar, junto com `TableView.slice`.
+func _flat_way(from: Vector3, to: Vector3) -> Vector3:
+	var way: Vector3 = Vector3(to.x - from.x, 0.0, to.z - from.z).normalized()
+	return Vector3.RIGHT if way == Vector3.ZERO else way
+
+
+## Corte do Samurai: a espada aparece atrás da bola que subiu (`at`), sobe e desce cortando na direção de `toward`, a
+## caçapa em que a bola vai cair, com um rastro de luz (pedido do dono: antes ela cortava de lado). O golpe acerta `strike` segundos depois de começar, junto com `TableView.slice`.
 func katana(at: Vector3, toward: Vector3, strike: float) -> void:
-	var dir: Vector3 = Vector3(toward.x - at.x, 0.0, toward.z - at.z).normalized()
-	if dir == Vector3.ZERO:
-		dir = Vector3.RIGHT
+	var dir: Vector3 = _flat_way(at, toward)
 	const GRIP: float = 0.3 # da mão até onde a lâmina encontra a bola
 	var hand := Node3D.new()
-	hand.position = at + dir.cross(Vector3.UP) * GRIP
-	# O eixo X da mão aponta para a bola na hora do golpe; levemente inclinada, para se ver a lâmina também de cima
-	hand.basis = Basis(-dir.cross(Vector3.UP), Vector3.UP, dir).orthonormalized()
+	hand.position = at - dir * GRIP
+	# O eixo X da mão aponta para a bola e a caçapa na hora do golpe, e a lâmina desce girando no Y. O arco só
+	# deita um pouco: mais que isso, de cima parecia um golpe de lado
+	var up: Vector3 = Vector3.UP.rotated(dir, 0.3)
+	hand.basis = Basis(dir, dir.cross(up), -up).orthonormalized()
 	add_child(hand)
-	var tilt := Node3D.new()
-	tilt.rotation.x = -0.35
-	hand.add_child(tilt)
 	var arm := Node3D.new()
-	tilt.add_child(arm)
+	hand.add_child(arm)
 	_sword_part(arm, Vector3(0.44, 0.003, 0.02), Vector3(0.25, 0.0, 0.0), CueModels.paint([Color(0.9, 0.93, 0.98), Color.WHITE, CueModels.PLAIN, 1.0, 1.0, 0.12, 0.9, 0.25]))
 	_sword_part(arm, Vector3(0.44, 0.0034, 0.005), Vector3(0.25, 0.0, 0.0105), CueModels.paint([Color(1.0, 0.45, 0.55), Color.WHITE, CueModels.PLAIN, 1.0, 1.0, 0.2, 0.0, 1.6])) # o fio aceso
 	_sword_part(arm, Vector3(0.008, 0.03, 0.045), Vector3(0.026, 0.0, 0.0), CueModels.paint([Color(0.95, 0.72, 0.25), Color.WHITE, CueModels.PLAIN, 1.0, 1.0, 0.25, 0.8]))
 	_sword_part(arm, Vector3(0.14, 0.014, 0.018), Vector3(-0.05, 0.0, 0.0), CueModels.paint([Color(0.06, 0.06, 0.07), Color(0.75, 0.1, 0.16), CueModels.RINGS, 60.0, 1.0, 0.8]))
 	const BACK: float = 1.9
-	const THROUGH: float = -1.5
+	const THROUGH: float = -0.12
 	const SWING: float = 0.16
 	arm.rotation.y = BACK * 0.6
 	arm.scale = Vector3.ONE * 0.01
@@ -285,8 +295,9 @@ func katana(at: Vector3, toward: Vector3, strike: float) -> void:
 	tw.tween_property(arm, "rotation:y", BACK, 0.24).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_CUBIC)
 	# O golpe: a lâmina passa pela bola (rotação 0) em 0,1 s
 	tw.tween_property(arm, "rotation:y", 0.0, 0.1).set_ease(Tween.EASE_IN).set_trans(Tween.TRANS_QUAD)
-	tw.tween_callback(func() -> void: _sword_trail(tilt, BACK, THROUGH, SWING))
+	tw.tween_callback(func() -> void: _sword_trail(hand, BACK, THROUGH, SWING))
 	tw.tween_property(arm, "rotation:y", THROUGH, SWING).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_CUBIC)
+	tw.parallel().tween_property(hand, "position", hand.position + dir * 0.2, SWING).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_CUBIC) # e avança com a bola
 	tw.tween_interval(0.22)
 	tw.tween_property(arm, "scale", Vector3.ONE * 0.01, 0.16).set_ease(Tween.EASE_IN)
 	tw.tween_callback(hand.queue_free)

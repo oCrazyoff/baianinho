@@ -205,38 +205,40 @@ static func physics_cards() -> String:
 	_shoot(s, Vector2(0.95, 0.45).angle(), 0.4)
 	if not s.ball(1).pocketed:
 		return "Caçapa Gigante não alcançou"
-	# Mesa Torta: depois da batida, as outras bolas de quem jogou escorregam; a acertada e as do inimigo, não
-	s = _match([])
-	_only(s, {0: Vector2(-0.8, 0.0), 1: Vector2(-0.4, 0.0), 2: Vector2(0.0, -0.3), 9: Vector2(0.9, 0.3), 8: Vector2(0.5, -0.4)})
-	CardSystem.add_modifier(s, "tilted_table", 0, 1)
-	s.modifiers[0]["data"] = {"side": 1}
-	_shoot(s, 0.0, 0.2)
-	if s.ball(2).pos.y < -0.1 or absf(s.ball(1).pos.y) > 0.02 or s.ball(9).pos != Vector2(0.9, 0.3) or PhysicsStep.any_moving(s.balls):
-		return "Mesa Torta: a 2 em %s e a 1 em %s" % [s.ball(2).pos, s.ball(1).pos]
 	return ""
 
 
-## Mesa Torta: a 8 que cairia fazendo perder volta para a mesa, sem votação nem derrota.
+## Bola Torta: a mesa tomba para o lado em que ela saiu e leva todas menos a branca. A 8 que cairia fazendo
+## perder volta para a mesa, sem votação nem derrota.
 static func tilt_is_kind() -> String:
-	var s: MatchState
+	var s := _match([])
+	_only(s, {0: Vector2(-0.8, 0.0), 1: Vector2(-0.4, 0.0), 2: Vector2(0.0, -0.3), 9: Vector2(0.3, 0.3), 8: Vector2(0.5, -0.4)})
+	s.specials = {1: "tilt"}
+	s.ownerless = [1] as Array[int]
+	var events := _shoot(s, 0.0, 0.3)
+	if not _has(events, "tilt") or int(events.filter(func(e: Dictionary) -> bool: return e["type"] == "tilt")[0]["side"]) != 0:
+		return "a mesa não tombou para a direita"
+	if s.ball(2).pos.x < 0.1 or s.ball(9).pos.x < 0.4 or absf(s.ball(2).pos.y + 0.3) > 0.05 or absf(s.ball(0).pos.y) > 0.02 or PhysicsStep.any_moving(s.balls):
+		return "não escorregaram: a 2 em %s, a 9 em %s e a branca em %s" % [s.ball(2).pos, s.ball(9).pos, s.ball(0).pos]
+	if not Rules.resolve_shot(s, events).get("tipped", false) or not s.specials.is_empty() or not s.modifiers.is_empty():
+		return "o resultado não diz que tombou"
+	var tip: Dictionary = {"type": "tilt", "ball": 1, "x": 0.0, "y": 0.0, "side": 0}
 	for late: bool in [false, true]: # a 8 antes da hora; a 8 na hora, mas com a branca
 		s = _match([])
-		CardSystem.add_modifier(s, "tilted_table", 0, 1)
 		s.ball(8).pocketed = true
-		var fallen: Array[Dictionary] = [{"type": "collision", "a": 0, "b": 8 if late else 1}, {"type": "pocket", "ball": 8, "pocket": 0}]
+		var fallen: Array[Dictionary] = [{"type": "collision", "a": 0, "b": 8 if late else 1}, tip, {"type": "pocket", "ball": 8, "pocket": 0}]
 		if late:
 			for id: int in 8:
 				s.ball(id).pocketed = true
 			fallen.append({"type": "pocket", "ball": 0, "pocket": 1})
 		var r: Dictionary = Rules.resolve_shot(s, fallen)
-		if r["game_over"] or r.has("golden") or s.ball(8).pocketed or r["foul"] != late or r["continue_turn"] or not s.modifiers.is_empty():
-			return "a 8 com a mesa torta (na hora: %s): %s" % [late, r]
+		if r["game_over"] or r.has("golden") or s.ball(8).pocketed or r["foul"] != late or r["continue_turn"]:
+			return "a 8 com a mesa tombada (na hora: %s): %s" % [late, r]
 	# Na hora certa e sem falta, vence mesmo torta
 	s = _match([])
-	CardSystem.add_modifier(s, "tilted_table", 0, 1)
 	for id: int in range(1, 9):
 		s.ball(id).pocketed = true
-	Rules.resolve_shot(s, [{"type": "collision", "a": 0, "b": 8}, {"type": "pocket", "ball": 8, "pocket": 0}] as Array[Dictionary])
+	Rules.resolve_shot(s, [{"type": "collision", "a": 0, "b": 8}, tip, {"type": "pocket", "ball": 8, "pocket": 0}] as Array[Dictionary])
 	return "" if s.winner_side == 0 else "a 8 certa não venceu"
 
 
@@ -287,6 +289,9 @@ static func deck_rules() -> String:
 		return "vencer de novo andou"
 	if Deck.clean(["long_aim", "long_aim", "meteor", "nada", 7, "turbo"], Deck.BASE) != (["long_aim", "turbo"] as Array[String]):
 		return "aceitou repetida ou trancada"
+	# As que saíram do jogo saem do deck salvo, e nada entra no lugar
+	if Deck.clean(["ice_table", "long_aim", "tilted_table", "turbo", "magnet"], Story.cards_at(Story.total())) != (["long_aim", "turbo", "magnet"] as Array[String]) or "ice_table" in CardLibrary.all_ids():
+		return "carta que saiu do jogo ficou no deck"
 	if Deck.clean(["meteor", "stop_time", "turbo"], known) != (["meteor", "turbo"] as Array[String]):
 		return "aceitou duas lendárias"
 	if Deck.clean(known, known).size() != 6:
@@ -610,12 +615,6 @@ static func reformed_cards() -> String:
 	var events: Array[Dictionary] = _shoot(s, 0.0, 0.3)
 	if not _has(events, "explosion") or Rules.resolve_shot(s, events)["continue_turn"] or s.turn_index != 0:
 		return "a bola armada não explodiu"
-	# Gelo: só as de quem jogou
-	s = _match(["ice_table"])
-	CardSystem.play(s, 0, 0)
-	var p: ShotParams = CardSystem.shot_params(s)
-	if p.friction_of(1) >= 0.5 or p.friction_of(9) != 1.0 or p.friction_of(0) != 1.0:
-		return "Mesa de Gelo mudou a bola errada"
 	# Escudo: bloqueia e fica com o giz
 	s = _match(["one_eye"])
 	CardSystem.add_modifier(s, "chalk_shield", 1, -1)
@@ -680,17 +679,17 @@ static func special_balls() -> String:
 	Rules.resolve_shot(s, [{"type": "collision", "a": 0, "b": 1, "speed": 1.0}, {"type": "pocket", "ball": 1, "pocket": 0}] as Array[Dictionary])
 	if CardSystem.hand(s, 0).size() != 3 or not s.specials.is_empty():
 		return "Dourada deu %d cartas" % CardSystem.hand(s, 0).size()
-	for kind: String in ["bomb", "ice"]:
+	for kind: String in ["tilt", "ice"]:
 		s = _match([])
 		_only(s, {0: Vector2(-0.5, 0.0), 1: Vector2.ZERO, 9: Vector2(0.1, 0.1)})
 		s.specials = {1: kind}
 		s.is_break = true
-		if _has(_shoot(s.clone(), 0.0, 0.4), "explosion"):
-			return "bomba explodiu na saída"
+		if _has(_shoot(s.clone(), 0.0, 0.4), "tilt"):
+			return "a mesa tombou na saída"
 		s.is_break = false
 		var events := _shoot(s, 0.0, 0.4)
 		Rules.resolve_shot(s, events)
-		if not s.specials.is_empty() or not _has(events, "explosion" if kind == "bomb" else "freeze"):
+		if not s.specials.is_empty() or not _has(events, "tilt" if kind == "tilt" else "freeze"):
 			return "%s não funcionou" % kind
 		if kind == "ice" and (s.modifiers.size() != 1 or int(s.modifiers[0]["shots"]) != 2):
 			return "a mesa não congelou por 2 tacadas"
@@ -808,7 +807,7 @@ static func says_why() -> String:
 ## são puxadas. Com a mesa aberta ninguém tem bola, e valem todas.
 static func pulls_only_mine() -> String:
 	var near: Array[Vector2] = SimTable.pockets()
-	for id: String in ["whirlpool", "giant_pocket", "hellfire", "tilted_table"]:
+	for id: String in ["whirlpool", "giant_pocket", "hellfire"]:
 		for open: bool in [false, true]:
 			# Uma sua, uma do inimigo e uma sem dono, cada uma ao lado de uma caçapa
 			var s := _match([])
@@ -908,14 +907,14 @@ static func early_eight() -> String:
 ## O balão da bola diz o grupo, de quem ela é e o efeito das especiais.
 static func ball_info() -> String:
 	var s := _match([])
-	s.specials = {3: "bomb"}
+	s.specials = {3: "tilt"}
 	s.side_groups = [G.NONE, G.NONE]
 	if BallBalloon.info(s, 5, 0)["owner"] != "Ainda sem dono":
 		return "mesa aberta com dono"
 	s.side_groups = [1, 2]
-	var bomb: Dictionary = BallBalloon.info(s, 3, 0)
-	if bomb["title"] != "Bola Bomba" or bomb["group"] != "Lisa 3" or not bomb["mine"] or not String(bomb["text"]).contains("explode"):
-		return "bomba: %s" % bomb
+	var tilt: Dictionary = BallBalloon.info(s, 3, 0)
+	if tilt["title"] != "Bola Torta" or tilt["group"] != "Lisa 3" or not tilt["mine"] or not String(tilt["text"]).contains("tomba"):
+		return "Bola Torta: %s" % tilt
 	s.ownerless = [3, 11] as Array[int]
 	for id: int in s.ownerless:
 		var free: Dictionary = BallBalloon.info(s, id, 0)
@@ -1089,7 +1088,7 @@ static func taking_turn() -> String:
 
 ## O painel dos efeitos: quem usou, em quem, quanto falta e o que faz, do lado de quem lê.
 static func effect_panel() -> String:
-	var s := _match(["shaky_hand", "mirror", "ice_table"])
+	var s := _match(["shaky_hand", "mirror"])
 	CardSystem.play(s, 0, 1)
 	CardSystem.add_modifier(s, "ice_table", -1, 2) # a mesa congelada, sem dono
 	s.modifiers[-1]["by"] = 0

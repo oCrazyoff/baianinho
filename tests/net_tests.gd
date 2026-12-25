@@ -233,7 +233,7 @@ static func steal_choice() -> String:
 		s.card_slots[0]["chalk"] = 5
 		s.card_slots[1]["hand"] = [] as Array[String]
 		if i >= 4:
-			s.card_slots[1]["hand"] = ["ice_table"] as Array[String]
+			s.card_slots[1]["hand"] = ["magnet"] as Array[String]
 		s.card_slots[3]["hand"] = ["one_eye", "long_aim"] as Array[String]
 		t.say(1, {"type": "play_card", "index": 0, "id": "light_fingers", "pocket": -1, "enemy": 1})
 		var from: int = CardSystem.stealing_from(s, 0)
@@ -245,7 +245,7 @@ static func steal_choice() -> String:
 		NetProtocol.apply_state(mine, t.last(1, "card")["state"])
 		if CardSystem.stealing_from(mine, 0) != from or CardSystem.hand(mine, from) != CardSystem.hand(s, from):
 			return "quem jogou não viu a mão do inimigo"
-		if "one_eye" in CardSystem.hand(mine, 4 - from) or "ice_table" in CardSystem.hand(mine, 4 - from):
+		if "one_eye" in CardSystem.hand(mine, 4 - from) or "magnet" in CardSystem.hand(mine, 4 - from):
 			return "viu a mão do outro inimigo também"
 		NetProtocol.apply_state(mine, t.last(3, "card")["state"])
 		if CardSystem.stealing_from(mine, 2) >= 0 or CardSystem.hand(mine, from)[0] != "":
@@ -627,8 +627,8 @@ static func chaos_online() -> String:
 
 ## A mesma tacada, com cada carta nova, dá igual em quem manda e em quem assiste.
 static func chaos_same_physics() -> String:
-	for id: String in CardLibrary.all_ids() + CardLibrary.power_ids():
-		var effect: CardEffect = CardLibrary.get_card(id).effect
+	for id: String in CardLibrary.all_ids() + CardLibrary.power_ids() + ["ice_table", "Bola Torta"]:
+		var effect: CardEffect = CardLibrary.get_card("ice_table" if id == "Bola Torta" else id).effect
 		if effect.target == CardEffect.Target.INSTANT:
 			continue
 		var t := Table.new(2)
@@ -636,7 +636,9 @@ static func chaos_same_physics() -> String:
 		var st: MatchState = t.server.state
 		st.is_break = false
 		st.modifiers.clear()
-		CardSystem.add_modifier(st, id, 0, 1)
+		CardSystem.add_modifier(st, "ice_table" if id == "Bola Torta" else id, 0, 1)
+		if id == "Bola Torta":
+			st.specials = {1: "tilt"}
 		st.modifiers[0]["data"] = {"ball0": 3} if effect.needs_balls() > 0 else {"pocket": 2, "chosen": true} if effect.needs_pocket() else effect.new_data(st, 0)
 		st.side_groups = [1, 2]
 		var s := MatchState.create(st.players)

@@ -4,10 +4,10 @@ extends SceneTree
 ##   Godot --path . --fixed-fps 20 --script res://tests/table_fx_check.gd [-- --map=boteco] [--mesa=juninho]
 
 const COMBOS: Dictionary = {
-	"torta": ["tilted_table"],
+	"torta": [],
 	"gelo": ["ice_table"],
-	"torta_gelo": ["tilted_table", "ice_table"],
-	"tudo": ["tilted_table", "ice_table", "black_hole", "greedy_pockets", "blocked_pocket", "master_hand"],
+	"torta_gelo": ["ice_table"],
+	"tudo": ["ice_table", "black_hole", "greedy_pockets", "blocked_pocket", "master_hand"],
 }
 
 var _main: Node
@@ -59,11 +59,10 @@ func _go() -> void:
 		_state.modifiers.clear()
 		for id: String in COMBOS[combo]:
 			CardSystem.add_modifier(_state, id, 0, 1)
-			if id == "tilted_table":
-				_state.modifiers[-1]["data"] = {"side": 1}
-			elif id == "blocked_pocket":
+			if id == "blocked_pocket":
 				_state.modifiers[-1]["data"] = {"pocket": 1, "chosen": true}
 		_main.call("_refresh_cards")
+		(_main.get("_table") as TableView).tip(Vector2.ZERO if combo == "gelo" else Vector2(0, 1)) # como na Bola Torta
 		await _wait(1.5)
 		await _shot("%s_%s" % [map + table.trim_prefix("table"), combo])
 		_main.call("_toggle_view")

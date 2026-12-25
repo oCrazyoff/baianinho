@@ -1,11 +1,11 @@
 shader_type spatial;
 render_mode unshaded, blend_mix, depth_draw_never, cull_disabled;
-// Mesa Torta: setas grandes de contorno escuro andando no pano para o lado que a mesa desce,
+// A mesa tombou (Bola Torta): setas grandes de contorno escuro andando no pano para o lado que a mesa desce,
 // e uma sombra que cresce até a borda de baixo. Lê-se em pano de qualquer cor, com ou sem gelo.
 
 uniform vec2 area = vec2(2.0, 1.0);
 uniform vec2 direction = vec2(1.0, 0.0);
-// Força da inclinação: 1 = a da carta. Mais forte, setas mais juntas e mais rápidas.
+// Força da inclinação: 1 = a normal. Mais forte, setas mais juntas e mais rápidas.
 uniform float strength = 1.0;
 // 1 = inclinada, 0 = já voltou ao plano.
 uniform float shown = 1.0;

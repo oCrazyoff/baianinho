@@ -1119,6 +1119,7 @@ func _enter_menu_scene(map_id: String) -> void:
 	_table_pending = false
 	_fx_left = 0.0
 	_table.show_shot_params(ShotParams.new())
+	_table.tip(Vector2.ZERO)
 	_table.show_meteor(-1)
 	_table.set_cue_fx([] as Array[String])
 	_table.hide_guide()
@@ -1324,6 +1325,8 @@ func _refresh_cards() -> void:
 ## O que as cartas desenham na mesa (boca da caçapa, buraco, meteoro, efeitos na branca).
 ## Esperando o aviso de uma carta de outra pessoa, fica para depois (`_release_held_fx`).
 func _refresh_table_cards() -> void:
+	if phase != Phase.ROLLING:
+		_table.tip(Vector2.ZERO)
 	if _hold_table:
 		_table_pending = true
 		return
@@ -1346,7 +1349,7 @@ func _on_card_play(index: int, pocket: int = -1, enemy: int = -1, balls: Array[i
 		return
 	enemy = CardSystem.victim(state, me, index, enemy)
 	var target: int = CardSystem.target_player(state, me, card, enemy)
-	if (card.effect.needs_pocket() or card.effect.needs_side()) and pocket < 0:
+	if card.effect.needs_pocket() and pocket < 0:
 		_pick_enemy = enemy
 		_open_pocket_picker(index, card, target)
 		return
@@ -1656,9 +1659,6 @@ func _open_pocket_picker(index: int, card: CardData, target: int) -> void:
 	_cam_speed = 7.0
 	_set_camera_top()
 	_update_pocket_points()
-	if card.effect.needs_side():
-		_hud.open_side_picker(card.id)
-		return
 	_hud.open_pocket_picker(card.id, card.is_attack(), _player_name(target))
 
 
@@ -1769,12 +1769,8 @@ func _on_enemy_picked(enemy: int) -> void:
 func _update_pocket_points() -> void:
 	var points := PackedVector2Array()
 	var effect: CardEffect = CardLibrary.get_card(_pick_card).effect if _pick_card != "" else null
-	if effect != null and effect.needs_side():
-		for side: int in 4: # um alvo no meio de cada tabela
-			points.append(_camera.unproject_position(TableView.to_world(SimTable.side_dir(side) * Vector2(C.HALF_L, C.HALF_W) * 0.86)))
-	else:
-		for p: Vector2 in SimTable.pockets():
-			points.append(_camera.unproject_position(TableView.to_world(p, TableView.FRAME_H)))
+	for p: Vector2 in SimTable.pockets():
+		points.append(_camera.unproject_position(TableView.to_world(p, TableView.FRAME_H)))
 	_hud.set_pocket_points(points)
 	_hud.set_ball_points(_ball_points().filter(func(b: Dictionary) -> bool: return not b["id"] in [0, 8] \
 			and (effect == null or effect.ball_ok(state, _viewer(), int(b["id"])) and _hud.picked_balls().all(func(other: int) -> bool:
@@ -2462,11 +2458,12 @@ func _start_slices() -> void:
 		var pocket: int = int(e["pocket"])
 		var top: Vector3 = TableView.to_world(from) + Vector3.UP * TableView.SLICE_HEIGHT
 		_sliced.append(id)
-		_fx.katana(top, TableView.to_world(SimTable.pockets()[pocket]), TableView.SLICE_UP + TableView.SLICE_HANG)
+		var goal: Vector3 = TableView.to_world(SimTable.pockets()[pocket])
+		_fx.katana(top, goal, TableView.SLICE_UP + TableView.SLICE_HANG)
 		_table.slice(id, from, pocket, func() -> void:
 			_audio.play("slash", 1.0)
 			_shake = maxf(_shake, 0.01)
-			_fx.slash(top), func() -> void:
+			_fx.slash(top, goal), func() -> void:
 			_sliced.erase(id)
 			_audio.play("pocket", 0.9)
 			_shake = maxf(_shake, 0.0025)
@@ -2513,6 +2510,11 @@ func _play_event_sounds() -> void:
 				_audio.play("meteor", 1.0, 0.0)
 				_shake = maxf(_shake, 0.03)
 				played += 1
+			"tilt":
+				_audio.play("cushion", 1.0)
+				_audio.play("boom", 0.5)
+				_shake = maxf(_shake, 0.015)
+				played += 1
 			"freeze":
 				_audio.play("freeze", 0.9)
 				played += 1
@@ -2540,6 +2542,10 @@ func _play_event_fx(e: Dictionary) -> void:
 			_table.drop_meteor(hit, _fx.meteor.bind(hit))
 		"twin": # Tacada Dupla: a segunda bola vai junto
 			_fx.swirl(TableView.to_world(Vector2(float(e["x"]), float(e["y"]))))
+		"tilt":
+			_table.spend_special(int(e["ball"]))
+			_table.tip(SimTable.side_dir(int(e["side"])))
+			_fx.tip(TableView.to_world(Vector2(float(e["x"]), float(e["y"]))))
 		"freeze":
 			_table.spend_special(int(e["ball"]))
 			_fx.freeze(TableView.to_world(Vector2(float(e["x"]), float(e["y"]))))
@@ -2583,6 +2589,7 @@ func _show_result(shooter: int, shooter_side: int, result: Dictionary) -> bool:
 		_show_table_changes()
 	_table.sync_balls(state.balls)
 	_table.set_specials(state.specials, state.ownerless)
+	_table.tip(Vector2.ZERO) # a mesa que tombou volta ao plano
 	_hud.set_scores(_score(0), _score(1))
 	_hud.golden_vote.close()
 	if result["game_over"]:
@@ -2628,6 +2635,8 @@ func _show_result(shooter: int, shooter_side: int, result: Dictionary) -> bool:
 		message += "  Bola Dourada!" if chalk > 0 else "  Bola Dourada: +%d cartas!" % int(result["gold"]) # com a mão cheia, o aviso das cartas diz quanto giz veio
 	if result.get("frozen", false):
 		message = (message + "  Mesa congelada!").strip_edges()
+	if result.get("tipped", false):
+		message = (message + "  A mesa tombou!").strip_edges()
 	_hud.set_message(message)
 	return reacted
 

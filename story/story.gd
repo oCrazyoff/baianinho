@@ -132,7 +132,7 @@ const ACTS: Array[Dictionary] = [
 				"before": [["kyle", "Brasil? Legal. Só tenta não travar a câmera."], [YOU, "Tanto faz."]],
 				"after": [["kyle", "Ok, cliparam isso. Amanhã todo mundo sabe quem você é."]],
 				"lose": [["kyle", "Esse corte vai bombar. Quer revanche ao vivo?"]]},
-			{"rivals": ["brenda"], "difficulty": 1, "balls": 4, "cards": ["ice_table", "ball_swap"],
+			{"rivals": ["brenda"], "difficulty": 1, "balls": 4, "cards": ["ball_swap"],
 				"before": [
 					["brenda", "Vi o corte do Kyle. Você lê bem a mesa, mas aguenta relógio?"],
 					[YOU, "A gente vê."],
@@ -145,7 +145,7 @@ const ACTS: Array[Dictionary] = [
 					["brenda", "Meu ônibus sai hoje. Acha alguém, e rápido."],
 				],
 				"lose": [["brenda", "Anotei onde você errou. Volta quando corrigir."]]},
-			{"rivals": ["tony"], "difficulty": 1, "balls": 5, "cards": ["tilted_table", "light_fingers"],
+			{"rivals": ["tony"], "difficulty": 1, "balls": 5, "cards": ["light_fingers"],
 				"before": [
 					["", "Semifinal em cinco minutos. E você continua sem dupla.", "tony_offer"],
 					["tony", "Essa cara aí não é medo de mim. É a final, né?"],

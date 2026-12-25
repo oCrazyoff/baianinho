@@ -81,7 +81,7 @@ func _go() -> void:
 	await _start("vs_bot")
 	_panel = (_main.get("_hud") as Hud).get("_effects")
 	var aim: AimController = _main.get("_aim")
-	await _put([["chalk_shield", 0, -1, 0], ["shaky_hand", 0, 1, 1], ["tilted_table", -1, 2, 1], ["sticky_ball", 1, 1, 0]])
+	await _put([["chalk_shield", 0, -1, 0], ["shaky_hand", 0, 1, 1], ["ice_table", -1, 2, 1], ["sticky_ball", 1, 1, 0]])
 	var rects: Array[Rect2] = _panel.rects()
 	_expect(rects.size() == 4, "quatro efeitos na tela")
 	await _photo("lista")

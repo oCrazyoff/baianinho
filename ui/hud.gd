@@ -2317,11 +2317,6 @@ func open_pocket_picker(card_id: String, closes: bool, who: String) -> void:
 	_picker.open(card_id, closes, who)
 
 
-func open_side_picker(card_id: String) -> void:
-	_game.visible = false
-	_picker.open_sides(card_id)
-
-
 func picked_balls() -> Array[int]:
 	return _ball_picker.picked()
 

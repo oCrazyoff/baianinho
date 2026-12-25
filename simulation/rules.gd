@@ -12,8 +12,8 @@ extends RefCounted
 ##  - Bola especial não tem dono (`MatchState.ownerless`): acertar ou encaçapar vale para qualquer
 ##    um, não escolhe o grupo e ninguém precisa dela para ir para a 8.
 ##  - 8 encaçapada na saída volta para o foot spot. Antes da hora, a mesa vota entre acabar a
-##    partida e a tacada de ouro (GoldenShot). Na hora certa, mas com falta, perde. Com a Mesa
-##    Torta valendo (`CardEffect.saves_eight`), nos dois casos ela só volta para a mesa.
+##    partida e a tacada de ouro (GoldenShot). Na hora certa, mas com falta, perde. Se a mesa
+##    tombou na tacada (Bola Torta), nos dois casos ela só volta para a mesa.
 
 const G := MatchState.Group
 
@@ -98,8 +98,8 @@ static func resolve_shot(state: MatchState, events: Array[Dictionary]) -> Dictio
 			eight.pocketed = false
 			eight.pos = SimTable.free_spot(state.balls, SimTable.foot_spot(), 8)
 			pocketed.erase(8)
-		elif (foul or not group_cleared_before) and CardSystem.saves_eight(state):
-			# Mesa Torta: a 8 volta, sem falta por ela, sem votação e sem ninguém perder
+		elif (foul or not group_cleared_before) and events.any(func(e: Dictionary) -> bool: return e["type"] == "tilt"):
+			# A mesa tombou (Bola Torta): a 8 volta, sem falta por ela, sem votação e sem ninguém perder
 			result["eight_saved"] = true
 			state.ball(8).pocketed = false
 			state.ball(8).stop()
@@ -164,7 +164,7 @@ static func resolve_shot(state: MatchState, events: Array[Dictionary]) -> Dictio
 	elif result["continue_turn"]:
 		result["message"] = "Boa! Joga de novo."
 	if result.get("eight_saved", false):
-		result["message"] = (String(result["message"]) + "  Mesa Torta: a 8 voltou para a mesa.").strip_edges()
+		result["message"] = (String(result["message"]) + "  A 8 voltou para a mesa.").strip_edges()
 
 	# Cartas podem perdoar a falta ou dar outra tacada
 	CardSystem.modify_result(state, result)

@@ -8,6 +8,12 @@ O projeto segue [versionamento semântico](https://semver.org/lang/pt-BR/) e fic
 
 ## [Não lançado]
 
+### Visual novo da interface
+- **Toda a interface segue um só guia de design:** as mesmas cores, a mesma letra (Montserrat), os mesmos tamanhos de texto, botões, cartões, abas, avisos e janelas em todas as telas. Os gráficos do jogo não mudaram.
+- **Cor com significado:** laranja é a ação principal, azul as outras ações, cinza é voltar ou cancelar. O que está escolhido tem fio laranja e o que está trancado fica cinza com cadeado.
+- **Menu:** os botões da esquerda têm o ícone e o nome lado a lado.
+- **Avisos** com ícone e cor: verde deu certo, vermelho não deu, azul é só informação.
+
 ### Reputação, títulos e conquistas
 - **Reputação:** sobe a cada vitória na história, mais ainda contra os chefes. Quem já venceu adversários começa com a reputação deles, e vencer de novo também soma um pouco.
 - **Títulos:** cada nível de reputação dá um, e cada conquista também. O título aparece embaixo do nome no menu e na sala online. Sem escolher nenhum, ele acompanha a reputação.
@@ -15,8 +21,17 @@ O projeto segue [versionamento semântico](https://semver.org/lang/pt-BR/) e fic
 - O perfil ganhou as abas **Conquistas** e **Títulos**, e um aviso aparece no alto da tela quando você ganha algo novo.
 - O protocolo do online subiu para 19.
 
+### Adicionado
+- **Bola Torta**, no lugar da Bola Bomba: na primeira batida forte, a mesa tomba para o lado em que ela sair, e as outras bolas escorregam para lá até o fim da tacada. A branca não escorrega, e a 8 que faria alguém perder volta para a mesa.
+
+### Removido
+- **Mesa de Gelo e Mesa Torta** não são mais cartas. Agora são só efeitos das bolas especiais. São 31 cartas; quem tinha uma delas no deck precisa escolher outra se ficar com menos de 5.
+
 ### Mudado
 - **Mapa da história aos poucos:** cada lugar só aparece quando você zera o anterior. Antes dava para arrastar e ver todos os próximos. O "Em breve" também só aparece no fim.
+
+### Corrigido
+- **Corte do Samurai:** a espada corta na direção da caçapa em que a bola vai cair. Antes o golpe e o risco de luz iam para outro lado.
 
 ## [0.26.0] - 2026-12-24
 

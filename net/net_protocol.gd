@@ -214,6 +214,7 @@ static func read_result(d: Dictionary) -> Dictionary:
 		"chalk_gained": integer(d, "chalk_gained"),
 		"gold": integer(d, "gold"),
 		"frozen": bool(d.get("frozen", false)),
+		"tipped": bool(d.get("tipped", false)),
 		"rewind": bool(d.get("rewind", false)),
 		"golden": text(d, "golden"),
 		"cursed": bool(d.get("cursed", false)),

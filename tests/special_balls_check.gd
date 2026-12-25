@@ -1,5 +1,5 @@
 extends SceneTree
-## Ferramenta de desenvolvimento: as bolas especiais de perto (ouro, bomba com pavio e gelo)
+## Ferramenta de desenvolvimento: as bolas especiais de perto (ouro, torta e gelo), e a mesa tombando,
 ## e na mesa, ao lado de bolas comuns. Prints em user://especiais_*.png
 ##   Godot --path . --script res://tests/special_balls_check.gd
 
@@ -41,7 +41,7 @@ func _go() -> void:
 			if not spots.has(b.id):
 				far += 0.07
 	s.ball(0).pos = Vector2(0.0, 0.0)
-	s.specials = {1: "gold", 10: "bomb", 5: "ice"}
+	s.specials = {1: "gold", 10: "tilt", 5: "ice"}
 	var table: TableView = _main.get("_table")
 	table.sync_balls(s.balls)
 	table.set_specials(s.specials)
@@ -50,6 +50,12 @@ func _go() -> void:
 	_main.call("_toggle_view")
 	await _wait(1.8)
 	await _save("cima")
+	_main.set("phase", _main.get_script().get_script_constant_map()["Phase"]["ROLLING"])
+	table.tip(Vector2(0, 1))
+	await _wait(0.8)
+	await _save("tombada")
+	table.tip(Vector2.ZERO)
+	await _wait(0.8)
 	# De perto: a câmera parada olhando as cinco bolas
 	_main.set_process(false)
 	var cam: Camera3D = _main.get("_camera")

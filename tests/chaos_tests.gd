@@ -208,18 +208,50 @@ static func physics_cards() -> String:
 	return ""
 
 
-## Bola Torta: a mesa tomba para o lado em que ela saiu e leva todas menos a branca. A 8 que cairia fazendo
-## perder volta para a mesa, sem votação nem derrota.
+## Bola Torta: só ao cair, a mesa tomba para o lado da caçapa e leva todas menos a branca, por 1 segundo. Duas na mesma
+## tacada não somam. A 8 que cairia fazendo perder volta para a mesa, sem votação nem derrota.
 static func tilt_is_kind() -> String:
+	var tips := func(events: Array[Dictionary], type: String) -> Array: return events.filter(func(e: Dictionary) -> bool: return e["type"] == type)
 	var s := _match([])
-	_only(s, {0: Vector2(-0.8, 0.0), 1: Vector2(-0.4, 0.0), 2: Vector2(0.0, -0.3), 9: Vector2(0.3, 0.3), 8: Vector2(0.5, -0.4)})
+	_only(s, {0: Vector2(-0.8, 0.0), 1: Vector2(-0.4, 0.0), 2: Vector2(0.0, -0.3)})
+	s.specials = {1: "tilt"}
+	var events := _shoot(s, 0.0, 0.3)
+	Rules.resolve_shot(s, events)
+	if _has(events, "tilt") or s.specials != {1: "tilt"}:
+		return "tombou só de encostar"
+	# Uma na boca do canto da direita e outra na do meio de baixo: a mesa vira para um lado e depois para o outro
+	s = _match([])
+	_only(s, {0: Vector2(0.6, 0.0), 1: Vector2(1.06, 0.5), 9: Vector2(0.3, 0.3), 2: Vector2(0.0, -0.3), 8: Vector2(0.5, -0.4)})
 	s.specials = {1: "tilt"}
 	s.ownerless = [1] as Array[int]
-	var events := _shoot(s, 0.0, 0.3)
-	if not _has(events, "tilt") or int(events.filter(func(e: Dictionary) -> bool: return e["type"] == "tilt")[0]["side"]) != 0:
-		return "a mesa não tombou para a direita"
-	if s.ball(2).pos.x < 0.1 or s.ball(9).pos.x < 0.4 or absf(s.ball(2).pos.y + 0.3) > 0.05 or absf(s.ball(0).pos.y) > 0.02 or PhysicsStep.any_moving(s.balls):
-		return "não escorregaram: a 2 em %s, a 9 em %s e a branca em %s" % [s.ball(2).pos, s.ball(9).pos, s.ball(0).pos]
+	events = _shoot(s, Vector2(0.46, 0.5).angle(), 0.35)
+	if tips.call(events, "tilt").size() != 1 or int(tips.call(events, "tilt")[0]["side"]) != 0 or tips.call(events, "level").size() != 1:
+		return "a mesa não tombou para a direita e voltou: %s" % [events]
+	if s.ball(2).pos.x < 0.1 or s.ball(9).pos.x < 0.4 or absf(s.ball(2).pos.y + 0.3) > 0.05 or PhysicsStep.any_moving(s.balls):
+		return "não escorregaram: a 2 em %s e a 9 em %s" % [s.ball(2).pos, s.ball(9).pos]
+	var two := _match([])
+	_only(two, {0: Vector2.ZERO, 1: Vector2(1.0, 0.0), 9: Vector2(0.9, 0.3), 3: Vector2(-0.6, 0.0)})
+	two.specials = {1: "tilt", 9: "tilt"}
+	var params := ShotParams.new()
+	SpecialBalls.add_hooks(two, params)
+	events = [] as Array[Dictionary]
+	for id: int in [1, 9]:
+		var ball: SimBall = two.ball(id)
+		ball.pocketed = true
+		ball.pos = SimTable.pockets()[5 if id == 1 else 4]
+		params.on_pocket[0].call(ball, events)
+		PhysicsStep.tick(two.balls, events, params)
+	var ticks: int = 0
+	while tips.call(events, "level").is_empty() and ticks < 1000:
+		PhysicsStep.tick(two.balls, events, params)
+		ticks += 1
+	if tips.call(events, "tilt").size() != 2 or tips.call(events, "tilt")[0]["side"] == tips.call(events, "tilt")[1]["side"] or ticks > SimConstants.TICK_HZ:
+		return "duas Bolas Tortas: %s, plana depois de %d ticks" % [events, ticks]
+	var speed: float = two.ball(3).vel.length()
+	for i: int in 60:
+		PhysicsStep.tick(two.balls, events, params)
+	if two.ball(3).vel.length() >= speed:
+		return "a mesa voltou e ainda puxa"
 	if not Rules.resolve_shot(s, events).get("tipped", false) or not s.specials.is_empty() or not s.modifiers.is_empty():
 		return "o resultado não diz que tombou"
 	var tip: Dictionary = {"type": "tilt", "ball": 1, "x": 0.0, "y": 0.0, "side": 0}
@@ -681,13 +713,12 @@ static func special_balls() -> String:
 		return "Dourada deu %d cartas" % CardSystem.hand(s, 0).size()
 	for kind: String in ["tilt", "ice"]:
 		s = _match([])
-		_only(s, {0: Vector2(-0.5, 0.0), 1: Vector2.ZERO, 9: Vector2(0.1, 0.1)})
+		_only(s, {0: Vector2(0.6, 0.0), 1: Vector2(1.06, 0.5), 9: Vector2(0.1, 0.1)})
 		s.specials = {1: kind}
-		s.is_break = true
-		if _has(_shoot(s.clone(), 0.0, 0.4), "tilt"):
-			return "a mesa tombou na saída"
-		s.is_break = false
-		var events := _shoot(s, 0.0, 0.4)
+		var missed := _shoot(s.clone(), 0.0, 0.4)
+		if _has(missed, "tilt") or _has(missed, "freeze"):
+			return "%s valeu sem ninguém matar" % kind
+		var events := _shoot(s, Vector2(0.46, 0.5).angle(), 0.35)
 		Rules.resolve_shot(s, events)
 		if not s.specials.is_empty() or not _has(events, "tilt" if kind == "tilt" else "freeze"):
 			return "%s não funcionou" % kind

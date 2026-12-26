@@ -21,6 +21,8 @@ var on_pocket: Array[Callable] = []
 ## Ganchos do primeiro instante da tacada, com a branca já batida:
 ## func(balls: Array[SimBall], events: Array[Dictionary]) -> void
 var on_start: Array[Callable] = []
+## Ganchos do fim de cada tick da física: func(balls: Array[SimBall], events: Array[Dictionary]) -> void
+var on_tick: Array[Callable] = []
 ## Forças sobre cada bola que está rolando (ímã, a mesa que tombou): func(ball: SimBall, dt: float) -> void.
 ## Use `push`, para a bola continuar rolando em vez de deslizar.
 var forces: Array[Callable] = []

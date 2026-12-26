@@ -21,7 +21,7 @@ const BALL_COLORS: Array[Color] = [
 	Color(0.05, 0.05, 0.05), # 8 preta
 ]
 
-## Brilho de cada tipo de bola especial (SpecialBalls.KINDS).
+## Cor de cada tipo de bola especial no balão dela (SpecialBalls.KINDS).
 const SPECIAL_COLORS: Dictionary = {"gold": Color(1.0, 0.76, 0.15), "tilt": Color(1.0, 0.5, 0.06), "ice": Color(0.25, 0.8, 1.0)}
 ## Desenho de cada uma no ball.gdshader (uniform kind).
 const SPECIAL_KINDS: Dictionary = {"gold": 1, "tilt": 2, "ice": 3}
@@ -69,7 +69,6 @@ var _guide: MultiMeshInstance3D
 var _guide_ring: MeshInstance3D
 var _guide_rings: MultiMesh # anéis da Mão de Mestre
 var _specials: Dictionary = {} # id -> tipo, como em MatchState.specials
-var _halos: Dictionary = {} # id -> MeshInstance3D (anel no pano)
 var _fuses: Dictionary = {} # id -> Node3D (tampa, pavio e faísca da bola armada)
 var _ownerless: Array[int] = [] # bolas sem dono (MatchState.ownerless)
 var _spent: Dictionary = {} # especiais que já usaram o poder e seguem sem dono
@@ -109,10 +108,6 @@ func _process(_delta: float) -> void:
 		var sh: MeshInstance3D = _shadows[id]
 		sh.visible = mi.visible and mi.position.y > 0.0
 		sh.position = Vector3(mi.position.x, 0.0015, mi.position.z)
-	for id: int in _halos:
-		var ball: MeshInstance3D = _balls[id]
-		_halos[id].visible = _specials.has(id) and ball.visible and ball.position.y > 0.0
-		_halos[id].position = Vector3(ball.position.x, 0.002, ball.position.z)
 	_chew(_delta)
 	_hover_meteor(_delta)
 	_follow_cue_fx()
@@ -133,8 +128,8 @@ static func ball_color(id: int) -> Color:
 	return BALL_COLORS[id if id <= 8 else id - 8]
 
 
-## Acende as bolas especiais que ainda valem. As que já usaram o poder continuam sem dono
-## (`ownerless`, como em MatchState): mantêm a cara, sem o anel no pano.
+## Pinta as bolas especiais que ainda valem. As que já usaram o poder continuam sem dono
+## (`ownerless`, como em MatchState) e mantêm a cara. Sem anel no pano (pedido do dono).
 func set_specials(specials: Dictionary, ownerless: Array[int] = _ownerless) -> void:
 	if specials == _specials and ownerless == _ownerless:
 		return
@@ -153,13 +148,9 @@ func set_specials(specials: Dictionary, ownerless: Array[int] = _ownerless) -> v
 	for id: int in _specials:
 		if not _balls.has(id):
 			continue
-		var color: Color = SPECIAL_COLORS[_specials[id]]
 		# Sem dono: a bola vira por inteiro o que faz (ball.gdshader, kind)
 		_ball_material(id).set_shader_parameter("kind", SPECIAL_KINDS[_specials[id]])
 		_spent.erase(id)
-		if not _halos.has(id):
-			_halos[id] = _felt_quad(Vector2.ONE * C.BALL_RADIUS * 4.6, "special_ring")
-		_quad_material(_halos[id]).set_shader_parameter("color", color)
 
 
 ## A bola usou o poder dela no meio da tacada: apaga já.
@@ -1352,9 +1343,10 @@ func show_shot_params(params: ShotParams) -> void:
 		_ice = ice
 
 
-## Bola Torta: a mesa inteira cai para o lado `down`, com as setas no pano, e fica assim até a tacada acabar. ZERO volta
-## ao plano. É só o desenho: na física quem anda são as bolas.
+## Bola Torta: a mesa inteira cai para o lado `down`, com as setas no pano, até `down` ser ZERO, que a traz
+## de volta ao plano. É só o desenho: na física quem anda são as bolas.
 const TIP_ANGLE: float = 0.1
+const TIP_BACK: float = 0.2
 
 
 func tip(down: Vector2) -> void:
@@ -1365,7 +1357,7 @@ func tip(down: Vector2) -> void:
 		_tip_tween.kill()
 	_tip_tween = create_tween()
 	var goal := Vector3(down.y, 0.0, -down.x) * TIP_ANGLE
-	_tip_tween.tween_property(self, "rotation", goal, 0.45).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_BOUNCE if down != Vector2.ZERO else Tween.TRANS_BACK)
+	_tip_tween.tween_property(self, "rotation", goal, 0.35 if down != Vector2.ZERO else TIP_BACK).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_BOUNCE if down != Vector2.ZERO else Tween.TRANS_BACK)
 	_tilt.visible = down != Vector2.ZERO
 	if _tilt.visible:
 		_quad_material(_tilt).set_shader_parameter("direction", down)

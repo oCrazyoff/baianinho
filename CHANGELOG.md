@@ -8,6 +8,8 @@ O projeto segue [versionamento semântico](https://semver.org/lang/pt-BR/) e fic
 
 ## [Não lançado]
 
+## [0.27.0] - 2026-12-25
+
 ### Visual novo da interface
 - **Toda a interface segue um só guia de design:** as mesmas cores, a mesma letra (Montserrat), os mesmos tamanhos de texto, botões, cartões, abas, avisos e janelas em todas as telas. Os gráficos do jogo não mudaram.
 - **Cor com significado:** laranja é a ação principal, azul as outras ações, cinza é voltar ou cancelar. O que está escolhido tem fio laranja e o que está trancado fica cinza com cadeado.

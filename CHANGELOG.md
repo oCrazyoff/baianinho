@@ -13,6 +13,8 @@ O projeto segue [versionamento semântico](https://semver.org/lang/pt-BR/) e fic
 - **Bola Torta:** a mesa tomba para o lado da caçapa em que ela caiu e volta em 1 segundo.
 - As bolas especiais perderam a borda brilhante em volta.
 - O protocolo do online subiu para 20.
+- **Acessórios dos personagens da história refeitos:** a faixa do Kenji agora dá a volta na cabeça, com o nó e as pontas soltas atrás, em vez de uma placa reta. As faixas da cintura (Kenji, Ryuji, Mestre Kurosawa, a dupla Sterling), as golas (jaqueta do Tony e do Kenji), o pano no ombro do Seu Zé, o avental do Beto e o cachecol seguem o formato do corpo, sem quinas sobrando.
+- **Capa da Aoi do Corvo:** fica só nas costas, com uma camada de penas atrás dos ombros e uma gola fina em volta do pescoço. A frente mostra a roupa dela.
 
 ### Corrigido
 - As duas Bolas Tortas na mesma tacada somavam a força, nada mais parava e a mesa inteira caía. Agora a segunda só troca o lado do tombo.

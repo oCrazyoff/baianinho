@@ -8,6 +8,8 @@ O projeto segue [versionamento semântico](https://semver.org/lang/pt-BR/) e fic
 
 ## [Não lançado]
 
+## [0.28.0] - 2026-12-26
+
 ### Mudado
 - **Bolas especiais só funcionam quando caem na caçapa.** Encostar nelas não faz mais nada, nem na Bola Torta nem na de gelo.
 - **Bola Torta:** a mesa tomba para o lado da caçapa em que ela caiu e volta em 1 segundo.

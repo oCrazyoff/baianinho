@@ -237,7 +237,8 @@ O bot escolhe a melhor combinação de bola e caçapa, calcula o ângulo e a for
 - Fica em `site/` (com `.gdignore`, fora do jogo) e vai para `/sobre/` no site a cada tag: `node site/build.mjs <pasta>`. O jogo continua na raiz, onde o app busca o `version.json` e o `.apk`.
 - A versão sai do `project.godot`, as novidades deste `CHANGELOG.md` e os textos das cartas de `cards/`. Ao lançar, ponha em `site/titulos.json` um nome curto para a versão, sem spoiler (sem ele, valem os primeiros destaques).
 - Item do CHANGELOG que cita gente ou lugar depois do Ato 1 fica fechado como spoiler (`SPOILER` no `build.mjs`): ao abrir um ato, ponha os nomes novos lá.
-- Carta nova ou desenho novo: refaça as fotos com `site/capture/cards.gd`. As cenas do vídeo saem de `site/capture/scenes.gd` e a montagem de `site/capture/trailer.py`. O vídeo não usa as músicas do jogo, só os efeitos.
+- **Em todo lançamento, siga a skill `atualizar-site`** (pedido do dono: a página tem que estar sempre 100% em dia). `node site/conferir.mjs` diz o que ficou velho, e o GitHub Actions para a versão se ninguém reviu.
+- Carta nova ou desenho novo: refaça as fotos com `site/capture/cards.gd`. As cenas do vídeo saem de `site/capture/scenes.gd` e a montagem de `site/capture/trailer.py`. O vídeo usa uma das músicas do dono (livres), baixa, junto com os efeitos.
 
 ## Versões
 

@@ -55,7 +55,7 @@
 	<div class="wrap">
 		<article class="trick">
 			<video muted loop playsinline preload="none" poster="media/corte.webp" data-clip aria-label="Vídeo: o Corte do Samurai manda a bola para a caçapa"><source src="media/corte.mp4" type="video/mp4"></video>
-			<div><h2>Encha a barra e solte o poder</h2><p>São 6 poderes, um para cada estilo. No Corte do Samurai, a primeira bola sua que a branca tocar sobe, e uma espada rebate ela para a caçapa.</p></div>
+			<div><h2>Encha a barra e solte o poder</h2><p>São {{POWER_COUNT}} poderes, um para cada estilo. No Corte do Samurai, a primeira bola sua que a branca tocar sobe, e uma espada rebate ela para a caçapa.</p></div>
 		</article>
 		<article class="trick">
 			<video muted loop playsinline preload="none" poster="media/gigante.webp" data-clip aria-label="Vídeo: a Caçapa Gigante vira uma boca com dentes"><source src="media/gigante.mp4" type="video/mp4"></video>
@@ -71,7 +71,7 @@
 <section class="band" id="cartas">
 	<div class="wrap">
 		<h2>{{CARD_COUNT}} cartas e {{POWER_COUNT}} poderes</h2>
-		<p class="intro">Você leva 5 ou 6 cartas para a partida, no máximo uma lendária. Cada carta custa giz, e giz se ganha encaçapando. As azuis ajudam você, e as vermelhas atrapalham o inimigo.</p>
+		<p class="intro">Você leva {{DECK_MIN}} ou {{DECK_MAX}} cartas para a partida, no máximo uma lendária. Cada carta custa giz, e giz se ganha encaçapando. As azuis ajudam você, e as vermelhas atrapalham o inimigo.</p>
 		<div class="tabs" role="tablist" aria-label="Raridade das cartas">{{TABS}}</div>
 		{{PANELS}}
 	</div>
@@ -87,12 +87,9 @@
 			<article><h3>Contra bots</h3><p>1 contra 1, 2 contra 2 ou um campeonato inteiro, sem precisar de internet no app.</p></article>
 			<article><h3>Normal ou Caótico</h3><p>No Normal é a sinuca pura, sem cartas. No Caótico tem carta em toda vez, poderes e bolas especiais.</p></article>
 		</div>
-		<h3 class="sub">Quatro lugares para jogar</h3>
+		<h3 class="sub">{{PLACE_COUNT}} lugares para jogar</h3>
 		<div class="places">
-			<figure><img src="media/mapa_neon.webp" alt="Mesa do Salão Neon, com paredes roxas e letreiro" width="1280" height="720" loading="lazy"><figcaption>Salão Neon</figcaption></figure>
-			<figure><img src="media/mapa_beach.webp" alt="Mesa na Praia" width="1280" height="720" loading="lazy"><figcaption>Praia</figcaption></figure>
-			<figure><img src="media/mapa_cabin.webp" alt="Mesa no Chalé de madeira" width="1280" height="720" loading="lazy"><figcaption>Chalé</figcaption></figure>
-			<figure><img src="media/mapa_future.webp" alt="Mesa no Salão Futurista" width="1280" height="720" loading="lazy"><figcaption>Salão Futurista</figcaption></figure>
+			{{PLACES}}
 		</div>
 	</div>
 </section>

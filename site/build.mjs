@@ -1,8 +1,8 @@
 // Monta a página de apresentação do jogo (a pasta /sobre/ do site):
 //   node site/build.mjs build/web/sobre
 // A versão sai do project.godot, as novidades do CHANGELOG.md e os textos das cartas de cards/,
-// então nada aqui envelhece a cada lançamento. Só o nome curto de cada versão é escrito à mão,
-// em titulos.json; sem ele, valem os primeiros destaques do CHANGELOG.
+// assim como os lugares e o tamanho do deck. O nome curto de cada versão é escrito à mão, em
+// titulos.json. Textos, fotos e vídeo não se refazem sozinhos: conferir.mjs diz quais ficaram velhos.
 import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -28,14 +28,22 @@ const load = (folder) => readdirSync(join(root, folder)).filter((f) => f.endsWit
 	const text = read(folder, f);
 	const card = { id: field(text, 'id'), title: field(text, 'title'), about: field(text, 'description'), rarity: Number(field(text, 'rarity') ?? 0) };
 	if (existsSync(join(here, 'page/media/cards', `${card.id}.webp`))) return card;
-	console.warn(`site: falta a foto de ${card.id} (site/capture/cards.gd); fica fora da página`);
-}).filter(Boolean).sort((a, b) => a.title.localeCompare(b.title, 'pt-BR'));
+	return fail(`falta a foto de ${card.id} (site/capture/cards.gd)`);
+}).sort((a, b) => a.title.localeCompare(b.title, 'pt-BR'));
 const cards = load('cards/data');
 const powers = load('cards/powers');
 const tile = (c, size) => `<li><img src="media/cards/${c.id}.webp" alt="" width="300" height="${size}" loading="lazy"><div><h3>${escape(c.title)}</h3><p>${escape(c.about)}</p></div></li>`;
 const groups = [...RARITIES.map(([id, name, rarity]) => [id, name, cards.filter((c) => c.rarity === rarity)]), ['poderes', 'Poderes', powers]];
 const tabs = groups.map(([id, name], i) => `<button type="button" role="tab" id="aba-${id}" aria-controls="${id}" aria-selected="${i === 0}">${name}</button>`).join('');
 const panels = groups.map(([id, name, list]) => `<ul class="cards" role="tabpanel" id="${id}" aria-labelledby="aba-${id}">${list.map((c) => tile(c, 390)).join('')}</ul>`).join('\n');
+
+// --- lugares e números do jogo ---------------------------------------------------------
+// Os cenários da história ficam de fora (STORY_MAPS), para não dar spoiler.
+const NUMBERS = ['Zero', 'Um', 'Dois', 'Três', 'Quatro', 'Cinco', 'Seis', 'Sete', 'Oito', 'Nove', 'Dez'];
+const maps = [...read('game/maps/map_catalog.gd').split('const STORY_MAPS')[0].matchAll(/\{"id": "(\w+)", "name": "([^"]+)"/g)];
+if (!maps.length) fail('não achei os mapas em game/maps/map_catalog.gd');
+const places = maps.map(([, id, name]) => `<figure><img src="media/mapa_${id}.webp" alt="Mesa no cenário ${escape(name)}" width="1280" height="720" loading="lazy"><figcaption>${escape(name)}</figcaption></figure>`).join('\n\t\t\t');
+const deckSize = (name) => new RegExp(`^const ${name}: int = (\\d+)`, 'm').exec(read('cards/deck.gd'))?.[1] ?? fail(`não achei ${name} em cards/deck.gd`);
 
 // --- novidades ---------------------------------------------------------------------------
 const titles = JSON.parse(readFileSync(join(here, 'titulos.json'), 'utf8'));
@@ -87,6 +95,7 @@ const changelog = releases.slice(0, RECENT).map(row).join('\n')
 const values = {
 	VERSION: version, DATE: day(current.date), ISO_DATE: current.date, SITE, APK: `${SITE}TacoTorto.apk`,
 	CARD_COUNT: cards.length, POWER_COUNT: powers.length, TABS: tabs, PANELS: panels, CHANGELOG: changelog, RELEASES: releases.length,
+	PLACES: places, PLACE_COUNT: NUMBERS[maps.length] ?? maps.length, DECK_MIN: deckSize('MIN_SIZE'), DECK_MAX: deckSize('MAX_SIZE'),
 };
 const html = readFileSync(join(here, 'page/index.html'), 'utf8').replace(/\{\{(\w+)\}\}/g, (_, key) => String(values[key] ?? fail(`{{${key}}} não existe`)));
 mkdirSync(out, { recursive: true });

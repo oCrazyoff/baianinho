@@ -28,7 +28,7 @@ normalizados para o jogo; os originais estão nos links abaixo.
 | `sfx/voice/clerk_*.ogg` (vozes nos diálogos) | [vocals](https://freesound.org/s/87778/) | marcgascon7 (Freesound) | CC0 |
 | `sfx/voice/robot_*.ogg` (vozes nos diálogos) | [Robot Talking Gibberish](https://freesound.org/s/883516/) | Qvantor (Freesound) | CC0 |
 | `sfx/click.ogg`, `sfx/turn.ogg`, `music/crowd_ambience.ogg` | [Pool And Billiards SFX Pack](https://papapleygames.itch.io/pool-and-billiards) | Suraj Kispotta (papapleygames) | CC0 — `LICENSE_pool_billiards_sfx.txt` |
-| `music/songs/tarde_no_boteco.ogg`, `calculated_quiet.ogg`, `rack_and_rhythm.ogg` | Enviadas pelo dono do projeto (22/12/2026) | a confirmar | a confirmar |
+| `music/songs/tarde_no_boteco.ogg`, `calculated_quiet.ogg`, `rack_and_rhythm.ogg` | Enviadas pelo dono do projeto (22/12/2026) | oCrazyoff, feitas por ele com IA | Livres, segundo o dono (26/12/2026) |
 | `sfx/card_1..2.ogg`, `sfx/card_draw_1..2.ogg`, `sfx/chips.ogg` (cartas e fichas) | [Casino Audio](https://opengameart.org/content/54-casino-sound-effects-cards-dice-chips) | Kenney (kenney.nl) | CC0 — `LICENSE_kenney_casino_audio.txt` |
 
 As misturas, os cortes e o volume de cada som saem de `tools/make_sfx.mjs`, que baixa as gravações do

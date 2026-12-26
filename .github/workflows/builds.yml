@@ -33,6 +33,10 @@ jobs:
         with:
           lfs: true
 
+      - name: Conferir a página de apresentação # skill atualizar-site: ela sempre acompanha a versão
+        if: github.event_name == 'push'
+        run: node site/conferir.mjs
+
       - name: Baixar Godot ${{ env.GODOT_VERSION }}
         run: |
           base=https://github.com/godotengine/godot-builds/releases/download/${GODOT_VERSION}-stable

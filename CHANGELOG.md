@@ -8,6 +8,8 @@ O projeto segue [versionamento semântico](https://semver.org/lang/pt-BR/) e fic
 
 ## [Não lançado]
 
+## [0.28.1] - 2026-12-26
+
 ### Aplicativo do celular
 - **O app volta a receber as versões novas junto com o site.** Quem tem a 0.20.0 toca em **Atualizar** quando o aviso aparecer: ele baixa só o jogo e reabre sozinho, com o progresso igual.
 

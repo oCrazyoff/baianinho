@@ -10,6 +10,7 @@
 #   ato3      instala por cima da anterior com o Ato 2 vencido: os quatro confrontos do Ato 3, o final e a loja
 #   entrada   com o 3D ligado, mede a travada ao entrar no pátio do Ato 3, comparando com a arena e o boteco
 #   atualizar botão Atualizar: pacote adulterado, pacote bom, pacote que não abre, volta à sala e .apk inteiro
+#   chegar    da versão anterior (0.20.0 em diante) para esta pelo botão Atualizar: progresso, história e uma partida online
 #   instalar  botão Atualizar quando muda o app inteiro: baixa o .apk e instala por cima, com o pacote velho ainda lá
 #   deck      montar o deck com o toque, aviso de deck incompleto, balão dos efeitos ativos, e a música abaixando
 #   fundo     com o 3D sempre ligado: a vitória contra o Kurosawa e o começo da final em dupla, três vezes cada
@@ -171,10 +172,13 @@ pc() { # pc nome opções... : um jogo de PC sem tela
 	local name=$1; shift
 	./godot --headless --script res://tests/online_check.gd -- --server=ws://127.0.0.1:8799 --name="$name" --file="$PWD/$OUT/sala.txt" "$@" > "$OUT/pc_$name.log" 2>&1 &
 }
+go_online() { # até a 0.20.0 era um botão do menu; depois, Jogar e Online
+	if [ -n "$(where "Desafie seus amigos*")" ]; then press "Desafie seus amigos*"; else press Jogar; press Online; fi
+}
 join_room() {
 	for i in $(seq 60); do [ -s "$OUT/sala.txt" ] && break; sleep 1; done
 	local code; code=$(cat "$OUT/sala.txt"); say "sala $code"
-	press "Desafie seus amigos*"
+	go_online
 	for i in 0 1 2 3 4; do press "${code:$i:1}" 60; done
 	shot codigo
 	press Entrar; sleep 6
@@ -270,7 +274,7 @@ torneio)
 	relay
 	seed_profile
 	start_app
-	press "Desafie seus amigos*"
+	go_online
 	press "Criar sala"; sleep 5
 	press "Torneio de 8" 40; sleep 2; shot a1_sala_8
 	sleep 25 # o primeiro 3D desenhado prende o simulador por vários segundos
@@ -512,7 +516,7 @@ deck)
 	press "Meu deck"; sleep 2; shot b6_reaberto; sleep 10
 	press "Escudo de Giz"; wait_state deck 4 20; check deck 4 "não tirou"
 	press Pronto
-	press "Desafie seus amigos*"; press "Criar sala" 60; sleep 15; shot c1_sala_quatro
+	go_online; press "Criar sala" 60; sleep 15; shot c1_sala_quatro
 	press "Deck 4/5"; sleep 2; press "Escudo de Giz"; wait_state deck 5 20; check deck 5 "não montou pela sala"; press Pronto; shot c2_sala_cinco
 	has_text "Seu deck" "o botão da sala não voltou"
 	press "Sair da sala"; sleep 3; [ -n "$(where "Criar sala")" ] && press Voltar
@@ -555,6 +559,36 @@ fundo)
 		done
 	done
 	;;
+chegar)
+	mkdir -p "$OUT/site"
+	python3 -m http.server 8088 --directory "$OUT/site" > "$OUT/site.log" 2>&1 &
+	relay
+	seed_profile
+	start_app; shot a1_antes; before=$(state versao); say "instalada: $before"
+	cp "$(dirname "$APK")/versoes/boa/"* "$OUT/site/"
+	adb shell am force-stop $PKG; start_app
+	press Atualizar 200; for i in 1 2 3 4; do adb exec-out screencap -p > "$OUT/a2_baixando_$i.png"; done
+	for i in $(seq 180); do [ "$(state pacote)" = 0.99.0/true ] && break; sleep 1; done
+	check pacote 0.99.0/true "a versão nova não abriu pelo botão"; check versao 0.99.0 "a versão não mudou"
+	alive "atualizar"; ready; shot b1_menu
+	check historia 4 "a história mudou"; check moedas 900 "as moedas mudaram"
+	press "Meu deck"; sleep 4; shot b2_deck
+	adb shell am force-stop $PKG; start_app; check pacote 0.99.0/true "não ficou na versão nova ao reabrir"
+	adb exec-out cat $DATA/profile.cfg > "$OUT/depois.cfg"
+	for line in 'name="Testador"' 'level=5' 'story_step=4' 'power="whirlpool"' 'music_volume=0.3' 'aim_sensitivity=1.25' '"straw_hat"'; do
+		grep -qF -- "$line" "$OUT/depois.cfg" || bad "sumiu do progresso: $line"
+	done
+	adb shell dumpsys package $PKG | grep -m1 versionName # o .apk continua o antigo
+	pc Dono --role=host --people=2 --shots=8
+	join_room; shot c1_sala
+	wait_state modo online 120 || bad "a partida com o PC não começou"
+	adb shell touch $DATA/autoplay; sleep 20; shot c2_partida
+	for i in $(seq 40); do grep -q "^FIM" "$OUT/pc_Dono.log" && break; sleep 5; done
+	grep -E "^(ROOM|RESULT|FIM)" "$OUT/pc_Dono.log" | cut -c1-90
+	grep -q "^FIM" "$OUT/pc_Dono.log" || bad "a partida com o PC não chegou ao fim"
+	adb shell am force-stop $PKG; adb shell rm -f $DATA/autoplay; start_app
+	press Jogar; press Solo; press "Continuar história"; sleep 8; shot d1_historia
+	;;
 atualizar|instalar)
 	V=$(dirname "$APK")/versoes
 	mkdir -p "$OUT/site"
@@ -580,7 +614,7 @@ atualizar|instalar)
 	press Depois; rm "$OUT/site/version.json"; adb shell am force-stop $PKG; start_app
 	fi
 
-	press "Desafie seus amigos*"; press "Criar sala" 60; for i in $(seq 60); do [ -n "$(state sala)" ] && break; sleep 1; done
+	go_online; press "Criar sala" 60; for i in $(seq 60); do [ -n "$(state sala)" ] && break; sleep 1; done
 	room=$(state sala); [ -n "$room" ] || bad "a sala não abriu"; shot c1_sala
 	publish boa
 	press Atualizar 200; say "tocou em Atualizar"

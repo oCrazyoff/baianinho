@@ -29,7 +29,7 @@ O app e o site jogam juntos na mesma sala. O link do app baixa sempre a versão 
 3. Na primeira vez o Android pede permissão: toque em **Configurações**, ligue **Permitir desta fonte** e volte.
 4. Toque em **Instalar**. Se o Play Protect perguntar, escolha **Instalar assim mesmo**.
 
-Para atualizar, é só baixar e instalar de novo por cima. O progresso continua salvo.
+Para atualizar, toque em **Atualizar** quando o jogo avisar que saiu uma versão nova: ele baixa e reabre sozinho. O progresso continua salvo. Quem tem uma versão antes da 0.20.0 precisa baixar e instalar por cima uma última vez.
 
 As versões antigas, e as de Windows e Linux, ficam em [Releases](https://github.com/oCrazyoff/baianinho/releases).
 

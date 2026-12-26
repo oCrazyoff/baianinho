@@ -46,6 +46,24 @@ class Table:
 		say(seat, m)
 
 
+## Quem cai e volta recebe o tempo da partida, para o relógio não voltar do zero; na revanche ele zera.
+static func match_clock() -> String:
+	var t := Table.new(2)
+	t.server.start()
+	if NetProtocol.num(t.last(2, "start"), "clock", -1.0) != 0.0:
+		return "a partida não começou do zero"
+	for i: int in int(5.0 * C.TICK_HZ):
+		t.server.tick()
+	t.say(2, {"type": "sync"})
+	if absf(NetProtocol.num(t.last(2, "start"), "clock") - 5.0) > 0.1:
+		return "quem voltou recebeu %s em vez de 5 s" % [t.last(2, "start").get("clock")]
+	t.server.step = MatchServer.Step.OVER
+	t.server.start()
+	if NetProtocol.num(t.last(2, "start"), "clock", -1.0) != 0.0:
+		return "a revanche não zerou o relógio"
+	return ""
+
+
 ## O app precisa saber quando está velho e quem tem de atualizar.
 static func app_update() -> String:
 	var t := Table.new(1)
@@ -639,11 +657,13 @@ static func chaos_same_physics() -> String:
 		CardSystem.add_modifier(st, "ice_table" if id == "Bola Torta" else id, 0, 1)
 		if id == "Bola Torta":
 			st.specials = {1: "tilt"}
+			st.ball(1).pos = Vector2(1.06, 0.5) # cai na hora
+			st.ball(0).pos = Vector2(0.6, 0.0)
 		st.modifiers[0]["data"] = {"ball0": 3} if effect.needs_balls() > 0 else {"pocket": 2, "chosen": true} if effect.needs_pocket() else effect.new_data(st, 0)
 		st.side_groups = [1, 2]
 		var s := MatchState.create(st.players)
 		NetProtocol.apply_state(s, NetProtocol.decode(NetProtocol.encode(NetProtocol.pack_state(st, 1))))
-		t.shoot(1, 0.05, 0.9)
+		t.shoot(1, Vector2(0.46, 0.5).angle() if id == "Bola Torta" else 0.05, 0.9)
 		var real: Dictionary = NetProtocol.read_shot(t.last(2, "shot")["real"])
 		var params := CardSystem.shot_params(s)
 		PhysicsStep.strike(s.balls, real["angle"], real["power"], real["spin"], real["elevation"])

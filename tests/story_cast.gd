@@ -27,8 +27,8 @@ func _go() -> void:
 	var cam := Camera3D.new()
 	cam.fov = 32
 	world.add_child(cam)
-	DisplayServer.window_set_size(Vector2i(1600, 640))
-	root.size = Vector2i(1600, 640)
+	DisplayServer.window_set_size(Vector2i(1900, 640))
+	root.size = Vector2i(1900, 640)
 	var ids: Array[String] = []
 	var who: Array = Array(OS.get_cmdline_user_args()).filter(func(a: String) -> bool: return not a.begins_with("--"))
 	for id: String in Story.PEOPLE:

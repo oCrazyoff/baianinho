@@ -177,6 +177,8 @@ static func apply(ch: ChibiCharacter, recipe: Dictionary) -> void:
 		"top": box.end.y,
 		"box": box,
 		"mesh": head.mesh,
+		"body_mesh": body.mesh,
+		"torso_bone": sk.find_bone("torso"),
 		"parts": recipe.get("parts", []),
 		"width": clampf(box.size.x, 0.45, 0.6),
 		"hair": tone_color(HAIR_TONES, String(recipe["hair"])) if recipe.has("hair") else info["hair_color"],
@@ -993,9 +995,7 @@ static func _build_part(id: String, ctx: Dictionary) -> Node3D:
 			bm.rotation.y = PI * 0.5
 		"scarf":
 			var wool := _mat(Color(0.9, 0.3, 0.2))
-			var ring := BoxMesh.new()
-			ring.size = Vector3(0.3, 0.06, 0.29)
-			_add(root, ring, wool, Vector3(0, 0.33, -0.03))
+			_add(root, _torso_band(ctx, 0.3, 0.36, 0.022, 0.03), wool, Vector3.ZERO)
 			var tail := BoxMesh.new()
 			tail.size = Vector3(0.07, 0.16, 0.025)
 			var t := _add(root, tail, wool, Vector3(0.07, 0.25, CHEST_Z + 0.02))
@@ -1009,18 +1009,13 @@ static func _build_part(id: String, ctx: Dictionary) -> Node3D:
 			# na frente e atrás, branco com listras azuis
 			var white := _mat(Color(0.97, 0.97, 0.95))
 			var blue := _mat(Color(0.2, 0.45, 0.85))
-			var x: float = 0.105
-			var top_piece := BoxMesh.new()
-			top_piece.size = Vector3(0.15, 0.035, 0.32)
-			_add(root, top_piece, white, Vector3(x, 0.357, -0.03))
-			for z: float in [CHEST_Z + 0.02, -0.163 - 0.02]:
-				var flap := BoxMesh.new()
-				flap.size = Vector3(0.15, 0.25, 0.03)
-				_add(root, flap, white, Vector3(x, 0.245, z))
-				for sy: float in [0.165, 0.2]:
-					var s := BoxMesh.new()
-					s.size = Vector3(0.152, 0.02, 0.032)
-					_add(root, s, blue, Vector3(x, sy, z), false)
+			# Dobrado por cima do ombro, com a curva acompanhando o ombro (pedido do dono: nada quadrado)
+			var fold: Array[Vector2] = [Vector2(CHEST_Z + 0.016, 0.13), Vector2(CHEST_Z + 0.016, 0.31), Vector2(0.1, 0.345), Vector2(0.06, 0.366),
+					Vector2(-0.03, 0.372), Vector2(-0.12, 0.366), Vector2(-0.165, 0.345), Vector2(-0.18, 0.31), Vector2(-0.18, 0.15)]
+			_add(root, _fold(fold, 0.04, 0.17, 0.014), white, Vector3.ZERO)
+			for sy: float in [0.165, 0.2]:
+				for z: float in [CHEST_Z + 0.024, -0.188]:
+					_add(root, _rounded_box(0.066, 0.004, -0.004, 0.003, sy, sy + 0.02, 0.0), blue, Vector3(0.105, 0, z), false)
 		"pen_ear":
 			# Caneta atrás da orelha direita (lado -X), deitada no cabelo, tampa azul
 			var body := _mat(Color(0.95, 0.95, 0.92))
@@ -1071,23 +1066,19 @@ static func _build_part(id: String, ctx: Dictionary) -> Node3D:
 		"apron":
 			# Avental de garçom: peitilho, saia até a coxa, alça no pescoço e manchas
 			var cloth := _mat(Color(0.95, 0.93, 0.86))
-			var bib := BoxMesh.new()
-			bib.size = Vector3(0.17, 0.12, 0.014)
-			_add(root, bib, cloth, Vector3(0, 0.275, CHEST_Z + 0.008))
-			var skirt := BoxMesh.new()
-			skirt.size = Vector3(0.28, 0.13, 0.014)
-			_add(root, skirt, cloth, Vector3(0, 0.15, CHEST_Z + 0.032))
-			var waist := BoxMesh.new()
-			waist.size = Vector3(0.315, 0.022, 0.27)
-			_add(root, waist, cloth, Vector3(0, 0.205, -0.03))
-			for sx: float in [-1.0, 1.0]:
-				var strap := BoxMesh.new()
-				strap.size = Vector3(0.022, 0.02, 0.27)
-				_add(root, strap, cloth, Vector3(sx * 0.085, 0.346, -0.03))
+			_add(root, _rounded_box(0.085, 0.007, -0.007, 0.006, 0.215, 0.335, 0.004), cloth, Vector3(0, 0, CHEST_Z + 0.008))
+			_add(root, _rounded_box(0.14, 0.007, -0.007, 0.008, 0.085, 0.215, 0.004), cloth, Vector3(0, 0, CHEST_Z + 0.032))
+			_add(root, _torso_band(ctx, 0.194, 0.216, 0.006, 0.01), cloth, Vector3.ZERO)
+			_add(root, _round_ring(0.104, 0.092, -0.124, 0.045, 0.338, 0.352, 0.008), cloth, Vector3.ZERO) # alça em volta do pescoço
 			# Laço da cintura na frente (tapa a fivela do cinto)
-			var tie := BoxMesh.new()
-			tie.size = Vector3(0.29, 0.03, 0.02)
-			_add(root, tie, cloth, Vector3(0, 0.212, CHEST_Z + 0.045))
+			for sx: float in [-1.0, 1.0]:
+				var loop := SphereMesh.new()
+				loop.radius = 0.02
+				loop.height = 0.03
+				loop.radial_segments = 8
+				loop.rings = 4
+				var lp := _add(root, loop, cloth, Vector3(sx * 0.022, 0.212, CHEST_Z + 0.048))
+				lp.scale = Vector3(1.3, 1.0, 0.5)
 			var pocket := BoxMesh.new()
 			pocket.size = Vector3(0.13, 0.06, 0.006)
 			_add(root, pocket, _mat(Color(0.86, 0.83, 0.75)), Vector3(0, 0.13, CHEST_Z + 0.041), false)
@@ -1226,27 +1217,15 @@ static func _build_part(id: String, ctx: Dictionary) -> Node3D:
 				var zip := BoxMesh.new()
 				zip.size = Vector3(0.008, 0.16, 0.012)
 				_add(root, zip, _mat(Color(0.8, 0.8, 0.82)), Vector3(sx * 0.054, 0.255, CHEST_Z + 0.008), false)
-			# Gola em pé atrás da nuca
-			var collar := BoxMesh.new()
-			collar.size = Vector3(0.24, 0.07, 0.03)
-			var co := _add(root, collar, leather, Vector3(0, 0.37, -0.15))
-			co.rotation.x = -0.25
-			for sx: float in [-1.0, 1.0]:
-				var side := BoxMesh.new()
-				side.size = Vector3(0.03, 0.06, 0.2)
-				_add(root, side, leather, Vector3(sx * 0.12, 0.365, -0.05))
+			# Gola em pé em volta da nuca, sem quinas
+			_add(root, _round_ring(0.118, 0.096, -0.134, 0.05, 0.33, 0.378, 0.016), leather, Vector3.ZERO)
 		"jersey_r", "jersey_m":
 			# Uniforme da dupla campeã: ombros azuis, faixa vermelha e a letra no peito.
 			# O Rex (capitão) tem a braçadeira amarela com C no braço esquerdo.
 			var blue := _mat(Color(0.12, 0.25, 0.7))
 			var red := _mat(Color(0.85, 0.15, 0.2))
-			for sx: float in [-1.0, 1.0]:
-				var yoke := BoxMesh.new()
-				yoke.size = Vector3(0.1, 0.03, 0.29)
-				_add(root, yoke, blue, Vector3(sx * 0.1, 0.338, -0.03))
-			var stripe := BoxMesh.new()
-			stripe.size = Vector3(0.31, 0.035, 0.29)
-			_add(root, stripe, red, Vector3(0, 0.225, -0.03))
+			_add(root, _torso_band(ctx, 0.322, 0.35, 0.008, 0.012), blue, Vector3.ZERO) # gola azul
+			_add(root, _torso_band(ctx, 0.2075, 0.2425, 0.006, 0.012), red, Vector3.ZERO)
 			var patch := _add(root, _cyl(0.045, 0.045, 0.008, 16), blue, Vector3(0.06, 0.29, CHEST_Z + 0.006), false)
 			patch.rotation.x = PI * 0.5
 			var letter := Label3D.new()
@@ -1284,29 +1263,33 @@ static func _build_part(id: String, ctx: Dictionary) -> Node3D:
 				cl.position = Vector3(0, 0, 0.074)
 				band.add_child(cl)
 		"hachimaki":
-			# Faixa do Kenji: vermelha, torta na testa e com as pontas soltas atrás (como nos desenhos)
+			# Faixa do Kenji: dá a volta na cabeça (pedido do dono: era uma placa reta), um pouco
+			# torta, com o nó atrás e as duas pontas soltas
 			var cloth := _mat(Color(0.86, 0.12, 0.14))
 			var band := Node3D.new()
 			root.add_child(band)
-			band.position = Vector3(0, 0.565, 0)
-			band.rotation.z = 0.08
-			var hb: AABB = ctx.get("box", AABB(Vector3(-HEAD_HALF, HEAD_BASE, -0.172), Vector3(HEAD_HALF * 2, 0.33, 0.34)))
-			var hx: float = maxf(-hb.position.x, hb.end.x) + 0.012
-			var zf: float = maxf(hb.end.z, FACE_Z) + 0.012
-			var zb: float = hb.position.z - 0.012
-			var zc: float = (zf + zb) * 0.5
-			for s: Array in [[Vector3(0, 0, zf), Vector3(hx * 2 + 0.025, 0.055, 0.025)],
-					[Vector3(0, 0, zb), Vector3(hx * 2 + 0.025, 0.055, 0.025)],
-					[Vector3(hx, 0, zc), Vector3(0.025, 0.055, zf - zb)],
-					[Vector3(-hx, 0, zc), Vector3(0.025, 0.055, zf - zb)]]:
-				var b := BoxMesh.new()
-				b.size = s[1]
-				_add(band, b, cloth, s[0])
+			band.rotation.z = 0.035
+			var low: float = HEADBAND_LOW - 0.005
+			# O cabelo do Kenji é mais cheio de um lado: a faixa acompanha cada lado (sem sobrar)
+			var fit: Dictionary = _head_fit(ctx, low - 0.015, low + 0.07, 0.018, 0.27) # folga: o contorno escuro do cabelo cobria a faixa
+			var sides: Vector2 = _head_sides(ctx, low - 0.015, low + 0.07, 0.27)
+			fit["hx"] = (sides.y - sides.x) * 0.5 + 0.018
+			band.position.x = (sides.y + sides.x) * 0.5
+			_add(band, _round_ring(fit["hx"], fit["zf"], fit["zb"], 0.08, low, low + 0.052, 0.016), cloth, Vector3.ZERO)
+			var knot := SphereMesh.new()
+			knot.radius = 0.026
+			knot.height = 0.045
+			knot.radial_segments = 10
+			knot.rings = 5
+			var kn := _add(band, knot, cloth, Vector3(0.035, low + 0.026, fit["zb"] - 0.008))
+			kn.scale = Vector3(1.0, 1.0, 0.6)
 			for i: int in 2:
-				var tail := BoxMesh.new()
-				tail.size = Vector3(0.04, 0.18, 0.012)
-				var t := _add(band, tail, cloth, Vector3(0.03 - i * 0.05, -0.06, zb - 0.02))
-				t.rotation = Vector3(0.5, 0.0, 0.25 - i * 0.55)
+				var tail := Node3D.new()
+				band.add_child(tail)
+				tail.position = Vector3(0.035, low + 0.02, fit["zb"] - 0.012)
+				tail.rotation = Vector3(-0.35, 0.0, 0.2 - i * 0.55)
+				var strip := _rounded_box(0.018, 0.005, -0.005, 0.004, -0.16, 0.0, 0.003)
+				_add(tail, strip, cloth, Vector3.ZERO)
 		"topknot":
 			# Coque do Mestre Kurosawa: bola de cabelo no alto da cabeça, amarra escura e um grampo dourado
 			var hair_m := _mat(hair)
@@ -1327,10 +1310,7 @@ static func _build_part(id: String, ctx: Dictionary) -> Node3D:
 				lapel.size = Vector3(0.03, 0.17, 0.012)
 				var l := _add(root, lapel, trim, Vector3(sx * 0.035, 0.29, CHEST_Z + 0.006))
 				l.rotation.z = -sx * 0.55
-			var belt := BoxMesh.new()
-			belt.size = Vector3(0.32, 0.06, 0.3)
-			var b := _add(root, belt, trim, Vector3(0, 0.2, -0.03))
-			b.rotation.z = 0.08
+			_add(root, _torso_band(ctx, 0.17, 0.23, 0.008, 0.014), trim, Vector3.ZERO)
 			for i: int in 2:
 				var end := BoxMesh.new()
 				end.size = Vector3(0.028, 0.09, 0.012)
@@ -1348,48 +1328,18 @@ static func _build_part(id: String, ctx: Dictionary) -> Node3D:
 			_add(sword, _cyl(0.026, 0.026, 0.008, 12), _mat(Color(0.85, 0.68, 0.3)), Vector3(0, 0.105, 0))
 			_add(sword, _cyl(0.012, 0.012, 0.09, 8), _mat(Color(0.85, 0.15, 0.2)), Vector3(0, 0.155, 0))
 		"crow_cape":
-			# Capa escura da Aoi: penas em camadas nos ombros, gola alta e o manto até as pernas
+			# Capa da Aoi (pedido do dono: "apenas no máximo ali atrás e talvez alguma coisa passando
+			# no pescoço"): o manto só nas costas, uma camada curta de penas nos ombros, também atrás,
+			# e a gola fina em volta do pescoço com o broche na frente
 			var dark := _mat(Color(0.08, 0.07, 0.12))
-			var sheen := _mat(Color(0.18, 0.15, 0.32))
+			dark.cull_mode = BaseMaterial3D.CULL_DISABLED
+			var sheen := _mat(Color(0.2, 0.17, 0.36))
 			sheen.roughness = 0.35
-			var back := BoxMesh.new()
-			back.size = Vector3(0.4, 0.3, 0.02)
-			var bk := _add(root, back, dark, Vector3(0, 0.215, -0.195))
-			bk.rotation.x = 0.22
-			for i: int in 6:
-				var tip := BoxMesh.new()
-				tip.size = Vector3(0.06, 0.09, 0.018)
-				var tp := _add(root, tip, sheen if i % 2 == 0 else dark, Vector3(-0.17 + i * 0.068, 0.06, -0.225))
-				tp.rotation = Vector3(0.22, 0.0, 0.785)
-			for sx: float in [-1.0, 1.0]:
-				var side := BoxMesh.new()
-				side.size = Vector3(0.02, 0.26, 0.16)
-				var sd := _add(root, side, dark, Vector3(sx * 0.2, 0.22, -0.11))
-				sd.rotation.z = sx * 0.12
-			var collar := BoxMesh.new()
-			collar.size = Vector3(0.3, 0.08, 0.025)
-			var co := _add(root, collar, dark, Vector3(0, 0.38, -0.15))
-			co.rotation.x = -0.3
-			for row: int in 2:
-				for i: int in 5:
-					var f := BoxMesh.new()
-					f.size = Vector3(0.075, 0.025, 0.1)
-					var x: float = -0.16 + i * 0.08
-					var m: StandardMaterial3D = sheen if (i + row) % 2 == 0 else dark
-					var fe := _add(root, f, m, Vector3(x, 0.355 - row * 0.035, -0.06 - row * 0.03))
-					fe.rotation = Vector3(0.25, 0.0, -x * 2.2)
-			# Frente toda escura por baixo da capa
-			var vest := BoxMesh.new()
-			vest.size = Vector3(0.2, 0.17, 0.01)
-			_add(root, vest, dark, Vector3(0, 0.255, CHEST_Z + 0.004), false)
-			# Gola de penas que se vê de frente, em volta do pescoço e caindo no peito
-			for i: int in 7:
-				var a: float = lerpf(-1.2, 1.2, i / 6.0)
-				var f := BoxMesh.new()
-				f.size = Vector3(0.05, 0.07, 0.018)
-				var fe := _add(root, f, sheen if i % 2 == 0 else dark, Vector3(sin(a) * 0.15, 0.3, cos(a) * 0.125 - 0.005))
-				fe.rotation = Vector3(-0.7, a, 0.0)
-			var clasp := _add(root, _cyl(0.02, 0.02, 0.008, 10), _mat(Color(0.75, 0.75, 0.8)), Vector3(0, 0.33, CHEST_Z + 0.01), false)
+			sheen.cull_mode = BaseMaterial3D.CULL_DISABLED
+			_add(root, _drape(0.36, 0.09, 0.15, 0.2, 0.15, 0.22, 1.05, 0.04), dark, Vector3.ZERO)
+			_add(root, _drape(0.375, 0.25, 0.16, 0.18, 0.165, 0.19, 1.15, 0.03), sheen, Vector3.ZERO)
+			_add(root, _round_ring(0.112, 0.093, -0.128, 0.05, 0.335, 0.37, 0.014), dark, Vector3.ZERO)
+			var clasp := _add(root, _cyl(0.017, 0.017, 0.008, 12), _mat(Color(0.75, 0.75, 0.8)), Vector3(0, 0.352, 0.097), false)
 			clasp.rotation.x = PI * 0.5
 		"haori":
 			# Casaco roxo comprido do Ryuji, aberto sobre a camiseta cinza, com a onda nas costas
@@ -1402,9 +1352,7 @@ static func _build_part(id: String, ctx: Dictionary) -> Node3D:
 				lapel.size = Vector3(0.04, 0.19, 0.016)
 				var lp := _add(root, lapel, _mat(Color(0.38, 0.2, 0.62)), Vector3(sx * 0.068, 0.265, CHEST_Z + 0.008))
 				lp.rotation.z = sx * 0.12
-			var belt := BoxMesh.new()
-			belt.size = Vector3(0.32, 0.06, 0.3)
-			_add(root, belt, band, Vector3(0, 0.2, -0.03))
+			_add(root, _torso_band(ctx, 0.17, 0.23, 0.008, 0.014), band, Vector3.ZERO)
 			var crest := _add(root, _cyl(0.055, 0.055, 0.008, 18), _mat(Color(0.97, 0.97, 0.95)), Vector3(0, 0.29, -0.17), false)
 			crest.rotation.x = PI * 0.5
 			for i: int in 3:
@@ -1438,9 +1386,7 @@ static func _build_part(id: String, ctx: Dictionary) -> Node3D:
 			var under := BoxMesh.new()
 			under.size = Vector3(0.05, 0.1, 0.008)
 			_add(root, under, _mat(Color(0.92, 0.9, 0.86)), Vector3(0, 0.31, CHEST_Z + 0.002), false)
-			var obi := BoxMesh.new()
-			obi.size = Vector3(0.32, 0.07, 0.3)
-			_add(root, obi, _mat(Color(0.25, 0.24, 0.22)), Vector3(0, 0.2, -0.03))
+			_add(root, _torso_band(ctx, 0.165, 0.235, 0.008, 0.014), _mat(Color(0.25, 0.24, 0.22)), Vector3.ZERO)
 			var knot := BoxMesh.new()
 			knot.size = Vector3(0.06, 0.045, 0.02)
 			_add(root, knot, _mat(Color(0.25, 0.24, 0.22)), Vector3(0.02, 0.2, CHEST_Z + 0.02))
@@ -1464,13 +1410,8 @@ static func _build_part(id: String, ctx: Dictionary) -> Node3D:
 				_add(root, pocket, _mat(Color(0.22, 0.34, 0.55)), Vector3(sx * 0.09, 0.25, CHEST_Z + 0.006), false)
 				var button := _add(root, _cyl(0.007, 0.007, 0.006, 8), _mat(Color(0.85, 0.7, 0.35)), Vector3(sx * 0.09, 0.262, CHEST_Z + 0.012), false)
 				button.rotation.x = PI * 0.5
-			var collar := BoxMesh.new()
-			collar.size = Vector3(0.24, 0.06, 0.03)
-			var co := _add(root, collar, denim, Vector3(0, 0.37, -0.15))
-			co.rotation.x = -0.25
-			var hem := BoxMesh.new()
-			hem.size = Vector3(0.32, 0.03, 0.3)
-			_add(root, hem, _mat(Color(0.22, 0.34, 0.55)), Vector3(0, 0.205, -0.03))
+			_add(root, _round_ring(0.118, 0.096, -0.132, 0.05, 0.33, 0.372, 0.016), denim, Vector3.ZERO)
+			_add(root, _torso_band(ctx, 0.19, 0.22, 0.007, 0.012), _mat(Color(0.22, 0.34, 0.55)), Vector3.ZERO)
 		"round_shades":
 			# Óculos escuros redondos do Ryuji, de aro fino
 			var black := _mat(Color(0.05, 0.05, 0.07))
@@ -1593,6 +1534,19 @@ static func _head_fit(ctx: Dictionary, y0: float, y1: float, gap: float, most: f
 	return {"hx": hx + gap, "zf": zf + gap, "zb": zb - gap}
 
 
+## O lado mais à esquerda e o mais à direita da cabeça (com o cabelo) entre y0 e y1.
+static func _head_sides(ctx: Dictionary, y0: float, y1: float, most: float) -> Vector2:
+	var lo: float = -SKULL_HALF
+	var hi: float = SKULL_HALF
+	var mesh: Mesh = ctx.get("mesh")
+	if mesh != null:
+		for v: Vector3 in mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]:
+			if v.y >= y0 and v.y <= y1:
+				lo = minf(lo, maxf(v.x, -most))
+				hi = maxf(hi, minf(v.x, most))
+	return Vector2(lo, hi)
+
+
 ## Contorno de cantos redondos visto de cima: [ponto (x, z), normal para fora], na volta toda.
 static func _rrect_points(hx: float, zf: float, zb: float, r: float, seg: int = 6) -> Array:
 	var out: Array = []
@@ -1700,6 +1654,97 @@ static func _rounded_box(hx: float, zf: float, zb: float, r: float, y0: float, t
 	var mid := Vector3(0, top, (zf + zb) * 0.5)
 	for i: int in last.size() - 1:
 		_tri(st, last[i][0], last[i + 1][0], mid, Vector3.UP, Vector3.UP, Vector3.UP)
+	return st.commit()
+
+
+## Manto preso nos ombros, só nas costas: um arco em volta das costas que abre para baixo (de
+## y0 até y1, raio de w0/d0 até w1/d1, de -spread a +spread radianos a partir de trás) e termina em
+## pontas de pena (`tip` mais longas uma sim, uma não).
+static func _drape(y0: float, y1: float, w0: float, w1: float, d0: float, d1: float, spread: float, tip: float) -> ArrayMesh:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var cols: int = 14
+	var rows: int = 6
+	var grid: Array = []
+	for r: int in rows + 1:
+		var k: float = float(r) / rows
+		var line: Array = []
+		for c: int in cols + 1:
+			var a: float = lerpf(-spread, spread, float(c) / cols)
+			var w: float = lerpf(w0, w1, k)
+			var d: float = lerpf(d0, d1, k)
+			var y: float = lerpf(y0, y1, k)
+			if r == rows:
+				y -= tip if c % 2 == 1 else 0.0
+			var p := Vector3(sin(a) * w, y, -cos(a) * d - 0.02)
+			var n := Vector3(sin(a) * d, 0.0, -cos(a) * w).normalized()
+			line.append([p, n])
+		grid.append(line)
+	for r: int in rows:
+		_quad_strip(st, grid[r], grid[r + 1])
+	return st.commit()
+
+
+## Faixa em volta do tronco entre y0 e y1, do tamanho do tronco deste corpo (sem quinas sobrando).
+static func _torso_band(ctx: Dictionary, y0: float, y1: float, gap: float, thick: float) -> ArrayMesh:
+	var hx: float = 0.0
+	var zf: float = -1.0
+	var zb: float = 1.0
+	var mesh: Mesh = ctx.get("body_mesh")
+	var bone: int = int(ctx.get("torso_bone", -1))
+	if mesh != null and bone >= 0:
+		var a: Array = mesh.surface_get_arrays(0)
+		var vs: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
+		var bones: PackedInt32Array = a[Mesh.ARRAY_BONES]
+		var k: int = maxi(1, bones.size() / maxi(1, vs.size()))
+		for i: int in vs.size():
+			if bones[i * k] != bone or vs[i].y < y0 - 0.02 or vs[i].y > y1 + 0.02:
+				continue
+			hx = maxf(hx, absf(vs[i].x))
+			zf = maxf(zf, vs[i].z)
+			zb = minf(zb, vs[i].z)
+	if hx < 0.05 or zf <= zb:
+		hx = 0.151
+		zf = CHEST_Z
+		zb = -0.163
+	# Bolsa, coldre e mochila de alguns corpos passam do tronco: a faixa fica no tronco
+	hx = minf(hx, 0.156)
+	zf = minf(zf, 0.12)
+	zb = maxf(zb, -0.17)
+	return _round_ring(hx + gap, zf + gap, zb - gap, 0.03, y0, y1, thick)
+
+
+## Pano dobrado: o caminho (z, y) de lado, de x0 a x1, com espessura. Caixa com as curvas do caminho.
+static func _fold(path: Array[Vector2], x0: float, x1: float, thick: float) -> ArrayMesh:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var out: Array = []
+	var inn: Array = []
+	for i: int in path.size():
+		var t: Vector2 = (path[mini(i + 1, path.size() - 1)] - path[maxi(i - 1, 0)]).normalized()
+		var n := Vector2(t.y, -t.x)
+		if n.dot(path[i] - Vector2(-0.03, 0.25)) < 0.0:
+			n = -n
+		out.append([path[i] + n * thick * 0.5, n])
+		inn.append([path[i] - n * thick * 0.5, -n])
+	for side: Array in [out, inn]:
+		var a: Array = []
+		var b: Array = []
+		for p: Array in side:
+			var q: Vector2 = p[0]
+			var n3 := Vector3(0, (p[1] as Vector2).y, (p[1] as Vector2).x)
+			a.append([Vector3(x0, q.y, q.x), n3])
+			b.append([Vector3(x1, q.y, q.x), n3])
+		_quad_strip(st, a, b)
+	for x: float in [x0, x1]:
+		var n := Vector3(signf(x - (x0 + x1) * 0.5), 0, 0)
+		for i: int in path.size() - 1:
+			var o0: Vector2 = out[i][0]
+			var o1: Vector2 = out[i + 1][0]
+			var i0: Vector2 = inn[i][0]
+			var i1: Vector2 = inn[i + 1][0]
+			_tri(st, Vector3(x, o0.y, o0.x), Vector3(x, o1.y, o1.x), Vector3(x, i0.y, i0.x), n, n, n)
+			_tri(st, Vector3(x, o1.y, o1.x), Vector3(x, i1.y, i1.x), Vector3(x, i0.y, i0.x), n, n, n)
 	return st.commit()
 
 

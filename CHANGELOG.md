@@ -8,6 +8,10 @@ O projeto segue [versionamento semântico](https://semver.org/lang/pt-BR/) e fic
 
 ## [Não lançado]
 
+### Mudado
+- **Acessórios dos personagens da história refeitos:** a faixa do Kenji agora dá a volta na cabeça, com o nó e as pontas soltas atrás, em vez de uma placa reta. As faixas da cintura (Kenji, Ryuji, Mestre Kurosawa, a dupla Sterling), as golas (jaqueta do Tony e do Kenji), o pano no ombro do Seu Zé, o avental do Beto e o cachecol seguem o formato do corpo, sem quinas sobrando.
+- **Capa da Aoi do Corvo:** fica só nas costas, com uma camada de penas atrás dos ombros e uma gola fina em volta do pescoço. A frente mostra a roupa dela.
+
 ## [0.27.0] - 2026-12-25
 
 ### Visual novo da interface

@@ -2546,6 +2546,8 @@ func _play_event_fx(e: Dictionary) -> void:
 			_table.spend_special(int(e["ball"]))
 			_table.tip(SimTable.side_dir(int(e["side"])))
 			_fx.tip(TableView.to_world(Vector2(float(e["x"]), float(e["y"]))))
+		"level":
+			_table.tip(Vector2.ZERO)
 		"freeze":
 			_table.spend_special(int(e["ball"]))
 			_fx.freeze(TableView.to_world(Vector2(float(e["x"]), float(e["y"]))))
@@ -2589,7 +2591,7 @@ func _show_result(shooter: int, shooter_side: int, result: Dictionary) -> bool:
 		_show_table_changes()
 	_table.sync_balls(state.balls)
 	_table.set_specials(state.specials, state.ownerless)
-	_table.tip(Vector2.ZERO) # a mesa que tombou volta ao plano
+	_table.tip(Vector2.ZERO) # se a tacada acabou com a mesa ainda tombada
 	_hud.set_scores(_score(0), _score(1))
 	_hud.golden_vote.close()
 	if result["game_over"]:

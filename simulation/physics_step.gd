@@ -15,7 +15,7 @@ extends RefCounted
 ##   {"type": "collision", "a": id, "b": id, "speed": velocidade de aproximação}
 ##   {"type": "cushion", "ball": id, "speed": velocidade contra a tabela}
 ##   {"type": "pocket", "ball": id, "pocket": índice}
-## Cartas podem gerar outros (ex.: {"type": "explosion", "x", "y", "speed"}).
+## Cartas e bolas especiais podem gerar outros (ex.: {"type": "explosion", "x", "y", "speed"}).
 
 const C = preload("res://simulation/constants.gd")
 
@@ -88,6 +88,8 @@ static func tick(balls: Array[SimBall], events: Array[Dictionary], params: ShotP
 			hook.call(balls, events)
 	for _s: int in C.SUBSTEPS:
 		_substep(balls, events, p)
+	for hook: Callable in p.on_tick:
+		hook.call(balls, events)
 	return any_moving(balls)
 
 

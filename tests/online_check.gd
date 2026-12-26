@@ -303,6 +303,8 @@ func _stage_tilt(server: MatchServer) -> void:
 		s.ball(mine + 1).pos = SimTable.pocket_aim_point(2)
 	elif s.shot_count % 3 == 1:
 		s.ball(8).pos = SimTable.pocket_aim_point(2)
+	else:
+		s.ball(1).pos = SimTable.pocket_aim_point(2) # a especial só age quando cai
 	server.sync_all()
 
 

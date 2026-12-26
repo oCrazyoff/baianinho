@@ -8,7 +8,17 @@ sed -i "s/^version\/code=.*/version\/code=$(tools/app_version.sh code)/" export_
 sed -i 's#^const WEB_GAME: String = .*#const WEB_GAME: String = "http://10.0.2.2:8088/"#' net/net_config.gd
 sed -i 's#^room_server=.*#room_server="ws://10.0.2.2:8799"#' project.godot
 cp "$2" android_spy.gd
-printf '\n[autoload]\n\nAndroidSpy="*res://android_spy.gd"\n' >> project.godot
+# O espião usa classes do jogo. Se fosse ele o autoload, elas viriam do .apk antes de o pacote baixado
+# entrar (boot/boot.gd), o que não acontece no app de verdade: quem abre junto só espera o jogo.
+cat > android_spy_start.gd <<'GD'
+extends Node
+func _process(_delta: float) -> void:
+	var scene: Node = get_tree().current_scene
+	if scene != null and scene.scene_file_path == "res://game/main.tscn":
+		set_process(false)
+		add_child((load("res://android_spy.gd") as GDScript).new())
+GD
+printf '\n[autoload]\n\nAndroidSpy="*res://android_spy_start.gd"\n' >> project.godot
 if [ -f tools/app_pack.sh ]; then tools/app_pack.sh prepare "$GODOT_ANDROID_KEYSTORE_RELEASE_PATH"; fi
 "$1" --headless --import || true
 # Uma exportação por vez: a Godot usa o mesmo .apk provisório em /tmp para todas

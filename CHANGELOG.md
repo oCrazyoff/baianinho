@@ -8,6 +8,9 @@ O projeto segue [versionamento semântico](https://semver.org/lang/pt-BR/) e fic
 
 ## [Não lançado]
 
+### Adicionado
+- **Página de apresentação do jogo** em `/sobre/`: vídeo, todas as cartas, modos, botões para jogar e baixar o app, e as novidades de cada versão.
+
 ## [0.28.1] - 2026-12-26
 
 ### Aplicativo do celular

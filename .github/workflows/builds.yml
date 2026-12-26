@@ -81,6 +81,7 @@ jobs:
           (cd build/web && zip -qr "../../dist/${name}-web.zip" .)
           (cd build/windows && zip -qr "../../dist/${name}-windows.zip" .)
           (cd build/linux && zip -qr "../../dist/${name}-linux.zip" .)
+          node site/build.mjs build/web/sobre # a página de apresentação; só no site, fora do zip
 
       - name: Guardar builds
         if: startsWith(github.ref, 'refs/tags/v') || github.event_name == 'workflow_dispatch'

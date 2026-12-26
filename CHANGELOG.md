@@ -8,6 +8,9 @@ O projeto segue [versionamento semântico](https://semver.org/lang/pt-BR/) e fic
 
 ## [Não lançado]
 
+### Corrigido
+- **Relógio da partida online:** não volta mais do zero quando a conexão cai e volta. Quem reabre o jogo no meio da partida também vê o tempo certo.
+
 ## [0.27.0] - 2026-12-25
 
 ### Visual novo da interface

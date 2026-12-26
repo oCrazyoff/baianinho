@@ -122,6 +122,7 @@ func _initialize() -> void:
 	_run("bots jogam a jornada toda com cartas", _test_card_bot_matches)
 	_run("online: sala, lugares e versão", NetTests.room)
 	_run("online: app desatualizado", NetTests.app_update)
+	_run("online: o relógio não volta do zero", NetTests.match_clock)
 	_run("online: Normal sem cartas e Caótico com tudo", NetTests.two_modes)
 	_run("online: a roupa aparece para os amigos", NetTests.outfits)
 	_run("online: o dono dá sinal de vida para cada um", NetTests.host_beat)

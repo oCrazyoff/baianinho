@@ -51,6 +51,7 @@ var state: MatchState
 
 var _rng := RandomNumberGenerator.new()
 var _time: float = 0.0 # tempo na etapa atual
+var _clock: float = 0.0 # tempo da partida inteira: vai no "start", para quem volta ver o relógio certo
 var _wait: float = 0.0
 var _warned: bool = false
 var _events: Array[Dictionary] = []
@@ -209,6 +210,7 @@ func start() -> bool:
 	state = MatchState.create(players, balls)
 	state.turn_index = _games % slots.size() # na revanche a saída é do outro lado
 	_games += 1
+	_clock = 0.0
 	if cards_on:
 		var decks: Array = []
 		var perks: Array = []
@@ -260,7 +262,7 @@ func _send_room() -> void:
 
 func _send_start(seat: int) -> void:
 	var me: int = slots.find(seat)
-	out.call(seat, {"type": "start", "game": _games, "you": me, "players": _roster(), "map": map, "balls": balls, "state": NetProtocol.pack_state(state, me)})
+	out.call(seat, {"type": "start", "game": _games, "you": me, "players": _roster(), "map": map, "balls": balls, "clock": _clock, "state": NetProtocol.pack_state(state, me)})
 
 
 ## Alguém voltou (ou perdeu mensagens): manda tudo de novo.
@@ -287,7 +289,7 @@ func _sync(seat: int) -> void:
 ## O resultado e a próxima vez chegam depois, como sempre.
 func _send_rolling(seat: int) -> void:
 	var me: int = slots.find(seat)
-	out.call(seat, {"type": "start", "game": _games, "you": me, "players": _roster(), "map": map, "balls": balls, "state": _replay[me], "rolling": true})
+	out.call(seat, {"type": "start", "game": _games, "you": me, "players": _roster(), "map": map, "balls": balls, "clock": _clock, "state": _replay[me], "rolling": true})
 	out.call(seat, _shot_message)
 	if me >= 0:
 		_send_cards(me) # as cartas jogadas depois da tacada
@@ -550,6 +552,7 @@ func tick(dt: float = C.TICK_DT) -> void:
 	if step in [Step.LOBBY, Step.OVER]:
 		return
 	_time += dt
+	_clock += dt
 	if _check_away(dt):
 		return
 	if _check_steals(dt) and step == Step.BOT:

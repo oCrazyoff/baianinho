@@ -46,6 +46,24 @@ class Table:
 		say(seat, m)
 
 
+## Quem cai e volta recebe o tempo da partida, para o relógio não voltar do zero; na revanche ele zera.
+static func match_clock() -> String:
+	var t := Table.new(2)
+	t.server.start()
+	if NetProtocol.num(t.last(2, "start"), "clock", -1.0) != 0.0:
+		return "a partida não começou do zero"
+	for i: int in int(5.0 * C.TICK_HZ):
+		t.server.tick()
+	t.say(2, {"type": "sync"})
+	if absf(NetProtocol.num(t.last(2, "start"), "clock") - 5.0) > 0.1:
+		return "quem voltou recebeu %s em vez de 5 s" % [t.last(2, "start").get("clock")]
+	t.server.step = MatchServer.Step.OVER
+	t.server.start()
+	if NetProtocol.num(t.last(2, "start"), "clock", -1.0) != 0.0:
+		return "a revanche não zerou o relógio"
+	return ""
+
+
 ## O app precisa saber quando está velho e quem tem de atualizar.
 static func app_update() -> String:
 	var t := Table.new(1)

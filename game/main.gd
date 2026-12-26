@@ -3003,7 +3003,9 @@ func _on_online_start(d: Dictionary) -> void:
 
 
 func _start_online(d: Dictionary) -> void:
+	var shown_time: float = _match_time
 	if int(d["game"]) != _net_game or _mode != "online":
+		shown_time = 0.0
 		_shown_shot = -1
 		profile.stats.begin_match()
 	_replaying = d.get("rolling", false)
@@ -3029,6 +3031,7 @@ func _start_online(d: Dictionary) -> void:
 	_set_map(MapCatalog.get_map(d["map"])["id"])
 	_hud.set_rematch_mode("online")
 	_set_up_table(Phase.REACTING)
+	_match_time = maxf(NetProtocol.num(d, "clock"), shown_time) # esta mesma partida de novo: o relógio não volta
 	_hud.set_hand_visible(not _is_spectator())
 	_hud.set_watching(_is_spectator(), NetProtocol.integer(_cup_info, "tables") > 1)
 	_aim.enabled = false
